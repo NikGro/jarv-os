@@ -15,6 +15,7 @@
 | **Apps** | Expo / React Native, mit nativen Modulen für Live Activities, Widgets, Share-Extension | Ein Team, zwei Plattformen, geteilte Widget-Logik |
 | **Avatar** | 3D: glTF 2.0 mit Skelett-Animationen, PBR-Materialien, Fell per Shell-Texturing; Renderer überall **Filament** (nativ in den Apps, WebAssembly im Web) | Gleiches Aussehen überall, native Leistung in den Apps; vorgerenderte Clips für Widgets & Co. |
 | **Browser im Arbeitsplatz** | Chromium + CDP; Steuerung über eigene Tools (Snapshot/Accessibility-Tree + Screenshot); Stream via WebRTC (z. B. Neko/KasmVNC-artig) oder noVNC | Nativ, beobachtbar, übernehmbar |
+| **Mehrsprachigkeit** | Übersetzungsschlüssel im ICU-MessageFormat, gemeinsames Paket `packages/i18n`; Web/Apps mit i18next bzw. FormatJS, Supervisor (Rust) liest dieselben Dateien; Formatierung über `Intl` | Eine Quelle für alle Oberflächen; neue Sprache = neue Datei |
 | **Tools** | MCP als internes und externes Protokoll | Ein Werkzeugmodell für alles |
 | **Sprache** | Eine Pipeline auf dem Gerät für alle Kanäle: STT `faster-whisper`/`whisper.cpp`, TTS Piper, VAD Silero; austauschbar gegen Anthropic-Sprachdienste, sobald es sie gibt | Überall gleich, ohne Konto, Audio bleibt zuhause |
 | **Modelle** | Claude Opus 5.5 / Sonnet 5.5 / Haiku 5.5 über das Abo des Nutzers; Claude Code läuft im Hintergrund, gesteuert vom Agent SDK | Vorgegeben, je nach Rolle (siehe [Kapitel 3](03-agent-und-wissen.md#modelle-nur-claude-fest-vorgegeben)) |
@@ -44,6 +45,7 @@ jarv-os/
 ├── voice/                  # Sprachdienst (STT/TTS/VAD)
 ├── packages/
 │   ├── schema/             # zod: Objekte, Widgets, Events, Tool-I/O  ← geteilte Wahrheit
+│   ├── i18n/               # Übersetzungsdateien (de, en, …) + Prüfskript für fehlende Schlüssel
 │   ├── widgets/            # Widget-Renderer (Web) + Text-Fallbacks
 │   ├── sdk/                # Client-SDK (Sync, Subscribe, Actions)
 │   └── avatar/             # Zustandsmaschine, 3D-Modelle, Materialien, Render-Pipeline für Clips
@@ -72,6 +74,7 @@ Die Reihenfolge folgt einem Grundsatz: **erst das Erlebnis beweisen, dann das OS
 - Läuft per `docker compose up` auf jedem Linux
 - Charakter, Nutzer, Journal, Notizbuch als Dateien
 - Spracheingabe (Diktat) und Vorlesen im Web
+- Mehrsprachigkeit von Anfang an: alle Texte über Übersetzungsschlüssel, Deutsch und Englisch
 
 ### Phase 1 · Der Agent wird nützlich (MVP)
 *Ziel: Early Adopters nutzen es täglich.*
@@ -140,6 +143,7 @@ Diese Entscheidungen sind später teuer zu ändern:
 4. **Claude-Token vom Agenten trennen** schon im Prototyp. Das später nachzurüsten ist extrem schwer.
 5. **Kanalprofil im Kontext** von Anfang an, damit der Agent nie „Widget-Text“ nach Telegram schickt
 6. **Evals** ab Phase 0: Ohne Messung kann man Modelle nicht „vorgeben und finetunen“
+7. **Übersetzungsschlüssel** ab der ersten Zeile UI-Code. Feste Texte nachträglich herauszulösen, ist mühsam und fehleranfällig.
 
 ## Messbare Ziele (Vorschlag)
 

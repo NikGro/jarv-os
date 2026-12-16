@@ -4,6 +4,7 @@ Getroffene Grundsatzentscheidungen. Neue Einträge oben anfügen.
 
 | Datum | Thema | Entscheidung | Details |
 |-------|-------|--------------|---------|
+| 2026-12-16 | **Mehrsprachigkeit** | Alle festen Texte (Web-GUI, Apps, Push, Telegram-Knöpfe, Gerätebildschirm, Supervisor) laufen über **Übersetzungsschlüssel**. Start mit **Deutsch und Englisch**, weitere Sprachen nur durch neue Übersetzungsdateien. | [Kap. 5](05-oberflaeche-und-sync.md#mehrsprachigkeit) |
 | 2026-12-16 | **Gestaltung** | Dunkle Grundfläche, warmes Orange-Glühen, große runde Karten mit Glas-Effekt, Chips, untere Pill-Navigation mit Mikrofon-Knopf. Das 3D-Wesen lebt in der Oberfläche. | [Kap. 5](05-oberflaeche-und-sync.md#gestaltung-der-oberfläche) |
 | 2026-12-16 | **Lizenz** | **Apache-2.0** für alles (OS, Core, Supervisor, Apps, SDK, Server). | [Kap. 7](07-technik-und-roadmap.md#lizenz) |
 | 2026-12-16 | **Katalog** | Skills, Werkzeuge und Erweiterungen werden direkt über einen **Katalog** auf dem Projekt-Server geteilt. | [Kap. 3](03-agent-und-wissen.md#skills-teilen-der-katalog) |

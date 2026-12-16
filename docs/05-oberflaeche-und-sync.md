@@ -151,6 +151,26 @@ Die Richtung (nach den Vorlagen des Nutzers): **dunkel, warm, weich, mit einem l
 
 Die Gestaltung wird als Design-Tokens im Paket `@jarvos/widgets` festgelegt und gilt gleich für Web, Apps und Widgets.
 
+## Mehrsprachigkeit
+
+**Kein fester Text im Code.** Jeder Text, den Jarv-OS selbst anzeigt, wird über einen **Übersetzungsschlüssel** referenziert (`hintergrund.abbrechen`, `freigabe.knopf.erlauben`). Zum Start gibt es **Deutsch und Englisch**. Eine weitere Sprache ist nur eine neue Übersetzungsdatei, ohne Codeänderung.
+
+| Was | Wie |
+|-----|-----|
+| **Feste Texte** (Menüs, Knöpfe, Fehlermeldungen, Onboarding) | Schlüssel in gemeinsamen Übersetzungsdateien (`packages/i18n/de.json`, `en.json`) im **ICU-MessageFormat** (Plural, Geschlecht, Platzhalter: „{anzahl, plural, one {# Aufgabe} other {# Aufgaben}}“) |
+| **Wo sie gelten** | überall dieselben Dateien: Web-GUI, Apps, Widgets, Push-Texte, Telegram-Knöpfe, Bildschirm am Gerät, Supervisor-Meldungen |
+| **Datum, Uhrzeit, Zahlen, Währung** | nie selbst formatieren, sondern über die Sprach-/Regionseinstellung (`Intl`), z. B. „16.12.2026“ vs. „12/16/2026“ |
+| **Widgets** | Inhalte schreibt der Agent in der Sprache des Nutzers; feste Teile (Knöpfe wie „Freigeben“, Statusnamen) kommen aus den Schlüsseln |
+| **Antworten des Agenten** | in der eingestellten Sprache. Schreibt der Nutzer in einer anderen Sprache, antwortet der Agent in dieser |
+| **Sprache (Stimme)** | Whisper erkennt viele Sprachen; Piper-Stimme passend zur Sprache, im Onboarding auswählbar |
+| **Interne Prompts** | System-Prompts, Wächter und Prüfer sind einsprachig (Englisch) und werden nicht übersetzt. Sie weisen das Modell an, in der Sprache des Nutzers zu antworten |
+| **Mitgelieferte Skills und Katalog** | Beschreibungen mit Übersetzungen; Skills selbst sind Anweisungen ans Modell und funktionieren sprachunabhängig |
+
+- **Umstellen:** In den Einstellungen, sofort und ohne Neuladen. Standard ist die Sprache von Browser bzw. Handy. Bei mehreren Personen hat jede ihre eigene Sprache.
+- **Fehlende Übersetzung:** Es wird der englische Text angezeigt, nie der rohe Schlüssel. Ein Prüfschritt im Build meldet fehlende oder überzählige Schlüssel.
+- **Weitere Sprachen:** später gemeinsam mit der Community über eine Übersetzungsplattform (z. B. Weblate), wie bei Home Assistant.
+- **Layout:** Texte dürfen länger werden (Deutsch ist oft 30 % länger als Englisch), und das Layout ist auf Rechts-nach-links-Sprachen vorbereitet (logische CSS-Eigenschaften statt links/rechts).
+
 ## Ansichten der Web-GUI (und Apps)
 
 ```
