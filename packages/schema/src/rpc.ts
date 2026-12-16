@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { SessionInfo } from './access.js';
 import { Channel, ObjectId } from './objects.js';
 
 /** Die festen Wissensbereiche, die in jedem Gespräch mitgeladen werden. */
@@ -69,6 +70,14 @@ export const rpcMethods = {
   'account.connect': z.object({ token: z.string().trim().min(1).max(1000) }),
   'account.check': z.object({}),
   'account.disconnect': z.object({}),
+  'access.sessions': z.object({}),
+  /** Meldet ein Gerät ab; seine offenen Verbindungen werden getrennt. */
+  'access.revoke': z.object({ id: z.string().min(1).max(100) }),
+  /** Ändert das Passwort und meldet alle anderen Geräte ab. */
+  'access.changePassword': z.object({
+    current: z.string().min(1).max(200),
+    next: z.string().min(1).max(200),
+  }),
 } as const;
 
 export type RpcMethod = keyof typeof rpcMethods;
@@ -90,10 +99,13 @@ export interface RpcResults {
   'account.connect': AccountStatus;
   'account.check': AccountStatus;
   'account.disconnect': AccountStatus;
+  'access.sessions': SessionInfo[];
+  'access.revoke': null;
+  'access.changePassword': null;
 }
 
 export const RpcMethodSchema = z.enum(Object.keys(rpcMethods) as [RpcMethod, ...RpcMethod[]]);
 
 /** Bereiche außerhalb der Objekte, deren Änderung der Core allen Clients meldet. */
-export const Topic = z.enum(['memory', 'journal', 'notebook', 'account']);
+export const Topic = z.enum(['memory', 'journal', 'notebook', 'account', 'access']);
 export type Topic = z.infer<typeof Topic>;

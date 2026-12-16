@@ -25,6 +25,7 @@ export default defineConfig({
   server: {
     proxy: {
       '/sync': { target: core, ws: true },
+      '/auth': { target: core },
     },
   },
 });

@@ -10,6 +10,7 @@ Ein Agent mit Shell, Browser, E-Mail und Smart-Home-Zugriff ist mächtig und dam
 | **Fehlverhalten des Modells** | `rm -rf ~/Dokumente` aus Versehen | Snapshots, Werkbänke, Berechtigungsstufen |
 | **Abfluss von Zugangsdaten** | Eine manipulierte Webseite bringt den Agenten dazu, Passwörter zu versenden | Taint-Tracking + Freigaben; Claude-Token für den Agenten unerreichbar |
 | **Ausbruch aus dem Arbeitsplatz** | Exploit im Container | Unprivilegierte Incus-Container, seccomp/AppArmor, kein Incus-Socket, optional Werkbänke als VM |
+| **Fremde im Netz** | Jemand im WLAN öffnet die Web-GUI | Passwort aus dem Onboarding, Sitzungen pro Gerät, Bremse bei Fehlversuchen |
 | **Fremde Absender** | Jemand schreibt dem Telegram-Bot | Kanal-Identitätsbindung, Quarantäne |
 | **Kompromittierte Erweiterung** | Bösartiger MCP-Server | Container-Isolation, Netz-Allowlist, Manifest-Berechtigungen, Katalog-Review |
 | **Kontingent leer** | Endlosschleife eines Auslösers | Reserve für Gespräche, Limits pro Auslöser, Schleifen-Erkennung, Hinweis in den Einstellungen |
@@ -28,6 +29,20 @@ Jedes Tool (nativ, Integration, MCP) hat eine **Risikoklasse** und eine **Standa
 - **Proaktiv als Standard:** Jarv-OS startet großzügig. Der Agent erledigt das meiste selbst und fragt nur, wenn etwas Geld kostet, nicht rückgängig zu machen ist oder Fremde erreicht. Wer es vorsichtiger mag, stellt einzelne Kategorien strenger.
 - **Freigaben sind Widgets** mit klarer Zusammenfassung (*was*, *womit*, *an wen*) und optional „Immer erlauben für …“ (wird zur Regel, in der GUI sichtbar und widerrufbar).
 - **Kontext erhöht die Stufe:** Ist der aktuelle Lauf durch nicht vertrauenswürdige Inhalte „befleckt“ (siehe unten), werden 🟡-Aktionen mit Außenwirkung zu 🟠.
+
+## Zugang zur Oberfläche
+
+Web-GUI und Apps sind durch **ein Passwort** geschützt, das man beim ersten Öffnen festlegt. Vorher zeigt Jarv-OS nur die Einrichtung, danach nur die Anmeldung. Ohne gültige Sitzung gibt es keine Daten.
+
+- **Speicherung:** Vom Passwort liegt nur ein scrypt-Hash im Datenverzeichnis (`geheim/zugang.json`, nur für den Core lesbar). Von jeder Sitzung liegt nur ein SHA-256-Hash ihres zufälligen Tokens dort, nie das Token selbst. Ist die Datei beschädigt, startet der Core nicht, statt eine neue Einrichtung anzubieten.
+- **Browser** bekommen ein Cookie (`HttpOnly`, `SameSite=Strict`, `Secure` über HTTPS). Der Core nimmt es nur an, wenn die Anfrage von der eigenen Oberfläche kommt (Prüfung der Herkunft), damit fremde Seiten es nicht benutzen können.
+- **Apps** melden sich mit demselben Passwort an und bekommen ein Token, das sie selbst sicher aufbewahren. Sie schicken es als `Authorization: Bearer` oder beim Sync als WebSocket-Unterprotokoll.
+- **Der Sync** prüft die Sitzung beim Verbinden. Ohne gültige Sitzung schließt der Core die Verbindung mit dem Code 4401, und die Oberfläche wechselt zur Anmeldung. Wird ein Gerät abgemeldet, trennt der Core seine offenen Verbindungen sofort.
+- **Fehlversuche:** Nach fünf falschen Passwörtern von derselben Adresse muss jeder weitere Versuch warten, mit jedem Fehlversuch doppelt so lange (höchstens 15 Minuten).
+- **Verwaltung** in den Einstellungen unter „Zugang“: alle angemeldeten Geräte mit letzter Nutzung, einzelne abmelden, hier abmelden, Passwort ändern. Beim Ändern des Passworts werden alle anderen Geräte abgemeldet. Sitzungen, die 90 Tage nicht benutzt wurden, verfallen.
+- **Offen bleiben** nur die Dateien der Oberfläche selbst (sie enthalten keine Daten), `/health` und die Anmeldung.
+
+Bis zum ersten Öffnen kann jeder im Netz das Passwort festlegen. Deshalb gehört die Einrichtung direkt nach dem Start erledigt; der Bildschirm am Gerät führt per QR-Code dorthin.
 
 ## Prompt-Injection: Taint-Tracking
 

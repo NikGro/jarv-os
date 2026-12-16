@@ -1,5 +1,6 @@
 import { rpcMethods, type RpcMethod, type RpcResults } from '@jarvos/schema';
 import type { z } from 'zod';
+import type { Access } from './access.js';
 import type { ClaudeAccount } from './account.js';
 import type { ChatService } from './agent/chat.js';
 import type { Journal } from './journal.js';
@@ -15,15 +16,29 @@ export interface RpcContext {
   notebook: Notebook;
   chat: ChatService;
   account: ClaudeAccount;
+  access: Access;
+}
+
+/** Wer fragt: die Sitzung der Verbindung, über die die Anfrage kam. */
+export interface Caller {
+  sessionId: string;
 }
 
 type Handlers = {
   [M in RpcMethod]: (
     params: z.output<(typeof rpcMethods)[M]>,
+    caller: Caller,
   ) => RpcResults[M] | Promise<RpcResults[M]>;
 };
 
-function createHandlers({ knowledge, journal, notebook, chat, account }: RpcContext): Handlers {
+function createHandlers({
+  knowledge,
+  journal,
+  notebook,
+  chat,
+  account,
+  access,
+}: RpcContext): Handlers {
   return {
     'memory.read': ({ pillar }) => ({
       content: knowledge.read(pillar),
@@ -58,17 +73,33 @@ function createHandlers({ knowledge, journal, notebook, chat, account }: RpcCont
     'account.connect': ({ token }) => account.connect(token),
     'account.check': () => account.check(),
     'account.disconnect': () => account.disconnect(),
+    'access.sessions': (_, { sessionId }) => access.sessions(sessionId),
+    'access.revoke': ({ id }) => {
+      access.revoke(id);
+      return null;
+    },
+    'access.changePassword': async ({ current, next }, { sessionId }) => {
+      await access.changePassword(current, next, sessionId);
+      return null;
+    },
   };
 }
 
 /** Prüft die Parameter einer Anfrage und führt sie aus. */
 export function createRpcHandler(context: RpcContext) {
   const handlers = createHandlers(context);
-  return async <M extends RpcMethod>(method: M, params: unknown): Promise<RpcResults[M]> => {
+  return async <M extends RpcMethod>(
+    method: M,
+    params: unknown,
+    caller: Caller,
+  ): Promise<RpcResults[M]> => {
     const parsed = rpcMethods[method].safeParse(params ?? {});
     if (!parsed.success) throw new RpcError(parsed.error.issues[0]?.message ?? 'Ungültig');
-    const handler = handlers[method] as (p: unknown) => RpcResults[M] | Promise<RpcResults[M]>;
-    return await handler(parsed.data);
+    const handler = handlers[method] as (
+      p: unknown,
+      c: Caller,
+    ) => RpcResults[M] | Promise<RpcResults[M]>;
+    return await handler(parsed.data, caller);
   };
 }
 

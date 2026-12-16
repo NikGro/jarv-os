@@ -10,6 +10,7 @@ import {
 } from '@jarvos/schema';
 import type { ThemePreference } from '@jarvos/theme';
 import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { AccessSettings } from '../auth.js';
 import { AccountSettings } from '../account.js';
 import { Card, ErrorNote, Segmented } from '../components.js';
 import { Creature } from '../creature/Creature.js';
@@ -365,6 +366,7 @@ export function Settings({ creature }: { creature: JarvObject<'creature'> | unde
       <div className="stack">
         {creature && <CreatureSettings creature={creature} />}
         <AccountSettings />
+        <AccessSettings />
         <Card>
           <h2>{t('settings.appearance.title')}</h2>
           <Segmented

@@ -51,4 +51,5 @@ jobs:
             sleep 1
           done
           curl -fs http://localhost:8040/ | grep -q '<div id="root">'
+          curl -fs http://localhost:8040/auth/status | grep -q '"configured":false'
           docker logs jarvos

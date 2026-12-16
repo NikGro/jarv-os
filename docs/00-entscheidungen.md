@@ -38,6 +38,7 @@ Der **aktuelle Stand** aller Grundsatzentscheidungen. Ändert sich eine Entschei
 
 | Thema | Entscheidung | Details |
 |-------|--------------|---------|
+| **Zugang** | **Ein Passwort**, festgelegt beim ersten Öffnen, schützt Web-GUI und Apps. Browser bekommen ein Sitzungs-Cookie, Apps ein Token; jedes Gerät lässt sich einzeln abmelden. | [Kap. 6](06-sicherheit-und-vertrauen.md#zugang-zur-oberfläche) |
 | **Arbeitsplätze** | **System-Container mit Incus**; Werkbänke optional als VM. | [Kap. 2](02-architektur.md#womit-werden-arbeitsplätze-umgesetzt) |
 | **Tresor** | Passwörter über maskiertes Feld (Web/Apps) bzw. Link (Messenger). Besteht der Nutzer auf dem Chat, übernimmt der Agent es und bittet, die Nachricht zu löschen. Das Claude-Token bleibt für den Agenten unerreichbar. | [Kap. 6](06-sicherheit-und-vertrauen.md#tresor) |
 | **Verbindung** | **Kein Tunnel.** Das Gerät hält eine ausgehende Verbindung zum Projekt-Server; der reicht Ende-zu-Ende-verschlüsselte Nachrichten und Pushes weiter. Kopplung per QR-Code. Zuhause direkt im WLAN. | [Kap. 5](05-oberflaeche-und-sync.md#verbindung-zwischen-jarv-os-und-dem-handy) |

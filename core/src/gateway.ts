@@ -1,7 +1,15 @@
 import type { Server } from 'node:http';
-import { ClientMessage, type ServerMessage, type Topic } from '@jarvos/schema';
+import {
+  ClientMessage,
+  SYNC_PROTOCOL,
+  UNAUTHORIZED_CLOSE_CODE,
+  type ServerMessage,
+  type Topic,
+} from '@jarvos/schema';
 import { WebSocketServer, type WebSocket } from 'ws';
+import { AccessError, type Access } from './access.js';
 import { AccountError } from './account.js';
+import { authenticate } from './auth.js';
 import type { Emitter } from './emitter.js';
 import { LimitError } from './knowledge.js';
 import { NotebookError } from './notebook.js';
@@ -18,7 +26,7 @@ export interface GatewayOptions {
 }
 
 /** Fehler, deren Text der Client sehen darf. Alles andere wird als „Interner Fehler“ gemeldet. */
-const userErrors = [ActionError, RpcError, LimitError, NotebookError, AccountError];
+const userErrors = [ActionError, RpcError, LimitError, NotebookError, AccountError, AccessError];
 
 function errorMessage(error: unknown): string {
   if (userErrors.some((type) => error instanceof type)) return (error as Error).message;
@@ -27,15 +35,23 @@ function errorMessage(error: unknown): string {
 }
 
 /**
- * WebSocket-Sync: Jeder Client bekommt beim Verbinden einen Snapshot, danach nur noch
- * JSON-Patches. Änderungen kommen ausschließlich als Aktionen an.
+ * WebSocket-Sync: Jeder angemeldete Client bekommt beim Verbinden einen Snapshot, danach
+ * nur noch JSON-Patches. Änderungen kommen ausschließlich als Aktionen an. Ohne gültige
+ * Sitzung schließt der Core die Verbindung mit `UNAUTHORIZED_CLOSE_CODE`, damit der Client
+ * zur Anmeldung wechselt, statt es endlos erneut zu versuchen.
  */
 export function attachGateway(
   server: Server,
   store: Store,
+  access: Access,
   { rpc, topics = {} }: GatewayOptions = {},
 ): WebSocketServer {
-  const wss = new WebSocketServer({ server, path: SYNC_PATH });
+  const wss = new WebSocketServer({
+    server,
+    path: SYNC_PATH,
+    handleProtocols: (protocols) => (protocols.has(SYNC_PROTOCOL) ? SYNC_PROTOCOL : false),
+  });
+  const sessions = new WeakMap<WebSocket, string>();
 
   const send = (socket: WebSocket, message: ServerMessage): void => {
     // Antworten auf Anfragen können eintreffen, nachdem der Client gegangen ist.
@@ -45,7 +61,18 @@ export function attachGateway(
   const broadcast = (message: ServerMessage): void => {
     const data = JSON.stringify(message);
     for (const client of wss.clients) {
-      if (client.readyState === client.OPEN) client.send(data);
+      if (client.readyState === client.OPEN && sessions.has(client)) client.send(data);
+    }
+  };
+
+  /** Trennt Verbindungen, deren Sitzung abgemeldet wurde oder verfallen ist. */
+  const dropRevoked = (): void => {
+    for (const client of wss.clients) {
+      const id = sessions.get(client);
+      if (id && !access.isActive(id)) {
+        sessions.delete(client);
+        client.close(UNAUTHORIZED_CLOSE_CODE, 'Abgemeldet');
+      }
     }
   };
 
@@ -58,12 +85,19 @@ export function attachGateway(
         broadcast({ type: 'notify', topic: topic as Topic });
       }),
     ),
+    access.changes.subscribe(dropRevoked),
   ];
   wss.on('close', () => {
     for (const unsubscribe of unsubscribers) unsubscribe();
   });
 
-  wss.on('connection', (socket) => {
+  wss.on('connection', (socket, request) => {
+    const session = authenticate(access, request);
+    if (!session) {
+      socket.close(UNAUTHORIZED_CLOSE_CODE, 'Nicht angemeldet');
+      return;
+    }
+    sessions.set(socket, session.id);
     send(socket, { type: 'snapshot', seq: store.seq, objects: store.objects });
 
     socket.on('message', (raw, isBinary) => {
@@ -101,7 +135,7 @@ export function attachGateway(
       void (async () => {
         try {
           if (!rpc) throw new RpcError('Anfragen werden nicht unterstützt');
-          const result = await rpc(method, params);
+          const result = await rpc(method, params, { sessionId: session.id });
           send(socket, { type: 'response', requestId, ok: true, result });
         } catch (error) {
           send(socket, { type: 'response', requestId, ok: false, error: errorMessage(error) });

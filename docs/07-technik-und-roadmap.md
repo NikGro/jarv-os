@@ -81,6 +81,7 @@ Stand: ✅ erledigt · ⬜ offen
 - ✅ Widgets im Chat: angelegte und geänderte Objekte erscheinen als bedienbare Karten, Antwortmöglichkeiten als Knöpfe, benutzte Werkzeuge als Hinweise
 - ✅ Seite „Gedächtnis“ in der Web-GUI: Charakter, Nutzer, Journal, Notizbuch
 - ✅ Claude-Konto in der Web-GUI verbinden: Token einfügen, sofort prüfen, sicher speichern, Zustand live
+- ✅ Anmeldung: Passwort beim ersten Öffnen, Sitzungen pro Gerät (Cookie im Browser, Token für Apps), Geräte abmelden, Passwort ändern
 - ✅ Läuft per `docker compose up` auf jedem Linux: ein Container mit Core und Web-GUI, Daten in einem Volume
 - ✅ Charakter und Nutzer als Dateien mit Zeichenlimits
 - ✅ Journal (Volltextsuche) und Notizbuch (Markdown-Ordner), mit Werkzeugen für den Agenten und Lagebild im Prompt

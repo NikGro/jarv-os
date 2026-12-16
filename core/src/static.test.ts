@@ -3,6 +3,7 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { Access } from './access.js';
 import { createCoreServer } from './server.js';
 import { Store } from './store.js';
 
@@ -14,7 +15,7 @@ writeFileSync(join(webDir, 'assets', 'index-abc.js'), 'console.log(1)');
 writeFileSync(join(base, 'geheim.txt'), 'nicht ausliefern');
 
 const store = new Store(':memory:');
-const server = createCoreServer(store, { webDir });
+const server = createCoreServer(store, new Access(join(base, 'geheim')), { webDir });
 let origin = '';
 
 beforeAll(async () => {

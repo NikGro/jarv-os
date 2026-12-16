@@ -3,7 +3,10 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import WebSocket from 'ws';
+import { SESSION_COOKIE, UNAUTHORIZED_CLOSE_CODE } from '@jarvos/schema';
 import { JarvClient, objectsOfKind, type ClientState } from '@jarvos/sdk';
+import { Access } from './access.js';
 import { ClaudeAccount } from './account.js';
 import { ChatService } from './agent/chat.js';
 import { SYNC_PATH } from './gateway.js';
@@ -19,7 +22,19 @@ afterEach(async () => {
   for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
 });
 
-async function startCore(): Promise<string> {
+const PASSWORD = 'richtig-geheim';
+
+interface TestCore {
+  /** Adresse des Syncs. */
+  url: string;
+  /** Adresse für HTTP-Anfragen. */
+  origin: string;
+  access: Access;
+  /** Token einer bereits angemeldeten App-Sitzung. */
+  token: string;
+}
+
+async function startCore(): Promise<TestCore> {
   const store = new Store(':memory:');
   ensureCreature(store);
   const dir = mkdtempSync(join(tmpdir(), 'jarvos-'));
@@ -34,6 +49,8 @@ async function startCore(): Promise<string> {
     (token) => Promise.resolve(token.endsWith('gut') ? 'ok' : 'rejected'),
     {},
   );
+  const access = new Access(join(dir, 'geheim'));
+  const token = await access.setup(PASSWORD, { kind: 'app', name: 'Test' });
   const chat = new ChatService({
     ...context,
     tools: [],
@@ -44,12 +61,13 @@ async function startCore(): Promise<string> {
       },
     },
   });
-  const server = createCoreServer(store, {
-    rpc: createRpcHandler({ ...context, chat, account }),
+  const server = createCoreServer(store, access, {
+    rpc: createRpcHandler({ ...context, chat, account, access }),
     topics: {
       memory: context.knowledge.changes,
       notebook: context.notebook.changes,
       account: account.changes,
+      access: access.changes,
     },
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -67,11 +85,17 @@ async function startCore(): Promise<string> {
     },
   );
   const { port } = server.address() as AddressInfo;
-  return `ws://127.0.0.1:${String(port)}${SYNC_PATH}`;
+  return {
+    url: `ws://127.0.0.1:${String(port)}${SYNC_PATH}`,
+    origin: `http://127.0.0.1:${String(port)}`,
+    access,
+    token,
+  };
 }
 
-function connect(url: string): JarvClient {
-  const client = new JarvClient(url);
+/** Verbindet als App; mit `null` ohne Token. */
+function connect(core: TestCore, token: string | null = core.token): JarvClient {
+  const client = new JarvClient(core.url, token === null ? {} : { token });
   cleanups.push(() => {
     client.close();
   });
@@ -104,9 +128,9 @@ describe('Sync zwischen Core und Clients', () => {
   });
 
   it('zeigt Änderungen eines Clients sofort auf allen anderen', async () => {
-    const url = await startCore();
-    const a = connect(url);
-    const b = connect(url);
+    const core = await startCore();
+    const a = connect(core);
+    const b = connect(core);
     await Promise.all([a, b].map((c) => waitFor(c, (s) => s.status === 'online')));
 
     const id = await a.dispatch({
@@ -131,9 +155,9 @@ describe('Sync zwischen Core und Clients', () => {
   });
 
   it('beantwortet Anfragen und meldet Änderungen am Notizbuch an alle Clients', async () => {
-    const url = await startCore();
-    const a = connect(url);
-    const b = connect(url);
+    const core = await startCore();
+    const a = connect(core);
+    const b = connect(core);
     await Promise.all([a, b].map((c) => waitFor(c, (s) => s.status === 'online')));
 
     const notified = new Promise<string>((resolve) => {
@@ -186,5 +210,116 @@ describe('Sync zwischen Core und Clients', () => {
     expect(JSON.stringify(status)).not.toContain('sk-ant');
     expect(await notified).toBe('account');
     expect(await client.request('account.disconnect', {})).toMatchObject({ state: 'missing' });
+  });
+});
+
+function post(core: TestCore, path: string, body: unknown, headers: Record<string, string> = {}) {
+  return fetch(`${core.origin}/auth${path}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...headers },
+    body: JSON.stringify(body),
+  });
+}
+
+/** Öffnet den Sync wie ein Browser, mit Cookie und Herkunft, und liefert den Schließcode. */
+function closeCode(core: TestCore, headers: Record<string, string>): Promise<number | 'offen'> {
+  return new Promise((resolve) => {
+    const socket = new WebSocket(core.url, 'jarvos', { headers });
+    socket.on('message', () => {
+      socket.close();
+      resolve('offen');
+    });
+    socket.on('close', (code) => {
+      resolve(code);
+    });
+  });
+}
+
+describe('Anmeldung', () => {
+  it('lässt den Sync nur mit gültiger Sitzung zu', async () => {
+    const core = await startCore();
+    const anonymous = connect(core, null);
+    await waitFor(anonymous, (s) => s.status === 'unauthorized');
+    const stranger = connect(core, 'ausgedacht');
+    const state = await waitFor(stranger, (s) => s.status === 'unauthorized');
+    expect(state.objects).toEqual({});
+  });
+
+  it('richtet das Passwort nur einmal ein und meldet Browser per Cookie an', async () => {
+    const core = await startCore();
+    expect(await (await fetch(`${core.origin}/auth/status`)).json()).toEqual({
+      configured: true,
+      authenticated: false,
+    });
+    const again = await post(core, '/setup', { password: 'noch-ein-passwort' });
+    expect(again.status).toBe(400);
+
+    const wrong = await post(core, '/login', { password: 'falsch-falsch' });
+    expect(wrong.status).toBe(400);
+    expect(((await wrong.json()) as { error: string }).error).toContain('stimmt nicht');
+
+    const response = await post(core, '/login', { password: PASSWORD });
+    expect(response.status).toBe(200);
+    const cookie = response.headers.get('set-cookie') ?? '';
+    expect(cookie).toContain('HttpOnly');
+    expect(cookie).toContain('SameSite=Strict');
+    expect(await response.json()).toEqual({});
+    const session = cookie.split(';')[0] ?? '';
+    expect(session.startsWith(`${SESSION_COOKIE}=`)).toBe(true);
+
+    const own = { cookie: session, origin: core.origin, host: new URL(core.origin).host };
+    expect(await closeCode(core, own)).toBe('offen');
+    // Eine fremde Seite darf das Cookie nicht benutzen.
+    expect(await closeCode(core, { ...own, origin: 'https://boese.example' })).toBe(
+      UNAUTHORIZED_CLOSE_CODE,
+    );
+
+    const logout = await post(core, '/logout', {}, { cookie: session });
+    expect(logout.headers.get('set-cookie')).toContain('Max-Age=0');
+    expect(await closeCode(core, own)).toBe(UNAUTHORIZED_CLOSE_CODE);
+  });
+
+  it('gibt Apps ein Token und trennt abgemeldete Geräte sofort', async () => {
+    const core = await startCore();
+    const response = await post(core, '/login', {
+      password: PASSWORD,
+      kind: 'app',
+      name: 'iPhone',
+    });
+    const { token } = (await response.json()) as { token: string };
+    const phone = connect(core, token);
+    const admin = connect(core);
+    await Promise.all([phone, admin].map((c) => waitFor(c, (s) => s.status === 'online')));
+
+    const sessions = await admin.request('access.sessions', {});
+    expect(sessions.map((s) => [s.name, s.kind, s.current])).toEqual(
+      expect.arrayContaining([
+        ['iPhone', 'app', false],
+        ['Test', 'app', true],
+      ]),
+    );
+    const id = sessions.find((s) => s.name === 'iPhone')?.id ?? '';
+    await admin.request('access.revoke', { id });
+    await waitFor(phone, (s) => s.status === 'unauthorized');
+    expect(admin.state.status).toBe('online');
+  });
+
+  it('meldet beim Ändern des Passworts alle anderen Geräte ab', async () => {
+    const core = await startCore();
+    const other = await core.access.login(PASSWORD, { kind: 'app', name: 'Tablet' }, 'x');
+    const tablet = connect(core, other);
+    const admin = connect(core);
+    await Promise.all([tablet, admin].map((c) => waitFor(c, (s) => s.status === 'online')));
+
+    await expect(
+      admin.request('access.changePassword', { current: 'falsch-falsch', next: 'neues-passwort' }),
+    ).rejects.toThrow('stimmt nicht');
+    await expect(
+      admin.request('access.changePassword', { current: PASSWORD, next: 'kurz' }),
+    ).rejects.toThrow('mindestens');
+    await admin.request('access.changePassword', { current: PASSWORD, next: 'neues-passwort' });
+    await waitFor(tablet, (s) => s.status === 'unauthorized');
+    expect(await admin.request('access.sessions', {})).toHaveLength(1);
+    expect((await post(core, '/login', { password: 'neues-passwort' })).status).toBe(200);
   });
 });

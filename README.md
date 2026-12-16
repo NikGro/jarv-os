@@ -61,7 +61,7 @@ Auf jedem Linux mit Docker:
 docker compose up -d
 ```
 
-Danach `http://<rechner>:8040` öffnen. Im ersten Gespräch zeigt Jarv-OS, wie man das eigene Claude-Abo verbindet: auf einem Rechner mit Claude Code `claude setup-token` ausführen und das Token einfügen. Alle Daten liegen im Volume `jarvos-data`.
+Danach `http://<rechner>:8040` öffnen und als Erstes ein Passwort festlegen; damit melden sich danach alle Geräte an. Im ersten Gespräch zeigt Jarv-OS, wie man das eigene Claude-Abo verbindet: auf einem Rechner mit Claude Code `claude setup-token` ausführen und das Token einfügen. Alle Daten liegen im Volume `jarvos-data`.
 
 ## Entwickeln
 
@@ -74,7 +74,7 @@ pnpm check    # Format, Lint, Typen, Tests, Doku-Links
 pnpm build    # baut die Web-GUI; der Core liefert sie danach selbst auf Port 8040 aus
 ```
 
-Der Core speichert seine Daten in `core/data/` (änderbar mit `JARVOS_DATA_DIR`): Datenbank mit Objekten, Event-Log und Journal (`jarvos.db`), Wissen mit Charakter, Nutzer und Notizbuch (`wissen/`), Sitzungen von Claude Code (`claude/`) und das Token des Claude-Kontos (`geheim/`, nur für den Core lesbar).
+Der Core speichert seine Daten in `core/data/` (änderbar mit `JARVOS_DATA_DIR`): Datenbank mit Objekten, Event-Log und Journal (`jarvos.db`), Wissen mit Charakter, Nutzer und Notizbuch (`wissen/`), Sitzungen von Claude Code (`claude/`) sowie Zugang und Claude-Token (`geheim/`, nur für den Core lesbar: Hash des Passworts, Hashes der Sitzungen, Token des Claude-Kontos).
 
 **Zugang zu Claude:** in der Web-GUI verbinden (leeres Gespräch oder Einstellungen). Alternativ liest der Core das Token aus `CLAUDE_CODE_OAUTH_TOKEN`; ein in der Web-GUI eingegebenes Token hat Vorrang.
 
@@ -84,7 +84,7 @@ Jede Änderung wird direkt sauber umgesetzt, nie gestapelt, und nach jedem Schri
 
 ## Status
 
-Phase 0 (Fundament) läuft. Fertig sind Objektmodell, Event-Log und Live-Sync, der Agent (Claude Code über das Agent SDK) mit Werkzeugen für Aufgaben, Listen und Gedächtnis, Journal und Notizbuch sowie die Web-GUI: Vollbild-Chat mit mehreren Gesprächen, Markdown, lebenden Widgets und Antwortknöpfen, Aufgaben nach Fälligkeit, Listen, die Seite „Gedächtnis“ (Charakter, Nutzer, Journal, Notizbuch), das Wesen als 3D-Figur mit Fell, die oben über den Chat wacht, mitdenkt, arbeitet, bei Ideen aufleuchtet und den Kopf schüttelt, wenn etwas nicht klappt, gestaltet im Baukasten mit Bild-Kacheln (zwölf Formen, Augen, Brille, Oberfläche, Extras), Dunkel-/Hell-Modus und Deutsch/Englisch. Das Claude-Konto wird direkt in der Web-GUI verbunden, und alles läuft per `docker compose up`. Als Nächstes kommen der erste Arbeitsplatz und Sprache. Den genauen Stand zeigt die [Roadmap](docs/07-technik-und-roadmap.md#phase-0--fundament-prototyp), die Grundsatzentscheidungen stehen in [Kapitel 0](docs/00-entscheidungen.md), offene Fragen in [Kapitel 8](docs/08-offene-fragen.md).
+Phase 0 (Fundament) läuft. Fertig sind Objektmodell, Event-Log und Live-Sync, der Agent (Claude Code über das Agent SDK) mit Werkzeugen für Aufgaben, Listen und Gedächtnis, Journal und Notizbuch sowie die Web-GUI: Vollbild-Chat mit mehreren Gesprächen, Markdown, lebenden Widgets und Antwortknöpfen, Aufgaben nach Fälligkeit, Listen, die Seite „Gedächtnis“ (Charakter, Nutzer, Journal, Notizbuch), das Wesen als 3D-Figur mit Fell, die oben über den Chat wacht, mitdenkt, arbeitet, bei Ideen aufleuchtet und den Kopf schüttelt, wenn etwas nicht klappt, gestaltet im Baukasten mit Bild-Kacheln (zwölf Formen, Augen, Brille, Oberfläche, Extras), Dunkel-/Hell-Modus und Deutsch/Englisch. Die Web-GUI ist durch ein Passwort geschützt, das man beim ersten Öffnen festlegt, das Claude-Konto wird direkt in der Web-GUI verbunden, und alles läuft per `docker compose up`. Als Nächstes kommen der erste Arbeitsplatz und Sprache. Den genauen Stand zeigt die [Roadmap](docs/07-technik-und-roadmap.md#phase-0--fundament-prototyp), die Grundsatzentscheidungen stehen in [Kapitel 0](docs/00-entscheidungen.md), offene Fragen in [Kapitel 8](docs/08-offene-fragen.md).
 
 ## Lizenz
 

@@ -279,7 +279,8 @@ Hauptoberfläche unter `http://jarv-os.local` und über Fernzugriff; als **PWA**
 - **Listen:** Kacheln mit Fortschritt, Einträge abhaken, bearbeiten, entfernen, Erledigte aufräumen, Liste umbenennen.
 - **Gedächtnis:** Charakter und Nutzer bearbeiten (Zeichenzähler, Speichern mit Strg+S), Journal mit Suche und Nachladen älterer Einträge, Notizbuch als Ordnerbaum mit Suche, Lesen, Bearbeiten, Anlegen und Löschen.
 - **Claude verbinden:** Ohne funktionierenden Zugang zeigt das leere Gespräch statt der Vorschläge eine Karte mit Anleitung und Eingabefeld für das Token. In den Einstellungen: Zustand (verbunden, nicht geprüft, abgelehnt), letzte erfolgreiche Anfrage, erneut prüfen, anderes Token verwenden, trennen.
-- **Einstellungen:** Name und Farbe des Wesens, Claude-Konto, Darstellung und Sprache.
+- **Anmeldung:** Beim ersten Öffnen legt man ein Passwort fest, danach meldet sich jedes Gerät damit an (siehe [Zugang zur Oberfläche](06-sicherheit-und-vertrauen.md#zugang-zur-oberfläche)). Wird ein Gerät abgemeldet, wechselt es sofort zur Anmeldung.
+- **Einstellungen:** Aussehen des Wesens, Claude-Konto, Zugang (angemeldete Geräte, Passwort ändern), Darstellung und Sprache.
 
 ### iOS- und Android-Apps
 Gemeinsame Codebasis (React Native/Expo) mit **denselben Widget-Komponenten** wie im Web. Native Extras:
@@ -410,7 +411,7 @@ Einen Kiosk-Modus gibt es vorerst nicht. Wird an das Jarv-OS-Gerät ein Bildschi
 ## Onboarding (Ziel: unter 10 Minuten)
 
 1. Image flashen / VM starten → `jarv-os.local` öffnen
-2. Sprache, Zeitzone, Admin-Konto (Passkey bevorzugt)
+2. **Passwort festlegen** (schützt Web-GUI und Apps), Sprache, Zeitzone
 3. **Mit Claude verbinden:** Token aus `claude setup-token` einfügen, Jarv-OS prüft es sofort mit einer echten Anfrage; Hinweis zum Kontingent
 4. **Dein Agent wird geboren:** Name, Wesen gestalten, Stimme wählen (Hörprobe), Charakter (Regler + Freitext)
 5. **Über dich** (optional, kurz)

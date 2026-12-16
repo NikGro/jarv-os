@@ -1,6 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { ChatService } from './agent/chat.js';
+import { Access } from './access.js';
 import { ClaudeAccount } from './account.js';
 import { ClaudeProvider, verifyClaudeToken } from './agent/claude.js';
 import { createTools } from './agent/tools.js';
@@ -30,6 +31,7 @@ const context = {
   notebook: new Notebook(dir('wissen/notizbuch')),
 };
 const claude = { workDir: dir('zuhause'), configDir: dir('claude') };
+const access = new Access(join(config.dataDir, 'geheim'));
 const account = new ClaudeAccount(join(config.dataDir, 'geheim'), (token) =>
   verifyClaudeToken(token, claude),
 );
@@ -40,14 +42,15 @@ const chat = new ChatService({
 });
 chat.ensureConversation();
 
-const server = createCoreServer(store, {
+const server = createCoreServer(store, access, {
   webDir: config.webDir,
-  rpc: createRpcHandler({ ...context, chat, account }),
+  rpc: createRpcHandler({ ...context, chat, account, access }),
   topics: {
     memory: context.knowledge.changes,
     journal: context.journal.changes,
     notebook: context.notebook.changes,
     account: account.changes,
+    access: access.changes,
   },
 });
 server.listen(config.port, config.host, () => {

@@ -1,4 +1,7 @@
 import {
+  SYNC_PROTOCOL,
+  TOKEN_PROTOCOL_PREFIX,
+  UNAUTHORIZED_CLOSE_CODE,
   applyPatch,
   type Action,
   type ClientMessage,
@@ -12,7 +15,8 @@ import {
   type Topic,
 } from '@jarvos/schema';
 
-export type ConnectionStatus = 'connecting' | 'online' | 'offline';
+/** `unauthorized`: der Core verlangt eine Anmeldung; der Client versucht es erst nach `reconnect()` wieder. */
+export type ConnectionStatus = 'connecting' | 'online' | 'offline' | 'unauthorized';
 
 export interface ClientState {
   status: ConnectionStatus;
@@ -24,6 +28,8 @@ export interface ClientOptions {
   /** Wartezeit vor dem ersten Neuverbinden; verdoppelt sich bis `maxReconnectDelayMs`. */
   reconnectDelayMs?: number;
   maxReconnectDelayMs?: number;
+  /** Token einer App-Sitzung. Im Browser trägt stattdessen das Cookie die Sitzung. */
+  token?: string;
 }
 
 interface Pending {
@@ -44,13 +50,16 @@ export class JarvClient {
   #closed = false;
   #requestCounter = 0;
   #reconnectDelay: number;
-  readonly #options: Required<ClientOptions>;
+  readonly #options: Required<Omit<ClientOptions, 'token'>>;
+  readonly #protocols: string[];
 
   constructor(
     private readonly url: string,
     options: ClientOptions = {},
   ) {
-    this.#options = { reconnectDelayMs: 500, maxReconnectDelayMs: 10_000, ...options };
+    const { token, ...timing } = options;
+    this.#options = { reconnectDelayMs: 500, maxReconnectDelayMs: 10_000, ...timing };
+    this.#protocols = token ? [SYNC_PROTOCOL, TOKEN_PROTOCOL_PREFIX + token] : [SYNC_PROTOCOL];
     this.#reconnectDelay = this.#options.reconnectDelayMs;
     this.#connect();
   }
@@ -100,14 +109,27 @@ export class JarvClient {
     this.#socket?.close();
   }
 
+  /** Verbindet nach einer Anmeldung erneut. */
+  reconnect(): void {
+    if (this.#closed || this.#state.status !== 'unauthorized') return;
+    this.#reconnectDelay = this.#options.reconnectDelayMs;
+    this.#update({ status: 'connecting' });
+    this.#connect();
+  }
+
   #connect(): void {
-    const socket = new WebSocket(this.url);
+    const socket = new WebSocket(this.url, this.#protocols);
     this.#socket = socket;
     socket.addEventListener('message', (event: { data: unknown }) => {
       this.#handle(JSON.parse(String(event.data)) as ServerMessage);
     });
-    socket.addEventListener('close', () => {
+    socket.addEventListener('close', (event: { code: number }) => {
       this.#rejectPending(new Error('Verbindung zum Core getrennt'));
+      if (event.code === UNAUTHORIZED_CLOSE_CODE && !this.#closed) {
+        // Ohne Anmeldung hilft erneutes Verbinden nicht; die Objekte gehören niemandem mehr.
+        this.#update({ status: 'unauthorized', seq: 0, objects: {} });
+        return;
+      }
       this.#update({ status: this.#closed ? 'offline' : 'connecting' });
       if (!this.#closed) {
         setTimeout(() => {
