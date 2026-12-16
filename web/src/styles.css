@@ -248,6 +248,15 @@ svg {
 
 /* ---------- Das Wesen ---------- */
 
+.creature-3d {
+  display: block;
+  flex: none;
+}
+
+.message.agent .creature-3d {
+  margin-top: 2px;
+}
+
 .creature {
   --ink: #241a16;
   --fur: var(--creature);

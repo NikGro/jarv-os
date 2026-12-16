@@ -351,15 +351,15 @@ Ein **echtes, 3D-gerendertes Wesen**, das auf Geschehnisse reagiert. Es ist die 
 
 Das LLM kann Stimmungs-Hinweise setzen (`verspielt | ernst`), die Animationsvarianten auswählen. Die Grundzustände bleiben deterministisch.
 
-### Stand in der Web-GUI: das Wesen in 2D
+### Stand in der Web-GUI
 
-Bis das 3D-Wesen da ist, lebt in der Web-GUI eine **gezeichnete 2D-Figur** (SVG): rundlich, mit Ohren, großen Augen und flauschiger Kante, in der gewählten Farbe des Wesens. Sie sitzt in der Seitenleiste, groß im leeren Gespräch, klein an jeder Antwort und als Vorschau in den Einstellungen. Ab mittlerer Größe folgen die Augen dem Mauszeiger.
+In der Web-GUI lebt das Wesen als **Echtzeit-3D-Figur**: rundlich, mit Fell, Ohren, großen glänzenden Augen und einem hellen Bauch- und Gesichtsfleck, in der gewählten Farbe des Wesens. Es sitzt in der Seitenleiste, groß im leeren Gespräch, klein an jeder Antwort und als Vorschau in den Einstellungen. Ab mittlerer Größe schaut es dem Mauszeiger nach.
 
 Die Stimmung folgt deterministisch dem Geschehen (im Code mit englischen Namen):
 
 | Stimmung | Wann | Darstellung |
 |----------|------|-------------|
-| `awake` (wach) | Standard | atmet, blinzelt |
+| `awake` (wach) | Standard | atmet, blinzelt, Fell weht leicht |
 | `listening` (hört zu) | im Eingabefeld steht Text | neigt den Kopf, Ohren gespitzt |
 | `thinking` (denkt) | Antwort läuft, noch ohne Text | Blick nach oben, Denkblasen |
 | `speaking` (spricht) | Antwort wird geschrieben | Mund bewegt sich |
@@ -368,18 +368,18 @@ Die Stimmung folgt deterministisch dem Geschehen (im Code mit englischen Namen):
 | `worried` (besorgt) | Fehler in der letzten Antwort, keine Verbindung zum Core | Ohren hängen, Brauen hoch, Schweißtropfen |
 | `sleeping` (schläft) | fünf Minuten ohne Bedienung | Augen zu, tiefer Atem, Zz |
 
-Bei „reduzierter Bewegung“ entfallen alle Animationen, die Haltungen bleiben. Die Figur bleibt auch später nützlich: als leichte Variante, wo kein Echtzeit-3D möglich ist.
+Bei „reduzierter Bewegung“ steht das Wesen still in der Haltung seiner Stimmung. Ohne WebGL (oder solange der 3D-Teil lädt) zeigt die Oberfläche eine **gezeichnete 2D-Figur** (SVG) mit denselben Stimmungen.
 
 ### Technik
 
-- **Format:** ein glTF-2.0-Modell je Grundform mit Skelett-Animationen je Zustand und Blendshapes für Gesicht und Mund. Texturen und Materialien sind austauschbar (PBR-Materialien).
-- **Fell:** Echtzeit-Fell mit **Shell-Texturing** (mehrere Schichten über dem Körper). Das sieht auf aktuellen Handys und im Browser gut aus und ist bezahlbar, und die Detailstufe passt sich der Leistung des Geräts an.
-- **Ein Renderer überall: Filament.** Googles physikalisch basierter Echtzeit-Renderer läuft nativ auf iOS (Metal) und Android (Vulkan/OpenGL) und im Web (WebAssembly + WebGL 2). Für die Apps gibt es `react-native-filament`. So sieht das Wesen auf allen Geräten gleich aus (gleiche Materialien, gleiches Licht), und die Apps rendern nativ statt in einer Web-Ansicht. Das ist schneller, sparsamer und flüssiger.
-- **Leistung:** Detailstufen (LOD) für Modell und Fell, 60 fps als Ziel, 30 fps im Stromsparmodus, und wenn das Wesen nicht sichtbar ist, pausiert das Rendering.
+- **Renderer: three.js (WebGL).** Das Wesen wird **prozedural** aufgebaut: Körper, Ohren, Füße und Gesicht entstehen im Code, ohne Modelldateien. Die Stimmungen sind Haltungen, zwischen denen weich überblendet wird, plus Gesichtsteile (Augen, Brauen, Mund) und kleine Effekte (Denkblasen, Funken, Zz).
+- **Fell:** Echtzeit-Fell mit **Shell-Texturing**: eine deckende Haut und bis zu 36 durchscheinende Schichten darüber, als Instanzen in einem Aufruf gezeichnet. Ein Shader formt daraus einzelne Härchen, die sich mit Schwerkraft und Wind biegen. Kleine Figuren bekommen weniger Schichten.
+- **Ein Renderer für alle Figuren auf der Seite:** Ein gemeinsamer WebGL-Kontext zeichnet jedes sichtbare Wesen nacheinander und kopiert das Bild in dessen eigenes Canvas. So reichen auch viele Wesen im Verlauf für einen einzigen Kontext.
+- **Leistung:** höchstens 30 Bilder pro Sekunde; unsichtbare Figuren (außerhalb des Bildausschnitts, Tab im Hintergrund) werden nicht gezeichnet; ältere Antworten zeigen ein ruhendes Wesen. three.js wird erst nachgeladen, wenn ein Wesen erscheint, und liegt in einem eigenen Paket.
+- **Apps:** Die Apps nutzen dieselbe Szene über `expo-gl`, auf dem three.js läuft. So sieht das Wesen überall gleich aus.
 - **Wo kein Echtzeit-3D möglich ist** (Homescreen-Widgets, Live Activities, Benachrichtigungen, Telegram-Sticker): **vorgerenderte Bilder und kurze Clips** des persönlichen Wesens je Zustand. Sie werden nach jeder Änderung am Aussehen einmal auf dem Jarv-OS-Gerät neu gerendert.
-- **Schwache Geräte:** automatischer Wechsel auf vorgerenderte Clips
-- **Barrierefreiheit:** Text-Label je Zustand, reduzierte Bewegung wird respektiert
-- **Aufwand ehrlich eingeschätzt:** Die Modelle, Animationen und Fell-Shader brauchen echte 3D-Artists. Das ist ein eigenes Arbeitspaket, kein Nebenbei-Feature. Die Wesen sind **eigene Figuren** von Jarv-OS, keine Nachbildungen bekannter Charaktere.
+- **Barrierefreiheit:** Text-Label je Zustand („Jarv · denkt“), reduzierte Bewegung wird respektiert.
+- **Weitere Grundformen und Texturen** (Plüsch, Schuppen, glatt …) kommen als weitere prozedurale Bausteine dazu. Die Wesen sind **eigene Figuren** von Jarv-OS, keine Nachbildungen bekannter Charaktere.
 
 ## Bildschirm am Gerät
 

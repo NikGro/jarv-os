@@ -54,6 +54,7 @@ export function Chat({ creatureName, param }: { creatureName: string; param: str
   const last = messages.at(-1);
   /** Folgt der Verlauf neuem Inhalt? Ein Ref, weil es bei jedem Scroll-Ereignis wechselt. */
   const follow = useRef(true);
+  const lastScrollTop = useRef(0);
   const content = useRef<HTMLDivElement>(null);
 
   // Verweist der Link auf ein gelöschtes Gespräch, zurück zum neuesten.
@@ -164,7 +165,11 @@ export function Chat({ creatureName, param }: { creatureName: string; param: str
         onScroll={(e) => {
           const el = e.currentTarget;
           const bottom = el.scrollHeight - el.scrollTop - el.clientHeight < BOTTOM_THRESHOLD;
-          follow.current = bottom;
+          // Nur wer selbst nach oben scrollt, hält das Mitlaufen an. Ein eigener Sprung ans
+          // Ende kann ankommen, nachdem der Inhalt schon weiter gewachsen ist.
+          if (bottom) follow.current = true;
+          else if (el.scrollTop < lastScrollTop.current - 1) follow.current = false;
+          lastScrollTop.current = el.scrollTop;
           if (bottom !== atBottom) setAtBottom(bottom);
         }}
       >

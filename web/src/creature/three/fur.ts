@@ -1,0 +1,174 @@
+import {
+  BufferAttribute,
+  Color,
+  InstancedBufferAttribute,
+  InstancedBufferGeometry,
+  ShaderMaterial,
+  Vector3,
+  type BufferGeometry,
+} from 'three';
+
+/** Höchste Zahl an Fell-Schichten; pro Darstellung wird davon ein Teil gezeichnet. */
+export const MAX_SHELLS = 36;
+
+const vertexShader = /* glsl */ `
+  attribute float aShell;
+  attribute float aFurScale;
+  uniform float uLayers;
+  uniform float uFurLength;
+  uniform vec3 uGravity;
+  uniform float uWind;
+  uniform float uTime;
+  varying vec3 vRoot;
+  varying vec3 vObjNormal;
+  varying vec3 vNormal;
+  varying vec3 vViewDir;
+  varying float vH;
+
+  void main() {
+    float h = aShell / uLayers;
+    vec3 n = normalize(normal);
+    float len = uFurLength * aFurScale;
+    vec3 p = position + n * len * h;
+    // Spitzen biegen sich mit der Schwerkraft und wehen leicht
+    vec3 sway = vec3(
+      sin(uTime * 1.7 + position.y * 5.0 + position.z * 3.0),
+      0.0,
+      cos(uTime * 1.3 + position.x * 5.0)
+    ) * uWind;
+    p += (uGravity + sway) * h * h * len;
+    vRoot = position;
+    vObjNormal = n;
+    vH = h;
+    vNormal = normalize(normalMatrix * n);
+    vec4 mv = modelViewMatrix * vec4(p, 1.0);
+    vViewDir = normalize(-mv.xyz);
+    gl_Position = projectionMatrix * mv;
+  }
+`;
+
+const fragmentShader = /* glsl */ `
+  uniform vec3 uRoot;
+  uniform vec3 uTip;
+  uniform vec3 uPatch;
+  uniform vec3 uPatchDir;
+  uniform float uPatchSize;
+  uniform float uDensity;
+  uniform vec3 uLightDir;
+  uniform vec3 uSky;
+  uniform vec3 uGround;
+  varying vec3 vRoot;
+  varying vec3 vObjNormal;
+  varying vec3 vNormal;
+  varying vec3 vViewDir;
+  varying float vH;
+
+  float hash(vec3 p) {
+    p = fract(p * 0.3183099 + 0.1);
+    p *= 17.0;
+    return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+  }
+
+  void main() {
+    // Haare: Zellen im Raum um die Wurzel, je Zelle ein Haar mit eigener Länge
+    vec3 q = vRoot * uDensity;
+    vec3 cell = floor(q);
+    vec3 f = fract(q) - 0.5;
+    f -= dot(f, vObjNormal) * vObjNormal;
+    float r = hash(cell);
+    float strand = length(f) / (0.7 * (1.0 - vH * 0.75));
+    float alive = 1.0 - smoothstep(0.5 + 0.5 * r - 0.08, 0.5 + 0.5 * r, vH);
+    float alpha = vH < 0.001 ? 1.0 : alive * (1.0 - smoothstep(0.45, 1.0, strand)) * (1.0 - vH * 0.35);
+    if (alpha < 0.01) discard;
+
+    // Farbe: Bauch- und Schnauzenfleck, zur Spitze heller, an der Wurzel dunkler
+    float patchMask = smoothstep(uPatchSize, uPatchSize + 0.22, dot(vObjNormal, uPatchDir));
+    vec3 base = mix(mix(uRoot, uTip, vH), uPatch, patchMask) * (0.92 + 0.16 * r);
+    float occlusion = mix(0.78, 1.0, vH);
+
+    vec3 n = normalize(vNormal);
+    float wrap = max((dot(n, uLightDir) + 0.35) / 1.35, 0.0);
+    vec3 ambient = mix(uGround, uSky, n.y * 0.5 + 0.5);
+    float rim = pow(1.0 - max(dot(n, vViewDir), 0.0), 2.5) * 0.25 * vH;
+    vec3 color = base * (wrap * 0.72 + ambient * 0.4) * occlusion + rim * uTip;
+
+    gl_FragColor = vec4(color, alpha);
+    #include <colorspace_fragment>
+  }
+`;
+
+export interface FurOptions {
+  length: number;
+  density: number;
+  /** Richtung (Objektraum) und Größe des hellen Flecks; ohne Fleck `size` > 1. */
+  patchDir?: Vector3;
+  patchSize?: number;
+  /** Fellänge je Ecke (0–1), z. B. kürzer im Gesicht. */
+  furScale?: (x: number, y: number, z: number) => number;
+}
+
+function layered(source: BufferGeometry, shells: number[], furScale: Float32Array) {
+  const geometry = new InstancedBufferGeometry();
+  geometry.index = source.index;
+  for (const [name, attribute] of Object.entries(source.attributes)) {
+    geometry.setAttribute(name, attribute);
+  }
+  geometry.setAttribute('aShell', new InstancedBufferAttribute(new Float32Array(shells), 1));
+  geometry.setAttribute('aFurScale', new BufferAttribute(furScale, 1));
+  geometry.instanceCount = shells.length;
+  return geometry;
+}
+
+/**
+ * Fell aus Schichten: eine deckende Haut und darüber halbdurchsichtige Schalen,
+ * die von innen nach außen gezeichnet werden. So entstehen weiche Haarspitzen ohne Körnung.
+ */
+export function createFur(source: BufferGeometry, options: FurOptions) {
+  const position = source.getAttribute('position');
+  const furScale = new Float32Array(position.count);
+  for (let i = 0; i < position.count; i++) {
+    furScale[i] = options.furScale?.(position.getX(i), position.getY(i), position.getZ(i)) ?? 1;
+  }
+  const skinGeometry = layered(source, [0], furScale);
+  const shellGeometry = layered(
+    source,
+    Array.from({ length: MAX_SHELLS }, (_, i) => i + 1),
+    furScale,
+  );
+  // Die Schalen ragen über die Grundform hinaus
+  source.computeBoundingSphere();
+  const sphere = source.boundingSphere;
+  if (sphere) {
+    sphere.radius += options.length * 1.5;
+    skinGeometry.boundingSphere = sphere;
+    shellGeometry.boundingSphere = sphere.clone();
+  }
+
+  const uniforms = {
+    uLayers: { value: MAX_SHELLS },
+    uFurLength: { value: options.length },
+    uDensity: { value: options.density },
+    uGravity: { value: new Vector3(0, -0.35, 0.05) },
+    uWind: { value: 0.12 },
+    uTime: { value: 0 },
+    uRoot: { value: new Color() },
+    uTip: { value: new Color() },
+    uPatch: { value: new Color() },
+    uPatchDir: { value: options.patchDir ?? new Vector3(0, -1, 0) },
+    uPatchSize: { value: options.patchSize ?? 2 },
+    uLightDir: { value: new Vector3(0.4, 0.75, 0.55).normalize() },
+    uSky: { value: new Color('#fff1e2') },
+    uGround: { value: new Color('#b89a8a') },
+  };
+  const skin = new ShaderMaterial({ vertexShader, fragmentShader, uniforms });
+  const shells = new ShaderMaterial({
+    vertexShader,
+    fragmentShader,
+    uniforms,
+    transparent: true,
+    depthWrite: false,
+  });
+  return { skinGeometry, shellGeometry, skin, shells, uniforms };
+}
+
+export type Fur = ReturnType<typeof createFur>;
