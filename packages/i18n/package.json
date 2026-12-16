@@ -1,0 +1,18 @@
+{
+  "name": "@jarvos/i18n",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "intl-messageformat": "12.2.1"
+  },
+  "devDependencies": {
+    "@formatjs/icu-messageformat-parser": "3.5.23"
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "name": "@jarvos/core",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/main.ts",
+    "start": "tsx src/main.ts",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@jarvos/schema": "workspace:*",
+    "@jarvos/theme": "workspace:*",
+    "tsx": "4.23.16",
+    "ws": "8.23.2"
+  },
+  "devDependencies": {
+    "@jarvos/sdk": "workspace:*",
+    "@types/ws": "8.18.2"
+  }
+}

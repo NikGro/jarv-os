@@ -148,7 +148,7 @@ Die Richtung (nach den Vorlagen des Nutzers): **warm, weich, mit einem lebendige
 | **Gesprächsmodus** | Vollbild: das Wesen (oder ein glühender Orb in der schlichten Variante) in der Mitte, gesprochener Text groß darunter, Mikrofon unten |
 | **Das Wesen in der Oberfläche** | Es sitzt nicht nur in einem Kasten, sondern **lebt in der UI**: lugt über den Rand einer Karte, liegt neben der Aufgabenliste, winkt auf dem Startbildschirm, schläft in Ruhezeiten in der Ecke. Immer zurückhaltend, nie im Weg |
 
-Die Gestaltung wird als Design-Tokens im Paket `@jarvos/widgets` festgelegt und gilt gleich für Web, Apps und Widgets.
+Die Gestaltung wird als Design-Tokens im Paket `@jarvos/theme` festgelegt und gilt gleich für Web, Apps und Widgets.
 
 ### Akzentfarbe aus dem Wesen
 

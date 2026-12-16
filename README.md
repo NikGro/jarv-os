@@ -35,24 +35,42 @@ Angetrieben von **Claude** (Opus, Sonnet und Haiku 5.5, je nach Aufgabe) über d
 
 ```
 jarv-os/
-├── README.md               # dieser Überblick
-├── CONTRIBUTING.md         # Arbeitsregeln, Best Practices, Glossar
-├── CLAUDE.md               # Hinweise für Claude als Mitarbeiter
-├── LICENSE                 # Apache-2.0
+├── core/                   # Core (TypeScript): Event-Log in SQLite, Aktionen, WebSocket-Sync
+├── web/                    # Web-GUI (React + Vite): Aufgaben, Listen, Einstellungen
+├── packages/
+│   ├── schema/             # gemeinsame Typen: Objekte, Aktionen, Events, Sync, JSON-Patch
+│   ├── sdk/                # Client, der den Zustand des Cores live spiegelt
+│   ├── i18n/               # Übersetzungen (Deutsch, Englisch)
+│   └── theme/              # Design-Tokens: Akzent aus der Farbe des Wesens, Dunkel/Hell
 ├── docs/                   # Konzept (Kapitel 0–8)
 ├── scripts/check_docs.py   # prüft Links und Anker der Dokumentation
-└── .github/workflows/      # CI: führt die Prüfungen bei jedem Push aus
+├── .github/workflows/      # CI: führt alle Prüfungen bei jedem Push aus
+├── CONTRIBUTING.md         # Arbeitsregeln, Best Practices, Glossar
+├── CLAUDE.md               # Hinweise für Claude als Mitarbeiter
+└── LICENSE                 # Apache-2.0
 ```
 
-Die geplante Struktur für den Code steht in [Kapitel 7](docs/07-technik-und-roadmap.md#vorgeschlagene-repo-struktur-monorepo).
+Die vollständige geplante Struktur steht in [Kapitel 7](docs/07-technik-und-roadmap.md#vorgeschlagene-repo-struktur-monorepo).
+
+## Entwickeln
+
+Voraussetzungen: Node.js 22 (siehe `.nvmrc`), pnpm 10, Python 3 (für die Doku-Prüfung).
+
+```sh
+pnpm install
+pnpm dev      # startet Core (Port 8040) und Web-GUI (http://localhost:5173)
+pnpm check    # Format, Lint, Typen, Tests, Doku-Links
+```
+
+Der Core speichert seine Daten in `core/data/` (änderbar mit `JARVOS_DATA_DIR`).
 
 ## Mitarbeiten
 
-Jede Änderung wird direkt sauber umgesetzt, nie gestapelt, und nach jedem Schritt geprüft. Details und Checkliste: [CONTRIBUTING.md](CONTRIBUTING.md). Prüfung lokal: `python3 scripts/check_docs.py`.
+Jede Änderung wird direkt sauber umgesetzt, nie gestapelt, und nach jedem Schritt geprüft. Details und Checkliste: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Status
 
-Konzeptphase. Die Grundsatzentscheidungen stehen in [Kapitel 0](docs/00-entscheidungen.md), was noch offen ist in [Kapitel 8](docs/08-offene-fragen.md). Code gibt es noch keinen.
+Phase 0 (Fundament) läuft. Fertig sind Objektmodell, Event-Log und Live-Sync sowie die Web-GUI für Aufgaben und Listen mit Wesen-Farbe, Dunkel-/Hell-Modus und Deutsch/Englisch. Als Nächstes kommt der Agent selbst. Den genauen Stand zeigt die [Roadmap](docs/07-technik-und-roadmap.md#phase-0--fundament-prototyp), die Grundsatzentscheidungen stehen in [Kapitel 0](docs/00-entscheidungen.md), offene Fragen in [Kapitel 8](docs/08-offene-fragen.md).
 
 ## Lizenz
 

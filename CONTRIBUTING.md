@@ -15,14 +15,15 @@ Diese Regeln gelten für alle Beiträge, von Menschen wie von KI-Agenten.
 2. Alle betroffenen Stellen sind angepasst: [Entscheidungen](docs/00-entscheidungen.md), Kapitel, Roadmap, [offene Fragen](docs/08-offene-fragen.md) (entschiedene Fragen werden gelöscht), README.
 3. Begriffe sind überall einheitlich (siehe Glossar unten).
 4. Keine Reste: nichts Veraltetes, nichts Doppeltes, keine TODOs ohne Eintrag in den offenen Fragen.
-5. Die Prüfungen laufen grün: `python3 scripts/check_docs.py` (und, sobald es Code gibt, Format, Lint, Typen, Tests).
+5. Alle Prüfungen laufen grün: `pnpm check` (Format, Lint, Typen, Tests, Doku-Links).
 6. Ein Commit pro abgeschlossenem Schritt mit aussagekräftiger Nachricht.
 
 ## Best Practices für den Code
 
-Gelten ab dem ersten Code und werden in der CI erzwungen:
+Werden in der CI erzwungen (`pnpm check`):
 
-- **Formatierung & Lint:** Prettier + ESLint (TypeScript, strict), `rustfmt` + `clippy -D warnings` (Rust), Ruff (Python)
+- **Formatierung & Lint:** Prettier + ESLint (`typescript-eslint` strict-type-checked); später `rustfmt` + `clippy -D warnings` (Rust) und Ruff (Python)
+- **Bezeichner im Code auf Englisch**, Kommentare, Doku und Oberflächentexte auf Deutsch bzw. über Übersetzungsschlüssel
 - **Typen:** TypeScript im `strict`-Modus; Schemas nur in `packages/schema`, nie doppelt definiert
 - **Tests:** Unit-Tests neben dem Code, Integrationstests für Core und Sync, Evals für das Agentenverhalten
 - **Struktur:** Monorepo wie in [Kapitel 7](docs/07-technik-und-roadmap.md#vorgeschlagene-repo-struktur-monorepo); kleine Module mit einer klaren Aufgabe; keine zirkulären Abhängigkeiten

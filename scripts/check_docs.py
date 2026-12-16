@@ -4,6 +4,7 @@
 Aufruf: python3 scripts/check_docs.py   (Exit-Code 1 bei Fehlern)
 """
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -37,9 +38,21 @@ def anchors(path: Path) -> set[str]:
     return result
 
 
+def markdown_files() -> list[Path]:
+    """Alle Markdown-Dateien des Repos, die Git kennt oder kennen würde (ohne Ignoriertes)."""
+    output = subprocess.run(
+        ["git", "ls-files", "--cached", "--others", "--exclude-standard", "*.md"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    return [ROOT / line for line in output.splitlines() if (ROOT / line).exists()]
+
+
 def main() -> int:
     errors = []
-    files = [p for p in ROOT.rglob("*.md") if ".git" not in p.parts]
+    files = markdown_files()
     for md in files:
         for target in LINK.findall(md.read_text(encoding="utf-8")):
             if re.match(r"^[a-z]+:", target):

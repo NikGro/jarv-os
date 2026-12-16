@@ -9,9 +9,9 @@
 | **Core & Erweiterungen** | Podman (rootless) + Quadlets (systemd) | Kein Daemon mit Root, sauber mit systemd integriert |
 | **Supervisor** | **Rust** | Klein, sicher, langlebig; harte Sicherheitsgrenze |
 | **Core** | **TypeScript** (Node.js) auf Basis des **Claude Agent SDK** | **Gemeinsame Typen mit dem Frontend**: Objekt- und Widget-Schemas (zod) werden einmal definiert und in Core, Web, Apps und Tool-Definitionen genutzt. Das ist der stärkste Hebel für „Frontend und Backend synchron“ |
-| **Datenhaltung** | SQLite (WAL) + `sqlite-vec` für Embeddings + Volltextsuche (FTS5); Markdown-Dateien für Charakter, Nutzer, Notizbuch und Skills | Appliance-tauglich, ein File, einfaches Backup |
+| **Datenhaltung** | SQLite (WAL, eingebautes `node:sqlite`) + `sqlite-vec` für Embeddings + Volltextsuche (FTS5); Markdown-Dateien für Charakter, Nutzer, Notizbuch und Skills | Appliance-tauglich, ein File, einfaches Backup |
 | **Sync-Protokoll** | WebSocket, JSON-Patch, Revisions; später optional CRDT (Yjs) für Listen/Text | Einfach anzufangen, erweiterbar |
-| **Web-GUI** | React + Vite, Design-System mit eigenen Tokens; Widgets als Paket `@jarvos/widgets` | Wiederverwendbar in PWA, Telegram Mini App, React Native (über geteilte Logik + plattformspezifische Renderer) |
+| **Web-GUI** | React + Vite; Design-Tokens in `@jarvos/theme`, Widgets als Paket `@jarvos/widgets` | Wiederverwendbar in PWA, Telegram Mini App, React Native (über geteilte Logik + plattformspezifische Renderer) |
 | **Apps** | Expo / React Native, mit nativen Modulen für Live Activities, Widgets, Share-Extension | Ein Team, zwei Plattformen, geteilte Widget-Logik |
 | **Avatar** | 3D: glTF 2.0 mit Skelett-Animationen, PBR-Materialien, Fell per Shell-Texturing; Renderer überall **Filament** (nativ in den Apps, WebAssembly im Web) | Gleiches Aussehen überall, native Leistung in den Apps; vorgerenderte Clips für Widgets & Co. |
 | **Browser im Arbeitsplatz** | Chromium + CDP; Steuerung über eigene Tools (Snapshot/Accessibility-Tree + Screenshot); Stream via WebRTC (z. B. Neko/KasmVNC-artig) oder noVNC | Nativ, beobachtbar, übernehmbar |
@@ -44,8 +44,9 @@ jarv-os/
 │   └── provider/           # Claude-Anbindung (Abo, später API-Key), Modellrollen
 ├── voice/                  # Sprachdienst (STT/TTS/VAD)
 ├── packages/
-│   ├── schema/             # zod: Objekte, Widgets, Events, Tool-I/O  ← geteilte Wahrheit
-│   ├── i18n/               # Übersetzungsdateien (de, en, …) + Prüfskript für fehlende Schlüssel
+│   ├── schema/             # zod: Objekte, Aktionen, Events, Sync, JSON-Patch  ← geteilte Wahrheit
+│   ├── i18n/               # Übersetzungsdateien (de, en, …), Tests prüfen Schlüssel und Platzhalter
+│   ├── theme/              # Design-Tokens: Palette aus der Farbe des Wesens, Dunkel/Hell
 │   ├── widgets/            # Widget-Renderer (Web) + Text-Fallbacks
 │   ├── sdk/                # Client-SDK (Sync, Subscribe, Actions)
 │   └── avatar/             # Zustandsmaschine, 3D-Modelle, Materialien, Render-Pipeline für Clips
@@ -69,14 +70,19 @@ Die Reihenfolge folgt einem Grundsatz: **erst das Erlebnis beweisen, dann das OS
 ### Phase 0 · Fundament (Prototyp)
 *Ziel: Der Kern-Loop mit Objekten und Widgets funktioniert.*
 
-- Core mit Agent-Loop auf dem Claude Agent SDK, Anmeldung per Claude-Abo, Modellrollen Opus/Sonnet/Haiku 5.5
-- Objektmodell + Event-Log + WebSocket-Sync
-- Web-GUI: Chat mit 8–10 Widgets (Markdown, Liste, Checkliste, Tabelle, Kacheln, Knöpfe, Freigabe, Callout), Aufgaben- und Listen-Ansicht, live synchron
-- Ein Arbeitsplatz (Incus-System-Container) mit Shell & Dateien
-- Läuft per `docker compose up` auf jedem Linux
-- Charakter, Nutzer, Journal, Notizbuch als Dateien
-- Spracheingabe (Diktat) und Vorlesen im Web
-- Mehrsprachigkeit von Anfang an: alle Texte über Übersetzungsschlüssel, Deutsch und Englisch
+Stand: ✅ erledigt · ⬜ offen
+
+- ✅ Monorepo mit Format-, Lint-, Typ- und Testprüfung in der CI
+- ✅ Objektmodell + Event-Log (SQLite) + WebSocket-Sync mit JSON-Patches
+- ✅ Web-GUI: Aufgaben- und Listen-Ansicht, live synchron zwischen allen Clients
+- ✅ Gestaltung: Akzentfarbe aus der Farbe des Wesens, Dunkel-/Hell-Modus umschaltbar
+- ✅ Mehrsprachigkeit: alle Texte über Übersetzungsschlüssel, Deutsch und Englisch
+- ⬜ Core mit Agent-Loop auf dem Claude Agent SDK, Anmeldung per Claude-Abo, Modellrollen Opus/Sonnet/Haiku 5.5
+- ⬜ Chat in der Web-GUI mit 8–10 Widgets (Markdown, Liste, Checkliste, Tabelle, Kacheln, Knöpfe, Freigabe, Callout)
+- ⬜ Charakter, Nutzer, Journal, Notizbuch als Dateien
+- ⬜ Ein Arbeitsplatz (Incus-System-Container) mit Shell & Dateien
+- ⬜ Läuft per `docker compose up` auf jedem Linux
+- ⬜ Spracheingabe (Diktat) und Vorlesen im Web
 
 ### Phase 1 · Der Agent wird nützlich (MVP)
 *Ziel: Early Adopters nutzen es täglich.*
