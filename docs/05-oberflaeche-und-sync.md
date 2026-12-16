@@ -135,21 +135,36 @@ Im Sprachmodus bekommt der Agent das Kanalprofil „Sprache“: kurze Sätze, ke
 
 ## Gestaltung der Oberfläche
 
-Die Richtung (nach den Vorlagen des Nutzers): **dunkel, warm, weich, mit einem lebendigen Wesen mittendrin.**
+Die Richtung (nach den Vorlagen des Nutzers): **warm, weich, mit einem lebendigen Wesen mittendrin**, im Dunkel- oder Hell-Modus.
 
 | Element | Gestaltung |
 |---------|------------|
-| **Grundfläche** | fast schwarz, mit weichen, warmen Farbverläufen (Bernstein, Orange, gedämpftes Violett) im Hintergrund |
-| **Akzent** | **leuchtendes Orange** für Hauptaktionen, aktive Zustände und das Glühen um den Gesprächsmodus. Die Akzentfarbe kann der Farbe des Wesens folgen |
+| **Grundfläche** | Dunkel: fast schwarz; Hell: warmes Off-White. Jeweils mit weichen Farbverläufen im Hintergrund, die aus der Akzentfarbe abgeleitet sind |
+| **Akzent** | **Folgt der Farbe des Wesens** (siehe unten). Wird für Hauptaktionen, aktive Zustände und das Glühen im Gesprächsmodus genutzt. Ohne gestaltetes Wesen ist der Standard ein leuchtendes Orange |
 | **Karten** | große Radien, leicht durchscheinend mit Glas-Effekt (Hintergrund-Unschärfe), feine helle Kanten statt harter Rahmen |
 | **Chips** | Pill-förmige Vorschläge unter dem Eingabefeld („Ideen sammeln“, „Zusammenfassen“), wischbar |
 | **Typografie** | große, ruhige Begrüßung („Woran arbeiten wir heute?“), sonst klare, gut lesbare Grotesk-Schrift |
 | **Navigation (Apps)** | schwebende **Pill-Leiste unten** mit wenigen Zielen; daneben ein runder **Mikrofon-Knopf** bzw. „+“ als Hauptaktion |
 | **Gesprächsmodus** | Vollbild: das Wesen (oder ein glühender Orb in der schlichten Variante) in der Mitte, gesprochener Text groß darunter, Mikrofon unten |
 | **Das Wesen in der Oberfläche** | Es sitzt nicht nur in einem Kasten, sondern **lebt in der UI**: lugt über den Rand einer Karte, liegt neben der Aufgabenliste, winkt auf dem Startbildschirm, schläft in Ruhezeiten in der Ecke. Immer zurückhaltend, nie im Weg |
-| **Hell-Modus** | gibt es auch, Standard ist dunkel |
 
 Die Gestaltung wird als Design-Tokens im Paket `@jarvos/widgets` festgelegt und gilt gleich für Web, Apps und Widgets.
+
+### Akzentfarbe aus dem Wesen
+
+Die Grundfarbe, die man dem Wesen im Onboarding oder später gibt, wird zur **Akzentfarbe der ganzen Oberfläche**. Ändert man die Farbe des Wesens, färbt sich sofort alles mit: Web-GUI, Apps, Homescreen-Widgets und das App-Icon (wo das System alternative Icons erlaubt).
+
+- **Eine Farbe rein, eine Palette raus:** Aus der Wesen-Farbe wird automatisch eine Palette erzeugt (z. B. im OKLCH-Farbraum): Akzent, gedämpfte Varianten für Flächen und Verläufe, Hover- und Gedrückt-Zustände, das Glühen.
+- **Immer lesbar:** Helligkeit und Sättigung werden für den Dunkel- und den Hell-Modus getrennt angepasst, so dass Text auf Akzentflächen den Kontrast nach WCAG AA erfüllt. Ein sehr dunkles Fell ergibt im Dunkel-Modus also einen aufgehellten Akzent, ein sehr helles Fell im Hell-Modus einen kräftigeren.
+- **Bedeutungsfarben bleiben fest:** Rot für Fehler, Grün für Erfolg, Gelb für Warnungen und die Farben der Berechtigungsstufen ändern sich nicht mit dem Wesen, damit sie immer eindeutig sind.
+- **Mehrfarbige Wesen:** Maßgeblich ist die Grundfarbe; die Zweitfarbe darf für Verläufe im Hintergrund genutzt werden.
+
+### Dunkel- und Hell-Modus
+
+- **Umschaltbar:** ein Schalter in der Kopfzeile bzw. in den App-Einstellungen, dazu „Wie das System“ (folgt Handy bzw. Browser, auch automatisch am Abend). Standard ist „Wie das System“.
+- Die Einstellung gilt pro Gerät, damit z. B. das Handy dunkel und der Laptop hell sein kann.
+- Umschalten wirkt **sofort** und weich überblendet, ohne Neuladen.
+- **Das Wesen passt sich an:** Licht und Umgebung der 3D-Szene wechseln mit (im Dunkel-Modus warmes Abendlicht mit Glühen, im Hell-Modus weiches Tageslicht). Das Wesen selbst behält seine Farben.
 
 ## Mehrsprachigkeit
 
