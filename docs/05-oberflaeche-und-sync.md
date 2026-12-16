@@ -90,7 +90,7 @@ Kleine, antippbare Elemente mitten im Satz:
 | **Medien** | Bild, Bildvergleich, Video, Audio, PDF-Vorschau, Datei-Karte |
 | **Orte** | Karte mit Pins, Route |
 | **Interaktion** | Knöpfe, Vorschlags-Chips („Weitere Ideen?“), Formular, Auswahl, Slider, Datum/Zeit, Freigabe-Karte |
-| **System-Objekte** | Aufgabe, Liste, Trigger, Beobachter, Skill, offene Arbeit, Subagent-Lauf (live), Live-Browser-Vorschau, Code/Diff |
+| **System-Objekte** | Aufgabe, Liste, Zeitplan, Ereignis-Auslöser, Skill, offene Arbeit, Subagent-Lauf (live), Live-Browser-Vorschau, Code/Diff |
 | **Integrationen** | HA-Entität, HA-Raum, Kamera-Snapshot; erweiterbar über Widget-Packs |
 
 **Regeln:**

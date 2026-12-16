@@ -12,7 +12,7 @@ Ein Agent mit Shell, Browser, E-Mail und Smart-Home-Zugriff ist mächtig und dam
 | **Ausbruch aus dem Arbeitsplatz** | Exploit im Container | Unprivilegierte Incus-Container, seccomp/AppArmor, kein Incus-Socket, optional Werkbänke als VM |
 | **Fremde Absender** | Jemand schreibt dem Telegram-Bot | Kanal-Identitätsbindung, Quarantäne |
 | **Kompromittierte Erweiterung** | Bösartiger MCP-Server | Container-Isolation, Netz-Allowlist, Manifest-Berechtigungen, Katalog-Review |
-| **Kontingent leer** | Endlosschleife eines Beobachters | Reserve für Gespräche, Limits pro Auslöser, Schleifen-Erkennung, Hinweis in den Einstellungen |
+| **Kontingent leer** | Endlosschleife eines Auslösers | Reserve für Gespräche, Limits pro Auslöser, Schleifen-Erkennung, Hinweis in den Einstellungen |
 
 ## Berechtigungsmodell
 

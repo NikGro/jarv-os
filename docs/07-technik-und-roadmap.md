@@ -26,7 +26,7 @@
 
 - **Durchgehende Typen** zwischen Backend, Widgets und Apps. UI-Synchronität ist ein Kernversprechen.
 - Das **Claude Agent SDK** gibt es für TypeScript. Es bringt Subagenten, MCP, Skills, Hooks und Kompaktierung mit, und es ist der naheliegende Weg für die Anbindung über ein Claude-Konto.
-- Python bleibt in den Arbeitsplätzen voll verfügbar (für Skills, Beobachter, Datenanalyse), ebenso im Sprachdienst.
+- Python bleibt in den Arbeitsplätzen voll verfügbar (für Skills, Skript-Auslöser, Datenanalyse), ebenso im Sprachdienst.
 
 ## Vorgeschlagene Repo-Struktur (Monorepo)
 
@@ -57,6 +57,8 @@ jarv-os/
 ├── extensions/             # offizielle Integrationen, Kanäle, MCP-Pakete
 ├── skills/builtin/         # mitgelieferte Skills
 ├── evals/                  # Eval-Suite pro Anbieter/Modellrolle
+├── scripts/                # Prüf- und Hilfsskripte (z. B. check_docs.py)
+├── .github/workflows/      # CI: Format, Lint, Typen, Tests, Doku-Prüfung
 └── docs/
 ```
 
@@ -111,15 +113,14 @@ Die Reihenfolge folgt einem Grundsatz: **erst das Erlebnis beweisen, dann das OS
 
 - iOS- und Android-Apps: Push mit Aktionen, Homescreen-Widgets, Live Activities, Share-Extension, Sprache
 - Fernzugriff über den Projekt-Server (Kopplung per QR-Code, Push)
-- Weitere Ereignis-Konnektoren (Home Assistant, Kalender, RSS) und Skript-Auslöser
-- Beobachter (Skript-Trigger), Web-Änderung, Datei-Trigger
+- Weitere Ereignis-Auslöser: Konnektoren (Home Assistant, Kalender, RSS), Skript-, Webseiten- und Datei-Auslöser
 - Katalog auf dem Projekt-Server (Skills teilen, Integrationen, MCP-Server, Widget-Packs)
 - MCP-Apps-Unterstützung für Dritt-UI
 
 ### Phase 4 · Reife
 - **API-Key-Anbindung** als Alternative zum Abo
 - Weitere Kanäle (Matrix, Signal, E-Mail als Kanal)
-- Mehrere Personen mit echter Rechtetrennung (vorher: eine Nutzer-Datei pro Person)
+- Mehrere Personen mit echter Rechtetrennung (bis dahin: eine Nutzer-Datei pro Person)
 - Sprach-Satelliten im Haus (Wyoming / HA-Voice-Hardware), Wake-Word
 - CRDT-Kollaboration, erweiterte Dashboards
 - Optional: Hardware-Edition

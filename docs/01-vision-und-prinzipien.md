@@ -74,7 +74,7 @@ Der Agent lebt auf demselben Gerät, aber in eigenen System-Containern. Der Kern
 
 > **07:12** Das Handy kommt vom Ladekabel, das Wesen auf dem Widget streckt sich. Eine Nachricht kommt: *„Morgen! Dein 9-Uhr-Termin ist übrigens auf Teams umgezogen, und deine Bahn hat 15 Minuten Verspätung, also kein Stress beim Frühstück.“* In der App hängen ein Termin-Chip und ein Knopf „Kollegen Bescheid geben“ dran.
 >
-> **09:40** Per Telegram-Sprachnachricht: *„Such mir drei gebrauchte Kinderfahrräder, 20 Zoll, unter 150 €, in der Nähe.“* Der Agent startet zwei Subagenten im Browser. Wer will, sieht in der Web-GUI live zu. Die Antwort kommt **in Telegram**: drei Fotos mit Preis und Entfernung, kurz kommentiert, dazu der Knopf „Täglich weitersuchen“. Ein Tipp darauf, und ein **Beobachter** ist angelegt, der in „Automationen“ als Karte auftaucht.
+> **09:40** Per Telegram-Sprachnachricht: *„Such mir drei gebrauchte Kinderfahrräder, 20 Zoll, unter 150 €, in der Nähe.“* Der Agent startet zwei Subagenten im Browser. Wer will, sieht in der Web-GUI live zu. Die Antwort kommt **in Telegram**: drei Fotos mit Preis und Entfernung, kurz kommentiert, dazu der Knopf „Täglich weitersuchen“. Ein Tipp darauf, und ein **Zeitplan** ist angelegt, der täglich weitersucht und in „Automationen“ als Karte auftaucht.
 >
 > **12:15** Mittagspause, der Nutzer öffnet die App: *„Welches der Fahrräder war nochmal das blaue?“* Der Agent weiß Bescheid, obwohl die Frage vorhin in Telegram kam, und antwortet in der App reichhaltig: eine Kachel-Galerie, das blaue hervorgehoben, Karte mit Abholort, Chip **[💬 Verkäufer anschreiben]**.
 >
