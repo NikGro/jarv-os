@@ -34,14 +34,10 @@
 jarv-os/
 ├── os/                     # Image-Build (mkosi), RAUC-Konfiguration, Board-Support
 ├── supervisor/             # Rust: Container, Secrets, Netz, Updates, Backups, Discovery
-├── core/                   # TS: Gateway, Runtime, Event-Bus, Store, Wissen
-│   ├── runtime/
-│   ├── triggers/
-│   ├── knowledge/
-│   ├── tools/              # native Tools (tasks, lists, browser, files, notify, …)
+├── core/                   # TS: Gateway, Store (Event-Log), Wissen, Agent
+│   ├── agent/              # Anbindung an Claude (Agent SDK), Modellrollen, Werkzeuge, Prompt, Chat
 │   ├── proactivity/        # Herzschlag, Zeitpläne, Ereignis-Auslöser, offene Arbeit, Prüfer
-│   ├── channels/           # Kanalprofile, Telegram usw.
-│   └── provider/           # Claude-Anbindung (Abo, später API-Key), Modellrollen
+│   └── channels/           # Kanalprofile, Telegram usw.
 ├── voice/                  # Sprachdienst (STT/TTS/VAD)
 ├── packages/
 │   ├── schema/             # zod: Objekte, Aktionen, Events, Sync, JSON-Patch  ← geteilte Wahrheit
@@ -77,9 +73,12 @@ Stand: ✅ erledigt · ⬜ offen
 - ✅ Web-GUI: Aufgaben- und Listen-Ansicht, live synchron zwischen allen Clients
 - ✅ Gestaltung: Akzentfarbe aus der Farbe des Wesens, Dunkel-/Hell-Modus umschaltbar
 - ✅ Mehrsprachigkeit: alle Texte über Übersetzungsschlüssel, Deutsch und Englisch
-- ⬜ Core mit Agent-Loop auf dem Claude Agent SDK, Anmeldung per Claude-Abo, Modellrollen Opus/Sonnet/Haiku 5.5
-- ⬜ Chat in der Web-GUI mit 8–10 Widgets (Markdown, Liste, Checkliste, Tabelle, Kacheln, Knöpfe, Freigabe, Callout)
-- ⬜ Charakter, Nutzer, Journal, Notizbuch als Dateien
+- ✅ Agent im Core: Claude Code im Hintergrund über das Claude Agent SDK, Modellrollen Opus/Sonnet/Haiku 5.5, Jarv-OS-Werkzeuge für Aufgaben, Listen und Gedächtnis
+- ✅ Chat in der Web-GUI, Antworten werden live gestreamt
+- ✅ Charakter und Nutzer als Dateien mit Zeichenlimits
+- ⬜ Anmeldung mit dem Claude-Konto im Onboarding (bis dahin per Umgebungsvariable)
+- ⬜ Widgets im Chat (Markdown, Liste, Checkliste, Tabelle, Kacheln, Knöpfe, Freigabe, Callout)
+- ⬜ Journal und Notizbuch
 - ⬜ Ein Arbeitsplatz (Incus-System-Container) mit Shell & Dateien
 - ⬜ Läuft per `docker compose up` auf jedem Linux
 - ⬜ Spracheingabe (Diktat) und Vorlesen im Web

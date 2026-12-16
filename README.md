@@ -35,8 +35,8 @@ Angetrieben von **Claude** (Opus, Sonnet und Haiku 5.5, je nach Aufgabe) über d
 
 ```
 jarv-os/
-├── core/                   # Core (TypeScript): Event-Log in SQLite, Aktionen, WebSocket-Sync
-├── web/                    # Web-GUI (React + Vite): Aufgaben, Listen, Einstellungen
+├── core/                   # Core (TypeScript): Event-Log in SQLite, Live-Sync, Wissen, Agent
+├── web/                    # Web-GUI (React + Vite): Chat, Aufgaben, Listen, Einstellungen
 ├── packages/
 │   ├── schema/             # gemeinsame Typen: Objekte, Aktionen, Events, Sync, JSON-Patch
 │   ├── sdk/                # Client, der den Zustand des Cores live spiegelt
@@ -62,7 +62,15 @@ pnpm dev      # startet Core (Port 8040) und Web-GUI (http://localhost:5173)
 pnpm check    # Format, Lint, Typen, Tests, Doku-Links
 ```
 
-Der Core speichert seine Daten in `core/data/` (änderbar mit `JARVOS_DATA_DIR`).
+Der Core speichert seine Daten in `core/data/` (änderbar mit `JARVOS_DATA_DIR`): Datenbank, Wissen (`wissen/`), Sitzungen von Claude Code (`claude/`).
+
+**Zugang zu Claude:** Bis das Onboarding die Anmeldung übernimmt, einmal `claude setup-token` ausführen (Claude Code, mit dem eigenen Abo angemeldet) und das Token vor `pnpm dev` setzen:
+
+```sh
+export CLAUDE_CODE_OAUTH_TOKEN=…
+```
+
+Ohne Zugang antwortet der Agent im Chat mit einem Hinweis, dass er noch nicht verbunden ist.
 
 ## Mitarbeiten
 
@@ -70,7 +78,7 @@ Jede Änderung wird direkt sauber umgesetzt, nie gestapelt, und nach jedem Schri
 
 ## Status
 
-Phase 0 (Fundament) läuft. Fertig sind Objektmodell, Event-Log und Live-Sync sowie die Web-GUI für Aufgaben und Listen mit Wesen-Farbe, Dunkel-/Hell-Modus und Deutsch/Englisch. Als Nächstes kommt der Agent selbst. Den genauen Stand zeigt die [Roadmap](docs/07-technik-und-roadmap.md#phase-0--fundament-prototyp), die Grundsatzentscheidungen stehen in [Kapitel 0](docs/00-entscheidungen.md), offene Fragen in [Kapitel 8](docs/08-offene-fragen.md).
+Phase 0 (Fundament) läuft. Fertig sind Objektmodell, Event-Log und Live-Sync, der Agent (Claude Code über das Agent SDK) mit Werkzeugen für Aufgaben, Listen und Gedächtnis sowie die Web-GUI mit Chat, Aufgaben, Listen, Wesen-Farbe, Dunkel-/Hell-Modus und Deutsch/Englisch. Als Nächstes kommen Widgets im Chat, Journal und Notizbuch. Den genauen Stand zeigt die [Roadmap](docs/07-technik-und-roadmap.md#phase-0--fundament-prototyp), die Grundsatzentscheidungen stehen in [Kapitel 0](docs/00-entscheidungen.md), offene Fragen in [Kapitel 8](docs/08-offene-fragen.md).
 
 ## Lizenz
 

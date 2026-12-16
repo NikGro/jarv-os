@@ -4,20 +4,22 @@ import { useEffect, useState } from 'react';
 import { useI18n } from './i18n.js';
 import { useJarvState } from './jarv.js';
 import { useThemePreference } from './theme.js';
+import { Chat } from './views/Chat.js';
 import { Lists } from './views/Lists.js';
 import { Settings } from './views/Settings.js';
 import { Tasks } from './views/Tasks.js';
 
-const views = ['tasks', 'lists', 'settings'] as const;
+const views = ['chat', 'tasks', 'lists', 'settings'] as const;
 type View = (typeof views)[number];
 const navKeys: Record<View, MessageKey> = {
+  chat: 'nav.chat',
   tasks: 'nav.tasks',
   lists: 'nav.lists',
   settings: 'nav.settings',
 };
 
 function viewFromHash(): View {
-  return views.find((v) => `#${v}` === location.hash) ?? 'tasks';
+  return views.find((v) => `#${v}` === location.hash) ?? 'chat';
 }
 
 export function App() {
@@ -27,6 +29,7 @@ export function App() {
   const [view, setView] = useState(viewFromHash);
   const creature = objectsOfKind(objects, 'creature')[0];
   const name = creature?.data.name ?? t('app.name');
+  const thinking = objectsOfKind(objects, 'message').some((m) => m.data.status === 'streaming');
 
   useEffect(() => {
     const onHashChange = () => {
@@ -41,7 +44,7 @@ export function App() {
   return (
     <div className="app">
       <header className="topbar">
-        <div className="orb" aria-hidden="true" />
+        <div className={`orb${thinking ? ' thinking' : ''}`} aria-hidden="true" />
         <div
           className="status"
           title={t(status === 'online' ? 'connection.online' : 'connection.offline')}
@@ -63,6 +66,7 @@ export function App() {
 
       <main>
         <h1 className="greeting">{t('greeting', { name })}</h1>
+        {view === 'chat' && <Chat creatureName={name} />}
         {view === 'tasks' && <Tasks creatureName={name} />}
         {view === 'lists' && <Lists />}
         {view === 'settings' && <Settings creature={creature} />}

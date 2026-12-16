@@ -31,11 +31,33 @@ export const CreatureData = z.object({
   color: z.string().regex(/^#[0-9a-f]{6}$/i),
 });
 
+/** Ein Gespräch. `sessionId` verbindet es mit der Sitzung des Agenten. */
+export const ConversationData = z.object({
+  title: z.string().max(200).default(''),
+  channel: z.enum(['web']).default('web'),
+  sessionId: z.string().nullable().default(null),
+});
+
+/** Warum eine Antwort des Agenten fehlgeschlagen ist. Die Oberfläche übersetzt den Code. */
+export const MessageError = z.enum(['not_connected', 'failed']);
+export type MessageError = z.infer<typeof MessageError>;
+
+/** Eine Nachricht in einem Gespräch. Antworten des Agenten werden live fortgeschrieben. */
+export const MessageData = z.object({
+  conversationId: ObjectId,
+  role: z.enum(['user', 'agent']),
+  text: z.string().max(100_000),
+  status: z.enum(['streaming', 'done', 'error']).default('done'),
+  error: MessageError.nullable().default(null),
+});
+
 /** Alle Objektarten mit ihrem Inhalt. Neue Arten werden nur hier ergänzt. */
 export const objectKinds = {
   task: TaskData,
   list: ListData,
   creature: CreatureData,
+  conversation: ConversationData,
+  message: MessageData,
 } as const;
 
 export type ObjectKind = keyof typeof objectKinds;

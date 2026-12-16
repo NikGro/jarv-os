@@ -23,6 +23,11 @@ export function attachGateway(server: Server, store: Store): WebSocketServer {
     }
   };
 
+  const unsubscribe = store.subscribe(({ event, ops }) => {
+    broadcast({ type: 'patch', seq: event.seq, ops });
+  });
+  wss.on('close', unsubscribe);
+
   wss.on('connection', (socket) => {
     send(socket, { type: 'snapshot', seq: store.seq, objects: store.objects });
 
@@ -44,8 +49,7 @@ export function attachGateway(server: Server, store: Store): WebSocketServer {
       }
       const { requestId, action } = parsed.data;
       try {
-        const { event, ops, id } = store.dispatch(action, 'user');
-        broadcast({ type: 'patch', seq: event.seq, ops });
+        const { id } = store.dispatch(action, 'user');
         send(socket, { type: 'result', requestId, ok: true, id });
       } catch (error) {
         const known = error instanceof ActionError;

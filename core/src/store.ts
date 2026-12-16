@@ -69,6 +69,7 @@ function toObject(row: ObjectRow): JarvObject {
 export class Store {
   readonly #db: DatabaseSync;
   readonly #now: () => Date;
+  readonly #listeners = new Set<(result: DispatchResult) => void>();
 
   constructor(path: string, now: () => Date = () => new Date()) {
     this.#db = new DatabaseSync(path);
@@ -112,11 +113,18 @@ export class Store {
     try {
       const result = this.#apply(action, actor);
       this.#db.exec('COMMIT');
+      for (const listener of this.#listeners) listener(result);
       return result;
     } catch (error) {
       this.#db.exec('ROLLBACK');
       throw error;
     }
+  }
+
+  /** Meldet jede erfolgreiche Änderung, egal ob von einem Client, dem Agenten oder dem System. */
+  subscribe(listener: (result: DispatchResult) => void): () => void {
+    this.#listeners.add(listener);
+    return () => this.#listeners.delete(listener);
   }
 
   close(): void {
