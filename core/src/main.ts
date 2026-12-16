@@ -1,7 +1,8 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { ChatService } from './agent/chat.js';
-import { ClaudeProvider } from './agent/claude.js';
+import { ClaudeAccount } from './account.js';
+import { ClaudeProvider, verifyClaudeToken } from './agent/claude.js';
 import { createTools } from './agent/tools.js';
 import { loadConfig } from './config.js';
 import { Journal } from './journal.js';
@@ -28,19 +29,25 @@ const context = {
   journal: new Journal(database),
   notebook: new Notebook(dir('wissen/notizbuch')),
 };
+const claude = { workDir: dir('zuhause'), configDir: dir('claude') };
+const account = new ClaudeAccount(join(config.dataDir, 'geheim'), (token) =>
+  verifyClaudeToken(token, claude),
+);
 const chat = new ChatService({
   ...context,
-  provider: new ClaudeProvider({ workDir: dir('zuhause'), configDir: dir('claude') }),
+  provider: new ClaudeProvider({ ...claude, credentials: account }),
   tools: createTools(context),
 });
 chat.ensureConversation();
 
 const server = createCoreServer(store, {
-  rpc: createRpcHandler({ ...context, chat }),
+  webDir: config.webDir,
+  rpc: createRpcHandler({ ...context, chat, account }),
   topics: {
     memory: context.knowledge.changes,
     journal: context.journal.changes,
     notebook: context.notebook.changes,
+    account: account.changes,
   },
 });
 server.listen(config.port, config.host, () => {

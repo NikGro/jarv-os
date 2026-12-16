@@ -1,0 +1,14 @@
+# Jarv-OS auf jedem Linux mit Docker: docker compose up -d, dann http://<rechner>:8040 öffnen.
+services:
+  jarvos:
+    build: .
+    image: jarv-os:latest
+    restart: unless-stopped
+    ports:
+      - '8040:8040'
+    volumes:
+      - jarvos-data:/data
+    stop_grace_period: 20s
+
+volumes:
+  jarvos-data:

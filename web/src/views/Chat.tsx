@@ -6,6 +6,7 @@ import {
   sendAction,
   summarizeConversations,
 } from '../chat/conversations.js';
+import { ConnectForm, needsConnection, useAccount } from '../account.js';
 import { Composer } from '../chat/Composer.js';
 import { ConversationList } from '../chat/ConversationList.js';
 import { MessageView } from '../chat/MessageView.js';
@@ -30,6 +31,7 @@ const BOTTOM_THRESHOLD = 120;
 export function Chat({ creatureName, param }: { creatureName: string; param: string | null }) {
   const { t, locale } = useI18n();
   const { objects, status } = useJarvState();
+  const account = useAccount();
   const { run, attempt, error, client } = useAction();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
@@ -168,20 +170,30 @@ export function Chat({ creatureName, param }: { creatureName: string; param: str
             <div className="chat-empty">
               <Orb size={72} />
               <h2>{t('greeting', { name: creatureName })}</h2>
-              <p className="muted">{t('chat.empty')}</p>
-              <div className="suggestions">
-                {suggestions.map((key) => (
-                  <button
-                    key={key}
-                    type="button"
-                    className="suggestion"
-                    disabled={status !== 'online'}
-                    onClick={() => void send(t(key))}
-                  >
-                    {t(key)}
-                  </button>
-                ))}
-              </div>
+              {needsConnection(account) ? (
+                <div className="onboarding">
+                  <h3>{t('account.onboarding_title', { name: creatureName })}</h3>
+                  <p className="muted">{t('account.onboarding_text', { name: creatureName })}</p>
+                  <ConnectForm />
+                </div>
+              ) : (
+                <>
+                  <p className="muted">{t('chat.empty')}</p>
+                  <div className="suggestions">
+                    {suggestions.map((key) => (
+                      <button
+                        key={key}
+                        type="button"
+                        className="suggestion"
+                        disabled={status !== 'online'}
+                        onClick={() => void send(t(key))}
+                      >
+                        {t(key)}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
             </div>
           ) : (
             <ol className="messages" aria-live="polite">

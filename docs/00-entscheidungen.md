@@ -9,7 +9,7 @@ Der **aktuelle Stand** aller Grundsatzentscheidungen. Ändert sich eine Entschei
 | **Name** | Das System heißt **Jarv-OS**. Den Agenten benennt jeder Nutzer selbst. | [README](../README.md) |
 | **Ein Agent** | Genau ein Hauptagent; Subagenten sind Delegationen ohne eigene Identität. | [Kap. 3](03-agent-und-wissen.md) |
 | **Modell-Anbieter** | Zum Start **nur Claude**. | [Kap. 3](03-agent-und-wissen.md#modelle-nur-claude-fest-vorgegeben) |
-| **Anbindung** | Zum Start **nur über das Claude-Abo** des Nutzers, API-Keys später. Wie bei Hermes: **Claude Code läuft im Hintergrund** und wird angezapft; der Nutzer meldet sich selbst mit seinem Konto an. | [Kap. 3](03-agent-und-wissen.md#modelle-nur-claude-fest-vorgegeben) |
+| **Anbindung** | Zum Start **nur über das Claude-Abo** des Nutzers, API-Keys später. Wie bei Hermes: **Claude Code läuft im Hintergrund** und wird angezapft; der Nutzer meldet sich selbst mit seinem Konto an: Token aus `claude setup-token` in der Web-GUI einfügen, Jarv-OS prüft es sofort. | [Kap. 3](03-agent-und-wissen.md#modelle-nur-claude-fest-vorgegeben) |
 | **Modelle** | Je nach Aufgabe **Opus 5.5** (Hauptagent), **Sonnet 5.5** (Subagenten), **Haiku 5.5** (Triage, Reflexion, Hilfsaufgaben). Keine Modellwahl für Nutzer. | [Kap. 3](03-agent-und-wissen.md#modelle-nur-claude-fest-vorgegeben) |
 | **Arbeitsweise** | Änderungen werden **immer direkt sauber** umgesetzt, nie gestapelt. Nach jedem Schritt wird geprüft und aufgeräumt; Repo und README sind immer aktuell. Code folgt gängigen Best Practices, erzwungen durch CI. | [CONTRIBUTING](../CONTRIBUTING.md) |
 | **Lizenz** | **Apache-2.0** für alles (OS, Core, Supervisor, Apps, SDK, Server). | [Kap. 7](07-technik-und-roadmap.md#lizenz) |

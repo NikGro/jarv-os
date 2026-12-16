@@ -27,6 +27,21 @@ export interface NotebookMatch {
   text: string;
 }
 
+/**
+ * Zustand des Zugangs zu Claude. `missing`: kein Token; `unchecked`: Token da, aber noch
+ * nicht benutzt; `working`: die letzte Anfrage ging durch; `rejected`: Claude hat das Token abgelehnt.
+ */
+export const AccountState = z.enum(['missing', 'unchecked', 'working', 'rejected']);
+export type AccountState = z.infer<typeof AccountState>;
+
+export interface AccountStatus {
+  state: AccountState;
+  /** Woher das Token kommt: in der Oberfläche eingegeben oder per Umgebungsvariable. */
+  source: 'stored' | 'env' | null;
+  /** Zeitpunkt der letzten erfolgreichen Anfrage. */
+  lastOkAt: string | null;
+}
+
 const NotebookPath = z.string().min(1).max(500);
 
 /**
@@ -49,6 +64,11 @@ export const rpcMethods = {
   'notebook.search': z.object({ query: z.string().max(500) }),
   'chat.stop': z.object({ conversationId: ObjectId }),
   'chat.retry': z.object({ messageId: ObjectId }),
+  'account.status': z.object({}),
+  /** Prüft das Token mit einer kurzen Anfrage an Claude und speichert es nur, wenn es funktioniert. */
+  'account.connect': z.object({ token: z.string().trim().min(1).max(1000) }),
+  'account.check': z.object({}),
+  'account.disconnect': z.object({}),
 } as const;
 
 export type RpcMethod = keyof typeof rpcMethods;
@@ -66,10 +86,14 @@ export interface RpcResults {
   'notebook.search': NotebookMatch[];
   'chat.stop': null;
   'chat.retry': null;
+  'account.status': AccountStatus;
+  'account.connect': AccountStatus;
+  'account.check': AccountStatus;
+  'account.disconnect': AccountStatus;
 }
 
 export const RpcMethodSchema = z.enum(Object.keys(rpcMethods) as [RpcMethod, ...RpcMethod[]]);
 
 /** Bereiche außerhalb der Objekte, deren Änderung der Core allen Clients meldet. */
-export const Topic = z.enum(['memory', 'journal', 'notebook']);
+export const Topic = z.enum(['memory', 'journal', 'notebook', 'account']);
 export type Topic = z.infer<typeof Topic>;

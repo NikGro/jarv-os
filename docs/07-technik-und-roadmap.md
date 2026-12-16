@@ -55,6 +55,7 @@ jarv-os/
 ├── skills/builtin/         # mitgelieferte Skills
 ├── evals/                  # Eval-Suite pro Anbieter/Modellrolle
 ├── scripts/                # Prüf- und Hilfsskripte (z. B. check_docs.py)
+├── Dockerfile, compose.yaml # Jarv-OS ohne eigenes OS-Image auf jedem Linux
 ├── .github/workflows/      # CI: Format, Lint, Typen, Tests, Doku-Prüfung
 └── docs/
 ```
@@ -77,12 +78,12 @@ Stand: ✅ erledigt · ⬜ offen
 - ✅ Chat in der Web-GUI als Vollbild mit mehreren Gesprächen: Live-Streaming, Markdown, Stoppen und Wiederholen
 - ✅ Widgets im Chat: angelegte und geänderte Objekte erscheinen als bedienbare Karten, Antwortmöglichkeiten als Knöpfe, benutzte Werkzeuge als Hinweise
 - ✅ Seite „Gedächtnis“ in der Web-GUI: Charakter, Nutzer, Journal, Notizbuch
+- ✅ Claude-Konto in der Web-GUI verbinden: Token einfügen, sofort prüfen, sicher speichern, Zustand live
+- ✅ Läuft per `docker compose up` auf jedem Linux: ein Container mit Core und Web-GUI, Daten in einem Volume
 - ✅ Charakter und Nutzer als Dateien mit Zeichenlimits
 - ✅ Journal (Volltextsuche) und Notizbuch (Markdown-Ordner), mit Werkzeugen für den Agenten und Lagebild im Prompt
-- ⬜ Anmeldung mit dem Claude-Konto im Onboarding (bis dahin per Umgebungsvariable)
 - ⬜ Weitere Widgets im Chat (Tabelle, Kacheln, Freigabe, Callout) als eigener Katalog in `@jarvos/widgets`
 - ⬜ Ein Arbeitsplatz (Incus-System-Container) mit Shell & Dateien
-- ⬜ Läuft per `docker compose up` auf jedem Linux
 - ⬜ Spracheingabe (Diktat) und Vorlesen im Web
 
 ### Phase 1 · Der Agent wird nützlich (MVP)

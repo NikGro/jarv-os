@@ -1,4 +1,5 @@
 import { createSdkMcpServer, query, tool, type SDKMessage } from '@anthropic-ai/claude-agent-sdk';
+import { TOKEN_ENV, type Credentials, type Verdict } from '../account.js';
 import { models } from './models.js';
 import type {
   AgentOutput,
@@ -12,7 +13,26 @@ const SERVER_NAME = 'jarvos';
 const TOOL_PREFIX = `mcp__${SERVER_NAME}__`;
 
 /** Fehlercodes des SDK, die bedeuten: Es gibt keinen gültigen Zugang zu Claude. */
-const authErrors = new Set(['authentication_failed', 'oauth_org_not_allowed', 'billing_error']);
+const authErrors = new Set([
+  'authentication_failed',
+  'oauth_org_not_allowed',
+  'billing_error',
+  'account_on_hold',
+  'verification_required',
+]);
+
+/** Andere Wege zu Claude als das Abo sind abgeschaltet, damit immer das Token des Nutzers gilt. */
+const foreignAuth = ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN'];
+
+function claudeEnv(token: string, configDir: string): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = {
+    ...process.env,
+    CLAUDE_CONFIG_DIR: configDir,
+    [TOKEN_ENV]: token,
+  };
+  for (const name of foreignAuth) env[name] = undefined;
+  return env;
+}
 
 /** Übersetzt eine Nachricht des SDK in das, was Jarv-OS braucht. Alles andere wird ignoriert. */
 export function mapSdkMessage(message: SDKMessage): AgentOutput | null {
@@ -67,11 +87,52 @@ export interface ClaudeProviderOptions {
   /** Arbeitsverzeichnis und Ablage der Sitzungen von Claude Code. */
   workDir: string;
   configDir: string;
+  credentials: Credentials;
+}
+
+/** Wie lange eine Prüfanfrage höchstens dauern darf. */
+const VERIFY_TIMEOUT_MS = 60_000;
+
+/** Probiert ein Token mit einer winzigen Anfrage an das schnelle Modell aus. */
+export async function verifyClaudeToken(
+  token: string,
+  options: Pick<ClaudeProviderOptions, 'workDir' | 'configDir'>,
+): Promise<Verdict> {
+  const abortController = new AbortController();
+  const timer = setTimeout(() => {
+    abortController.abort();
+  }, VERIFY_TIMEOUT_MS);
+  try {
+    const messages = query({
+      prompt: 'Reply with OK.',
+      options: {
+        model: models.fast,
+        tools: [],
+        maxTurns: 1,
+        settingSources: [],
+        persistSession: false,
+        cwd: options.workDir,
+        env: claudeEnv(token, options.configDir),
+        abortController,
+      },
+    });
+    for await (const message of messages) {
+      const output = mapSdkMessage(message);
+      if (output?.type === 'done') return 'ok';
+      if (output?.type === 'error')
+        return output.reason === 'not_connected' ? 'rejected' : 'unreachable';
+    }
+    return 'unreachable';
+  } catch {
+    return 'unreachable';
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /**
  * Claude über Claude Code im Hintergrund, gesteuert vom Agent SDK.
- * Der Zugang kommt aus der Anmeldung des Nutzers (CLAUDE_CODE_OAUTH_TOKEN).
+ * Der Zugang kommt aus dem verbundenen Claude-Konto des Nutzers.
  * Eingebaute Werkzeuge sind aus: Der Agent arbeitet nur mit Jarv-OS-Werkzeugen,
  * bis die abgeschotteten Arbeitsplätze da sind.
  */
@@ -79,6 +140,12 @@ export class ClaudeProvider implements AgentProvider {
   constructor(private readonly options: ClaudeProviderOptions) {}
 
   async *run(input: AgentRunInput): AsyncIterable<AgentOutput> {
+    const { credentials } = this.options;
+    const token = credentials.token();
+    if (!token) {
+      yield { type: 'error', reason: 'not_connected', detail: 'Kein Claude-Konto verbunden' };
+      return;
+    }
     const server = createSdkMcpServer({
       name: SERVER_NAME,
       tools: input.tools.map((t) => toSdkTool(t, input.context)),
@@ -100,7 +167,7 @@ export class ClaudeProvider implements AgentProvider {
         settingSources: [],
         includePartialMessages: true,
         cwd: this.options.workDir,
-        env: { ...process.env, CLAUDE_CONFIG_DIR: this.options.configDir },
+        env: claudeEnv(token, this.options.configDir),
         abortController,
         ...(input.sessionId ? { resume: input.sessionId } : {}),
       },
@@ -109,8 +176,11 @@ export class ClaudeProvider implements AgentProvider {
     try {
       for await (const message of messages) {
         const output = mapSdkMessage(message);
-        if (output) yield output;
-        if (output?.type === 'error') return;
+        if (!output) continue;
+        if (output.type === 'done') credentials.report(true);
+        if (output.type === 'error' && output.reason === 'not_connected') credentials.report(false);
+        yield output;
+        if (output.type === 'error') return;
       }
     } catch (error) {
       yield {

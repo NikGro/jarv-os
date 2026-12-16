@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { JarvClient, objectsOfKind, type ClientState } from '@jarvos/sdk';
+import { ClaudeAccount } from './account.js';
 import { ChatService } from './agent/chat.js';
 import { SYNC_PATH } from './gateway.js';
 import { Journal } from './journal.js';
@@ -28,6 +29,11 @@ async function startCore(): Promise<string> {
     journal: new Journal(':memory:'),
     notebook: new Notebook(join(dir, 'notizbuch')),
   };
+  const account = new ClaudeAccount(
+    join(dir, 'geheim'),
+    (token) => Promise.resolve(token.endsWith('gut') ? 'ok' : 'rejected'),
+    {},
+  );
   const chat = new ChatService({
     ...context,
     tools: [],
@@ -39,8 +45,12 @@ async function startCore(): Promise<string> {
     },
   });
   const server = createCoreServer(store, {
-    rpc: createRpcHandler({ ...context, chat }),
-    topics: { memory: context.knowledge.changes, notebook: context.notebook.changes },
+    rpc: createRpcHandler({ ...context, chat, account }),
+    topics: {
+      memory: context.knowledge.changes,
+      notebook: context.notebook.changes,
+      account: account.changes,
+    },
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   cleanups.push(
@@ -151,5 +161,30 @@ describe('Sync zwischen Core und Clients', () => {
       content: '',
       limit: 3000,
     });
+  });
+
+  it('verbindet ein Claude-Konto, ohne das Token herauszugeben', async () => {
+    const client = connect(await startCore());
+    await waitFor(client, (s) => s.status === 'online');
+    expect(await client.request('account.status', {})).toMatchObject({ state: 'missing' });
+    await expect(client.request('account.connect', { token: 'quatsch' })).rejects.toThrow(
+      'claude setup-token',
+    );
+    await expect(
+      client.request('account.connect', {
+        token: 'sk-ant-oat01-abcdefghijklmnopqrstuvwxyz-schlecht',
+      }),
+    ).rejects.toThrow('abgelehnt');
+
+    const notified = new Promise<string>((resolve) => {
+      client.onNotify(resolve);
+    });
+    const status = await client.request('account.connect', {
+      token: ' sk-ant-oat01-abcdefghijklmnopqrstuvwxyz-gut ',
+    });
+    expect(status).toMatchObject({ state: 'working', source: 'stored' });
+    expect(JSON.stringify(status)).not.toContain('sk-ant');
+    expect(await notified).toBe('account');
+    expect(await client.request('account.disconnect', {})).toMatchObject({ state: 'missing' });
   });
 });

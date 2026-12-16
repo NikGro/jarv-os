@@ -278,7 +278,8 @@ Hauptoberfläche unter `http://jarv-os.local` und über Fernzugriff; als **PWA**
 - **Aufgaben:** gruppiert nach Überfällig, Heute, Diese Woche, Später, Ohne Datum; Details mit Notizen, Fälligkeit, Zuständigkeit (ich oder der Agent); Erledigte einklappbar und aufräumbar.
 - **Listen:** Kacheln mit Fortschritt, Einträge abhaken, bearbeiten, entfernen, Erledigte aufräumen, Liste umbenennen.
 - **Gedächtnis:** Charakter und Nutzer bearbeiten (Zeichenzähler, Speichern mit Strg+S), Journal mit Suche und Nachladen älterer Einträge, Notizbuch als Ordnerbaum mit Suche, Lesen, Bearbeiten, Anlegen und Löschen.
-- **Einstellungen:** Name und Farbe des Wesens, Verbindungsstatus zu Claude mit Anleitung, Darstellung und Sprache.
+- **Claude verbinden:** Ohne funktionierenden Zugang zeigt das leere Gespräch statt der Vorschläge eine Karte mit Anleitung und Eingabefeld für das Token. In den Einstellungen: Zustand (verbunden, nicht geprüft, abgelehnt), letzte erfolgreiche Anfrage, erneut prüfen, anderes Token verwenden, trennen.
+- **Einstellungen:** Name und Farbe des Wesens, Claude-Konto, Darstellung und Sprache.
 
 ### iOS- und Android-Apps
 Gemeinsame Codebasis (React Native/Expo) mit **denselben Widget-Komponenten** wie im Web. Native Extras:
@@ -369,7 +370,7 @@ Einen Kiosk-Modus gibt es vorerst nicht. Wird an das Jarv-OS-Gerät ein Bildschi
 
 1. Image flashen / VM starten → `jarv-os.local` öffnen
 2. Sprache, Zeitzone, Admin-Konto (Passkey bevorzugt)
-3. **Mit Claude verbinden:** Anmeldung mit dem eigenen Claude-Konto bei Claude Code im Hintergrund, Live-Test, Hinweis zum Kontingent
+3. **Mit Claude verbinden:** Token aus `claude setup-token` einfügen, Jarv-OS prüft es sofort mit einer echten Anfrage; Hinweis zum Kontingent
 4. **Dein Agent wird geboren:** Name, Wesen gestalten, Stimme wählen (Hörprobe), Charakter (Regler + Freitext)
 5. **Über dich** (optional, kurz)
 6. **Gefundene Dienste:** Discovery-Karten (Home Assistant, NAS …)

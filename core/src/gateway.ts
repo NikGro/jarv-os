@@ -1,6 +1,7 @@
 import type { Server } from 'node:http';
 import { ClientMessage, type ServerMessage, type Topic } from '@jarvos/schema';
 import { WebSocketServer, type WebSocket } from 'ws';
+import { AccountError } from './account.js';
 import type { Emitter } from './emitter.js';
 import { LimitError } from './knowledge.js';
 import { NotebookError } from './notebook.js';
@@ -17,7 +18,7 @@ export interface GatewayOptions {
 }
 
 /** Fehler, deren Text der Client sehen darf. Alles andere wird als „Interner Fehler“ gemeldet. */
-const userErrors = [ActionError, RpcError, LimitError, NotebookError];
+const userErrors = [ActionError, RpcError, LimitError, NotebookError, AccountError];
 
 function errorMessage(error: unknown): string {
   if (userErrors.some((type) => error instanceof type)) return (error as Error).message;
@@ -37,7 +38,8 @@ export function attachGateway(
   const wss = new WebSocketServer({ server, path: SYNC_PATH });
 
   const send = (socket: WebSocket, message: ServerMessage): void => {
-    socket.send(JSON.stringify(message));
+    // Antworten auf Anfragen können eintreffen, nachdem der Client gegangen ist.
+    if (socket.readyState === socket.OPEN) socket.send(JSON.stringify(message));
   };
 
   const broadcast = (message: ServerMessage): void => {
@@ -95,18 +97,16 @@ export function attachGateway(
         }
         return;
       }
-      try {
-        if (!rpc) throw new RpcError('Anfragen werden nicht unterstützt');
-        const result = rpc(message.method, message.params);
-        send(socket, { type: 'response', requestId: message.requestId, ok: true, result });
-      } catch (error) {
-        send(socket, {
-          type: 'response',
-          requestId: message.requestId,
-          ok: false,
-          error: errorMessage(error),
-        });
-      }
+      const { requestId, method, params } = message;
+      void (async () => {
+        try {
+          if (!rpc) throw new RpcError('Anfragen werden nicht unterstützt');
+          const result = await rpc(method, params);
+          send(socket, { type: 'response', requestId, ok: true, result });
+        } catch (error) {
+          send(socket, { type: 'response', requestId, ok: false, error: errorMessage(error) });
+        }
+      })();
     });
   });
 

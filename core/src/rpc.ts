@@ -1,5 +1,6 @@
 import { rpcMethods, type RpcMethod, type RpcResults } from '@jarvos/schema';
 import type { z } from 'zod';
+import type { ClaudeAccount } from './account.js';
 import type { ChatService } from './agent/chat.js';
 import type { Journal } from './journal.js';
 import { pillars, type Knowledge } from './knowledge.js';
@@ -13,13 +14,16 @@ export interface RpcContext {
   journal: Journal;
   notebook: Notebook;
   chat: ChatService;
+  account: ClaudeAccount;
 }
 
 type Handlers = {
-  [M in RpcMethod]: (params: z.output<(typeof rpcMethods)[M]>) => RpcResults[M];
+  [M in RpcMethod]: (
+    params: z.output<(typeof rpcMethods)[M]>,
+  ) => RpcResults[M] | Promise<RpcResults[M]>;
 };
 
-function createHandlers({ knowledge, journal, notebook, chat }: RpcContext): Handlers {
+function createHandlers({ knowledge, journal, notebook, chat, account }: RpcContext): Handlers {
   return {
     'memory.read': ({ pillar }) => ({
       content: knowledge.read(pillar),
@@ -50,17 +54,21 @@ function createHandlers({ knowledge, journal, notebook, chat }: RpcContext): Han
       chat.retry(messageId);
       return null;
     },
+    'account.status': () => account.status(),
+    'account.connect': ({ token }) => account.connect(token),
+    'account.check': () => account.check(),
+    'account.disconnect': () => account.disconnect(),
   };
 }
 
 /** Prüft die Parameter einer Anfrage und führt sie aus. */
 export function createRpcHandler(context: RpcContext) {
   const handlers = createHandlers(context);
-  return <M extends RpcMethod>(method: M, params: unknown): RpcResults[M] => {
+  return async <M extends RpcMethod>(method: M, params: unknown): Promise<RpcResults[M]> => {
     const parsed = rpcMethods[method].safeParse(params ?? {});
     if (!parsed.success) throw new RpcError(parsed.error.issues[0]?.message ?? 'Ungültig');
-    const handler = handlers[method] as (p: unknown) => RpcResults[M];
-    return handler(parsed.data);
+    const handler = handlers[method] as (p: unknown) => RpcResults[M] | Promise<RpcResults[M]>;
+    return await handler(parsed.data);
   };
 }
 

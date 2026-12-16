@@ -1,6 +1,7 @@
 import { createServer, type Server } from 'node:http';
 import { defaultCreatureColor } from '@jarvos/theme';
 import { attachGateway, type GatewayOptions } from './gateway.js';
+import { serveStatic } from './static.js';
 import type { Store } from './store.js';
 
 /** Legt beim ersten Start das Wesen an, damit die Oberfläche nie ohne Akzentfarbe ist. */
@@ -18,14 +19,20 @@ export function ensureCreature(store: Store): void {
   }
 }
 
-/** HTTP-Server mit Gesundheitsprüfung und WebSocket-Sync. */
-export function createCoreServer(store: Store, options: GatewayOptions = {}): Server {
+export interface CoreServerOptions extends GatewayOptions {
+  /** Verzeichnis der gebauten Web-GUI. Ohne wird nur die API angeboten (Entwicklung mit Vite). */
+  webDir?: string | undefined;
+}
+
+/** HTTP-Server mit Gesundheitsprüfung, WebSocket-Sync und auf Wunsch der Web-GUI. */
+export function createCoreServer(store: Store, options: CoreServerOptions = {}): Server {
   const server = createServer((request, response) => {
     if (request.url === '/health') {
       response.writeHead(200, { 'content-type': 'application/json' });
       response.end(JSON.stringify({ ok: true, seq: store.seq }));
       return;
     }
+    if (options.webDir && serveStatic(options.webDir, request, response)) return;
     response.writeHead(404).end();
   });
   const wss = attachGateway(server, store, options);

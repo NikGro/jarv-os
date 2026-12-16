@@ -43,6 +43,7 @@ jarv-os/
 │   ├── i18n/               # Übersetzungen (Deutsch, Englisch)
 │   └── theme/              # Design-Tokens: Akzent aus der Farbe des Wesens, Dunkel/Hell
 ├── docs/                   # Konzept (Kapitel 0–8)
+├── Dockerfile, compose.yaml # Start per docker compose auf jedem Linux
 ├── scripts/check_docs.py   # prüft Links und Anker der Dokumentation
 ├── .github/workflows/      # CI: führt alle Prüfungen bei jedem Push aus
 ├── CONTRIBUTING.md         # Arbeitsregeln, Best Practices, Glossar
@@ -52,6 +53,16 @@ jarv-os/
 
 Die vollständige geplante Struktur steht in [Kapitel 7](docs/07-technik-und-roadmap.md#vorgeschlagene-repo-struktur-monorepo).
 
+## Ausprobieren
+
+Auf jedem Linux mit Docker:
+
+```sh
+docker compose up -d
+```
+
+Danach `http://<rechner>:8040` öffnen. Im ersten Gespräch zeigt Jarv-OS, wie man das eigene Claude-Abo verbindet: auf einem Rechner mit Claude Code `claude setup-token` ausführen und das Token einfügen. Alle Daten liegen im Volume `jarvos-data`.
+
 ## Entwickeln
 
 Voraussetzungen: Node.js 22 (siehe `.nvmrc`), pnpm 10, Python 3 (für die Doku-Prüfung).
@@ -60,17 +71,12 @@ Voraussetzungen: Node.js 22 (siehe `.nvmrc`), pnpm 10, Python 3 (für die Doku-P
 pnpm install
 pnpm dev      # startet Core (Port 8040) und Web-GUI (http://localhost:5173)
 pnpm check    # Format, Lint, Typen, Tests, Doku-Links
+pnpm build    # baut die Web-GUI; der Core liefert sie danach selbst auf Port 8040 aus
 ```
 
-Der Core speichert seine Daten in `core/data/` (änderbar mit `JARVOS_DATA_DIR`): Datenbank mit Objekten, Event-Log und Journal (`jarvos.db`), Wissen mit Charakter, Nutzer und Notizbuch (`wissen/`), Sitzungen von Claude Code (`claude/`).
+Der Core speichert seine Daten in `core/data/` (änderbar mit `JARVOS_DATA_DIR`): Datenbank mit Objekten, Event-Log und Journal (`jarvos.db`), Wissen mit Charakter, Nutzer und Notizbuch (`wissen/`), Sitzungen von Claude Code (`claude/`) und das Token des Claude-Kontos (`geheim/`, nur für den Core lesbar).
 
-**Zugang zu Claude:** Bis das Onboarding die Anmeldung übernimmt, einmal `claude setup-token` ausführen (Claude Code, mit dem eigenen Abo angemeldet) und das Token vor `pnpm dev` setzen:
-
-```sh
-export CLAUDE_CODE_OAUTH_TOKEN=…
-```
-
-Ohne Zugang antwortet der Agent im Chat mit einem Hinweis, dass er noch nicht verbunden ist.
+**Zugang zu Claude:** in der Web-GUI verbinden (leeres Gespräch oder Einstellungen). Alternativ liest der Core das Token aus `CLAUDE_CODE_OAUTH_TOKEN`; ein in der Web-GUI eingegebenes Token hat Vorrang.
 
 ## Mitarbeiten
 
@@ -78,7 +84,7 @@ Jede Änderung wird direkt sauber umgesetzt, nie gestapelt, und nach jedem Schri
 
 ## Status
 
-Phase 0 (Fundament) läuft. Fertig sind Objektmodell, Event-Log und Live-Sync, der Agent (Claude Code über das Agent SDK) mit Werkzeugen für Aufgaben, Listen und Gedächtnis, Journal und Notizbuch sowie die Web-GUI: Vollbild-Chat mit mehreren Gesprächen, Markdown, lebenden Widgets und Antwortknöpfen, Aufgaben nach Fälligkeit, Listen, die Seite „Gedächtnis“ (Charakter, Nutzer, Journal, Notizbuch), Wesen-Farbe, Dunkel-/Hell-Modus und Deutsch/Englisch. Als Nächstes kommen die Anmeldung mit dem Claude-Konto, der erste Arbeitsplatz und `docker compose up`. Den genauen Stand zeigt die [Roadmap](docs/07-technik-und-roadmap.md#phase-0--fundament-prototyp), die Grundsatzentscheidungen stehen in [Kapitel 0](docs/00-entscheidungen.md), offene Fragen in [Kapitel 8](docs/08-offene-fragen.md).
+Phase 0 (Fundament) läuft. Fertig sind Objektmodell, Event-Log und Live-Sync, der Agent (Claude Code über das Agent SDK) mit Werkzeugen für Aufgaben, Listen und Gedächtnis, Journal und Notizbuch sowie die Web-GUI: Vollbild-Chat mit mehreren Gesprächen, Markdown, lebenden Widgets und Antwortknöpfen, Aufgaben nach Fälligkeit, Listen, die Seite „Gedächtnis“ (Charakter, Nutzer, Journal, Notizbuch), Wesen-Farbe, Dunkel-/Hell-Modus und Deutsch/Englisch. Das Claude-Konto wird direkt in der Web-GUI verbunden, und alles läuft per `docker compose up`. Als Nächstes kommen der erste Arbeitsplatz und Sprache. Den genauen Stand zeigt die [Roadmap](docs/07-technik-und-roadmap.md#phase-0--fundament-prototyp), die Grundsatzentscheidungen stehen in [Kapitel 0](docs/00-entscheidungen.md), offene Fragen in [Kapitel 8](docs/08-offene-fragen.md).
 
 ## Lizenz
 

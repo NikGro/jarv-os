@@ -611,12 +611,86 @@ input[type='checkbox'] {
   color: var(--text-muted);
 }
 
-.status-pill.connected {
+.status-pill.working {
   color: var(--success);
 }
 
-.status-pill.not_connected {
+.status-pill.missing,
+.status-pill.rejected {
   color: var(--danger);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.small {
+  font-size: 0.85rem;
+}
+
+.connect-form,
+.account-details {
+  display: grid;
+  gap: 12px;
+}
+
+.command {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  margin-top: 6px;
+  padding: 4px 4px 4px 12px;
+  border-radius: var(--radius-control);
+  background: var(--surface-raised);
+}
+
+.token-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+
+.token-field {
+  position: relative;
+  min-width: 0;
+}
+
+.token-field input {
+  width: 100%;
+  padding-inline-end: 44px;
+  font-family: var(--mono);
+}
+
+.token-field .icon-button {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 4px;
+  margin: auto 0;
+}
+
+.account-details .actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.onboarding {
+  display: grid;
+  gap: 10px;
+  width: 100%;
+  margin-top: 8px;
+  padding: 20px;
+  border-radius: var(--radius-card);
+  border: 1px solid var(--surface-border);
+  background: var(--surface);
+  text-align: start;
 }
 
 .steps {
