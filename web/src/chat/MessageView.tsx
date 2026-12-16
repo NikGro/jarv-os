@@ -1,9 +1,9 @@
 import type { MessageKey } from '@jarvos/i18n';
-import type { MessageError } from '@jarvos/schema';
+import type { EventSource, MessageError } from '@jarvos/schema';
 import { CopyButton, IconButton } from '../components.js';
 import { formatTime } from '../format.js';
 import { useI18n } from '../i18n.js';
-import { Icon } from '../icons.js';
+import { Icon, type IconName } from '../icons.js';
 import { useJarvState } from '../jarv.js';
 import { Markdown } from '../markdown.js';
 import { ListCard } from '../widgets/ListCard.js';
@@ -14,6 +14,35 @@ const errorKeys = {
   not_connected: 'chat.error.not_connected',
   failed: 'chat.error.failed',
 } as const satisfies Record<MessageError, MessageKey>;
+
+const eventIcons: Record<EventSource, IconName> = {
+  heartbeat: 'pulse',
+  schedule: 'clock',
+  webhook: 'link',
+};
+
+/** Ereigniskarte: Herzschlag, Zeitplan oder Webhook hat den Agenten geweckt. */
+function EventCard({ message }: { message: Message }) {
+  const { t, locale } = useI18n();
+  const { event, text } = message.data;
+  if (!event) return null;
+  const label = t(`chat.event.${event.source}`);
+  return (
+    <li className="message event">
+      <details className="event-card">
+        <summary title={t('chat.event.details')}>
+          <Icon name={eventIcons[event.source]} size={14} />
+          <span>{event.title ? `${label}: ${event.title}` : label}</span>
+          <time dateTime={message.createdAt}>{formatTime(message.createdAt, locale)}</time>
+        </summary>
+        <div className="event-text">
+          <Markdown text={text} />
+          {event.payload && <pre className="event-payload">{event.payload}</pre>}
+        </div>
+      </details>
+    </li>
+  );
+}
 
 /** Werkzeuge mit eigener Beschriftung. Reine Anzeige-Werkzeuge erscheinen nicht als Chip. */
 const toolKeys: Record<string, MessageKey | null> = {
@@ -29,6 +58,8 @@ const toolKeys: Record<string, MessageKey | null> = {
   update_list_item: 'chat.tool.update_list',
   remove_list_items: 'chat.tool.update_list',
   delete_object: 'chat.tool.delete_object',
+  create_schedule: 'chat.tool.schedule',
+  update_schedule: 'chat.tool.schedule',
   write_user_memory: 'chat.tool.write_user_memory',
   search_journal: 'chat.tool.search_journal',
   notebook_list: 'chat.tool.notebook_read',
@@ -86,6 +117,8 @@ export function MessageView({
   const { t, locale } = useI18n();
   const { role, text, status, error, tools, attachments, choices } = message.data;
   const time = formatTime(message.createdAt, locale);
+
+  if (role === 'event') return <EventCard message={message} />;
 
   if (role === 'user') {
     return (

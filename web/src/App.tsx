@@ -10,7 +10,9 @@ import { Icon, type IconName } from './icons.js';
 import { useJarvState } from './jarv.js';
 import { routeHref, useRoute, views, type View } from './router.js';
 import { useThemePreference } from './theme.js';
+import { useAdoptTimeZone } from './time.js';
 import { Chat } from './views/Chat.js';
+import { Automations } from './views/Automations.js';
 import { Lists } from './views/Lists.js';
 import { Memory } from './views/Memory.js';
 import { Settings } from './views/Settings.js';
@@ -20,6 +22,7 @@ const nav: Record<View, { key: MessageKey; icon: IconName }> = {
   chat: { key: 'nav.chat', icon: 'chat' },
   tasks: { key: 'nav.tasks', icon: 'tasks' },
   lists: { key: 'nav.lists', icon: 'lists' },
+  automations: { key: 'nav.automations', icon: 'clock' },
   memory: { key: 'nav.memory', icon: 'memory' },
   settings: { key: 'nav.settings', icon: 'settings' },
 };
@@ -45,6 +48,7 @@ export function App() {
   const creature = objectsOfKind(objects, 'creature')[0];
   const name = creature?.data.name ?? t('app.name');
   const mood = useMood();
+  useAdoptTimeZone();
   const moodLabel = t('creature.label', { name, mood: t(`creature.mood.${mood}`) });
   // Im Chat wacht das Wesen am Eingabefeld; oben steht es dann ruhig als Erkennungszeichen.
   const resting = route.view === 'chat';
@@ -97,6 +101,7 @@ export function App() {
         {route.view === 'chat' && <Chat creatureName={name} param={route.param} />}
         {route.view === 'tasks' && <Tasks creatureName={name} />}
         {route.view === 'lists' && <Lists />}
+        {route.view === 'automations' && <Automations creatureName={name} />}
         {route.view === 'memory' && <Memory param={route.param} />}
         {route.view === 'settings' && <Settings creature={creature} />}
       </main>

@@ -1,4 +1,4 @@
-import { Gesture, MAX_CHOICES } from '@jarvos/schema';
+import { Gesture, MAX_CHOICES, Repeat } from '@jarvos/schema';
 import { z } from 'zod';
 import type { Journal } from '../journal.js';
 import type { Knowledge } from '../knowledge.js';
@@ -27,11 +27,14 @@ export function createTools({ store, knowledge, journal, notebook }: ToolContext
     defineTool({
       name: 'read_objects',
       description:
-        'List Jarv-OS objects (tasks and lists) with their ids. Call this before changing existing objects.',
-      input: { kind: z.enum(['task', 'list']).optional().describe('Only objects of this kind') },
+        'List Jarv-OS objects (tasks, lists and schedules) with their ids. Call this before changing existing objects.',
+      input: {
+        kind: z.enum(['task', 'list', 'schedule']).optional().describe('Only objects of this kind'),
+      },
       run: ({ kind }) => {
+        const readable = new Set(kind ? [kind] : ['task', 'list', 'schedule']);
         const objects = Object.values(store.objects)
-          .filter((o) => (kind ? o.kind === kind : o.kind === 'task' || o.kind === 'list'))
+          .filter((o) => readable.has(o.kind))
           .map(({ id, kind: k, data }) => ({ id, kind: k, data }));
         return JSON.stringify(objects);
       },
@@ -165,13 +168,46 @@ export function createTools({ store, knowledge, journal, notebook }: ToolContext
       },
     }),
     defineTool({
+      name: 'create_schedule',
+      description:
+        'Schedule yourself: at the given time the instruction arrives as an event in the main conversation and you act on it with the context at hand. Use it for reminders, briefings, recurring checks and every follow-up you promise. Times are in the user\'s time zone; "once" takes an ISO date-time with offset.',
+      input: {
+        title: z.string().describe('Short name shown in Automations, e.g. "Morning briefing"'),
+        instruction: z.string().describe('What you should do when it runs, written for yourself'),
+        repeat: Repeat.describe(
+          '{type:"once",at} | {type:"daily",time:"HH:MM",days:[0-6, 0=Sunday]} | {type:"interval",minutes}',
+        ),
+      },
+      run: (data) => {
+        const id = dispatch({ type: 'object.create', kind: 'schedule', data });
+        return `Created schedule ${id}`;
+      },
+    }),
+    defineTool({
+      name: 'update_schedule',
+      description: 'Change, pause or resume a schedule.',
+      input: {
+        id: z.string(),
+        title: z.string().optional(),
+        instruction: z.string().optional(),
+        repeat: Repeat.optional(),
+        enabled: z.boolean().optional(),
+      },
+      run: ({ id, ...changes }) => {
+        if (store.get(id)?.kind !== 'schedule') throw new Error(`No schedule with id ${id}`);
+        dispatch({ type: 'object.update', id, changes });
+        return 'Schedule updated';
+      },
+    }),
+    defineTool({
       name: 'delete_object',
-      description: 'Delete a task or a whole list. Only when the user clearly wants it gone.',
+      description:
+        'Delete a task, a whole list or a schedule. Only when the user clearly wants it gone or a schedule is no longer needed.',
       input: { id: z.string() },
       run: ({ id }) => {
-        const object = store.get(id);
-        if (object?.kind !== 'task' && object?.kind !== 'list') {
-          throw new Error(`No task or list with id ${id}`);
+        const kind = store.get(id)?.kind;
+        if (kind !== 'task' && kind !== 'list' && kind !== 'schedule') {
+          throw new Error(`No task, list or schedule with id ${id}`);
         }
         dispatch({ type: 'object.delete', id });
         return 'Deleted';

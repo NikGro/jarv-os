@@ -36,7 +36,7 @@ Angetrieben von **Claude** (Opus, Sonnet und Haiku 5.5, je nach Aufgabe) über d
 ```
 jarv-os/
 ├── core/                   # Core (TypeScript): Event-Log in SQLite, Live-Sync, Wissen, Agent
-├── web/                    # Web-GUI (React + Vite): Chat, Aufgaben, Listen, Gedächtnis, Einstellungen
+├── web/                    # Web-GUI (React + Vite): Chat, Aufgaben, Listen, Automationen, Gedächtnis, Einstellungen
 ├── packages/
 │   ├── schema/             # gemeinsame Typen: Objekte, Aktionen, Events, Sync, JSON-Patch
 │   ├── sdk/                # Client, der den Zustand des Cores live spiegelt
@@ -84,7 +84,7 @@ Jede Änderung wird direkt sauber umgesetzt, nie gestapelt, und nach jedem Schri
 
 ## Status
 
-Phase 0 (Fundament) läuft. Fertig sind Objektmodell, Event-Log und Live-Sync, der Agent (Claude Code über das Agent SDK) mit Werkzeugen für Aufgaben, Listen und Gedächtnis, Journal und Notizbuch sowie die Web-GUI: Vollbild-Chat mit mehreren Gesprächen, Markdown, lebenden Widgets und Antwortknöpfen, Aufgaben nach Fälligkeit, Listen, die Seite „Gedächtnis“ (Charakter, Nutzer, Journal, Notizbuch), das Wesen als 3D-Figur mit Fell, die oben über den Chat wacht, mitdenkt, arbeitet, bei Ideen aufleuchtet und den Kopf schüttelt, wenn etwas nicht klappt, gestaltet im Baukasten mit Bild-Kacheln (zwölf Formen, Augen, Brille, Oberfläche, Extras), Dunkel-/Hell-Modus und Deutsch/Englisch. Die Web-GUI ist durch ein Passwort geschützt, das man beim ersten Öffnen festlegt, das Claude-Konto wird direkt in der Web-GUI verbunden, und alles läuft per `docker compose up`. Als Nächstes kommen der erste Arbeitsplatz und Sprache. Den genauen Stand zeigt die [Roadmap](docs/07-technik-und-roadmap.md#phase-0--fundament-prototyp), die Grundsatzentscheidungen stehen in [Kapitel 0](docs/00-entscheidungen.md), offene Fragen in [Kapitel 8](docs/08-offene-fragen.md).
+Phase 0 (Fundament) läuft. Fertig sind Objektmodell, Event-Log und Live-Sync, der Agent (Claude Code über das Agent SDK) mit Werkzeugen für Aufgaben, Listen und Gedächtnis, Journal und Notizbuch sowie die Web-GUI: Vollbild-Chat mit mehreren Gesprächen, Markdown, lebenden Widgets und Antwortknöpfen, Aufgaben nach Fälligkeit, Listen, die Seite „Gedächtnis“ (Charakter, Nutzer, Journal, Notizbuch), das Wesen als 3D-Figur mit Fell, die oben über den Chat wacht, mitdenkt, arbeitet, bei Ideen aufleuchtet und den Kopf schüttelt, wenn etwas nicht klappt, gestaltet im Baukasten mit Bild-Kacheln (zwölf Formen, Augen, Brille, Oberfläche, Extras), Dunkel-/Hell-Modus und Deutsch/Englisch. Jarv-OS meldet sich auch von selbst: per Herzschlag, mit Zeitplänen und über Webhooks, immer im zuletzt aktiven Gespräch, und in der Ansicht „Automationen“ sieht und steuert man alles. Die Web-GUI ist durch ein Passwort geschützt, das man beim ersten Öffnen festlegt, das Claude-Konto wird direkt in der Web-GUI verbunden, und alles läuft per `docker compose up`. Als Nächstes kommen der erste Arbeitsplatz und Sprache. Den genauen Stand zeigt die [Roadmap](docs/07-technik-und-roadmap.md#phase-0--fundament-prototyp), die Grundsatzentscheidungen stehen in [Kapitel 0](docs/00-entscheidungen.md), offene Fragen in [Kapitel 8](docs/08-offene-fragen.md).
 
 ## Lizenz
 

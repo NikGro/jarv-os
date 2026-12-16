@@ -30,7 +30,7 @@ Der **aktuelle Stand** aller Grundsatzentscheidungen. Ändert sich eine Entschei
 
 | Thema | Entscheidung | Details |
 |-------|--------------|---------|
-| **Proaktivität** | **Herzschlag** fest und erzwungen, **Zeitpläne**, **Ereignis-Auslöser** (Webhooks, Konnektoren, Filter, Skripte). Alle antworten im **Hauptgespräch** (zuletzt aktives Gespräch) mit aktuellem Kontext; große Arbeit läuft als Subagent im Hintergrund. | [Kap. 4](04-proaktivitaet.md) |
+| **Proaktivität** | **Herzschlag** fest und erzwungen, **Zeitpläne**, **Ereignis-Auslöser** (Webhooks, Konnektoren, Filter, Skripte). Alle antworten im **Hauptgespräch** (zuletzt aktives Gespräch) mit aktuellem Kontext; große Arbeit läuft als Subagent im Hintergrund. Der Herzschlag schaut zuerst **ohne Modell** auf die offene Arbeit und weckt nur bei Neuem; ohne Neuigkeit bleibt der Agent still. | [Kap. 4](04-proaktivitaet.md) |
 | **Offene Arbeit** | Übernommene Aufgaben werden zu offener Arbeit, die nur ein unabhängiger Prüfer schließen kann. Leere Ankündigungen („ich mach mich dran“) fängt ein Hook am Antwortende ab. | [Kap. 4](04-proaktivitaet.md#offene-arbeit-dranbleiben-bis-es-erledigt-ist) |
 | **Autonomie** | **Proaktiv starten:** Der Agent handelt standardmäßig selbstständig und fragt nur bei Unumkehrbarem mit Außenwirkung. | [Kap. 6](06-sicherheit-und-vertrauen.md#berechtigungsmodell) |
 

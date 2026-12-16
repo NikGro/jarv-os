@@ -81,6 +81,7 @@ Stand: ✅ erledigt · ⬜ offen
 - ✅ Widgets im Chat: angelegte und geänderte Objekte erscheinen als bedienbare Karten, Antwortmöglichkeiten als Knöpfe, benutzte Werkzeuge als Hinweise
 - ✅ Seite „Gedächtnis“ in der Web-GUI: Charakter, Nutzer, Journal, Notizbuch
 - ✅ Claude-Konto in der Web-GUI verbinden: Token einfügen, sofort prüfen, sicher speichern, Zustand live
+- ✅ Proaktivität: Herzschlag alle 30 Minuten (Vorprüfung ohne Modell), Zeitpläne (einmal, täglich, im Abstand) und Webhooks als Objekte, Antworten im Hauptgespräch mit Ereigniskarte, stilles „Nichts zu melden“, Zeitzone und Ruhezeiten; Ansicht „Automationen“
 - ✅ Anmeldung: Passwort beim ersten Öffnen, Sitzungen pro Gerät (Cookie im Browser, Token für Apps), Geräte abmelden, Passwort ändern
 - ✅ Läuft per `docker compose up` auf jedem Linux: ein Container mit Core und Web-GUI, Daten in einem Volume
 - ✅ Charakter und Nutzer als Dateien mit Zeichenlimits
@@ -95,7 +96,7 @@ Stand: ✅ erledigt · ⬜ offen
 - Eval-Suite v1 (Widgets, Wahl der nativen Wege, Respekt vor Nutzervorgaben, Zusagen, Lernen, Sicherheit)
 - Chromium im Zuhause + Live-Ansicht + Übernahme
 - Subagenten + Hintergrund-Fenster (Liste, Details, Abbrechen)
-- Proaktivität: fester Herzschlag, Zeitpläne, Webhooks, E-Mail-Auslöser mit Filter; alle Antworten im Hauptgespräch; Ruhezeiten; Kontingent-Steuerung
+- Proaktivität: E-Mail-Auslöser mit Filter, Skript-Zeitpläne ohne Modell, Kontingent-Steuerung
 - Offene Arbeit mit unabhängigem Prüfer; Hook gegen leere Ankündigungen
 - Einklappbare Gedanken im Web-Chat
 - Wächter: Lern-Wächter nach jeder Aufgabe, Wege-Wächter im Hintergrund

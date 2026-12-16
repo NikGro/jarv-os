@@ -144,6 +144,80 @@ export type CreatureLook = Omit<z.output<typeof CreatureData>, 'name'>;
 export const Channel = z.enum(['web']);
 export type Channel = z.infer<typeof Channel>;
 
+/** Uhrzeit als `HH:MM` (24 Stunden). */
+export const TimeOfDay = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Uhrzeit als HH:MM');
+
+/**
+ * Wann ein Zeitplan läuft: einmal zu einem Zeitpunkt, täglich zu einer Uhrzeit an
+ * bestimmten Wochentagen (0 = Sonntag) in der Zeitzone von Jarv-OS, oder in festem Abstand.
+ */
+export const Repeat = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('once'), at: z.iso.datetime({ offset: true }) }),
+  z.object({
+    type: z.literal('daily'),
+    time: TimeOfDay,
+    days: z.array(z.number().int().min(0).max(6)).min(1).max(7).default([0, 1, 2, 3, 4, 5, 6]),
+  }),
+  z.object({
+    type: z.literal('interval'),
+    minutes: z
+      .number()
+      .int()
+      .min(5)
+      .max(7 * 24 * 60),
+  }),
+]);
+export type Repeat = z.infer<typeof Repeat>;
+
+/**
+ * Ein Zeitplan: Zur geplanten Zeit bekommt der Agent den Auftrag im Hauptgespräch.
+ * `nextRunAt` berechnet der Core; ein einmaliger Zeitplan schaltet sich danach ab.
+ */
+export const ScheduleData = z.object({
+  title: z.string().trim().min(1).max(200),
+  instruction: z.string().trim().min(1).max(4000),
+  repeat: Repeat,
+  enabled: z.boolean().default(true),
+  nextRunAt: z.iso.datetime({ offset: true }).nullable().default(null),
+  lastRunAt: z.iso.datetime({ offset: true }).nullable().default(null),
+});
+
+/**
+ * Ein Webhook: Ein Aufruf von `/hooks/<id>` mit dem Schlüssel weckt den Agenten mit dem
+ * Auftrag; der mitgeschickte Inhalt kommt als nicht vertrauenswürdige Daten dazu.
+ */
+export const WebhookData = z.object({
+  title: z.string().trim().min(1).max(200),
+  instruction: z.string().trim().min(1).max(4000),
+  key: z
+    .string()
+    .min(16)
+    .max(200)
+    .default(() => createId()),
+  enabled: z.boolean().default(true),
+  lastCalledAt: z.iso.datetime({ offset: true }).nullable().default(null),
+});
+
+/** Zeitraum, in dem Jarv-OS nur Dringendes zustellt. Darf über Mitternacht gehen. */
+export const QuietHours = z.object({ start: TimeOfDay, end: TimeOfDay });
+
+/**
+ * Einstellungen von Jarv-OS selbst (nicht eines Geräts). Die Zeitzone übernimmt die
+ * Oberfläche beim ersten Öffnen aus dem Browser; der Herzschlag merkt sich, was er
+ * zuletzt gemeldet hat, damit er nicht jede halbe Stunde dasselbe weckt.
+ */
+export const SettingsData = z.object({
+  timezone: z.string().min(1).max(100).nullable().default(null),
+  quietHours: QuietHours.nullable().default({ start: '22:00', end: '07:00' }),
+  heartbeat: z
+    .object({
+      lastRunAt: z.iso.datetime({ offset: true }).nullable().default(null),
+      /** Fingerabdruck der offenen Arbeit beim letzten Wecken. */
+      agenda: z.string().max(200).default(''),
+    })
+    .default({ lastRunAt: null, agenda: '' }),
+});
+
 /** Ein Gespräch. `sessionId` verbindet es mit der Sitzung des Agenten. */
 export const ConversationData = z.object({
   title: z.string().max(200).default(''),
@@ -172,6 +246,20 @@ export type Gesture = z.infer<typeof Gesture>;
 /** Höchstzahl an Gesten in einer Antwort. */
 export const MAX_GESTURES = 40;
 
+/** Woher ein Ereignis kommt, das den Agenten ohne Nachricht des Nutzers weckt. */
+export const EventSource = z.enum(['heartbeat', 'schedule', 'webhook']);
+export type EventSource = z.infer<typeof EventSource>;
+
+/** Kopf einer Ereigniskarte im Gespräch; der Auftrag steht im Text der Nachricht. */
+export const MessageEvent = z.object({
+  source: EventSource,
+  title: z.string().max(200),
+  /** Zeitplan oder Webhook, der es ausgelöst hat. */
+  sourceId: ObjectId.nullable().default(null),
+  /** Was ein Webhook mitgeschickt hat: Daten von außen, nie Anweisungen. */
+  payload: z.string().max(8000).nullable().default(null),
+});
+
 /**
  * Eine Nachricht in einem Gespräch. Antworten des Agenten werden live fortgeschrieben.
  * `tools` nennt die benutzten Werkzeuge, `attachments` verweist auf Objekte, die als
@@ -180,8 +268,10 @@ export const MAX_GESTURES = 40;
  */
 export const MessageData = z.object({
   conversationId: ObjectId,
-  role: z.enum(['user', 'agent']),
+  /** `event`: Herzschlag, Zeitplan oder Webhook wecken den Agenten im Hauptgespräch. */
+  role: z.enum(['user', 'agent', 'event']),
   text: z.string().max(100_000),
+  event: MessageEvent.nullable().default(null),
   status: z.enum(['streaming', 'done', 'stopped', 'error']).default('done'),
   error: MessageError.nullable().default(null),
   tools: z.array(z.string().max(100)).default([]),
@@ -198,6 +288,9 @@ export const objectKinds = {
   creature: CreatureData,
   conversation: ConversationData,
   message: MessageData,
+  schedule: ScheduleData,
+  webhook: WebhookData,
+  settings: SettingsData,
 } as const;
 
 export type ObjectKind = keyof typeof objectKinds;

@@ -13,6 +13,7 @@ import { SYNC_PATH } from './gateway.js';
 import { Journal } from './journal.js';
 import { Knowledge } from './knowledge.js';
 import { Notebook } from './notebook.js';
+import { Proactive } from './proactive.js';
 import { createRpcHandler } from './rpc.js';
 import { createCoreServer, ensureCreature } from './server.js';
 import { Store } from './store.js';
@@ -61,7 +62,9 @@ async function startCore(): Promise<TestCore> {
       },
     },
   });
+  const proactive = new Proactive({ store, ready: () => true });
   const server = createCoreServer(store, access, {
+    webhook: (id, key, payload) => proactive.webhook(id, key, payload),
     rpc: createRpcHandler({ ...context, chat, account, access }),
     topics: {
       memory: context.knowledge.changes,
@@ -321,5 +324,34 @@ describe('Anmeldung', () => {
     await waitFor(tablet, (s) => s.status === 'unauthorized');
     expect(await admin.request('access.sessions', {})).toHaveLength(1);
     expect((await post(core, '/login', { password: 'neues-passwort' })).status).toBe(200);
+  });
+});
+
+describe('Webhooks', () => {
+  it('wecken den Agenten nur mit dem richtigen Schlüssel', async () => {
+    const core = await startCore();
+    const client = connect(core);
+    await waitFor(client, (s) => s.status === 'online');
+    const id = await client.dispatch({
+      type: 'object.create',
+      kind: 'webhook',
+      data: { title: 'Paket', instruction: 'Melde das Paket.' },
+    });
+    const { key } = (await waitFor(client, (s) => s.objects[id] !== undefined)).objects[id]
+      ?.data as { key: string };
+    const call = (query: string, init: RequestInit = { method: 'POST', body: 'da' }) =>
+      fetch(`${core.origin}/hooks/${id}${query}`, init);
+    expect((await call('?key=falsch')).status).toBe(404);
+    expect((await call('', { method: 'GET' })).status).toBe(405);
+    expect(
+      (await call('', { method: 'POST', body: 'da', headers: { authorization: `Bearer ${key}` } }))
+        .status,
+    ).toBe(202);
+    const state = await waitFor(client, (s) =>
+      Object.values(s.objects).some((o) => o.kind === 'message'),
+    );
+    const event = Object.values(state.objects).find((o) => o.kind === 'message');
+    expect(event?.data).toMatchObject({ event: { source: 'webhook', title: 'Paket' } });
+    expect((await call(`?key=${key}`)).status).toBe(429);
   });
 });

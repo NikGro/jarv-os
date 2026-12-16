@@ -3,6 +3,7 @@ import { defaultCreatureColor } from '@jarvos/theme';
 import type { Access } from './access.js';
 import { handleAuth } from './auth.js';
 import { attachGateway, type GatewayOptions } from './gateway.js';
+import { handleHooks, type WebhookHandler } from './hooks.js';
 import { serveStatic } from './static.js';
 import type { Store } from './store.js';
 
@@ -24,6 +25,8 @@ export function ensureCreature(store: Store): void {
 export interface CoreServerOptions extends GatewayOptions {
   /** Verzeichnis der gebauten Web-GUI. Ohne wird nur die API angeboten (Entwicklung mit Vite). */
   webDir?: string | undefined;
+  /** Nimmt Aufrufe von Webhooks an. */
+  webhook?: WebhookHandler;
 }
 
 /**
@@ -43,6 +46,7 @@ export function createCoreServer(
       return;
     }
     if (handleAuth(access, request, response)) return;
+    if (options.webhook && handleHooks(options.webhook, request, response)) return;
     if (options.webDir && serveStatic(options.webDir, request, response)) return;
     response.writeHead(404).end();
   });

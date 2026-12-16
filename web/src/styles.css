@@ -669,6 +669,11 @@ svg {
   font-weight: 600;
 }
 
+.card h3 {
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
 .card-header {
   display: flex;
   align-items: center;
@@ -1213,6 +1218,248 @@ input[type='checkbox'] {
   padding-inline-start: 20px;
   display: grid;
   gap: 6px;
+}
+
+/* ---------- Schalter ---------- */
+
+.switch {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  cursor: pointer;
+}
+
+.switch input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+
+.switch-track {
+  width: 40px;
+  height: 24px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--text) 18%, transparent);
+  transition: background 0.15s ease;
+}
+
+.switch-track::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 25%);
+  transition: transform 0.15s ease;
+}
+
+.switch input:checked + .switch-track {
+  background: var(--accent);
+}
+
+.switch input:checked + .switch-track::after {
+  transform: translateX(16px);
+}
+
+.switch input:focus-visible + .switch-track {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ---------- Automationen ---------- */
+
+.page-intro {
+  max-width: 70ch;
+  margin: -4px 0 16px;
+}
+
+.automations {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.automation {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--surface-border);
+}
+
+.automation.off .automation-main {
+  opacity: 0.6;
+}
+
+.automation-main {
+  flex: 1;
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.automation-when {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 0.9rem;
+}
+
+.automation-when svg {
+  flex: none;
+  align-self: center;
+}
+
+.automation-instruction {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin: 0;
+}
+
+.automation-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.automation-form {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border-radius: var(--radius-control);
+  background: var(--surface-raised);
+}
+
+.automation-form .actions {
+  display: flex;
+  gap: 8px;
+}
+
+.day-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.day-picker button {
+  min-width: 40px;
+  padding: 7px 8px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--surface-border);
+  background: var(--surface);
+  font-size: 0.85rem;
+}
+
+.day-picker button[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+
+.webhook-url {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin-top: 4px;
+}
+
+.webhook-url code {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  padding: 6px 10px;
+  border-radius: var(--radius-control);
+  background: var(--surface-raised);
+  font-family: var(--mono);
+  font-size: 0.8rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.quiet-hours {
+  display: grid;
+  gap: 8px;
+  padding-top: 8px;
+}
+
+.quiet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.quiet-head h3 {
+  margin: 0;
+}
+
+select {
+  padding: 10px 14px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--surface-border);
+  background: var(--surface-raised);
+}
+
+/* Ereigniskarte im Chat: klein und ruhig, der Agent antwortet darunter. */
+.message.event {
+  justify-content: center;
+}
+
+.event-card {
+  max-width: min(100%, 560px);
+  border-radius: 14px;
+  border: 1px dashed var(--surface-border);
+  background: color-mix(in oklab, var(--accent) 6%, transparent);
+  font-size: 0.85rem;
+}
+
+.event-card summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  color: var(--text-muted);
+  cursor: pointer;
+  list-style: none;
+}
+
+.event-card summary::-webkit-details-marker {
+  display: none;
+}
+
+.event-card summary span {
+  color: var(--text);
+  font-weight: 550;
+}
+
+.event-text {
+  display: grid;
+  gap: 8px;
+  padding: 0 12px 10px;
+  color: var(--text-muted);
+}
+
+.event-payload {
+  margin: 0;
+  padding: 8px 10px;
+  overflow-x: auto;
+  border-radius: var(--radius-control);
+  background: var(--surface-raised);
+  font-family: var(--mono);
+  font-size: 0.8rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 /* ---------- Anmeldung ---------- */

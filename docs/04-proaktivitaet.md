@@ -10,23 +10,35 @@ Proaktive Nachrichten wirken oft „dumm“, wenn sie in einer frischen, leeren 
 - Ein Auslöser erscheint dort als kleine **Ereigniskarte** (z. B. `⏰ Zeitplan: Morgenbriefing` oder `✉️ Neue Mail von Stadtwerke`), und der Agent antwortet direkt darunter, so als hätte man ihm gerade etwas gesagt.
 - **Läuft gerade ein Gespräch**, wartet das Ereignis, bis der Agent seine aktuelle Antwort fertig hat, und kommt dann dran. Dringendes (z. B. Wasseralarm) darf sofort dazwischen.
 - **Größere Arbeit** (eine lange Recherche, ein Bericht) erledigt ein **Subagent im Hintergrund**. Sein Ergebnis kommt als Ereignis zurück ins Hauptgespräch, und der Hauptagent formuliert die Nachricht mit dem aktuellen Kontext. Kurz gesagt: Die Arbeit läuft im Hintergrund, die Antwort kommt im Hauptgespräch.
-- Mit Ereignissen, die nichts Neues bringen, bleibt der Agent still. Die Ereigniskarte wird dann eingeklappt bzw. ausgeblendet, damit das Gespräch nicht zugemüllt wird.
+- Mit Ereignissen, die nichts Neues bringen, bleibt der Agent still: Er antwortet nur mit `NOTHING_TO_REPORT`, und Ereigniskarte und Antwort verschwinden wieder, damit das Gespräch nicht zugemüllt wird.
+
+**Umgesetzt:** Der Core legt für jedes Ereignis eine Nachricht mit der Rolle `event` im Hauptgespräch an (Herkunft, Titel, Auftrag, bei Webhooks der mitgeschickte Inhalt). Der Chat-Dienst beantwortet sie wie eine Nachricht des Nutzers, in derselben Warteschlange; im Prompt ist sie als „nicht vom Nutzer geschrieben“ markiert. In der Web-GUI erscheint sie als kleine, aufklappbare Karte über der Antwort.
 
 ## Die Auslöser
 
 ### Herzschlag: fest und erzwungen
 
-- Fester Rhythmus (z. B. alle 30 Minuten), **nicht einstellbar**, nicht abschaltbar.
-- Der Agent geht dabei seine **offene Arbeit** (siehe unten), Fristen und neue Ereignisse durch und bleibt still, wenn nichts ansteht.
-- Erster Blick mit **Haiku 5.5**. Nur wenn es etwas zu tun gibt, übernimmt **Opus 5.5** im Hauptgespräch.
+- Fester Rhythmus: **alle 30 Minuten**, nicht einstellbar, nicht abschaltbar.
+- **Erster Blick ohne Modell:** Der Core stellt die offene Arbeit zusammen, also Aufgaben, die der Agent übernommen hat, sowie heute fällige und überfällige Aufgaben. Gibt es welche und haben sie sich seit dem letzten Wecken geändert, weckt er den Agenten im Hauptgespräch mit dieser Liste. Sonst kostet der Herzschlag nichts.
+- Der Agent macht weiter, was er selbst erledigen kann, erinnert an das, was heute zählt, und bleibt still, wenn nichts ansteht.
+- In den **Ruhezeiten** wartet der Herzschlag; was dabei anstand, weckt ihn danach. Ist Claude nicht verbunden, schweigt er.
+- Sobald es [offene Arbeit](#offene-arbeit-dranbleiben-bis-es-erledigt-ist) als eigenes Objekt gibt, kommt sie in diese Zusammenstellung, und ein erster Blick mit **Haiku 5.5** entscheidet, ob es etwas zu tun gibt.
 
 ### Zeitpläne
 
-Einmalig oder wiederkehrend („Werktags 7:00 Morgenbriefing“, „In 2 Stunden“, „Alle 5 Minuten, bis das Paket da ist“). Der Agent legt sie selbst an, wenn er gebeten wird oder etwas für später zusagt. Alle stehen in „Automationen“. Ein Zeitplan kann auch nur ein Skript ausführen, ohne Modell, und dessen Ausgabe zustellen.
+Einmalig oder wiederkehrend („Werktags 7:00 Morgenbriefing“, „In 2 Stunden“, „Alle 30 Minuten“). Der Agent legt sie selbst an (`create_schedule`), wenn er gebeten wird oder etwas für später zusagt; seine Anweisungen verbieten ihm, ein Wiederkommen zu versprechen, ohne einen Zeitplan oder eine eigene Aufgabe dafür anzulegen. Alle stehen in „Automationen“, wo man sie auch selbst anlegt, pausiert und löscht.
+
+- **Arten:** einmal zu einem Zeitpunkt; täglich zu einer Uhrzeit an gewählten Wochentagen; in festem Abstand (ab 5 Minuten).
+- **Zeitzone:** Uhrzeiten gelten in der Zeitzone von Jarv-OS. Die übernimmt die Web-GUI beim ersten Öffnen aus dem Browser; ändern lässt sie sich in den Einstellungen. Die Sommerzeit wird beachtet.
+- **Nächster Lauf:** Den berechnet der Core und speichert ihn am Zeitplan, damit alle Geräte ihn zeigen. Ein einmaliger Zeitplan schaltet sich nach dem Lauf ab. Abstände zählen ab der Erstellung, damit ein Neustart sie nicht verschiebt.
+- **Verpasst:** War der Core aus, wird ein Lauf nachgeholt, wenn er höchstens eine Stunde her ist. Ältere werden übersprungen, damit nach einem langen Ausfall nicht alles auf einmal kommt.
+- Zeitpläne laufen auch in den Ruhezeiten: Wer sie bewusst auf 6 Uhr legt, will sie dann haben. Ruhezeiten gelten für die Zustellung von Benachrichtigungen.
+
+Später kann ein Zeitplan auch nur ein Skript ausführen, ohne Modell, und dessen Ausgabe zustellen.
 
 ### Ereignis-Auslöser
 
-- **Webhooks** mit eigener Adresse und Geheimschlüssel
+- **Webhooks** mit eigener Adresse und Geheimschlüssel (**umgesetzt**): `POST /hooks/<id>`, der Schlüssel als `Authorization: Bearer`, Kopfzeile `X-Jarvos-Key` oder `?key=`. Unbekannte Webhooks und falsche Schlüssel sehen gleich aus (404); pausierte antworten mit 409, Aufrufe im Abstand unter 10 Sekunden mit 429. Mitgeschickter Inhalt (bis 4000 Zeichen) kommt als nicht vertrauenswürdige Daten zum Auftrag, nie als Anweisung.
 - **Konnektoren**, die Ereignisse liefern: E-Mail (IMAP), Home Assistant, Kalender, RSS
 - **Filter ohne Modell** vor dem Wecken (Absender, `grep` auf den Betreff, Grenzwerte)
 - **Skript-Auslöser:** Ein kleines Prüfskript weckt den Agenten nur bei einem Treffer.
@@ -68,7 +80,7 @@ In der GUI ist offene Arbeit eine Liste mit Fortschritt. Man kann jeden Eintrag 
 ## Zustellung und Ruhezeiten
 
 - Antworten auf proaktive Ereignisse erscheinen im Hauptgespräch. War das zuletzt Telegram, kommt die Nachricht in Telegram, sonst in der App (mit Push).
-- **Ruhezeiten** (vom Nutzer eingestellt) gelten für Benachrichtigungen. Der Herzschlag läuft weiter, aber außer Dringendem wird nichts zugestellt, bis die Ruhezeit endet.
+- **Ruhezeiten** (in den Einstellungen, Standard 22–7 Uhr, abschaltbar) gelten für Benachrichtigungen: Außer Dringendem wird nichts zugestellt, bis die Ruhezeit endet. Der Herzschlag wartet in dieser Zeit.
 
 ## Kontingent
 

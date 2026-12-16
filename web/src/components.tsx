@@ -201,6 +201,35 @@ export function InlineEdit({
   );
 }
 
+/** Ein-/Aus-Schalter. */
+export function Switch({
+  checked,
+  onChange,
+  label,
+  disabled = false,
+}: {
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  label: string;
+  disabled?: boolean;
+}) {
+  return (
+    <label className="switch" title={label}>
+      <input
+        type="checkbox"
+        role="switch"
+        checked={checked}
+        disabled={disabled}
+        onChange={(e) => {
+          onChange(e.target.checked);
+        }}
+      />
+      <span className="switch-track" aria-hidden="true" />
+      <span className="visually-hidden">{label}</span>
+    </label>
+  );
+}
+
 /** Umschalter mit mehreren Optionen, z. B. Dunkel/Hell. */
 export function Segmented<T extends string>({
   value,

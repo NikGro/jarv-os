@@ -9,6 +9,7 @@ import { loadConfig } from './config.js';
 import { Journal } from './journal.js';
 import { Knowledge } from './knowledge.js';
 import { Notebook } from './notebook.js';
+import { ensureSettings, Proactive } from './proactive.js';
 import { createRpcHandler } from './rpc.js';
 import { createCoreServer, ensureCreature } from './server.js';
 import { Store } from './store.js';
@@ -23,6 +24,7 @@ const dir = (name: string) => {
 const database = join(dir('.'), 'jarvos.db');
 const store = new Store(database);
 ensureCreature(store);
+ensureSettings(store);
 
 const context = {
   store,
@@ -35,16 +37,23 @@ const access = new Access(join(config.dataDir, 'geheim'));
 const account = new ClaudeAccount(join(config.dataDir, 'geheim'), (token) =>
   verifyClaudeToken(token, claude),
 );
+const proactive = new Proactive({
+  store,
+  ready: () => ['unchecked', 'working'].includes(account.status().state),
+});
 const chat = new ChatService({
   ...context,
+  timeZone: () => proactive.timeZone(),
   provider: new ClaudeProvider({ ...claude, credentials: account }),
   tools: createTools(context),
 });
 chat.ensureConversation();
+proactive.start();
 
 const server = createCoreServer(store, access, {
   webDir: config.webDir,
   rpc: createRpcHandler({ ...context, chat, account, access }),
+  webhook: (id, key, payload) => proactive.webhook(id, key, payload),
   topics: {
     memory: context.knowledge.changes,
     journal: context.journal.changes,
@@ -58,6 +67,7 @@ server.listen(config.port, config.host, () => {
 });
 
 const shutdown = (): void => {
+  proactive.stop();
   chat.close();
   server.close(() => {
     context.journal.close();
