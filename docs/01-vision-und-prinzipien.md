@@ -13,7 +13,7 @@ Home Assistant hat für die Hausautomatisierung gezeigt, wie die Lösung aussieh
 
 ## Die Vision
 
-> **JarvOS ist das Home Assistant OS für einen persönlichen Agenten.**
+> **Jarv-OS ist das Home Assistant OS für einen persönlichen Agenten.**
 > Ein Gerät, ein Agent, eine Identität. Er hat einen eigenen Arbeitsplatz, ist von überall erreichbar, ist proaktiv, lernt dazu und ist dabei vollständig durchschaubar.
 
 ### Wie es sich anfühlen soll
@@ -37,44 +37,54 @@ Diese Prinzipien sind Entscheidungsregeln. Wenn zwei Lösungen konkurrieren, gew
 Jedes Konzept (Aufgabe, Liste, Trigger, Skill, Subagent, Erinnerung, Verbindung) ist ein **Objekt mit eigener Oberfläche**. Der Chat ist *ein* Weg, diese Objekte zu erzeugen und zu verändern, aber nicht der einzige. Was im Chat entsteht, ist sofort auch in der GUI sichtbar, und umgekehrt.
 
 ### P2 · Eine Wahrheit, viele Ansichten
-Es gibt genau einen Zustand im Backend. Web, iOS, Android, Telegram und der Agent selbst sind nur **Projektionen** darauf. Frontend und Backend können nicht auseinanderlaufen, weil das Frontend keinen eigenen Zustand besitzt, sondern nur abonniert (Details in [Kapitel 5](05-oberflaeche-und-sync.md)).
+Es gibt genau einen Zustand im Backend. Web-GUI, Apps und der Agent selbst sind nur **Projektionen** darauf. Frontend und Backend können nicht auseinanderlaufen, weil das Frontend keinen eigenen Zustand besitzt, sondern nur abonniert. **Gespräche** dagegen gehören dem Kanal: Der Agent antwortet dort, wo er gefragt wird, mit demselben Gedächtnis und Stand der Dinge, wie ein echter Assistent (Details in [Kapitel 5](05-oberflaeche-und-sync.md)).
 
-### P3 · Nativ vor selbstgebaut
-Wenn das OS eine Fähigkeit mitbringt (Browser, Zeitplanung, Dateien, Benachrichtigungen, Listen), **muss** der Agent sie nutzen, statt eine eigene zu basteln. Kein privater `crontab`, kein per pip installierter Headless-Browser, keine Todo-Liste in einer Markdown-Datei. Das wird technisch durchgesetzt, nicht nur im Prompt erbeten (siehe [Kapitel 2](02-architektur.md#native-first-durchsetzen)).
+### P2b · Üppig, wo es geht; passend, wo nicht
+In Web-GUI und Apps sind Antworten **reich an kleinen UI-Elementen**: Chips, Karten, Listen, Knöpfe. In Telegram & Co. schreibt der Agent so, wie man dort eben schreibt. Sprache ist überall ein vollwertiger Weg hinein und hinaus.
+
+### P3 · Nativ vor selbstgebaut, aber ohne Zwang
+Wenn das OS eine Fähigkeit mitbringt (Browser, Zeitplanung, Dateien, Benachrichtigungen, Listen), nutzt der Agent sie **von sich aus immer**, statt eine eigene zu basteln. Will der Nutzer ausdrücklich einen anderen Weg, bekommt er ihn, mit einem kurzen Hinweis auf die Alternative. Umwege werden sichtbar gemacht, nicht verboten (siehe [Kapitel 2](02-architektur.md#native-first-sanft-lenken)).
+
+### P3b · Den Nutzer nicht zu seinem Glück zwingen
+Jarv-OS gibt gute Wege vor und schlägt sie vor, aber lässt den Nutzer letztlich so arbeiten, wie er will. Beispiel: Passwörter dürfen einfach in den Chat geschrieben werden. Der Tresor wird angeboten, nicht erzwungen.
 
 ### P4 · Ein Agent, eine Identität
-Es gibt genau einen Hauptagenten mit Namen, Persönlichkeit und Gedächtnis. Subagenten sind seine **Hände**, keine eigenen Persönlichkeiten. Wechselt der Agent den Arbeitsplatz, bleibt er derselbe.
+Es gibt genau einen Hauptagenten mit Namen (vom Nutzer vergeben), Charakter und Gedächtnis. Subagenten sind seine **Hände**, keine eigenen Persönlichkeiten. Wechselt der Agent den Arbeitsplatz, bleibt er derselbe.
 
 ### P5 · Zero-Tinkering ist ein Feature
 Jede Einstellung, die ein Nutzer anfassen *muss*, gilt als Bug. Sinnvolle Defaults, Auto-Discovery und geführte Assistenten ersetzen Konfigurationsdateien. Wer will, findet trotzdem den Expertenmodus.
 
 ### P6 · Kuratiert statt beliebig
-Die Modelle gibt JarvOS vor (nur Claude oder GPT, keine freie Modellwahl). Prompts, Tool-Beschreibungen, Widgets und Evals werden auf genau diese Modelle abgestimmt. Lieber eine exzellente Erfahrung als hundert mittelmäßige Kombinationen.
+Zum Start gibt es nur **Claude** (über das Abo des Nutzers), und Jarv-OS wählt je nach Aufgabe zwischen **Opus 5.5, Sonnet 5.5 und Haiku 5.5**. Eine Modellwahl für Nutzer gibt es nicht. Prompts, Tool-Beschreibungen, Widgets und Evals werden auf genau diese Modelle abgestimmt. Lieber eine exzellente Erfahrung als hundert mittelmäßige Kombinationen.
 
-### P7 · Proaktiv, aber höflich
-Der Agent darf von sich aus handeln, aber mit **Budget, Ruhezeiten und abgestuften Benachrichtigungen**. Proaktivität, die nervt, ist schlechter als keine.
+### P7 · Proaktivität ist Systempflicht, aber höflich
+Das **System** sorgt dafür, dass der Agent regelmäßig nachdenkt, Zusagen einhält und nachfasst (Takt, Rituale, Zusagen-Wächter). Der Agent kann das nicht abschalten, nur der Nutzer. Zugleich gilt: **Kontingent-Grenzen, Ruhezeiten und abgestufte Benachrichtigungen**. Proaktivität, die nervt, ist schlechter als keine.
 
 ### P8 · Durchschaubar und umkehrbar
 Alles, was der Agent tut, steht im Journal. Riskante Aktionen brauchen Zustimmung. Arbeitsplätze haben Snapshots. Gelerntes kann man ansehen, bearbeiten und verwerfen.
 
 ### P9 · Abgeschottet, aber zuhause
-Der Agent lebt auf demselben Gerät, aber in eigenen Containern. Der Kern (Supervisor, Secrets, Updates) ist für ihn unerreichbar. Er bekommt keine Root-Rechte auf dem Host.
+Der Agent lebt auf demselben Gerät, aber in eigenen System-Containern. Der Kern (Supervisor, Claude-Zugang, Updates) ist für ihn unerreichbar. Er bekommt keine Root-Rechte auf dem Host.
 
-## Abgrenzung: was JarvOS (vorerst) nicht ist
+## Abgrenzung: was Jarv-OS (vorerst) nicht ist
 
 - **Kein Multi-Agent-Framework.** Keine Agenten-Teams mit eigenen Persönlichkeiten, die miteinander chatten.
-- **Kein Desktop-OS.** Man sitzt nicht vor JarvOS wie vor Ubuntu. Es ist ein Server/Appliance. Der Agent hat einen Desktop, der Nutzer schaut darauf.
-- **Kein Modell-Spielplatz.** Kein Ollama, keine Modellauswahl, kein Prompt-Tuning durch Nutzer. (Lokale Modelle eventuell später nur für Hilfsaufgaben, siehe offene Fragen.)
-- **Kein Ersatz für Home Assistant.** JarvOS *nutzt* Home Assistant (und andere Systeme) über Integrationen, statt es nachzubauen. Das ist Prinzip P3 im Großen.
+- **Kein Desktop-OS.** Man sitzt nicht vor Jarv-OS wie vor Ubuntu. Es ist ein Server/Appliance. Der Agent hat einen Desktop, der Nutzer schaut darauf.
+- **Kein Modell-Spielplatz.** Nur Claude, keine Modellauswahl, kein Prompt-Tuning durch Nutzer. Lokal laufen nur Hilfsmodelle für Sprache (Spracherkennung, Sprachausgabe) und Suche (Embeddings).
+- **Kein Ersatz für Home Assistant.** Jarv-OS *nutzt* Home Assistant (und andere Systeme) über Integrationen, statt es nachzubauen. Das ist Prinzip P3 im Großen.
 
-## Ein Tag mit JarvOS (Szenario)
+## Ein Tag mit Jarv-OS (Szenario)
 
 > **07:12** Das Wesen auf dem Handy-Widget streckt sich. Eine Push-Nachricht kommt: *„Guten Morgen! Dein 9-Uhr-Termin ist auf Teams umgezogen, die Bahn hat 15 Minuten Verspätung. Ich habe dir den Link in die Heute-Ansicht gelegt.“* Dazu erscheint eine Karte mit Termin, Verbindung und einem Knopf „Kollegen Bescheid geben“.
 >
-> **09:40** Per Telegram: *„Such mir drei gebrauchte Kinderfahrräder, 20 Zoll, unter 150 €, in der Nähe.“* Der Agent startet zwei Subagenten im Browser. In der Web-GUI sieht man live, wie sie Kleinanzeigen durchsuchen. Das Ergebnis kommt als Kachel-Galerie mit Bild, Preis und Entfernung, darunter der Knopf „Jeden Tag weitersuchen“. Ein Tipp darauf, und ein **Beobachter** ist angelegt, der in der Trigger-Ansicht als Karte auftaucht.
+> **09:40** Per Telegram-Sprachnachricht: *„Such mir drei gebrauchte Kinderfahrräder, 20 Zoll, unter 150 €, in der Nähe.“* Der Agent startet zwei Subagenten im Browser. Wer will, sieht in der Web-GUI live zu. Die Antwort kommt **in Telegram**: drei Fotos mit Preis und Entfernung, kurz kommentiert, dazu der Knopf „Täglich weitersuchen“. Ein Tipp darauf, und ein **Beobachter** ist angelegt, der in „Automationen“ als Karte auftaucht.
+>
+> **12:15** Mittagspause, der Nutzer öffnet die App: *„Welches der Fahrräder war nochmal das blaue?“* Der Agent weiß Bescheid, obwohl die Frage vorhin in Telegram kam, und antwortet in der App reichhaltig: eine Kachel-Galerie, das blaue hervorgehoben, Karte mit Abholort, Chip **[💬 Verkäufer anschreiben]**.
 >
 > **13:05** Eine E-Mail vom Vermieter kommt rein. Der E-Mail-Trigger filtert deterministisch nach Absender, der Agent wacht auf, liest sie und legt eine Aufgabe „Zählerstand bis 20.12. melden“ an, mit Erinnerung. Er schreibt nicht in den Chat, sondern nur eine leise Karte in den Feed.
 >
-> **18:30** Der Nutzer korrigiert: *„Bei Einkaufslisten bitte immer nach Supermarkt-Gang sortieren.“* Der Agent speichert das als **Präferenz**, nicht als Skill, und zeigt es kurz als „Gelernt“-Chip an.
+> **18:30** Der Nutzer korrigiert: *„Bei Einkaufslisten bitte immer nach Supermarkt-Gang sortieren.“* Der Agent speichert das unter **Nutzer**, nicht als Skill, und zeigt es kurz als „Gelernt“-Chip an.
+>
+> **21:00** Ritual „Tagesabschluss“: Das System weckt den Agenten. Er räumt die Agenda auf und bemerkt, dass er heute Morgen zugesagt hat, Freitag nach dem Paket zu schauen. Der Zusagen-Wächter hat das schon als Agenda-Eintrag festgehalten.
 >
 > **22:00** Ruhezeit. Das Wesen schläft. In der Nacht arbeitet der Agent an einer Recherche, schickt aber keine Pushs. Am nächsten Morgen liegt ein Bericht im Feed, dazu ein **Lernvorschlag**: *„Ich habe dreimal Kleinanzeigen durchsucht. Soll ich daraus einen Skill ‚Gebrauchtkauf-Recherche‘ machen?“* Ein Knopf für Ja, ein Knopf für „Zeig erst“.

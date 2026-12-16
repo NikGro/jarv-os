@@ -4,9 +4,9 @@
 
 ### Der Hauptagent
 
-- Hat **Name, Persönlichkeit, Avatar, Gedächtnis**. Er wird beim Onboarding „geboren“.
+- Hat **Name, Charakter, Avatar, Gedächtnis**. Er wird beim Onboarding „geboren“, und der Nutzer gibt ihm seinen Namen.
 - Ist der **einzige Gesprächspartner** des Nutzers, egal über welchen Kanal.
-- Hat **einen durchgehenden Faden**: Telegram, App und Web sind derselbe Agent mit demselben Kontext. Es gibt aber mehrere **Gespräche** (Threads), die man wie in ChatGPT anlegen kann, plus einen Standard-Thread „Alltag“, in den Kanäle wie Telegram fließen.
+- **Antwortet immer dort, wo er gefragt wird.** Web, App, Telegram usw. sind getrennte Gespräche, aber mit **demselben Gedächtnis und demselben Stand der Dinge**, wie bei einem echten Assistenten (Details in [Kapitel 5](05-oberflaeche-und-sync.md#kanäle-getrennte-gespräche-gemeinsames-gedächtnis)).
 
 ### Subagenten
 
@@ -14,12 +14,12 @@ Subagenten sind **Delegationen**, keine Persönlichkeiten:
 
 | Eigenschaft | Hauptagent | Subagent |
 |-------------|-----------|----------|
-| Identität/Seele | ja | nein, nur ein Auftrag |
+| Charakter | ja | nein, nur ein Auftrag |
 | Spricht mit dem Nutzer | ja | nein, nur über den Hauptagenten (Ausnahme: Rückfragen als Widget) |
-| Gedächtnis | liest und schreibt | liest (gefiltert), schreibt nur Vorschläge |
+| Gedächtnis | liest und schreibt | liest, schreibt nur Vorschläge |
 | Arbeitsplatz | Zuhause | Zuhause oder eigene Werkbank |
 | Lebensdauer | dauerhaft | bis der Auftrag erledigt ist |
-| Modell | Hauptmodell | je nach Auftragstyp (Haupt- oder Schnellmodell) |
+| Modell | Opus 5.5 | je nach Auftrag Sonnet 5.5 oder Haiku 5.5 |
 
 **Visualisierung:** Jeder Lauf erscheint in der Ansicht **„Aktivität“** als Live-Baum:
 
@@ -30,171 +30,152 @@ Subagenten sind **Delegationen**, keine Persönlichkeiten:
  └─ 📊 Auswerten & sortieren                   ⏸ wartet
 ```
 
-Jeder Knoten lässt sich aufklappen (Tool-Aufrufe, Screenshots, Kosten), anhalten oder abbrechen. Es gibt auch einen „Zuschauen“-Knopf für den Browser.
+Jeder Knoten lässt sich aufklappen (Tool-Aufrufe, Screenshots, Verbrauch), anhalten oder abbrechen. Für den Browser gibt es zusätzlich einen „Zuschauen“-Knopf.
 
 ### Agenten-Loop (vereinfacht)
 
 ```
-Ereignis → Kontext bauen → Modell → [Tool-Aufrufe → Berechtigung → Ausführen]* → Antwort + Widgets
-                                                ↘ Subagent starten (eigener Loop, eigenes Budget)
-→ Nachbereitung: Journal-Eintrag · Gedächtnis-Kandidaten · Lern-Reflexion (asynchron)
+Ereignis → Kontext bauen → Modell → [Tool-Aufrufe → Berechtigung → Ausführen]* → Antwort (kanalgerecht)
+                                                ↘ Subagent starten (eigener Loop, eigenes Kontingent)
+→ Nachbereitung durch das System: Journal · Zusagen extrahieren · Lern-Reflexion (asynchron, Haiku)
 ```
 
-Die Runtime ist **modell-neutral** (eigene schlanke Abstraktion über Anthropic- und OpenAI-APIs). Für bestimmte Funktionen lohnt sich ein Blick auf die offiziellen Agent-SDKs beider Anbieter. Der Kern-Loop sollte aber uns gehören, weil Widgets, Objekte und Proaktivität sehr JarvOS-spezifisch sind.
+**Runtime-Empfehlung:** Weil Jarv-OS zum Start ausschließlich **Claude über ein Abo** nutzt (siehe [Modelle](#modelle-nur-claude-fest-vorgegeben)), bauen wir auf dem **Claude Agent SDK** (TypeScript) auf. Es bringt Subagenten, MCP, Skills, Hooks und Kontext-Kompaktierung bereits mit. Jarv-OS ergänzt darüber, was spezifisch ist: Objekte, Widgets, Kanäle, Proaktivität und Rechte. Die Anbindung kapseln wir hinter einer eigenen Schnittstelle (`provider`), damit später API-Keys oder weitere Anbieter möglich sind.
 
-## Wissensschichten: nichts vermischen
+## Wissen: drei feste Säulen, darunter Freiheit
 
-Das ist eines der wichtigsten Konzepte. Statt eines großen „Memory“ gibt es **sechs klar getrennte Schichten**. Jede hat eigene Schreibregeln, eigenes Format und eine eigene Oberfläche.
+Das Wissen ist bewusst **einfach** strukturiert. Es gibt nur drei vom System vorgegebene, übergeordnete Bereiche. Alles darunter organisiert der Agent selbst.
 
 ```mermaid
-flowchart LR
-    subgraph Wer["Wer bin ich?"]
-        SEELE["🫀 Seele<br/><i>Persönlichkeit, Stimme, Werte</i>"]
+flowchart TB
+    subgraph Fest["Vom System vorgegeben"]
+        SEELE["🫀 <b>Charakter</b><br/>Wer bin ich?"]
+        NUTZER["👤 <b>Nutzer</b><br/>Für wen arbeite ich, und was weiß ich über seine Welt?"]
+        JOURNAL["📓 <b>Journal</b><br/>Was ist passiert?"]
     end
-    subgraph Wen["Für wen arbeite ich?"]
-        NUTZER["👤 Nutzerprofil<br/><i>Fakten & Präferenzen</i>"]
+    subgraph Frei["Vom Agenten frei organisiert"]
+        NOTIZ["🗂️ <b>Notizbuch</b><br/>Ordner, Verzeichnisse, Inhaltsübersichten<br/>z. B. Ortskunde/Home-Assistant, Projekte, Recherchen"]
     end
-    subgraph Was["Was ist passiert / was weiß ich?"]
-        EPI["📓 Journal<br/><i>episodisch</i>"]
-        FAKT["🧩 Wissen<br/><i>semantische Fakten</i>"]
-    end
-    subgraph Wo["Wo bin ich?"]
-        ORT["🗺️ Ortskunde<br/><i>Umgebung & Systeme</i>"]
-    end
-    subgraph Wie["Wie mache ich etwas?"]
-        SKILL["🛠️ Skills<br/><i>Prozeduren</i>"]
+    subgraph Faeh["Fähigkeiten (eigener Bereich)"]
+        SKILLS["📘 <b>Skills</b><br/>Wie ich etwas selbst mache"]
+        TOOLS["🔧 <b>Werkzeuge</b><br/>Wen ich fragen kann"]
     end
 ```
 
-| Schicht | Inhalt | Beispiel | Wer darf schreiben | Ins Prompt geladen |
-|---------|--------|----------|--------------------|-------------------|
-| **🫀 Seele** | Name, Persönlichkeit, Ton, Werte, Grenzen | „Ich bin Nova, trocken-humorvoll, duze, fasse mich kurz.“ | Nutzer; Agent nur als Vorschlag | immer (klein!) |
-| **👤 Nutzerprofil** | Fakten über den Nutzer, Präferenzen, Routinen | „Vegetarier“, „Einkaufslisten nach Gang sortieren“, „Arbeitet Mo–Do“ | Agent (sichtbar, mit „Gelernt“-Hinweis), Nutzer | immer (kompakt) + bei Bedarf |
-| **📓 Journal** | Was wann passiert ist | „16.12.: Kinderfahrrad-Recherche, 3 Treffer, Nutzer wählte #2“ | nur das System (automatisch) | per Suche |
-| **🧩 Wissen** | Fakten über die Welt des Nutzers | „Die Steuerberaterin heißt Frau Kaya, Tel. …“, „WLAN-Passwort Gäste liegt im Tresor“ | Agent, Nutzer | per Suche (Embeddings + Volltext) |
-| **🗺️ Ortskunde** | Struktur der angebundenen Systeme | „HA: Wohnzimmer hat `light.sofa`, `light.decke`; ‚Kino-Modus‘ = `scene.movie`“ | Integrationen (automatisch) + Agent | wenn die Integration aktiv ist |
-| **🛠️ Skills** | Wie man Aufgaben löst | „So meldet man Zählerstände bei Stadtwerk X“, „HA-Automationen sicher ändern“ | Agent (mit Lernschleife), Nutzer, Pakete | per Relevanz (progressive disclosure) |
+| Bereich | Inhalt | Beispiel | Wer schreibt | Im Prompt |
+|---------|--------|----------|--------------|-----------|
+| **🫀 Charakter** | Persönlichkeit, Ton, Werte, Grenzen | „Ich bin Nova, trocken-humorvoll, duze, fasse mich kurz.“ | Nutzer; Agent nur als Vorschlag | immer (klein) |
+| **👤 Nutzer** | Alles über den Menschen **und seine Welt**: Fakten, Präferenzen, Routinen, Menschen, Orte | „Vegetarier“, „Einkaufslisten nach Gang sortieren“, „Steuerberaterin: Frau Kaya“, „Arbeitet Mo–Do“ | Agent (mit sichtbarem „Gelernt“-Hinweis), Nutzer | kompakte Zusammenfassung immer, Rest per Suche |
+| **📓 Journal** | Chronik: was wann passiert ist, über alle Kanäle | „16.12., Telegram: Kinderfahrrad-Recherche, Nutzer wählte #2“ | nur das System | jüngste Einträge als „Lagebild“, Rest per Suche |
+| **🗂️ Notizbuch** | Alles andere, frei strukturiert | `ortskunde/home-assistant.md`, `recherchen/fahrrad-2026/`, `projekte/umzug/index.md` | Agent (frei), Nutzer | per Suche & Inhaltsverzeichnis |
 
-**Warum diese Trennung?**
+**Warum so?**
 
-- Die **Seele** verwässert nicht, weil Präferenzen nicht hineinwachsen.
-- **Präferenzen** gelten überall (Ton, Formate, Gewohnheiten). **Skills** gelten für eine Art von Aufgabe.
-- Die **Ortskunde** veraltet schnell und muss *automatisch* aus den Systemen kommen (HA-Entitäten, Kalendernamen, Ordnerstruktur), statt vom Agenten „auswendig gelernt“ zu werden. So entstehen keine Halluzinationen über Entitäten, die es nicht mehr gibt.
-- Das **Journal** ist reine Historie und wird nie umgeschrieben. Daraus *destilliert* der Agent Wissen und Skills.
+- Die Frage „Wo gehört das hin?“ hat fast immer eine offensichtliche Antwort: Geht es um mich (Charakter), um den Nutzer und sein Leben (Nutzer) oder ist es Arbeitsmaterial (Notizbuch)?
+- Nutzerprofil und Weltwissen sind **eins**. Die Trennung von „Präferenz“ und „Fakt“ hätte mehr verwirrt als geholfen.
+- Das Notizbuch ist ein **echtes Dateisystem** mit Markdown-Dateien. Der Agent darf Ordner anlegen, Inhaltsverzeichnisse (`index.md`) pflegen, umstrukturieren und aufräumen. Er nutzt also seine natürliche Stärke im Umgang mit Dateien, statt in ein starres Schema gezwungen zu werden.
+- Ein paar **Leitplanken per Skill** (mitgeliefert, nicht erzwungen) helfen: „Halte für jeden Hauptordner eine `index.md` aktuell“, „Fakten über den Nutzer gehören nach *Nutzer*, nicht ins Notizbuch“.
 
-### Speicherformat
-
-Alles **menschenlesbar und versioniert** (git-artiges Versionieren im Core):
+### Speicherort
 
 ```
 /data/agent/
-  seele.md                    # kurz, ~1–2k Tokens
-  nutzer/
-    profil.md                 # kompakte Zusammenfassung (immer geladen)
-    praeferenzen.yaml         # strukturierte Einträge mit Quelle & Datum
-  wissen/                     # Einträge mit Embeddings (SQLite + Vektorindex)
-  ortskunde/
-    home-assistant.md         # automatisch generiert + manuelle Anmerkungen
-    kalender.md
-  skills/
-    builtin/…                 # mit JarvOS ausgeliefert, read-only
-    installiert/…             # aus Skill-Packs
-    gelernt/…                 # vom Agenten erstellt
-  journal/                    # Event-Log-Auszüge, Tageszusammenfassungen
+  charakter.md               # fest, kurz (~1–2k Tokens)
+  nutzer/                    # fest; intern Einträge mit Quelle, Datum, ggf. Ablauf
+    profil.md                # kompakte Zusammenfassung (wird vom System gepflegt, immer geladen)
+    eintraege/               # einzelne Fakten/Präferenzen, durchsuchbar
+  journal/                   # fest; nur das System schreibt
+  notizbuch/                 # frei; der Agent organisiert selbst
+  faehigkeiten/
+    skills/{mitgeliefert,installiert,gelernt,eigene}/
 ```
 
-Jeder Eintrag hat **Herkunft** (gelernt aus Gespräch X, vom Nutzer eingetragen, aus Integration), **Datum**, **Vertrauen** und optional ein **Ablaufdatum**.
+Alles ist **menschenlesbar und versioniert**. In der GUI („🧠 Gedächtnis“) sind Charakter, Nutzer und Journal eigene Seiten, das Notizbuch ein Datei-Browser mit Markdown-Vorschau und Suche.
 
-## Skills
+## Fähigkeiten: Skills und Werkzeuge
 
-### Format
+Skills und Werkzeuge liegen in der GUI in **einem gemeinsamen Bereich „Fähigkeiten“**, sind aber **strikt getrennt**:
 
-Kompatibel zum offenen **Agent-Skills-Format** (`SKILL.md` mit YAML-Frontmatter, optional Skripte und Ressourcen). Damit kann man bestehende Skills aus dem Ökosystem übernehmen. Dazu kommen JarvOS-spezifische Felder:
+| | 📘 **Skills** | 🔧 **Werkzeuge** |
+|---|---|---|
+| **Was** | Anleitungen: *wie ich etwas selbst mache* | Dienste: *wen ich fragen oder beauftragen kann, und er antwortet* |
+| **Form** | Text (Markdown), ggf. mit Hilfsskripten | Ausführbare Schnittstelle (MCP-Server, native Jarv-OS-Tools, Integrationen) |
+| **Beispiel** | „Zählerstand bei Stadtwerk melden“, „HA-Automationen sicher ändern“ | `browser`, `aufgaben`, `home_assistant.call_service`, ein Wetter-MCP |
+| **Entsteht durch** | Lernen, Nutzer, Skill-Pakete | Integrationen, MCP-Katalog, Jarv-OS selbst |
+| **Agent darf anlegen** | ja (Lernschleife) | nein, er schlägt höchstens vor, eins zu installieren |
+
+Eine gute Faustregel für die UI: **Skills liest der Agent, Werkzeuge ruft er auf.** Ein Skill kann Werkzeuge *benutzen* („Öffne im `browser` …“), aber nie eins sein.
+
+### Skill-Format
+
+Kompatibel zum offenen **Agent-Skills-Format** (`SKILL.md` mit YAML-Frontmatter). Das Claude Agent SDK lädt es nativ. Zusätzliche Jarv-OS-Felder:
 
 ```markdown
 ---
 name: zaehlerstand-stadtwerk
-description: Meldet Strom- und Gaszählerstände im Kundenportal der Stadtwerke. Nutzen, wenn der Nutzer Zählerstände melden will oder eine Ablesungs-Aufforderung kommt.
+description: Meldet Strom- und Gaszählerstände im Kundenportal der Stadtwerke. Nutzen, wenn Zählerstände gemeldet werden sollen oder eine Ablesungs-Aufforderung kommt.
 jarvos:
-  kategorie: haushalt            # haushalt | arbeit | smart-home | recherche | system | …
-  herkunft: gelernt              # builtin | installiert | gelernt | nutzer
+  kategorie: haushalt
+  herkunft: gelernt              # mitgeliefert | installiert | gelernt | eigene
   status: aktiv                  # entwurf | vorgeschlagen | aktiv | archiviert
   version: 3
-  benoetigt:
-    faehigkeiten: [browser]      # native Fähigkeiten
-    integrationen: []
-    secrets: [stadtwerk_login]   # Handles, nie Werte
+  benutzt_werkzeuge: [browser]
   gelernt_aus: [lauf_2026-11-03_8f2, lauf_2026-12-01_a71]
   erfolg: { laeufe: 4, erfolgreich: 4, zuletzt: 2026-12-01 }
 ---
 
 # Zählerstand bei Stadtwerk melden
-
-1. Öffne https://kundenportal.… im Browser (Profil „Zuhause“). Login ist gespeichert.
+1. Öffne das Kundenportal im Browser (Profil „Zuhause“). Login ist gespeichert.
 2. …
 ## Stolperfallen
 - Das Datumsfeld akzeptiert nur TT.MM.JJJJ.
 ```
 
-### Laden: progressive disclosure
-
-Im Prompt stehen standardmäßig nur **Name und Beschreibung** der relevanten Skills. Der Agent lädt den Volltext erst, wenn er einen Skill nutzt. So bleiben auch Hunderte Skills kostengünstig.
+Im Prompt stehen nur **Name und Beschreibung**. Den Volltext lädt der Agent, wenn er den Skill braucht (progressive disclosure).
 
 ### Die Lernschleife
 
 ```mermaid
 flowchart LR
-    A[Aufgabe erledigt] --> B{Reflexion<br/>Schnellmodell}
-    B -->|Wiederholbares Muster?| C[Skill-Entwurf]
-    B -->|Nutzer-Präferenz?| P[Präferenz-Vorschlag]
-    B -->|Fakt?| F[Wissenseintrag]
-    B -->|Skill war falsch/veraltet?| U[Skill-Update-Entwurf]
-    C --> D{Richtlinie}
-    U --> D
-    D -->|Auto-Lernen an| E[aktiv + „Gelernt“-Hinweis]
-    D -->|Standard| G[Lernvorschlag im Feed]
-    G -->|Nutzer: OK / bearbeiten / verwerfen| E
+    A[Lauf beendet] --> B{Reflexion<br/>Haiku 5.5, vom System angestoßen}
+    B -->|Wiederholbarer Ablauf?| C[Skill-Entwurf / -Update]
+    B -->|Etwas über den Nutzer?| P[Eintrag in „Nutzer“]
+    B -->|Arbeitsmaterial?| N[Notizbuch]
+    B -->|Charakter-Feedback?| S[Charakter-Vorschlag]
+    C --> D{Lern-Einstellung}
+    D -->|Automatisch| E[aktiv + „Gelernt“-Hinweis]
+    D -->|Mit Rückfrage| G[Lernvorschlag im Feed]
+    G -->|OK / bearbeiten / verwerfen| E
+    S --> G
 ```
 
-**Regeln, die das Lernen gesund halten:**
+**Regeln:**
 
-1. **Erst beobachten, dann lernen.** Ein neuer Skill entsteht nicht nach einem einzigen Lauf, sondern typischerweise ab dem zweiten ähnlichen Lauf oder wenn der Nutzer es ausdrücklich sagt („Merk dir, wie das geht“).
-2. **Richtige Schicht wählen.** Der Reflexions-Prompt klassifiziert *zuerst*, ob es um Seele, Präferenz, Fakt, Ortskunde oder Prozedur geht. Nur Prozeduren werden Skills.
-3. **Skills verbessern statt duplizieren.** Vor dem Anlegen wird nach ähnlichen Skills gesucht. Bevorzugt wird ein Update (neue Version mit Diff).
-4. **Skills sind versioniert und messbar.** Erfolgsquote, letzte Nutzung, verknüpfte Läufe. Skills, die oft scheitern, werden markiert. Ungenutzte werden zum Archivieren vorgeschlagen.
-5. **Die Seele lernt nicht still.** Änderungen an der Persönlichkeit sind *immer* nur Vorschläge.
-6. **Keine Secrets in Skills.** Skills referenzieren Secret-*Handles*. Ein Linter im Core lehnt Skills ab, die wie Credentials aussehen.
-7. **Gelernte Skills mit Code** (Skripte) laufen beim ersten Mal in einer Werkbank und brauchen eine einmalige Freigabe.
-
-### Skills in der GUI
-
-Die **Fähigkeiten-Ansicht** zeigt eine Bibliothek, gefiltert nach Kategorie und Herkunft:
-
-- Kacheln mit Icon, Name, Kurzbeschreibung, Herkunfts-Badge (🏷️ mitgeliefert, 📦 installiert, 🌱 gelernt, ✍️ selbst geschrieben) und Erfolgsquote
-- Detailseite mit gerendertem Markdown, Versionshistorie (Diff), verknüpften Läufen und den Knöpfen „Testen“, „Bearbeiten“, „Archivieren“
-- **Lernvorschläge** als eigener Tab (Badge am Menüpunkt)
+1. **Erst beobachten, dann lernen.** Ein neuer Skill entsteht typischerweise ab dem zweiten ähnlichen Lauf oder wenn der Nutzer es sagt („Merk dir, wie das geht“).
+2. **Verbessern statt duplizieren.** Vor dem Anlegen wird nach ähnlichen Skills gesucht; bevorzugt wird ein Update mit Versions-Diff.
+3. **Messbar.** Erfolgsquote, letzte Nutzung, verknüpfte Läufe. Oft scheiternde Skills werden markiert, ungenutzte zum Archivieren vorgeschlagen.
+4. **Der Charakter lernt nicht still.** Änderungen sind immer Vorschläge.
+5. **Skills mit Skripten** laufen beim ersten Mal in einer Werkbank.
 
 ## Kontext-Management
 
-- **Fester Kopf:** Seele + Nutzerprofil (kompakt) + aktuelle Situation (Datum, Ort, Ruhezeit ja/nein, aktive Gespräche, offene Agenda-Punkte)
-- **Dynamisch:** relevante Skills (Name/Beschreibung), Ortskunde der aktiven Integrationen, Suchergebnisse aus Wissen und Journal
-- **Gesprächsverlauf** mit automatischer Kompaktierung (Zusammenfassung älterer Teile, Objekte werden per Referenz statt Volltext eingebunden)
-- **Prompt-Caching** konsequent nutzen: Stabile Teile stehen vorne, damit Kosten und Latenz sinken
+- **Fester Kopf:** Charakter + Nutzer-Zusammenfassung + **Lagebild** (Datum, Uhrzeit, aktueller Kanal und dessen Möglichkeiten, Ruhezeit ja/nein, offene Agenda-Punkte, die letzten Ereignisse aus anderen Kanälen)
+- **Dynamisch:** passende Skills (Name/Beschreibung), Notizbuch-Inhaltsverzeichnis, Suchtreffer aus Nutzer, Notizbuch und Journal
+- **Gesprächsverlauf** mit Kompaktierung (vom SDK); Objekte werden per Referenz statt Volltext eingebunden
+- **Prompt-Caching:** stabile Teile vorne. Das schont auch das Abo-Kontingent.
 
-## Modelle: kuratiert, nicht wählbar
+## Modelle: nur Claude, fest vorgegeben
 
-**Entscheidung:** Der Nutzer wählt nur den **Anbieter** (Anthropic *oder* OpenAI) und hinterlegt einen API-Key. Welches Modell wofür genutzt wird, legt JarvOS fest.
+**Entscheidung:** Zum Start unterstützt Jarv-OS ausschließlich **Claude**, angebunden über das **Claude-Abo des Nutzers**. API-Keys folgen später. Der Nutzer wählt kein Modell; Jarv-OS ordnet je nach Aufgabe zu:
 
-Intern gibt es **Modellrollen**, die pro Anbieter auf konkrete, getestete Modellversionen zeigen:
+| Rolle | Modell | Verwendung |
+|-------|--------|------------|
+| `haupt` | **Claude Opus 5.5** | Hauptagent: Gespräche, Planung, schwierige Subagenten-Aufträge |
+| `arbeiter` | **Claude Sonnet 5.5** | Standard-Subagenten, Browser-Steuerung, Code, Recherche |
+| `schnell` | **Claude Haiku 5.5** | Trigger-Triage, Reflexion & Lernen, Zusagen-Extraktion, Zusammenfassungen, Titel, Kanal-Formatierung |
 
-| Rolle | Verwendung | Charakter |
-|-------|-----------|-----------|
-| `haupt` | Hauptagent, komplexe Subagenten | stärkstes verfügbares Modell |
-| `arbeiter` | Standard-Subagenten, Browser-Steuerung | gutes Preis-Leistungs-Modell |
-| `schnell` | Trigger-Triage, Reflexion, Zusammenfassungen, Titel | kleinstes schnelles Modell |
-| `vision` | Screenshots, Dokumente | multimodal (meist = `haupt` oder `arbeiter`) |
+- Die Zuordnung ist ein **Jarv-OS-Release-Bestandteil** und wird mit der Eval-Suite getestet. Neue Modellversionen kommen per Update.
+- **Kontingent statt Euro:** Abos haben Nutzungsgrenzen statt Kosten pro Token. Jarv-OS zeigt die Auslastung des Abo-Kontingents an und plant danach: Proaktives läuft möglichst mit Haiku, und wenn das Kontingent knapp wird, stuft Jarv-OS automatisch herab (z. B. Hauptagent zeitweise auf Sonnet, weniger Herzschläge) und sagt das dem Nutzer.
+- **Anmeldung:** Der Nutzer meldet sich im Onboarding mit seinem Claude-Konto an (OAuth-Ablauf im Browser). Der Token liegt im Supervisor-Tresor und ist für den Agenten selbst nicht lesbar.
 
-- Modell-Updates kommen **mit JarvOS-Updates**, nachdem sie unsere **Eval-Suite** bestanden haben (Tool-Nutzung, Widget-Ausgabe, Native-first-Verhalten, Skill-Lernqualität, Sicherheitsfälle).
-- Prompts und Tool-Beschreibungen gibt es pro Anbieter in **leicht unterschiedlichen Varianten**, wo nötig.
-- **Kosten sind sichtbar:** Verbrauch pro Tag, pro Lauf, pro Trigger. Dazu Budgets mit Warnung und hartem Limit (siehe [Kapitel 4](04-proaktivitaet.md#budget)).
-- **Hinweis zu Abo-Logins:** Die Anbindung über Consumer-Abos (z. B. Login mit dem Chat-Abo statt API-Key) ist verlockend, kann aber gegen die Nutzungsbedingungen der Anbieter verstoßen. Für den Start sollten wir **offizielle API-Keys** verwenden (siehe offene Fragen).
+> ⚠️ **Rechtliches Risiko, vor dem Release klären:** Nach unserem Kenntnisstand untersagt Anthropic Drittanbietern, ohne vorherige Genehmigung einen claude.ai-Login bzw. Abo-Kontingente in eigenen Produkten anzubieten. Die Bedingungen können sich ändern. Deshalb: (1) die aktuellen Bedingungen vor dem Release prüfen, (2) frühzeitig eine Genehmigung bei Anthropic anfragen, (3) die API-Key-Anbindung technisch von Anfang an mitbauen, damit ein Wechsel nur eine Einstellung ist.

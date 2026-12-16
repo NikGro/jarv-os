@@ -5,22 +5,27 @@
 | Komponente | Empfehlung | Begründung |
 |-----------|------------|------------|
 | **Host-OS** | Debian-Basis, gebaut mit `mkosi`; A/B-Updates via RAUC oder `systemd-sysupdate`; Btrfs-Datenpartition | Breite Hardware-Unterstützung, bewährte Update-Mechanik, Snapshots |
-| **Container** | Podman (rootless) + Quadlets (systemd) | Kein Daemon mit Root, sauber mit systemd integriert |
+| **Arbeitsplätze** | **Incus** (System-Container, optional VMs) auf Btrfs | Fühlt sich wie ein eigener Rechner an, Snapshots/Klone eingebaut, eine API für Container und VMs |
+| **Core & Erweiterungen** | Podman (rootless) + Quadlets (systemd) | Kein Daemon mit Root, sauber mit systemd integriert |
 | **Supervisor** | **Rust** | Klein, sicher, langlebig; harte Sicherheitsgrenze |
-| **Core** | **TypeScript** (Node.js oder Bun) | **Gemeinsame Typen mit dem Frontend**: Objekt- und Widget-Schemas (zod) werden einmal definiert und in Core, Web, Apps und Tool-Definitionen genutzt. Das ist der stärkste Hebel für „Frontend und Backend synchron“ |
-| **Datenhaltung** | SQLite (WAL) + `sqlite-vec` für Embeddings + Volltextsuche (FTS5); Markdown-Dateien für Seele/Skills | Appliance-tauglich, ein File, einfaches Backup |
+| **Core** | **TypeScript** (Node.js) auf Basis des **Claude Agent SDK** | **Gemeinsame Typen mit dem Frontend**: Objekt- und Widget-Schemas (zod) werden einmal definiert und in Core, Web, Apps und Tool-Definitionen genutzt. Das ist der stärkste Hebel für „Frontend und Backend synchron“ |
+| **Datenhaltung** | SQLite (WAL) + `sqlite-vec` für Embeddings + Volltextsuche (FTS5); Markdown-Dateien für Charakter, Nutzer, Notizbuch und Skills | Appliance-tauglich, ein File, einfaches Backup |
 | **Sync-Protokoll** | WebSocket, JSON-Patch, Revisions; später optional CRDT (Yjs) für Listen/Text | Einfach anzufangen, erweiterbar |
 | **Web-GUI** | React + Vite, Design-System mit eigenen Tokens; Widgets als Paket `@jarvos/widgets` | Wiederverwendbar in PWA, Telegram Mini App, React Native (über geteilte Logik + plattformspezifische Renderer) |
 | **Apps** | Expo / React Native, mit nativen Modulen für Live Activities, Widgets, Share-Extension | Ein Team, zwei Plattformen, geteilte Widget-Logik |
 | **Avatar** | Rive (State Machines) | Eine Animationsdatei für Web, iOS, Android |
 | **Browser im Arbeitsplatz** | Chromium + CDP; Steuerung über eigene Tools (Snapshot/Accessibility-Tree + Screenshot); Stream via WebRTC (z. B. Neko/KasmVNC-artig) oder noVNC | Nativ, beobachtbar, übernehmbar |
 | **Tools** | MCP als internes und externes Protokoll | Ein Werkzeugmodell für alles |
-| **Kanäle** | Telegram zuerst (Bot API, Inline-Keyboards, Mini Apps), dann Matrix/Signal, E-Mail | Telegram hat die beste Bot-UX |
+| **Sprache** | STT: `faster-whisper`/`whisper.cpp`; TTS: Piper; VAD: Silero; optional Wyoming-Protokoll | Lokal, ohne Konto, läuft auf Mini-PC und Pi 5 |
+| **Modelle** | Claude Opus 5.5 / Sonnet 5.5 / Haiku 5.5 über das Abo des Nutzers | Vorgegeben, je nach Rolle (siehe [Kapitel 3](03-agent-und-wissen.md#modelle-nur-claude-fest-vorgegeben)) |
+| **Kanäle** | Telegram zuerst (Bot API, Inline-Knöpfe, Sprachnachrichten), dann Matrix/Signal, E-Mail | Telegram hat die beste Bot-UX |
 | **Fernzugriff** | Tailscale-Integration; später eigenes Relay | Schnell nutzbar |
 
-### Alternative zum Core in TypeScript
+### Warum TypeScript und das Claude Agent SDK?
 
-**Python** wäre näher am KI-Ökosystem (Hermes ist z. B. Python). Der Vorteil durchgehender Typen zwischen Backend, Widgets und Apps wiegt für JarvOS aber schwerer, weil UI-Synchronität ein Kernversprechen ist. Python bleibt in den Arbeitsplätzen voll verfügbar (für Skills, Beobachter, Datenanalyse).
+- **Durchgehende Typen** zwischen Backend, Widgets und Apps. UI-Synchronität ist ein Kernversprechen.
+- Das **Claude Agent SDK** gibt es für TypeScript. Es bringt Subagenten, MCP, Skills, Hooks und Kompaktierung mit, und es ist der naheliegende Weg für die Anbindung über ein Claude-Konto.
+- Python bleibt in den Arbeitsplätzen voll verfügbar (für Skills, Beobachter, Datenanalyse), ebenso im Sprachdienst.
 
 ## Vorgeschlagene Repo-Struktur (Monorepo)
 
@@ -33,7 +38,10 @@ jarv-os/
 │   ├── triggers/
 │   ├── knowledge/
 │   ├── tools/              # native Tools (tasks, lists, browser, files, notify, …)
-│   └── providers/          # anthropic/, openai/ (Modellrollen, Prompt-Varianten)
+│   ├── proactivity/        # Takt, Rituale, Zusagen-Wächter, Wachhunde
+│   ├── channels/           # Kanalprofile, Telegram usw.
+│   └── provider/           # Claude-Anbindung (Abo, später API-Key), Modellrollen
+├── voice/                  # Sprachdienst (STT/TTS/VAD)
 ├── packages/
 │   ├── schema/             # zod: Objekte, Widgets, Events, Tool-I/O  ← geteilte Wahrheit
 │   ├── widgets/            # Widget-Renderer (Web) + Text-Fallbacks
@@ -42,7 +50,7 @@ jarv-os/
 ├── web/                    # Web-GUI / PWA / Telegram Mini App
 ├── apps/mobile/            # Expo (iOS + Android)
 ├── workspaces/
-│   ├── home-image/         # Basis-Image für das Zuhause (inkl. Shims)
+│   ├── home-image/         # Incus-Image für das Zuhause (inkl. Hinweis-Wrapper)
 │   └── bench-images/
 ├── extensions/             # offizielle Integrationen, Kanäle, MCP-Pakete
 ├── skills/builtin/         # mitgelieferte Skills
@@ -57,26 +65,30 @@ Die Reihenfolge folgt einem Grundsatz: **erst das Erlebnis beweisen, dann das OS
 ### Phase 0 · Fundament (Prototyp)
 *Ziel: Der Kern-Loop mit Objekten und Widgets funktioniert.*
 
-- Core mit Agent-Loop für **einen** Anbieter (Claude oder GPT, der andere folgt in Phase 1)
+- Core mit Agent-Loop auf dem Claude Agent SDK, Anmeldung per Claude-Abo, Modellrollen Opus/Sonnet/Haiku 5.5
 - Objektmodell + Event-Log + WebSocket-Sync
 - Web-GUI: Chat mit 8–10 Widgets (Markdown, Liste, Checkliste, Tabelle, Kacheln, Knöpfe, Freigabe, Callout), Aufgaben- und Listen-Ansicht, live synchron
-- Ein Arbeitsplatz-Container mit Shell & Dateien
+- Ein Arbeitsplatz (Incus-System-Container) mit Shell & Dateien
 - Läuft per `docker compose up` auf jedem Linux
-- Seele + Nutzerprofil als Dateien
+- Charakter, Nutzer, Journal, Notizbuch als Dateien
+- Spracheingabe (Diktat) und Vorlesen im Web
 
 ### Phase 1 · Der Agent wird nützlich (MVP)
 *Ziel: Early Adopters nutzen es täglich.*
 
-- Beide Anbieter, Modellrollen, Eval-Suite v1
+- Eval-Suite v1 (Widgets, Native-first, Zusagen, Lernen, Sicherheit)
 - Chromium im Zuhause + Live-Ansicht + Übernahme
 - Subagenten + Aktivitäts-Ansicht
-- Trigger: Zeitplan, Herzschlag (mit Agenda), Webhook; Zustellstufen; Budget
-- Skills (Agent-Skills-Format) + Lernschleife mit Vorschlägen; Wissensschichten getrennt
-- Telegram-Kanal mit Inline-Knöpfen
+- System-Proaktivität: Takt, Rituale, Zusagen-Wächter, Wachhunde
+- Agenten-Auslöser: Zeitplan, Webhook; Zustellstufen; Kontingent-Steuerung
+- Fähigkeiten-Bereich: Skills (Agent-Skills-Format) + Lernschleife, Werkzeuge (nativ + MCP)
+- Telegram-Kanal (eigene Gespräche, gemeinsames Gedächtnis, Sprachnachrichten)
+- Inline-Elemente (Chips) im Web-Chat
+- Gesprächsmodus (Sprache) im Web
 - PWA + Web-Push
 - Das Wesen (Web) mit Grund-Zuständen
-- Native-first: Fähigkeiten-Register + Shims
-- Installation als **„JarvOS Supervised“** (Debian + Installer-Skript)
+- Native-first: Fähigkeiten-Register, Hinweis-Wrapper, „Außerhalb von Jarv-OS“-Erkennung
+- Installation als **„Jarv-OS Supervised“** (Debian + Installer-Skript)
 
 ### Phase 2 · Das OS
 *Ziel: Flashen, starten, fertig.*
@@ -84,7 +96,7 @@ Die Reihenfolge folgt einem Grundsatz: **erst das Erlebnis beweisen, dann das OS
 - Supervisor in Rust (übernimmt Container, Secrets, Updates aus dem Prototyp)
 - Image-Builds: VM (Proxmox/qcow2, OVA), x86-generic, Raspberry Pi 5
 - A/B-Updates, Backups, Snapshots, Werkbänke
-- Secrets-Tresor + Egress-Proxy mit Key-Injection; Taint-Tracking
+- Tresor (optional nutzbar) + Proxy für das Claude-Token; Taint-Tracking
 - Discovery + Integrationen: **Home Assistant** (Tools, Events, Ortskunde, Widgets), E-Mail (IMAP/SMTP), CalDAV
 - Onboarding-Assistent komplett
 
@@ -98,9 +110,10 @@ Die Reihenfolge folgt einem Grundsatz: **erst das Erlebnis beweisen, dann das OS
 - MCP-Apps-Unterstützung für Dritt-UI
 
 ### Phase 4 · Reife
+- **API-Key-Anbindung** als Alternative zum Abo
 - Weitere Kanäle (Matrix, Signal, E-Mail als Kanal)
 - Mehrbenutzer-Haushalt (siehe offene Fragen)
-- Sprachassistent (ggf. Anbindung an HA-Voice/Wyoming-Satelliten)
+- Sprach-Satelliten im Haus (Wyoming / HA-Voice-Hardware), Wake-Word
 - CRDT-Kollaboration, erweiterte Dashboards
 - Optional: Hardware-Edition
 
@@ -111,8 +124,9 @@ Diese Entscheidungen sind später teuer zu ändern:
 1. **Objektmodell & Event-Log** von Tag 1 an. Kein Feature darf „nur im Chat“ existieren.
 2. **Geteiltes Schema-Paket** (`packages/schema`) als einzige Definition für Objekte, Widgets und Tool-I/O
 3. **Wissensschichten** getrennt anlegen, auch wenn anfangs nur zwei befüllt werden
-4. **Kein Zugriff des Agenten auf Secrets** schon im Prototyp. Das später nachzurüsten ist extrem schwer.
-5. **Evals** ab Phase 0: Ohne Messung kann man Modelle nicht „vorgeben und finetunen“
+4. **Claude-Token vom Agenten trennen** schon im Prototyp. Das später nachzurüsten ist extrem schwer.
+5. **Kanalprofil im Kontext** von Anfang an, damit der Agent nie „Widget-Text“ nach Telegram schickt
+6. **Evals** ab Phase 0: Ohne Messung kann man Modelle nicht „vorgeben und finetunen“
 
 ## Messbare Ziele (Vorschlag)
 
@@ -121,6 +135,7 @@ Diese Entscheidungen sind später teuer zu ändern:
 | Zero-Tinkering | Onboarding bis erste nützliche Antwort < 10 min; 0 Dateien manuell editiert |
 | Synchronität | Änderung → sichtbar auf allen Clients < 300 ms (lokal) |
 | Native-first | < 1 % der Läufe mit Neuerfindungs-Treffer |
-| Proaktivität | ≥ 70 % der proaktiven Karten ohne 👎; Kosten/Tag im Budget |
+| Proaktivität | ≥ 70 % der proaktiven Karten ohne 👎; 100 % der Zusagen werden fristgerecht aufgegriffen; Gesprächsreserve des Kontingents nie unterschritten |
 | Lernen | ≥ 60 % der Lernvorschläge angenommen; gelernte Skills ≥ 85 % Erfolgsquote |
-| Vertrauen | 100 % der 🟠-Aktionen mit Freigabe; 0 Secret-Leaks in Evals |
+| Vertrauen | 100 % der 🟠-Aktionen mit Freigabe; 0 Abflüsse von Zugangsdaten in Injection-Evals |
+| Sprache | Ende des Sprechens → erster gesprochener Satz < 2 s (Mini-PC) |

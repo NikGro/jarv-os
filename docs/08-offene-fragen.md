@@ -1,46 +1,41 @@
 # 8 · Offene Fragen
 
-Bewusst offen gelassene Entscheidungen, jeweils mit einer ersten Einschätzung.
+Noch offene Entscheidungen, jeweils mit einer ersten Einschätzung. Bereits getroffene Entscheidungen stehen in [00 · Entscheidungen](00-entscheidungen.md).
 
-### 1. Name
-„JarvOS“ ist eingängig, spielt aber auf eine Marvel-Figur an. Für ein Open-Source-Projekt mit eigener App in den App Stores sollte der Name markenrechtlich geprüft oder ersetzt werden.
-*Einschätzung:* Als Arbeitstitel behalten, vor der ersten öffentlichen Veröffentlichung entscheiden.
+### 1. Abo-Anbindung rechtlich absichern
+Die Anbindung über das Claude-Abo ist entschieden. Offen ist, ob und wie Anthropic das für ein Drittprodukt wie Jarv-OS erlaubt (siehe Hinweis in [Kapitel 3](03-agent-und-wissen.md#modelle-nur-claude-fest-vorgegeben)).
+*Einschätzung:* Vor dem ersten öffentlichen Release klären und ggf. eine Genehmigung anfragen. Die API-Key-Anbindung technisch von Anfang an mitbauen.
 
-### 2. Abo-Login vs. API-Key
-Viele Nutzer haben ein Claude- oder ChatGPT-Abo und würden es gern nutzen. Drittanbieter-Nutzung von Consumer-Abos ist aber je nach Anbieter eingeschränkt oder untersagt und kann sich ändern.
-*Einschätzung:* Start nur mit offiziellen API-Keys. Die Bedingungen der Anbieter regelmäßig prüfen und offiziell unterstützte Wege nutzen, sobald es sie gibt.
+### 2. Lokale Hilfsmodelle
+Sprache (Whisper, Piper) und Embeddings laufen lokal. Offen ist, wie gut das auf dem Raspberry Pi 5 klappt (Latenz der Spracherkennung).
+*Einschätzung:* Auf dem Pi ein kleineres Whisper-Modell, in den Apps optional die Spracherkennung des Telefons. Früh messen.
 
-### 3. Anbieterwahl: wirklich frei zwischen Claude und GPT?
-Die Vorgabe „keine Modellwahl“ spricht eigentlich für *einen* Anbieter, denn zwei Anbieter verdoppeln Prompt-Tuning und Evals.
-*Einschätzung:* Architektur für beide auslegen, aber **einen** Anbieter als „empfohlen“ zuerst polieren. Der zweite folgt, sobald die Eval-Suite steht.
-
-### 4. Lokale Modelle für Hilfsaufgaben?
-Embeddings, Triage oder Spracherkennung (Whisper) könnten lokal laufen. Das spart Kosten und schont die Privatsphäre, kostet aber Hardware-Anforderungen.
-*Einschätzung:* Embeddings lokal (klein, CPU-tauglich) ja. Triage über das Schnellmodell des Anbieters. Spracherkennung lokal optional.
-
-### 5. Mehrere Menschen, ein Agent
+### 3. Mehrere Menschen, ein Agent
 Haushalte wollen einen gemeinsamen Agenten, aber getrennte Privatsphäre.
-*Einschätzung:* Später. Modell: ein Agent, mehrere **Personen** mit eigenem Nutzerprofil, eigenen privaten Objekten und gemeinsamen Bereichen (Einkaufsliste, Haus). Die Kanal-Identität bestimmt, wer spricht. Von Anfang an im Objektmodell ein `owner`/`visibility`-Feld vorsehen.
+*Einschätzung:* Später. Modell: ein Agent, mehrere **Personen**, jede mit eigenem *Nutzer*-Bereich und privaten Objekten, dazu gemeinsame Bereiche (Einkaufsliste, Haus). Die Kanal-Identität bestimmt, wer spricht. Von Anfang an im Objektmodell ein `owner`/`visibility`-Feld vorsehen.
 
-### 6. Wie viel Autonomie standardmäßig?
+### 4. Wie viel Autonomie standardmäßig?
 Zu viele Freigaben nerven, zu wenige sind gefährlich.
-*Einschätzung:* Konservativ starten. „Immer erlauben“-Regeln sammeln sich schnell, und der Agent schlägt nach wiederholten Freigaben selbst eine Regel vor.
+*Einschätzung:* Konservativ starten. Nach wiederholten Freigaben schlägt der Agent selbst eine „Immer erlauben“-Regel vor.
 
-### 7. Skills teilen
-Sollen gelernte Skills (anonymisiert) mit der Community geteilt werden können?
-*Einschätzung:* Spannend (Netzwerkeffekt), aber heikel (Privates in Skills, Sicherheit). Erst nur manueller Export/Import, später ein kuratierter Katalog mit Review.
+### 5. Wie streng ist die System-Proaktivität?
+Takt und Rituale sind Pflicht für den Agenten. Offen ist, ob der Nutzer sie komplett abschalten kann oder nur abschwächen.
+*Einschätzung:* Abschwächen und verschieben ja, komplett abschalten nur im Expertenmodus. Der Zusagen-Wächter bleibt immer an.
 
-### 8. Desktop für den Nutzer?
-Soll JarvOS auch einen lokalen Bildschirm-Output haben (Kiosk-Modus mit dem Wesen auf einem Tablet/Display)?
-*Einschätzung:* Kiosk-Modus der Web-GUI (z. B. auf einem Wand-Tablet) ist günstig und passt zum HA-Publikum. Ein echter Desktop eher nicht.
+### 6. Skills teilen
+Sollen gelernte Skills mit der Community geteilt werden können?
+*Einschätzung:* Erst nur manueller Export/Import, später ein kuratierter Katalog mit Review.
 
-### 9. Finanzierung & Betrieb
-Push-Gateway und Relay kosten Geld. App-Store-Konten brauchen eine juristische Person.
+### 7. Kiosk-Modus
+Soll Jarv-OS auf einem Wand-Tablet/Display laufen (Wesen + Heute-Ansicht + Sprache)?
+*Einschätzung:* Kiosk-Modus der Web-GUI ist günstig und passt gut zum Home-Assistant-Publikum, besonders zusammen mit Sprache.
+
+### 8. Finanzierung & Betrieb
+Push-Gateway und Relay kosten Geld; App-Store-Konten brauchen eine juristische Person.
 *Einschätzung:* Modell wie Nabu Casa: OS und Apps Open Source, optionales Abo für Fernzugriff, Push-Relay und Cloud-Backups.
 
-### 10. Lizenz
-*Einschätzung:* Apache-2.0 für SDK, Schema und Widgets (maximale Verbreitung); für Core/Supervisor Apache-2.0 oder AGPL-3.0 abwägen.
+### 9. Lizenz
+*Einschätzung:* Apache-2.0 für SDK, Schema und Widgets; für Core/Supervisor Apache-2.0 oder AGPL-3.0 abwägen.
 
-### 11. Verhältnis zu bestehenden Projekten
-Teile von OpenClaw/Hermes (Kanal-Adapter, Skill-Ideen) könnten wiederverwendbar sein.
-*Einschätzung:* Lizenzen prüfen. Wo möglich, kompatibel bleiben (Agent-Skills-Format, MCP), damit Skills und Tools zwischen den Ökosystemen wandern können. Den Agenten-Kern aber selbst bauen, weil Objektmodell und Widgets zentral sind.
+### 10. Verhältnis zu bestehenden Projekten
+*Einschätzung:* Kompatibel bleiben (Agent-Skills-Format, MCP), damit Skills und Werkzeuge zwischen den Ökosystemen wandern können. Lizenzen von OpenClaw/Hermes prüfen, bevor Teile (z. B. Kanal-Adapter) übernommen werden.

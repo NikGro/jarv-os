@@ -1,30 +1,33 @@
-# JarvOS
+# Jarv-OS
 
 **Ein Betriebssystem für genau einen persönlichen KI-Agenten.**
 So einfach wie Home Assistant OS, so fähig wie Hermes oder OpenClaw, und so angenehm wie ChatGPT oder Gemini.
 
-> Arbeitstitel. „Jarvis“ ist eine Marvel-Figur. Vor einer öffentlichen Veröffentlichung sollte der Name markenrechtlich geprüft werden (siehe [offene Fragen](docs/08-offene-fragen.md)).
+> Das System heißt Jarv-OS. Den eigenen Agenten benennt jeder Nutzer selbst.
 
 ---
 
 ## Die Idee in fünf Sätzen
 
-1. Man spielt ein Image auf einen Mini-PC, einen Raspberry Pi 5 oder eine VM, öffnet `http://jarvos.local` und hat nach zehn Minuten einen eigenen Agenten.
+1. Man spielt ein Image auf einen Mini-PC, einen Raspberry Pi 5 oder eine VM, öffnet `http://jarv-os.local` und hat nach zehn Minuten einen eigenen Agenten.
 2. Das OS **ist** die Umgebung des Agenten: Er hat einen eigenen Arbeitsplatz mit Shell, Dateien, Browser und Desktop. Eine zweite VM braucht es nicht, aber der Agent bleibt vom Systemkern abgeschottet.
-3. Alles, was der Agent hat oder tut, ist **sichtbar und bedienbar**: Subagenten, Skills, MCP-Server, Trigger, Aufgaben, Listen, Erinnerungen. Das gibt es als eigene Oberflächen, nicht nur als Chattext.
-4. Der Chat besteht aus **lebendigen Widgets**. Eine Liste im Chat ist dieselbe Liste wie im Aufgaben-Bereich und in der App, und sie bleibt überall synchron.
-5. Der Agent ist **proaktiv und lernt**: Er wacht durch Zeitpläne, Ereignisse, Webhooks, E-Mails und eigene Beobachter auf. Aus seiner Arbeit legt er strukturiert neue Skills an.
+3. Alles, was der Agent hat oder tut, ist **sichtbar und bedienbar**: Subagenten, Skills, Werkzeuge (MCP), Automationen, Aufgaben, Listen, Gedächtnis. Das gibt es als eigene Oberflächen, nicht nur als Chattext.
+4. In Web und Apps ist der Chat **voller kleiner UI-Elemente**, die an echten, überall synchronen Objekten hängen. In Telegram & Co. antwortet der Agent kanalgerecht, mit demselben Gedächtnis. Sprechen und Vorlesen sind eingebaut.
+5. Der Agent ist **proaktiv und lernt**: Das System sorgt dafür, dass er regelmäßig nachdenkt und Zusagen einhält. Dazu kommen Zeitpläne, Webhooks, E-Mails und eigene Beobachter. Aus seiner Arbeit legt er neue Skills an.
+
+Angetrieben von **Claude** (Opus, Sonnet und Haiku 5.5, je nach Aufgabe) über das eigene Claude-Abo.
 
 ## Dokumentation
 
 | # | Dokument | Inhalt |
 |---|----------|--------|
+| 0 | [Entscheidungen](docs/00-entscheidungen.md) | Was bereits festgelegt ist |
 | 1 | [Vision & Prinzipien](docs/01-vision-und-prinzipien.md) | Zielgruppe, Erlebnis, Leitprinzipien, Abgrenzung |
-| 2 | [Systemarchitektur](docs/02-architektur.md) | Schichten, Supervisor, Core, Arbeitsplätze, Erweiterungen |
-| 3 | [Agent, Wissen & Lernen](docs/03-agent-und-wissen.md) | Ein Agent und Subagenten, Wissensschichten, Skill-Lernschleife, Modelle |
-| 4 | [Proaktivität](docs/04-proaktivitaet.md) | Trigger, Event-Bus, Weckstufen, Agenda, Budget |
-| 5 | [Oberfläche, Widgets & Sync](docs/05-oberflaeche-und-sync.md) | Generative UI, Objektmodell, Clients, Kanäle, Avatar |
-| 6 | [Sicherheit & Vertrauen](docs/06-sicherheit-und-vertrauen.md) | Berechtigungen, Secrets, Prompt-Injection, Undo, Audit |
+| 2 | [Systemarchitektur](docs/02-architektur.md) | Schichten, Supervisor, Core, Arbeitsplätze (Incus), Erweiterungen, Native-first |
+| 3 | [Agent, Wissen & Lernen](docs/03-agent-und-wissen.md) | Ein Agent und Subagenten, Charakter · Nutzer · Journal · Notizbuch, Skills vs. Werkzeuge, Modelle |
+| 4 | [Proaktivität](docs/04-proaktivitaet.md) | System-Proaktivität (Takt, Rituale, Zusagen), Auslöser, Zustellung, Kontingent |
+| 5 | [Oberfläche, Widgets, Sprache & Sync](docs/05-oberflaeche-und-sync.md) | Objektmodell, Kanäle, Mini-UI, Sprache, Clients, Avatar |
+| 6 | [Sicherheit & Vertrauen](docs/06-sicherheit-und-vertrauen.md) | Berechtigungen, Passwörter & Tresor, Prompt-Injection, Undo |
 | 7 | [Technik & Roadmap](docs/07-technik-und-roadmap.md) | Stack-Empfehlung, Repo-Struktur, Meilensteine |
 | 8 | [Offene Fragen](docs/08-offene-fragen.md) | Entscheidungen, die noch ausstehen |
 

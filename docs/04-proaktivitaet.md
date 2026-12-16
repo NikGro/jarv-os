@@ -1,58 +1,95 @@
 # 4 · Proaktivität
 
-Proaktivität ist mehr als ein Cron-Job, der den Agenten weckt. JarvOS behandelt sie als **eigenes Subsystem** mit vier Bausteinen:
+Proaktivität ist in Jarv-OS **keine Eigenschaft, die der Agent selbst verwaltet**, sondern ein **Mechanismus des Systems**. Der Agent kann eigene Auslöser anlegen. Das Rückgrat aber, also *dass* er regelmäßig nachdenkt, nachfasst und Zusagen einhält, wird vom OS erzwungen. Ein Agent, der sich selbst den Wecker stellt, kann ihn auch vergessen. Jarv-OS lässt ihn nicht vergessen.
 
-1. **Auslöser (Trigger):** *Wann* kann etwas passieren?
-2. **Filter & Triage:** *Lohnt* es sich, den Agenten zu wecken?
-3. **Agenda:** *Was* hat der Agent sich vorgenommen oder versprochen?
-4. **Zustellung:** *Wie laut* darf das Ergebnis beim Nutzer ankommen?
+## Zwei Ebenen
 
 ```mermaid
-flowchart LR
-    subgraph Quellen
-        T1[⏰ Zeitplan]
-        T2[💓 Herzschlag]
-        T3[🔗 Webhook]
-        T4[✉️ E-Mail]
-        T5[🏠 HA-Zustand]
-        T6[📅 Kalender]
-        T7[📜 Skript-Beobachter]
-        T8[📰 RSS/Web-Änderung]
-        T9[📁 Datei]
+flowchart TB
+    subgraph SYS["🔒 System-Proaktivität (vom OS erzwungen)"]
+        TAKT[💓 Takt]
+        RIT[🌅 Rituale]
+        ZUS[🤝 Zusagen-Wächter]
+        WACH[🐕 Wachhunde]
     end
-    Quellen --> BUS((Event-Bus))
-    BUS --> S1{Stufe 1<br/>deterministischer Filter}
-    S1 -->|verworfen| LOG[(Event-Log)]
-    S1 -->|passt| S2{Stufe 2<br/>Triage mit Schnellmodell}
-    S2 -->|unwichtig| LOG
-    S2 -->|relevant| S3[Stufe 3<br/>Hauptagent wacht auf]
-    S3 --> Z{Zustellung}
-    Z --> Z0[📓 nur Journal]
-    Z --> Z1[🃏 Feed-Karte]
-    Z --> Z2[🔔 Push]
-    Z --> Z3[🚨 Unterbrechen]
+    subgraph AG["✳️ Agenten-Proaktivität (vom Agenten angelegt)"]
+        T[⏰ Zeitpläne]
+        B[👁️ Beobachter]
+        E[🔗 Ereignis-Trigger]
+    end
+    SYS --> BUS((Event-Bus))
+    AG --> BUS
+    BUS --> PIPE[Filter → Triage → Agent → Zustellung]
 ```
 
-## Auslöser
+| | 🔒 System-Proaktivität | ✳️ Agenten-Proaktivität |
+|---|---|---|
+| **Wer legt an** | Jarv-OS | Agent (oder Nutzer) |
+| **Wer darf abschalten** | nur der Nutzer, in den Einstellungen | Agent und Nutzer |
+| **Kann der Agent sie ignorieren?** | Nein: Er wird mit einem konkreten Auftrag geweckt und muss ein Ergebnis liefern (auch „nichts zu tun“, mit Begründung) | Ja, sie sind sein eigenes Werkzeug |
+| **In der GUI** | Karten mit 🔒-Symbol | normale Karten |
 
-Alle Auslöser sind **Objekte** mit eigener Karte in der Ansicht **„Automationen“**. Man kann sie anlegen, pausieren, testen und Läufe ansehen, per GUI genauso wie per Chat.
+## 🔒 System-Proaktivität
+
+### Takt (Herzschlag)
+
+- Läuft in einem vom Nutzer eingestellten Rhythmus (über den **Proaktivitäts-Regler**: *Zurückhaltend · Ausgewogen · Engagiert*, z. B. 2 h / 1 h / 30 min). Der Agent kann ihn weder pausieren noch verlangsamen.
+- Bei jedem Schlag bekommt der Agent **kein leeres „Gibt es etwas zu tun?“**, sondern ein vom System zusammengestelltes **Lagebild**: neue Ereignisse seit dem letzten Schlag, fällige oder überfällige Agenda-Punkte, offene Aufgaben mit Frist, unbeantwortete Rückfragen, Kalender der nächsten Stunden.
+- Erste Prüfung durch **Haiku**: Ist etwas zu tun? Nur dann wird Opus geweckt. Das schont das Kontingent.
+
+### Rituale
+
+Feste Zeitpunkte mit festem Auftrag:
+
+| Ritual | Standardzeit | Auftrag |
+|--------|-------------|---------|
+| **Tagesstart** | vor dem ersten Kalendertermin, sonst 7:00 | Briefing: Termine, Wetter, Wege, Fälliges, Agenda → eine Karte „Dein Tag“ |
+| **Tagesabschluss** | 21:00 (vor Ruhezeit) | Rückblick, Agenda aufräumen, Lern-Reflexion des Tages, offene Schleifen für morgen |
+| **Wochenrückblick** | Sonntag | Was wurde erledigt, was hängt, welche Skills wurden gelernt, Vorschläge |
+| **Aufräumen** | nachts, still | Notizbuch-Inhaltsverzeichnisse, veraltete Nutzer-Einträge prüfen, ungenutzte Skills markieren |
+
+Der Nutzer kann Rituale verschieben, anpassen oder abschalten. Der Agent kann das nicht.
+
+### Zusagen-Wächter
+
+Nach **jedem Gespräch** (in jedem Kanal) analysiert ein Systemprozess mit Haiku den Verlauf und extrahiert:
+
+- **Zusagen des Agenten:** „Ich schaue Freitag nach, ob das Paket da ist.“
+- **Absichten des Nutzers:** „Ich entscheide mich bis Mittwoch.“
+- **Wartepunkte:** „Frau Kaya meldet sich noch.“
+
+Daraus entstehen **Agenda-Einträge mit Fälligkeit**, die das System verwaltet, nicht der Agent. Wird eine Zusage fällig, weckt das System den Agenten mit genau diesem Auftrag. Hat der Agent selbst schon einen passenden Trigger angelegt, verknüpft das System ihn, statt ihn zu duplizieren.
+
+> Leere Versprechen sind damit **strukturell** unmöglich, nicht nur per Prompt.
+
+### Wachhunde
+
+Systemregeln, die bei bestimmten Zuständen anschlagen:
+
+- Aufgabe mit Frist läuft in < 24 h ab und ist nicht erledigt
+- Eine Freigabe-Anfrage ist seit X Stunden unbeantwortet
+- Ein Beobachter oder Trigger ist mehrfach fehlgeschlagen
+- Eine Integration ist getrennt (z. B. Home Assistant nicht erreichbar)
+- Das Abo-Kontingent wird knapp
+
+## ✳️ Agenten-Proaktivität: Auslöser
+
+Alle Auslöser sind **Objekte** mit eigener Karte in der Ansicht **„Automationen“**. Man kann sie per GUI oder Chat anlegen, pausieren, testen und ihre Läufe ansehen.
 
 | Art | Beispiele | Hinweise |
 |-----|-----------|----------|
-| **Zeitplan** | „Jeden Werktag 7:00“, „Am 20.12. um 9:00“, „In 2 Stunden“ | Natürliche Sprache → Cron/RRULE. Die GUI zeigt den Plan in Klartext und die nächsten Ausführungen |
-| **Herzschlag** | alle 30–60 min, „Gibt es etwas zu tun?“ | Läuft nur gegen die *Agenda* und den *Situations-Snapshot*, nicht blind. Ist budgetiert und in Ruhezeiten gedrosselt |
-| **Webhook** | `https://…/hook/abc123` von IFTTT, GitHub, Paperless, eigenen Skripten | Jeder Webhook hat eigenes Secret, Payload-Schema-Erkennung und Beispiel-Payload in der GUI |
-| **E-Mail** | Neue Mail mit Filter (Absender, Betreff, Label) | IMAP IDLE / Gmail-Push. Filter laufen *vor* dem LLM |
-| **Integration** | HA: „Waschmaschine fertig“, „Niemand zuhause und Fenster offen“ | Integrationen liefern typisierte Events |
-| **Kalender** | „30 min vor jedem Termin mit Ort“ | relative Trigger zu Objekten |
-| **Beobachter** | „Prüfe stündlich, ob das Fahrrad < 150 € angeboten wird“ | Agent schreibt ein **Prüf-Skript** (läuft ohne LLM in einer Werkbank) und meldet nur bei Treffer |
-| **Web-Änderung / RSS** | „Sag Bescheid, wenn sich die Seite X ändert“ | Diffing ohne LLM, Triage nur bei Änderung |
-| **Datei** | Neue Datei in `~/Dokumente/Eingang` | z. B. für Scans |
-| **Kanal-Muster** | Nachricht in Telegram-Gruppe mit Stichwort | später |
+| **Zeitplan** | „Jeden Werktag 7:00“, „Am 20.12. um 9:00“, „In 2 Stunden“ | Natürliche Sprache → Cron/RRULE, Klartext-Anzeige, nächste Ausführungen |
+| **Webhook** | IFTTT, GitHub, Paperless, eigene Skripte | Eigenes Secret pro Hook, Beispiel-Payload in der GUI |
+| **E-Mail** | Neue Mail mit Filter (Absender, Betreff, Label) | IMAP IDLE / Gmail-Push; Filter laufen vor dem LLM |
+| **Integration** | HA: „Waschmaschine fertig“ | typisierte Events |
+| **Kalender** | „30 min vor jedem Termin mit Ort“ | relativ zu Objekten |
+| **Beobachter** | „Prüfe stündlich, ob das Fahrrad < 150 € angeboten wird“ | Prüf-Skript ohne LLM, meldet nur bei Treffer |
+| **Web-Änderung / RSS** | „Sag Bescheid, wenn sich Seite X ändert“ | Diff ohne LLM |
+| **Datei** | Neue Datei in `~/Dokumente/Eingang` | z. B. Scans |
 
-### Beobachter: billige Proaktivität
+### Beobachter: günstige Proaktivität
 
-Der wichtigste Baustein für bezahlbare Proaktivität. Statt das Modell stündlich zu wecken, **schreibt der Agent einmalig ein kleines Prüfprogramm**:
+Statt das Modell stündlich zu wecken, **schreibt der Agent einmalig ein kleines Prüfprogramm**:
 
 ```yaml
 kind: watcher
@@ -65,61 +102,47 @@ check:
 on_emit:
   wake: triage              # triage | agent | notify_only
   context: "Neue Angebote: {{result.new_items}}"
-budget: { max_wakes_per_day: 3 }
+limits: { max_wakes_per_day: 3 }
 ```
 
-Das Skript kann den nativen Browser nutzen (CDP), HTTP-Abfragen machen oder Integrations-Tools aufrufen. In der GUI sieht man jeden Lauf als Punkt auf einer Zeitleiste (grau = nichts, grün = gemeldet, rot = Fehler). Scheitert ein Beobachter mehrfach (z. B. weil die Website sich geändert hat), repariert der Agent ihn mit einem eigenen Lauf, wieder budgetiert.
+In der GUI erscheint jeder Lauf als Punkt auf einer Zeitleiste (grau = nichts, grün = gemeldet, rot = Fehler). Mehrfache Fehler meldet der Wachhund.
 
-## Filter & Triage (dreistufig)
+## Die Pipeline: Filter → Triage → Agent
 
-1. **Stufe 1, deterministisch:** Regeln ohne LLM (Absender-Filter, JSONPath auf Webhook-Payload, Zustandsvergleiche, Skript-Rückgabewert). Kostet nichts und filtert schnell.
-2. **Stufe 2, Triage:** Das Schnellmodell bekommt Event + kompakten Kontext und antwortet strukturiert mit `{relevant: bool, dringlichkeit: 0-3, zusammenfassung, vorgeschlagene_aktion}`. Kostet sehr wenig.
-3. **Stufe 3, Agent:** Nur relevante Events wecken den Hauptagenten. Er arbeitet als normaler Lauf (sichtbar in „Aktivität“).
+1. **Filter (ohne LLM):** Absender-Regeln, JSONPath auf Payloads, Zustandsvergleiche, Skript-Rückgabewerte
+2. **Triage (Haiku 5.5):** antwortet strukturiert mit `{relevant, dringlichkeit 0–3, zusammenfassung, vorschlag}`
+3. **Agent (Opus 5.5):** nur relevante Ereignisse; normaler, in „Aktivität“ sichtbarer Lauf
 
-Jeder Trigger hat eine Einstellung, ab welcher Stufe er startet. Ein expliziter Zeitplan („Morgenbriefing um 7“) geht direkt zu Stufe 3.
+Ausdrückliche Aufträge (Rituale, fällige Zusagen, „Morgenbriefing um 7“) springen direkt zu Stufe 3.
 
-## Die Agenda: Proaktivität aus dem Agenten heraus
+## Zustellung: wo und wie laut?
 
-Der Agent führt eine **Agenda**, also eine Liste offener Schleifen, die er selbst pflegt:
+**Wohin?** Proaktive Nachrichten gehen an den **bevorzugten Kanal** des Nutzers (einstellbar). Ohne Vorgabe gehen sie dorthin, wo er zuletzt aktiv war. Sie landen außerdem immer im Feed der App/Web-GUI.
 
-- **Versprechen:** „Ich melde mich Freitag, ob das Paket da ist.“ → wird zu Trigger + Agenda-Eintrag
-- **Warten auf:** „Warte auf Antwort von Frau Kaya“ → wird mit E-Mail-Trigger verknüpft
-- **Nachfassen:** „Nutzer wollte sich bis Mittwoch entscheiden“
-- **Wiederkehrend:** „Wöchentlicher Rückblick“
-
-Der Herzschlag prüft im Kern genau diese Agenda gegen die aktuelle Situation. Die Agenda ist in der GUI sichtbar („Was der Agent im Kopf hat“) und kann vom Nutzer bearbeitet werden. Das schafft Vertrauen: Proaktivität ist nachvollziehbar, nicht magisch.
-
-> **Regel:** Wenn der Agent im Chat etwas Zukünftiges zusagt, *muss* daraus ein Agenda-Eintrag mit Trigger werden. Leere Versprechen sind ein Eval-Fehler.
-
-## Zustellung: wie laut?
-
-| Stufe | Wo | Wann |
-|-------|-----|------|
+| Stufe | Wirkung | Wann |
+|-------|---------|------|
 | **0 · still** | nur Journal | Routine, nichts Neues |
-| **1 · Feed** | Karte im Feed/„Heute“-Ansicht, Badge | Informativ, nicht eilig |
-| **2 · Push** | Push-Benachrichtigung (App/Telegram) | Relevant, eher zeitnah |
-| **3 · Unterbrechen** | Push mit Ton, ggf. kritischer Hinweis, durchbricht Ruhezeit | Sicherheitsrelevant (Wasseralarm, verdächtiger Login) |
+| **1 · Feed** | Karte in „Heute“, Badge | informativ, nicht eilig |
+| **2 · Nachricht** | Push bzw. Nachricht im bevorzugten Kanal | relevant, eher zeitnah |
+| **3 · Unterbrechen** | Push mit Ton, durchbricht Ruhezeit | sicherheitsrelevant (Wasseralarm, verdächtiger Login) |
 
-Steuerung durch den Nutzer:
+- **Ruhezeiten** und **Fokus-Modi** (optional mit iOS/Android synchronisiert)
+- **Feedback an jeder Karte:** 👍 / 👎 „so etwas nicht melden“, das als Eintrag unter *Nutzer* gespeichert wird und die Triage nachschärft
+- **Bündelung:** Mehrere Stufe-1-Ereignisse werden zu einem Digest zusammengefasst
 
-- **Proaktivitäts-Regler** in den Einstellungen: *Zurückhaltend · Ausgewogen · Engagiert*. Er steuert Herzschlag-Frequenz, Triage-Schwellen und Standard-Zustellstufen.
-- **Ruhezeiten** und **Fokus-Modi** (optional mit iOS/Android-Fokus synchronisiert)
-- **Feedback an jeder Karte:** 👍 „mehr davon“ / 👎 „sowas nicht melden“. Das wird zur Präferenz und lernt die Triage nach.
-- **Bündelung:** Mehrere Stufe-1-Ereignisse werden zu einem Digest zusammengefasst („3 Dinge seit heute Morgen“).
+## Kontingent
 
-## Budget
+Mit einem Abo gibt es keine Kosten pro Aufruf, aber **Nutzungsgrenzen**. Proaktivität darf das Kontingent für Gespräche nicht aufbrauchen:
 
-Proaktivität kostet Tokens. Deshalb:
-
-- **Tagesbudget** (in € oder Tokens) für proaktive Läufe, getrennt vom Budget für Nutzeranfragen
-- **Pro-Trigger-Limits** (max. Weckungen pro Tag)
-- **Anzeige** in der Automationen-Ansicht: Kosten pro Trigger der letzten 30 Tage
-- Bei Erreichen: Herabstufung (nur noch Stufe 1/2), Hinweis an den Nutzer, nie stilles Weiterlaufen ohne Limit
+- **Reserve für Gespräche:** Ein einstellbarer Anteil des Kontingents (z. B. 70 %) bleibt immer für direkte Anfragen frei
+- Proaktive Läufe nutzen zuerst Haiku, dann Sonnet; Opus nur, wenn die Triage es verlangt
+- Wird es knapp: Takt verlangsamen, Rituale verkürzen, Hinweis an den Nutzer (über den Wachhund)
+- Anzeige in „Automationen“: Verbrauch pro Auslöser der letzten 30 Tage
 
 ## Beispiele
 
-**Morgenbriefing.** Zeitplan 7:00 → Agent lädt Kalender, Wetter, Pendelstrecke, offene Aufgaben, Agenda → **eine** Feed-Karte „Dein Tag“ + Push (Stufe 2) mit Kurzfassung. Das Wesen „wacht auf“.
+**Morgen.** Ritual „Tagesstart“ → Agent lädt Kalender, Wetter, Pendelstrecke, Fälliges, Agenda → eine Karte „Dein Tag“ + Nachricht im bevorzugten Kanal (Stufe 2). Das Wesen „wacht auf“.
 
-**Waschmaschine.** HA-Event „Leistung < 5 W für 3 min“ (Stufe 1 in HA oder JarvOS) → direkt Push „Wäsche ist fertig 🧺“ (Stufe 2, *ohne* LLM, als Vorlage). Ist um 22 Uhr noch niemand an der Maschine gewesen, legt die Agenda einen Nachfass-Eintrag an.
+**Zusage.** Nutzer in Telegram: „Erinner mich, dass ich Oma anrufe, wenn ich am Wochenende Zeit habe.“ Der Agent antwortet kurz in Telegram. Der Zusagen-Wächter legt einen Agenda-Eintrag „Samstag: Oma anrufen, freie Zeit im Kalender prüfen“ an. Am Samstag weckt das System den Agenten, der eine freie Lücke findet und um 10:30 per Telegram erinnert.
 
-**Rechnung per Mail.** E-Mail-Trigger (Betreff enthält „Rechnung“) → Triage: relevant → Agent lädt PDF, legt es in `~/Dokumente/Rechnungen/2026/`, erstellt Aufgabe „Bezahlen bis …“ → Feed-Karte mit Knopf „Als bezahlt markieren“.
+**Rechnung per Mail.** E-Mail-Trigger (Betreff „Rechnung“) → Triage: relevant → Agent legt das PDF in `~/Dokumente/Rechnungen/2026/` ab, erstellt die Aufgabe „Bezahlen bis …“ → Feed-Karte mit Knopf „Als bezahlt markieren“. Zwei Tage vor Fälligkeit schlägt der Wachhund an, falls die Aufgabe noch offen ist.

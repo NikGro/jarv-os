@@ -1,10 +1,10 @@
-# 5 · Oberfläche, Widgets & Sync
+# 5 · Oberfläche, Widgets, Sprache & Sync
 
 ## Das Kernproblem: Frontend und Backend synchron halten
 
 Bei vielen Agenten entsteht UI als „Nebenprodukt“ des Chats: Der Agent schreibt Markdown, und das Frontend versucht, etwas Hübsches daraus zu machen. Ändert man danach etwas in einer anderen Ansicht, weiß der Chat nichts davon.
 
-**JarvOS dreht das um:** Es gibt ein **zentrales Objektmodell**. Chat, GUI-Ansichten und Kanäle sind nur Darstellungen davon.
+**Jarv-OS dreht das um:** Es gibt ein **zentrales Objektmodell**. Chat-Widgets und GUI-Ansichten sind Darstellungen davon.
 
 ### Alles ist ein Objekt
 
@@ -13,71 +13,127 @@ Inspiriert vom Entitäten-/Zustands-Modell von Home Assistant:
 ```ts
 type JObject = {
   id: string;              // "task:7f3a", "list:einkauf", "trigger:morgen", "run:2026-12-16-a1"
-  type: ObjectType;        // task | list | list_item | trigger | watcher | run | skill | memory | file | widget | approval | …
+  type: ObjectType;        // task | list | list_item | trigger | watcher | run | skill | file | widget | approval | …
   rev: number;             // monotone Revision, für Konflikte & Sync
   data: Record<string, unknown>;  // typisiert pro ObjectType (zod/JSON-Schema)
-  meta: { createdBy: "user" | "agent" | "integration:ha" | …; createdAt; updatedAt; threadRef? };
+  meta: { createdBy: "user" | "agent" | "system" | "integration:ha" | …; createdAt; updatedAt; channel? };
 };
 ```
 
-- **Jede Änderung** ist ein **Event** im Event-Log (`object.created`, `object.patched`, `object.deleted`) mit Urheber (Nutzer, Agent, Subagent, Integration).
+- **Jede Änderung** ist ein **Event** im Event-Log (`object.created`, `object.patched`, `object.deleted`) mit Urheber.
 - Der **Agent ändert Objekte über dieselben Tools**, die auch die GUI nutzt. Es gibt keine Hintertür.
-- **Clients abonnieren** Objekte und Abfragen (`subscribe({type:"task", filter:{done:false}})`) und bekommen **Patches** (JSON-Patch) in Echtzeit über WebSocket.
-- **Konflikte:** optimistisch mit `rev`. Bei Listen und Text, die mehrere gleichzeitig bearbeiten (Nutzer und Agent), lohnt ein CRDT (z. B. Yjs/Automerge). Das sollte man später bewerten, für den Anfang reicht „letzter gewinnt + Merge auf Feldebene“.
-- **Offline-Fähigkeit** der Apps: lokaler Cache + Event-Replay ab der letzten bekannten Revision
+- **Clients abonnieren** Objekte und Abfragen und bekommen **Patches** (JSON-Patch) in Echtzeit über WebSocket.
+- **Konflikte:** optimistisch mit `rev`, Merge auf Feldebene. Für gemeinsam bearbeitete Listen und Texte später ggf. CRDT (Yjs).
+- **Offline** in den Apps: lokaler Cache + Event-Replay ab der letzten bekannten Revision
 
 ### Widgets referenzieren Objekte
 
-Ein Widget im Chat ist **kein eingefrorenes Bild**, sondern eine Ansicht auf ein oder mehrere Objekte:
+Ein Widget im Chat ist **kein eingefrorenes Bild**, sondern eine Ansicht auf Objekte:
 
 ```json
-{
-  "kind": "widget",
-  "component": "checklist",
-  "bind": { "object": "list:einkauf" },
-  "props": { "groupBy": "aisle", "showAdd": true }
-}
+{ "kind": "widget", "component": "checklist", "bind": { "object": "list:einkauf" }, "props": { "groupBy": "aisle" } }
 ```
 
-Hakt der Nutzer „Milch“ in der Telegram-Inline-Tastatur ab, ist es sofort im Chat-Widget, in der Listen-Ansicht, im Handy-Homescreen-Widget **und für den Agenten** abgehakt.
+Hakt der Nutzer „Milch“ in der Listen-Ansicht ab, ist es sofort im Chat-Widget, auf dem Handy-Homescreen **und für den Agenten** abgehakt. Fragt der Nutzer in Telegram „Was steht noch auf der Einkaufsliste?“, liest der Agent dasselbe Objekt und antwortet als Text.
 
-Für reine Darstellungen ohne eigenes Objekt (z. B. ein einmaliger Vergleich) gibt es **Snapshot-Widgets** (`bind: null`, Daten inline). Auch sie werden gespeichert, damit sie beim Neuladen identisch aussehen.
+## Kanäle: getrennte Gespräche, gemeinsames Gedächtnis
 
-## Generative UI: der Widget-Katalog
+**Grundsatz:** Der Agent verhält sich wie ein echter Assistent. Er **antwortet dort, wo er gefragt wird**, und versucht nicht, alle Kanäle gleich zu halten. Aber er hat überall **dasselbe Gedächtnis und denselben Stand der Dinge**.
 
-Der Agent erzeugt UI **nicht als freies HTML**, sondern aus einem **kuratierten Katalog** typisierter Komponenten. Das ist sicherer, sieht konsistent aus, läuft nativ auf iOS/Android und ist für Modelle zuverlässig erzeugbar.
+| Was | Pro Kanal getrennt | Überall gemeinsam |
+|-----|:------------------:|:-----------------:|
+| Gesprächsverlauf | ✅ | |
+| Art der Darstellung (Widgets vs. Text) | ✅ | |
+| Charakter, Nutzer, Journal, Notizbuch | | ✅ |
+| Aufgaben, Listen, Trigger, Agenda (Objekte) | | ✅ |
+| Laufende Arbeit (Subagenten, Werkbänke) | | ✅ |
+
+**Wie kennt der Agent den Stand aus anderen Kanälen?** Jede Unterhaltung landet als Kurzfassung im **Journal**. Das **Lagebild** im Kontext enthält die jüngsten Journal-Einträge aller Kanäle. Sagt der Nutzer in Telegram „Wie weit bist du mit dem Fahrrad?“, weiß der Agent, dass die Recherche in der Web-GUI gestartet wurde und gerade läuft.
+
+**Kanalprofil:** Der Agent bekommt im Lagebild das **Profil des aktuellen Kanals** und schreibt seine Antwort dafür, statt ein Widget nachträglich herunterzurechnen:
+
+| Kanal | Möglichkeiten | Stil |
+|-------|---------------|------|
+| **Web-GUI / Apps** | volle Widgets, Inline-Elemente, Sprache | üppig, visuell (siehe unten) |
+| **Telegram** | Text mit Formatierung, Bilder, Sprachnachrichten, Inline-Knöpfe | knapp, wie ein guter Messenger-Kontakt; Knöpfe nur, wo sie echt helfen (Ja/Nein, Auswahl) |
+| **E-Mail** (später) | Text, Anhänge | Briefstil |
+| **Sprache** | nur Audio | gesprochen, kurz, ohne Aufzählungszeichen |
+
+Wenn etwas in einem schlichten Kanal schlecht darstellbar ist (eine Karte, eine große Tabelle), darf der Agent einen **Link in die App** mitschicken („Die Vergleichstabelle hab ich dir in die App gelegt“). Das ist aber ein Angebot, keine Pflicht.
+
+## Generative UI in Web und Apps
+
+In der eigenen Web-GUI und den Apps arbeitet der Chat **reichhaltig**, ähnlich wie ChatGPT. Dröger Text wird durch kleine UI-Elemente lebendig. Es gibt zwei Ebenen:
+
+### 1. Inline-Elemente (im Fließtext)
+
+Kleine, antippbare Elemente mitten im Satz:
+
+> Dein Termin mit **[📅 Frau Kaya · Do 14:00]** ist bestätigt. Die Bahn **[🚆 RE 5 · +12 min]** fährt ab **[📍 Hbf, Gl. 4]**. Ich habe **[✅ Unterlagen mitnehmen]** auf deine Liste gesetzt und **[💡 Wohnzimmer]** gedimmt.
+
+| Element | Darstellung | Antippen öffnet |
+|---------|-------------|-----------------|
+| Termin, Person, Ort | Chip mit Icon | Detail-Popover, Kalender, Karte |
+| Aufgabe, Listeneintrag | Chip mit Häkchen | direkt abhakbar |
+| Gerät (HA-Entität) | Chip mit Zustand | Mini-Steuerung (Schalter, Dimmer) |
+| Datei, Link | Chip mit Vorschau | Vorschau |
+| Preis, Zahl, Status | farbige Plakette | – |
+| Skill, Werkzeug, Erinnerung | dezenter Chip „📘 benutzt: Zählerstand melden“ | Detail |
+
+### 2. Block-Widgets (zwischen Absätzen)
 
 | Gruppe | Komponenten |
 |--------|-------------|
-| **Text & Struktur** | Markdown, Callout (Info/Warnung/Erfolg), Zitat, Akkordeon, Tabs |
-| **Sammlungen** | Liste, Checkliste, Tabelle (sortierbar), Kachel-Galerie, Karussell, Kanban |
-| **Daten** | Kennzahl (Stat-Tile), Diagramm (Linie/Balken/Torte), Fortschritt, Zeitleiste, Kalender-Ausschnitt |
+| **Struktur** | Callout, Zitat, Akkordeon, Tabs, Schritt-für-Schritt |
+| **Sammlungen** | Liste, Checkliste, Tabelle, Kachel-Galerie, Karussell, Kanban |
+| **Daten** | Kennzahl, Diagramm, Fortschritt, Zeitleiste, Kalender-Ausschnitt, Wetter |
 | **Medien** | Bild, Bildvergleich, Video, Audio, PDF-Vorschau, Datei-Karte |
 | **Orte** | Karte mit Pins, Route |
-| **Interaktion** | Knöpfe/Aktionen, Formular (Felder aus Schema), Auswahl (Single/Multi), Slider, Datum/Zeit, **Freigabe-Karte** (Ja/Nein mit Details) |
-| **System-Objekte** | Aufgabe, Liste, Trigger, Beobachter, Skill, Lernvorschlag, Subagent-Lauf (live), Arbeitsplatz-Vorschau (Live-Browser), Code/Diff |
-| **Integrationen** | HA-Entität (Schalter, Dimmer, Thermostat), HA-Raum, Kamera-Snapshot; erweiterbar über Widget-Packs |
+| **Interaktion** | Knöpfe, Vorschlags-Chips („Weitere Ideen?“), Formular, Auswahl, Slider, Datum/Zeit, Freigabe-Karte |
+| **System-Objekte** | Aufgabe, Liste, Trigger, Beobachter, Skill, Lernvorschlag, Subagent-Lauf (live), Live-Browser-Vorschau, Code/Diff |
+| **Integrationen** | HA-Entität, HA-Raum, Kamera-Snapshot; erweiterbar über Widget-Packs |
 
 **Regeln:**
 
-- **Aktionen sind Tool-Aufrufe.** Ein Knopf „Als bezahlt markieren“ ist intern `task.update({id, done:true})`. Klickt der Nutzer ihn, wird der Aufruf ausgeführt (deterministisch, ohne LLM) und der Agent bekommt ein Event. Knöpfe, die *Denken* erfordern („Finde Alternativen“), schicken eine strukturierte Nachricht an den Agenten.
-- **Progressive Rendering:** Widgets streamen. Eine Galerie erscheint mit Platzhaltern und füllt sich.
-- **Fallbacks:** Jede Komponente definiert eine Text-Darstellung (für Telegram, E-Mail, Screenreader, Benachrichtigungen).
-- **Proaktive Widgets:** Der Agent kann Widgets *ohne Chat* in den Feed oder die Heute-Ansicht legen und bestehende aktualisieren (z. B. ein „Paketverfolgung“-Widget, das sich selbst fortschreibt).
+- **Aus einem Katalog, nicht frei erfunden.** Der Agent erzeugt typisierte Komponenten, kein freies HTML. Das ist sicher, sieht konsistent aus und läuft nativ in den Apps.
+- **Aktionen sind Tool-Aufrufe.** „Als bezahlt markieren“ ist intern `task.update({id, done:true})` und wird ohne LLM ausgeführt. Knöpfe, die Denken erfordern („Finde Alternativen“), schicken eine strukturierte Nachricht an den Agenten.
+- **Streaming:** Widgets erscheinen mit Platzhaltern und füllen sich.
+- **Proaktive Widgets:** Der Agent kann Widgets ohne Chat in den Feed oder die Heute-Ansicht legen und fortschreiben (z. B. „Paketverfolgung“).
+- **Sprachfassung:** Jede Komponente hat eine Text- bzw. Vorlesefassung (für Sprache, Benachrichtigungen, Screenreader).
+- **Eval-Ziel:** Der Agent soll Widgets *großzügig* einsetzen, aber nicht als Selbstzweck. Eine Ja/Nein-Antwort braucht keine Karte.
 
-### Standards im Blick behalten
+**Standards:** Intern ein eigener, schlanker Katalog. Nach außen Unterstützung für **MCP-Apps** (UI-Ressourcen von Drittanbieter-MCP-Servern, sandboxed), damit externe Werkzeuge eigene Oberflächen mitbringen können.
 
-Im Bereich „Generative UI für Agenten“ entstehen gerade offene Spezifikationen. Dazu gehören die **MCP-Apps**-Erweiterung (interaktive UI-Ressourcen über MCP) und deklarative Ansätze wie **A2UI**. Empfehlung:
+## Sprache: zuhören und vorlesen
 
-- **Intern** einen eigenen, schlanken, deklarativen Katalog verwenden (volle Kontrolle über Look & Feel und native Apps).
-- **Nach außen** MCP-Apps-UI von Drittanbieter-MCP-Servern in einem sandboxed iframe (Web) bzw. WebView (Apps) unterstützen, damit externe Tools eigene Oberflächen mitbringen können.
-- Das Katalog-Schema so gestalten, dass eine Übersetzung zu/von A2UI-ähnlichen Formaten möglich bleibt.
+Spracheingabe und Vorlesen sind **fester Teil des OS**, kein Add-on.
+
+### Bausteine
+
+| Baustein | Standard | Alternative |
+|----------|----------|-------------|
+| **Spracherkennung (STT)** | **lokal auf dem Gerät** mit Whisper (`faster-whisper` bzw. `whisper.cpp`), Modellgröße je nach Hardware | in den Apps optional die Spracherkennung des Telefons (schneller, Streaming) |
+| **Sprachausgabe (TTS)** | **lokal** mit Piper (gute deutsche Stimmen, läuft flott auch auf dem Pi 5) | später hochwertigere neuronale Stimmen, lokal oder als Cloud-Option |
+| **Sprachaktivität** | VAD (z. B. Silero) für automatisches Satzende | Push-to-Talk |
+
+Lokal als Standard bedeutet: kein zusätzliches Konto, keine Kosten, keine Bastelei, und Audio verlässt das Haus nicht. Die Stimme gehört zum **Charakter** und wird im Onboarding mit ausgewählt.
+
+### Wo Sprache auftaucht
+
+- **Web & Apps:** Mikrofon-Knopf im Chat (Diktat) und ein **Gesprächsmodus** (freihändig, Wesen im Vollbild, Antwort wird gestreamt vorgelesen, sobald der erste Satz steht)
+- **Vorlesen-Knopf** an jeder Antwort; optional „Antworten immer vorlesen“
+- **Telegram:** Sprachnachrichten werden transkribiert. Wer per Sprachnachricht fragt, bekommt optional eine Sprachnachricht zurück (einstellbar).
+- **Später:** Sprach-Satelliten im Haus, z. B. kompatibel zum **Wyoming-Protokoll** von Home Assistant, damit vorhandene HA-Voice-Hardware mit Jarv-OS sprechen kann
+
+### Gesprochene Antworten
+
+Im Sprachmodus bekommt der Agent das Kanalprofil „Sprache“: kurze Sätze, keine Listen mit 10 Punkten, Zahlen ausgeschrieben. Widgets erscheinen parallel auf dem Bildschirm, vorgelesen wird nur die Sprachfassung („Ich hab dir drei Fahrräder rausgesucht, das günstigste kostet 95 Euro.“).
 
 ## Ansichten der Web-GUI (und Apps)
 
 ```
 ┌─────────────────────────────────────────────────────────────────────┐
-│ [🫧 Nova · arbeitet…]                               🔔 3   ⚙️   👤  │
+│ [🫧 Nova · arbeitet…]                          🎙️  🔔 3   ⚙️   👤  │
 ├───────────────┬─────────────────────────────────────────────────────┤
 │ 🏠 Heute       │                                                     │
 │ 💬 Chat        │   Hauptbereich                                      │
@@ -85,101 +141,82 @@ Im Bereich „Generative UI für Agenten“ entstehen gerade offene Spezifikatio
 │ ✅ Aufgaben    │                                                     │
 │ 📋 Listen      │                                                     │
 │ ⏰ Automationen│                                                     │
-│ 🛠️ Fähigkeiten │                                                     │
-│ 🧠 Gedächtnis  │                                                     │
+│ 🧰 Fähigkeiten │   (Skills · Werkzeuge)                              │
+│ 🧠 Gedächtnis  │   (Charakter · Nutzer · Journal · Notizbuch)        │
 │ 🔌 Verbindungen│                                                     │
 │ 🖥️ Arbeitsplatz│                                                     │
 │ 📁 Dateien     │                                                     │
-│ 📓 Journal     │                                                     │
 └───────────────┴─────────────────────────────────────────────────────┘
 ```
 
 | Ansicht | Zweck |
 |---------|-------|
-| **🏠 Heute** | Dashboard: Begrüßung durch das Wesen, Feed-Karten, Agenda, heutige Termine und Aufgaben, laufende Aktivitäten, angepinnte Widgets. Anpassbar wie ein HA-Dashboard, aber der Agent darf Vorschläge machen |
-| **💬 Chat** | Threads, Widgets, Anhänge, Sprache. Rechts optional ein **Kontext-Panel**: welche Skills, Erinnerungen und Objekte in dieser Antwort benutzt wurden |
-| **⚡ Aktivität** | Live-Baum aller laufenden und vergangenen Läufe (Hauptagent, Subagenten, Trigger-Läufe) mit Tool-Aufrufen, Kosten und Dauer |
-| **✅ Aufgaben / 📋 Listen** | Vollwertige Todo- und Listen-Apps; Agent und Nutzer arbeiten gemeinsam darin. Aufgaben können dem Agenten zugewiesen werden („🧠 erledigt das“) |
-| **⏰ Automationen** | Alle Trigger und Beobachter als Karten. Editor ist ein grafischer Baukasten „Wenn … und … dann …“ (ähnlich HA-Automationen) + „Per Chat beschreiben“ |
-| **🛠️ Fähigkeiten** | Skill-Bibliothek, Lernvorschläge, Tools (nativ/MCP) mit Berechtigungen |
-| **🧠 Gedächtnis** | Seele (Persönlichkeit bearbeiten), Über mich (Profil & Präferenzen), Wissen (durchsuchbar), Ortskunde |
-| **🔌 Verbindungen** | Integrationen, MCP-Server, Kanäle (Telegram usw.), Discovery-Vorschläge, Katalog |
-| **🖥️ Arbeitsplatz** | Live-Stream des Desktops/Browsers im Zuhause, Werkbänke als Kacheln, Snapshots, „Übernehmen“-Modus |
-| **📁 Dateien** | `~/Dokumente` des Agenten mit Vorschau, Upload und Teilen |
-| **📓 Journal** | Chronik: Was hat der Agent wann warum getan? Filterbar; Basis für Vertrauen und Undo |
+| **🏠 Heute** | Begrüßung durch das Wesen, Feed-Karten, Agenda, Termine und Aufgaben, laufende Aktivitäten, angepinnte Widgets |
+| **💬 Chat** | Gespräche in Web/App (Telegram-Verläufe sind lesbar, aber getrennt), Widgets, Anhänge, Sprache. Optionales Kontext-Panel: welche Skills, Werkzeuge und Notizen benutzt wurden |
+| **⚡ Aktivität** | Live-Baum aller Läufe (Hauptagent, Subagenten, Trigger) mit Tool-Aufrufen, Verbrauch, Dauer |
+| **✅ Aufgaben / 📋 Listen** | Vollwertige Todo- und Listen-Apps, gemeinsam mit dem Agenten. Aufgaben können ihm zugewiesen werden |
+| **⏰ Automationen** | System-Proaktivität (🔒) und Agenten-Auslöser als Karten, grafischer Editor „Wenn … dann …“, Agenda, Verbrauch pro Auslöser, „Fremde Automationen“ (siehe [Kapitel 2](02-architektur.md#native-first-sanft-lenken)) |
+| **🧰 Fähigkeiten** | Zwei Reiter: **📘 Skills** (Bibliothek, Versionen, Lernvorschläge) und **🔧 Werkzeuge** (native Tools, Integrationen, MCP-Server, Berechtigungen) |
+| **🧠 Gedächtnis** | Charakter bearbeiten, Nutzer (durchsuchbare Einträge), Journal (Chronik über alle Kanäle), Notizbuch (Datei-Browser) |
+| **🔌 Verbindungen** | Integrationen, MCP-Katalog, Kanäle, Discovery-Vorschläge, Claude-Konto & Kontingent |
+| **🖥️ Arbeitsplatz** | Live-Stream von Desktop/Browser im Zuhause, Werkbänke als Kacheln, Snapshots, Übernehmen-Modus |
+| **📁 Dateien** | `~/Dokumente` mit Vorschau, Upload, Teilen |
 
 ## Clients
 
 ### Web-GUI
-
-- Hauptoberfläche, erreichbar unter `http://jarvos.local` (lokal) und über Fernzugriff
-- Als **PWA** installierbar (bis die nativen Apps fertig sind)
+Hauptoberfläche unter `http://jarv-os.local` und über Fernzugriff; als **PWA** installierbar.
 
 ### iOS- und Android-Apps
+Gemeinsame Codebasis (React Native/Expo) mit **denselben Widget-Komponenten** wie im Web. Native Extras:
 
-Gemeinsame Codebasis empfohlen (React Native/Expo), damit **dieselben Widget-Renderer** wie im Web genutzt werden. Native Extras:
-
-- **Push-Benachrichtigungen** mit Aktionen (Freigeben/Ablehnen direkt aus der Notification)
+- **Push** mit Aktionen (Freigeben/Ablehnen direkt aus der Benachrichtigung)
 - **Homescreen-Widgets:** das Wesen, die Heute-Karte, eine angepinnte Liste
-- **iOS Live Activities / Dynamic Island** und **Android-Laufzeit-Benachrichtigung**, solange der Agent an etwas arbeitet (Wesen + Fortschritt)
-- **Teilen-Erweiterung:** „An Nova senden“ aus jeder App (Link, Foto, PDF)
-- **Sprachmodus** (Push-to-Talk, später Gespräch)
-- **Kontextquellen** (opt-in): Standort, Fokus-Modus, Gesundheitsdaten, Kalender des Telefons
-- **Kopplung per QR-Code** im Onboarding
+- **Live Activities / Dynamic Island** (iOS) bzw. Laufzeit-Benachrichtigung (Android), solange der Agent arbeitet
+- **Teilen-Erweiterung:** „An Nova senden“ aus jeder App
+- **Sprache:** Diktat, Gesprächsmodus, Kurzbefehl/Assistent-Taste
+- **Kontextquellen** (opt-in): Standort, Fokus-Modus, Kalender des Telefons
+- **Kopplung per QR-Code**
 
-### Nachrichten-Kanäle (Telegram & Co.)
-
-Kanäle sind **vollwertige, aber degradierte Projektionen**:
-
-| Widget | Darstellung in Telegram |
-|--------|------------------------|
-| Text/Markdown | Telegram-Formatierung |
-| Knöpfe, Auswahl, Freigabe | Inline-Keyboard (Callback → Tool-Aufruf) |
-| Checkliste | Nachricht mit Inline-Knöpfen pro Eintrag; wird *editiert*, wenn sich das Objekt ändert |
-| Galerie, Bild | Media-Group |
-| Tabelle, Diagramm | serverseitig gerendertes Bild + „In App öffnen“-Link |
-| Komplexes (Formular, Karte, Live-Browser) | **Telegram Mini App** (die Web-GUI-Komponente im Telegram-Webview) oder Deep-Link |
-
-Kanal-Nachrichten gehören standardmäßig zum Thread „Alltag“. Für jeden Kanal ist einstellbar, welche Zustellstufen er erhält (z. B. Telegram nur Stufe 2+).
-
-**Identität:** Jeder Kanal-Account wird einmalig mit dem Nutzer verknüpft (Code im Onboarding). Nachrichten von unbekannten Absendern werden ignoriert bzw. in eine Quarantäne-Ansicht gelegt.
+### Telegram & weitere Kanäle
+Siehe [Kanäle](#kanäle-getrennte-gespräche-gemeinsames-gedächtnis). Jeder Kanal-Account wird einmalig mit dem Nutzer verknüpft (Code im Onboarding). Nachrichten von Unbekannten landen in einer Quarantäne-Ansicht.
 
 ### Fernzugriff & Push
-
-- **Fernzugriff** ohne Portfreigabe: integriertes **Tailscale/WireGuard** (Ein-Klick-Einrichtung) oder ein optionaler **Relay-Dienst** des Projekts, ähnlich wie Nabu Casa bei Home Assistant. Das wäre zugleich ein Finanzierungsmodell.
-- **Push an iOS/Android** braucht zwingend einen Push-Gateway-Dienst (APNs/FCM-Zertifikate liegen beim App-Herausgeber). Inhalte sollten Ende-zu-Ende-verschlüsselt sein, sodass das Gateway nur verschlüsselte Payloads sieht.
+- **Fernzugriff** ohne Portfreigabe: integriertes **Tailscale/WireGuard** oder ein optionaler **Relay-Dienst** des Projekts (wie Nabu Casa bei Home Assistant)
+- **Push** an iOS/Android braucht einen Push-Gateway-Dienst; Inhalte Ende-zu-Ende-verschlüsselt
 
 ## Das Wesen (Avatar)
 
-Ein kleines, personalisiertes Wesen, das auf Geschehnisse reagiert. Es ist **Statusanzeige mit Persönlichkeit**, kein Gimmick.
+Ein kleines, personalisiertes Wesen, das auf Geschehnisse reagiert: **Statusanzeige mit Persönlichkeit**.
 
-### Zustandsmaschine (deterministisch, nicht vom LLM gesteuert)
+### Zustandsmaschine (deterministisch, vom Event-Bus gesteuert)
 
-| Zustand | Auslöser (Events) | Darstellung (Beispiel) |
-|---------|-------------------|------------------------|
-| `schlaeft` | Ruhezeit, lange inaktiv | Augen zu, langsames Atmen, gedimmt |
-| `wach` / `idle` | Standard | blinzelt, schaut sich gelegentlich um |
-| `hoert_zu` | Nutzer tippt oder spricht | neigt den Kopf, Ohren/Antennen hoch |
-| `denkt` | Modell-Aufruf läuft | Augen wandern, kleine Gedankenblasen |
-| `arbeitet` | Tool-Aufrufe / Subagenten aktiv | Werkzeug-Accessoire je nach Tool (🔎 Browser, 🔧 Shell, 🏠 HA); Anzahl Subagenten als kleine „Helferlein“ |
-| `wartet` | Freigabe oder Rückfrage offen | schaut den Nutzer an, tippt mit dem Fuß, sanftes Pulsieren |
-| `freut_sich` | Aufgabe erfolgreich, Lob | Hüpfer, Funkeln |
-| `besorgt` | Fehler, Budget knapp, Sicherheitswarnung | zerknirscht; Farbe nach Schwere |
-| `lernt` | neuer Skill/Präferenz | Glühbirne, kurzer „Aha“-Moment |
+| Zustand | Auslöser | Darstellung (Beispiel) |
+|---------|----------|------------------------|
+| `schlaeft` | Ruhezeit, lange inaktiv | Augen zu, langsames Atmen |
+| `wach` | Standard | blinzelt, schaut sich um |
+| `hoert_zu` | Nutzer tippt oder spricht | neigt den Kopf, reagiert auf Lautstärke |
+| `denkt` | Modell-Aufruf läuft | Augen wandern, Gedankenblasen |
+| `spricht` | Sprachausgabe läuft | Mund/Leuchten synchron zur Audio-Amplitude |
+| `arbeitet` | Tools/Subagenten aktiv | Accessoire je nach Werkzeug (🔎 Browser, 🔧 Shell, 🏠 HA); Subagenten als kleine „Helferlein“ |
+| `wartet` | Freigabe/Rückfrage offen | schaut den Nutzer an, sanftes Pulsieren |
+| `freut_sich` | Erfolg, Lob | Hüpfer, Funkeln |
+| `besorgt` | Fehler, Kontingent knapp, Warnung | zerknirscht, Farbe nach Schwere |
+| `lernt` | neuer Skill / Nutzer-Eintrag | Glühbirne, „Aha“-Moment |
 
-- **Event-getrieben:** Das Wesen hört auf den Event-Bus. Das ist billig, schnell und überall gleich (Web, App-Widget, Live Activity, sogar als Sticker/Emoji-Präfix in Telegram).
-- **Persönlichkeit:** Das LLM kann *Stimmungs-Hinweise* setzen (`mood: verspielt | ernst`), welche Varianten der Animationen auswählen. Die Grundzustände bleiben aber deterministisch.
-- **Personalisierung im Onboarding:** Form/Spezies, Farbe, Name (= Name des Agenten). Kleine Entwicklung über Zeit (z. B. Accessoires für gelernte Kategorien wie einen Kochlöffel für Rezept-Skills). Das macht Lernen sichtbar.
-- **Technik:** vektorbasierte State-Machine-Animationen (z. B. Rive) laufen in Web, iOS und Android aus einer Datei.
-- **Barrierefreiheit:** Jeder Zustand hat ein Text-Label; reduzierte Bewegung wird respektiert.
+- Das LLM kann **Stimmungs-Hinweise** setzen (`verspielt | ernst`), die Animationsvarianten wählen. Die Grundzustände bleiben deterministisch.
+- **Personalisierung** im Onboarding (Form, Farbe, Stimme). Kleine Entwicklung über Zeit, z. B. Accessoires für gelernte Skill-Kategorien.
+- **Technik:** Rive-State-Machines, eine Datei für Web, iOS und Android
+- **Barrierefreiheit:** Text-Label je Zustand, reduzierte Bewegung wird respektiert
 
 ## Onboarding (Ziel: unter 10 Minuten)
 
-1. Image flashen / VM starten → `jarvos.local` öffnen
+1. Image flashen / VM starten → `jarv-os.local` öffnen
 2. Sprache, Zeitzone, Admin-Konto (Passkey bevorzugt)
-3. **Anbieter wählen:** Claude *oder* GPT → API-Key einfügen, mit Live-Test und Kostenhinweis
-4. **Dein Agent wird geboren:** Name, Wesen gestalten, Persönlichkeit (3–4 Regler + Freitext: förmlich ↔ locker, knapp ↔ ausführlich, ernst ↔ verspielt)
-5. **Über dich** (optional, kurz): Name, wie angesprochen werden, Wohnort (für Wetter/Pendeln), Arbeitszeiten
-6. **Gefundene Dienste:** Discovery-Karten (Home Assistant, NAS …) → Verbinden
-7. **Erreichbarkeit:** App koppeln (QR), Telegram verbinden (Bot-Link + Code), Fernzugriff aktivieren
-8. **Erstes Gespräch:** Der Agent stellt sich vor und schlägt 3 Startideen als Kacheln vor (z. B. „Morgenbriefing einrichten“, „Einkaufsliste anlegen“, „Mein Smart Home kennenlernen“)
+3. **Mit Claude verbinden:** Login mit dem Claude-Konto, Live-Test, Hinweis zum Kontingent
+4. **Dein Agent wird geboren:** Name, Wesen gestalten, Stimme wählen (Hörprobe), Charakter (Regler + Freitext)
+5. **Über dich** (optional, kurz)
+6. **Gefundene Dienste:** Discovery-Karten (Home Assistant, NAS …)
+7. **Erreichbarkeit:** App koppeln (QR), Telegram verbinden, bevorzugten Kanal wählen, Fernzugriff
+8. **Proaktivität:** Regler wählen, Ruhezeiten, Uhrzeit für Tagesstart
+9. **Erstes Gespräch**, gern per Sprache: Der Agent stellt sich vor und schlägt drei Startideen als Kacheln vor

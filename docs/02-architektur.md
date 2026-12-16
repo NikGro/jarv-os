@@ -13,7 +13,7 @@ flowchart TB
         TG[Telegram / Signal / Matrix / E-Mail]
     end
 
-    subgraph Host["JarvOS Host (unveränderliches Image)"]
+    subgraph Host["Jarv-OS Host (unveränderliches Image)"]
         direction TB
         SUP["<b>Supervisor</b><br/>vertrauenswürdiger Kern<br/>Container · Secrets · Netz · Updates · Backups"]
 
@@ -22,11 +22,11 @@ flowchart TB
             RT[Agent-Runtime<br/>Hauptagent + Subagenten]
             BUS[Event-Bus & Trigger-Engine]
             STORE[(Objekt-Store<br/>+ Event-Log)]
-            KNOW[(Wissen<br/>Seele · Nutzer · Gedächtnis · Skills)]
+            KNOW[(Wissen<br/>Charakter · Nutzer · Journal · Notizbuch · Skills)]
         end
 
-        subgraph WS["Arbeitsplätze (Container)"]
-            HOME["🏠 Zuhause<br/>persistent · Shell · Dateien<br/>Chromium · Desktop"]
+        subgraph WS["Arbeitsplätze (Incus)"]
+            HOME["🏠 Zuhause<br/>System-Container · persistent<br/>Shell · Dateien · Chromium · Desktop"]
             BENCH["🧪 Werkbank(en)<br/>flüchtig · isoliert"]
         end
 
@@ -37,7 +37,7 @@ flowchart TB
         end
     end
 
-    LLM[(Claude / GPT API)]
+    LLM[(Claude · Abo)]
 
     Clients <-->|WebSocket / Push| GW
     GW --- RT
@@ -48,7 +48,7 @@ flowchart TB
     RT --> MCP
     BUS <-- Events --- INT
     CH <--> GW
-    RT -->|via Egress-Proxy mit Key-Injection| LLM
+    RT -->|via Supervisor-Proxy, Token injiziert| LLM
     SUP -.verwaltet.-> CoreBox
     SUP -.verwaltet.-> WS
     SUP -.verwaltet.-> EXT
@@ -59,14 +59,14 @@ flowchart TB
 **Ziel:** ein Gerät, das man nicht pflegen muss.
 
 - **Unveränderliches, image-basiertes Linux** mit A/B-Partitionen. Ein Update schreibt das inaktive Slot. Bootet das neue System nicht sauber, fällt es automatisch zurück. Werkzeuge: RAUC (wie HAOS) oder `systemd-sysupdate`.
-- **Minimaler Inhalt:** Kernel, systemd, Container-Runtime (Podman), Netzwerk (NetworkManager), Avahi/mDNS, Firewall, Zeitsync. Mehr nicht.
+- **Minimaler Inhalt:** Kernel, systemd, Incus (Arbeitsplätze) und Podman (Core & Erweiterungen), Netzwerk (NetworkManager), Avahi/mDNS, Firewall, Zeitsync. Mehr nicht.
 - **Daten-Partition** mit Btrfs oder ZFS für Snapshots von Arbeitsplätzen und Backups.
 - **Zielplattformen** (in dieser Reihenfolge):
   1. VM-Images (Proxmox, UTM, VirtualBox): ideal für Early Adopters und zum Entwickeln
   2. x86-Mini-PCs (Intel N100 o. ä.): das empfohlene Gerät
   3. Raspberry Pi 5 (8 GB) mit NVMe
   4. Später vielleicht eigene Hardware (wie bei „Home Assistant Green“)
-- **Zusätzlich „JarvOS Supervised“:** eine Installationsvariante auf einem bestehenden Debian. Das ist vor allem für die frühe Entwicklung gedacht, weil man damit Monate gewinnt, bevor das eigene Image stabil ist.
+- **Zusätzlich „Jarv-OS Supervised“:** eine Installationsvariante auf einem bestehenden Debian. Das ist vor allem für die frühe Entwicklung gedacht, weil man damit Monate gewinnt, bevor das eigene Image stabil ist.
 
 ## Schicht 1 · Der Supervisor („der Kern“)
 
@@ -78,8 +78,8 @@ Aufgaben:
 |--------|----------------------------|
 | **Container-Lebenszyklus** | Startet, stoppt und aktualisiert Core, Arbeitsplätze und Erweiterungen |
 | **Arbeitsplatz-Verwaltung** | Erzeugt Werkbänke, klont das Zuhause, erstellt Snapshots und Rollbacks |
-| **Secrets-Tresor** | Speichert API-Keys, OAuth-Tokens und Passwörter verschlüsselt. Der Agent sieht sie nie im Klartext (siehe [Kapitel 6](06-sicherheit-und-vertrauen.md)) |
-| **Netzwerk-Richtlinien** | Egress-Proxy pro Container, Allowlists, Key-Injection |
+| **Tresor** | Speichert das Claude-Konto (Abo-Token) unerreichbar für den Agenten. Dazu kommen Passwörter und Zugangsdaten, die der Nutzer dort ablegen *möchte* (siehe [Kapitel 6](06-sicherheit-und-vertrauen.md)) |
+| **Netzwerk-Richtlinien** | Egress-Proxy pro Container, Allowlists, Token-Injection für die Claude-Anbindung |
 | **Updates** | OS (A/B), Core, Erweiterungen; mit Rückfall |
 | **Backups** | Verschlüsselt, vollständig oder partiell, lokal, NAS oder Cloud |
 | **Hardware & Discovery** | mDNS/SSDP-Scan im Heimnetz, USB-Geräte, Speicher |
@@ -92,16 +92,36 @@ Aufgaben:
 Ein Container, in dem der Agent „denkt“. Er enthält:
 
 - **Gateway & Sync-API:** WebSocket-API für alle Clients, Push-Versand, Authentifizierung der Clients
-- **Agent-Runtime:** der Agenten-Loop für den Hauptagenten und Subagenten, Kontextverwaltung, Tool-Routing, Modell-Adapter (Claude/GPT)
+- **Agent-Runtime:** auf Basis des Claude Agent SDK; Hauptagent und Subagenten, Kontextverwaltung, Tool-Routing, Modellrollen (Opus/Sonnet/Haiku 5.5)
 - **Objekt-Store & Event-Log:** die eine Wahrheit (Aufgaben, Listen, Trigger, Läufe, Widgets …)
-- **Wissensspeicher:** Seele, Nutzerprofil, Gedächtnis, Skills (siehe [Kapitel 3](03-agent-und-wissen.md))
-- **Event-Bus & Trigger-Engine:** alles, was den Agenten weckt (siehe [Kapitel 4](04-proaktivitaet.md))
+- **Wissen:** Charakter, Nutzer, Journal, Notizbuch, Skills (siehe [Kapitel 3](03-agent-und-wissen.md))
+- **Event-Bus, Trigger-Engine & System-Proaktivität:** alles, was den Agenten weckt (siehe [Kapitel 4](04-proaktivitaet.md))
+- **Sprachdienst:** lokale Spracherkennung und Sprachausgabe (siehe [Kapitel 5](05-oberflaeche-und-sync.md#sprache-zuhören-und-vorlesen)); kann als eigener Container laufen
 
-Der Core hat **keinen** direkten Zugriff auf Docker/Podman, den Host oder Secrets. Er spricht mit dem Supervisor über eine schmale, typisierte API, etwa `workspace.exec`, `workspace.snapshot`, `secret.use(handle)` oder `net.request(policy)`.
+Der Core hat **keinen** direkten Zugriff auf Incus/Podman, den Host oder das Claude-Token. Er spricht mit dem Supervisor über eine schmale, typisierte API, etwa `workspace.exec`, `workspace.snapshot`, `workspace.create_bench` oder `vault.get(name)`.
 
 ## Schicht 3 · Arbeitsplätze („die Werkstatt“)
 
 Hier *handelt* der Agent: Shell, Dateien, Code, Browser, grafischer Desktop.
+
+### Womit werden Arbeitsplätze umgesetzt?
+
+**Empfehlung: Linux-Container, und zwar System-Container mit Incus (LXC), nicht Docker-artige App-Container und standardmäßig keine VMs.**
+
+| Option | Isolation | Ressourcen / Start | Gefühl „eigener Rechner“ | Snapshots | Auf Pi 5 | Urteil |
+|--------|-----------|--------------------|---------------------------|-----------|----------|--------|
+| **App-Container** (Docker/Podman) | gut | sehr leicht, < 1 s | schwach: ein Prozess, flüchtig gedacht | über Volumes, umständlich | ✅ | gut für Core & Erweiterungen, schlecht für einen „Wohnort“ |
+| **System-Container** (Incus/LXC) | gut (Namespaces, unprivilegiert, AppArmor/seccomp) | leicht, ~1–2 s | **stark:** eigenes init/systemd, Pakete installierbar, dauerhaft | **nativ**, auf Btrfs/ZFS sofort und platzsparend | ✅ | ✅ **Standard für Zuhause und Werkbänke** |
+| **MicroVM / VM** (Incus-VM, Firecracker, Kata) | sehr stark (eigener Kernel) | schwerer, RAM fest reserviert, Start Sekunden | stark | ✅ | mit KVM möglich, aber knapp | **Option** für besonders riskante Werkbänke |
+
+Warum Incus:
+
+- **Ein Werkzeug für beides:** Incus verwaltet System-Container *und* VMs mit derselben API. Eine Werkbank kann also bei Bedarf als VM starten („Hochsicherheits-Werkbank“, z. B. für fremden Code), ohne dass sich für den Agenten etwas ändert.
+- **Fühlt sich an wie ein echter Rechner:** Der Agent kann `apt install` nutzen, Dienste laufen lassen und Dinge dauerhaft einrichten. Das passt zu „das OS ist seine Umgebung“.
+- **Snapshots und Klone** sind eingebaut. Werkbank = Copy-on-Write-Klon des Zuhauses in Sekunden.
+- **Kein zweites OS nötig:** alles auf demselben Kernel, sparsam genug für einen Mini-PC oder Pi 5.
+
+Die Grenze zum Kern ist trotzdem hart: unprivilegierte Container (User-Namespaces), kein Zugriff auf den Incus-Socket, eigenes Netzwerk mit Regeln. Wer mehr Isolation möchte, stellt in den Einstellungen „Werkbänke als VM“ ein.
 
 ### Das Zuhause (Hauptumgebung)
 
@@ -160,54 +180,64 @@ setup_flow: ./setup.json   # grafischer Einrichtungsassistent, kein YAML für Nu
 |-----|----------|-------------|
 | **Integration** | Home Assistant, IMAP/SMTP, CalDAV, Nextcloud, Paperless | Tools + Events + Widgets + mitgelieferte Skills |
 | **MCP-Server** | beliebige MCP-Server aus Katalog oder per URL | Tools (und ggf. Ressourcen/Prompts) |
-| **Kanal** | Telegram, Signal, Matrix, WhatsApp (sofern legal machbar), E-Mail | Ein- und Ausgabe von Nachrichten |
+| **Kanal** | Telegram, Signal, Matrix, WhatsApp (sofern legal machbar), E-Mail | Ein- und Ausgabe von Nachrichten, Kanalprofil |
 | **Widget-Pack** | Wetter-Karte, Aktien-Chart | Neue UI-Komponenten |
-| **Skill-Pack** | „Steuererklärung DE“, „Reiseplanung“ | Prozedurales Wissen |
+| **Skill-Pack** | „Steuererklärung DE“, „Reiseplanung“ | Skills (Anleitungen) |
 
 **MCP ist das universelle Tool-Protokoll.** Native Fähigkeiten des OS (Browser, Dateien, Aufgaben, Trigger …) werden intern genauso als Tools beschrieben. Für den Agenten gibt es also *eine* Art von Werkzeug, nur mit unterschiedlicher Herkunft und Priorität.
 
 ### Auto-Discovery
 
-Wie Home Assistant Geräte findet, findet JarvOS **Dienste im Heimnetz** (Home Assistant, NAS, Drucker, Nextcloud, Jellyfin …) und schlägt passende Integrationen als Karte vor: *„Ich habe Home Assistant gefunden. Verbinden?“* Ein Klick, OAuth, fertig.
+Wie Home Assistant Geräte findet, findet Jarv-OS **Dienste im Heimnetz** (Home Assistant, NAS, Drucker, Nextcloud, Jellyfin …) und schlägt passende Integrationen als Karte vor: *„Ich habe Home Assistant gefunden. Verbinden?“* Ein Klick, OAuth, fertig.
 
-## Native-first durchsetzen
+## Native-first: sanft lenken
 
-Prinzip P3 („nativ vor selbstgebaut“) wird an drei Stellen technisch verankert:
+Prinzip P3 („nativ vor selbstgebaut“) ist **keine harte Grenze**. Der Nutzer darf arbeiten, wie er will. Aber:
 
-### 1. Fähigkeiten-Register mit Priorität
+- **Von sich aus** nutzt der Agent **immer** die vorgesehenen Werkzeuge.
+- **Will der Nutzer ausdrücklich** einen Umweg (crontab, eigener Browser, eine `todo.md`), macht der Agent das. Er weist **einmal kurz** auf die native Alternative und ihren Vorteil hin und respektiert danach die Entscheidung (sie wird unter *Nutzer* gemerkt).
+- Das System macht Umwege **sichtbar**, statt sie zu verbieten.
 
-Jede Fähigkeit hat genau **einen kanonischen Anbieter**:
+### 1. Fähigkeiten-Register
 
-| Fähigkeit | Kanonischer Anbieter | Nicht erlaubt / umgeleitet |
-|-----------|---------------------|---------------------------|
-| Zeitplanung | `jarvos.triggers` | `crontab`, `at`, `systemd-timer`, Sleep-Schleifen |
-| Web-Browsing | `jarvos.browser` (Chromium im Zuhause) | pip/npm install von playwright/puppeteer/selenium-Browsern |
-| Aufgaben & Listen | `jarvos.tasks`, `jarvos.lists` | `todo.md` & Co. |
-| Benachrichtigungen | `jarvos.notify` | eigene Telegram-Bots, SMTP-Skripte |
-| Langzeit-Dateien | `~/Dokumente` + `jarvos.files` | verstreute Ablage |
-| Erinnern & Wissen | `jarvos.memory` | eigene JSON-Dateien als Gedächtnis |
+Jede Fähigkeit hat einen **vorgesehenen Weg**:
+
+| Fähigkeit | Vorgesehen | Typische Umwege |
+|-----------|-----------|-----------------|
+| Zeitplanung | `trigger.*` (Automationen) | `crontab`, `at`, `systemd`-Timer, Sleep-Schleifen |
+| Web-Browsing | `browser` (Chromium im Zuhause) | per pip/npm nachinstallierte Headless-Browser |
+| Aufgaben & Listen | `aufgaben.*`, `listen.*` | `todo.md` & Co. |
+| Benachrichtigungen | `notify` | eigene Bots, SMTP-Skripte |
+| Ablage | `~/Dokumente`, Notizbuch | verstreute Dateien |
 | Smart Home | Home-Assistant-Integration | direkte MQTT- oder REST-Bastellösungen |
 
-### 2. Shims im Arbeitsplatz
+Im System-Prompt und in den Tool-Beschreibungen ist das klar formuliert. Die **Eval-Suite** prüft, dass der Agent ohne ausdrücklichen Wunsch nie einen Umweg nimmt.
 
-Im Zuhause sind bekannte „Neuerfindungs-Pfade“ durch **Shims** ersetzt. Ruft der Agent `crontab -e` auf, bekommt er keinen Fehler, sondern eine hilfreiche Ausgabe:
+### 2. Hinweis-Wrapper statt Sperren
+
+Bekannte Umweg-Befehle im Zuhause sind **Wrapper**, die einen Hinweis ausgeben und **danach normal funktionieren**:
 
 ```
-crontab ist in JarvOS nicht verfügbar.
-Nutze stattdessen das Tool `trigger.create` (kind: schedule).
-Vorteil: Der Nutzer sieht und verwaltet den Zeitplan in der GUI.
+$ crontab -e
+ℹ️  Jarv-OS-Hinweis: Zeitpläne über `trigger.create` erscheinen in der GUI unter „Automationen“
+   und können dort pausiert und überwacht werden. Fahre mit crontab fort …
 ```
 
-Dasselbe gilt für `pip install playwright` (Hinweis auf `jarvos.browser`), `apt install chromium` und ähnliche Fälle. Das ist günstig, robust und funktioniert modellunabhängig.
+Der Hinweis erreicht den Agenten (der dann entscheidet, ob ein Wunsch des Nutzers dahintersteht) und das Journal. Gleiches gilt für `pip install playwright`, `apt install chromium` usw.
 
-### 3. Tool-Routing im Core
+### 3. „Fremde Automationen“ sichtbar machen
 
-Die Runtime ordnet Tools nach Herkunft: **nativ > Integration > MCP > Skill-Skript > Ad-hoc-Code**. Bei überlappenden Tools sieht der Agent nur das kanonische (andere sind ausgeblendet oder als „Fallback“ markiert). Ein **Neuerfindungs-Detektor** schaut auf Muster in Shell-Befehlen und meldet sie im Journal, damit wir als Projekt lernen, wo Prompts oder Shims fehlen.
+Jarv-OS erkennt Selbstgebautes im Zuhause (crontab-Einträge, eigene systemd-Timer, laufende Hintergrundskripte) und zeigt es in „Automationen“ als eigene Gruppe **„Außerhalb von Jarv-OS“**, mit dem Knopf **„In Jarv-OS übernehmen“**. Der Agent kann sie auf Wunsch in native Auslöser umwandeln. So bleibt alles sichtbar, auch wenn es anders gebaut wurde.
+
+### 4. Tool-Reihenfolge
+
+Die Runtime bietet Tools in dieser Reihenfolge an: **nativ > Integration > MCP > Skill-Skript > Ad-hoc-Code**. Bei Überschneidungen wird das native Tool als „bevorzugt“ markiert, die anderen bleiben verfügbar.
 
 ## Datenflüsse in Kürze
 
 1. **Nachricht kommt rein** (App, Web, Telegram) → Gateway → Kanal-Normalisierung → Event `message.received` → Runtime
-2. **Runtime** baut Kontext (Seele + Nutzer + relevantes Gedächtnis + aktive Skills + Gesprächsverlauf) → Modell-Aufruf
+2. **Runtime** baut Kontext (Charakter + Nutzer + Lagebild inkl. Kanalprofil + passende Skills + Gesprächsverlauf dieses Kanals) → Modell-Aufruf
 3. **Tool-Aufrufe** → Berechtigungsprüfung → nativ / MCP / Arbeitsplatz (über Supervisor)
 4. **Ergebnisse** ändern Objekte im Store → Event-Log → **alle** Clients bekommen Patches
-5. **Antwort** besteht aus Text + Widget-Blöcken, die auf Objekte verweisen → Clients rendern
+5. **Antwort** geht in den Kanal, aus dem die Frage kam: in Web/App mit Widgets und Inline-Elementen, in Telegram als Text, im Sprachmodus gesprochen
+6. **Nachbereitung** durch das System: Journal-Eintrag, Zusagen-Extraktion, Lern-Reflexion
