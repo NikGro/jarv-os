@@ -42,11 +42,11 @@ Es gibt genau einen Zustand im Backend. Web-GUI, Apps und der Agent selbst sind 
 ### P2b · Üppig, wo es geht; passend, wo nicht
 In Web-GUI und Apps sind Antworten **reich an kleinen UI-Elementen**: Chips, Karten, Listen, Knöpfe. In Telegram & Co. schreibt der Agent so, wie man dort eben schreibt. Sprache ist überall ein vollwertiger Weg hinein und hinaus.
 
-### P3 · Jeder Weg kommt sauber an
-Jarv-OS bringt saubere Wege mit (Automationen, Browser, Tresor, Listen …). Der Agent nutzt sie **von sich aus immer**. Der Nutzer muss sie nicht kennen: Sagt er „Cronjob“, bekommt er eine Automation; tippt er ein Passwort in den Chat, landet es im Tresor. Vertraute Werkzeuge sind Eingänge in die nativen Wege, nicht Umgehungen. So kann niemand die sauberen Wege **aus Versehen** zerstören (siehe [Kapitel 2](02-architektur.md#saubere-wege-ohne-zwang)).
+### P3 · Frei im Zuhause, geschützt im Kern
+Der Agent nutzt **von sich aus immer** die Jarv-OS-Wege (Automationen, Browser, Tresor, Listen …). Nennt der Nutzer einen anderen Weg, wird genau der genommen, ohne Kommentar und ohne Umdeuten. Damit dabei nichts versehentlich kaputtgeht, liegen die Jarv-OS-Teile in einer **geschützten Basis**, und die GUI **bildet ab, was wirklich existiert**, auch Selbstgebautes wie Cronjobs (siehe [Kapitel 2](02-architektur.md#freiheit-im-zuhause-ohne-dass-etwas-kaputtgeht)).
 
 ### P3b · Den Nutzer nicht zu seinem Glück zwingen
-Keine Sperren, keine Belehrungen, keine Dauerhinweise. Wer *bewusst* einen anderen Weg will, bekommt ihn. Nur wenn etwas einen Jarv-OS-Weg kaputt machen würde, nennt der Agent einmal die Folge. Und was kaputtgeht, lässt sich reparieren.
+Keine Sperren, keine Belehrungen, kein Nudging. Gute Wege werden so bequem gemacht, dass man sie gern nimmt, etwa ein Passwort-Feld direkt im Chat.
 
 ### P4 · Ein Agent, eine Identität
 Es gibt genau einen Hauptagenten mit Namen (vom Nutzer vergeben), Charakter und Gedächtnis. Subagenten sind seine **Hände**, keine eigenen Persönlichkeiten. Wechselt der Agent den Arbeitsplatz, bleibt er derselbe.
@@ -57,8 +57,8 @@ Jede Einstellung, die ein Nutzer anfassen *muss*, gilt als Bug. Sinnvolle Defaul
 ### P6 · Kuratiert statt beliebig
 Zum Start gibt es nur **Claude** (über das Abo des Nutzers), und Jarv-OS wählt je nach Aufgabe zwischen **Opus 5.5, Sonnet 5.5 und Haiku 5.5**. Eine Modellwahl für Nutzer gibt es nicht. Prompts, Tool-Beschreibungen, Widgets und Evals werden auf genau diese Modelle abgestimmt. Lieber eine exzellente Erfahrung als hundert mittelmäßige Kombinationen.
 
-### P7 · Proaktiv wie ein Mensch, verlässlich wie eine Maschine
-Der Agent hat Dinge **auf dem Herzen**, **bemerkt**, was passiert, und spricht es im **passenden Moment** an, kurz und persönlich. Was nicht eilt, zeigt das Wesen als kleine Sprechblase, statt zu stören. Unsichtbar sorgt das System dafür, dass nichts vergessen wird (siehe [Kapitel 4](04-proaktivitaet.md)). Proaktivität, die nervt, ist schlechter als keine.
+### P7 · Proaktiv nach Lage, nicht nach Uhr
+Der Agent meldet sich, wenn es **zur Lage des Nutzers passt**: Jarv-OS weiß aus freigegebenen Signalen (Handy, Kalender, Home Assistant), ob er zuhause ist, im Termin, unterwegs oder schläft. Der Agent entscheidet, *was* wichtig ist. Das System entscheidet verbindlich, *wann und wo* es ankommt. Sachlich, ohne gespielte Gefühle (siehe [Kapitel 4](04-proaktivitaet.md)).
 
 ### P8 · Durchschaubar und umkehrbar
 Alles, was der Agent tut, steht im Journal. Riskante Aktionen brauchen Zustimmung. Arbeitsplätze haben Snapshots. Gelerntes kann man ansehen, bearbeiten und verwerfen.
@@ -75,16 +75,16 @@ Der Agent lebt auf demselben Gerät, aber in eigenen System-Containern. Der Kern
 
 ## Ein Tag mit Jarv-OS (Szenario)
 
-> **07:12** Das Handy wird entsperrt, das Wesen auf dem Widget streckt sich. Eine Nachricht kommt: *„Morgen! Dein 9-Uhr-Termin ist übrigens auf Teams umgezogen, und deine Bahn hat 15 Minuten Verspätung, also kein Stress beim Frühstück.“* In der App hängen ein Termin-Chip und ein Knopf „Kollegen Bescheid geben“ dran.
+> **07:12** Das Handy kommt vom Ladekabel, das Wesen auf dem Widget streckt sich. Eine Nachricht kommt: *„Morgen! Dein 9-Uhr-Termin ist übrigens auf Teams umgezogen, und deine Bahn hat 15 Minuten Verspätung, also kein Stress beim Frühstück.“* In der App hängen ein Termin-Chip und ein Knopf „Kollegen Bescheid geben“ dran.
 >
 > **09:40** Per Telegram-Sprachnachricht: *„Such mir drei gebrauchte Kinderfahrräder, 20 Zoll, unter 150 €, in der Nähe.“* Der Agent startet zwei Subagenten im Browser. Wer will, sieht in der Web-GUI live zu. Die Antwort kommt **in Telegram**: drei Fotos mit Preis und Entfernung, kurz kommentiert, dazu der Knopf „Täglich weitersuchen“. Ein Tipp darauf, und ein **Beobachter** ist angelegt, der in „Automationen“ als Karte auftaucht.
 >
 > **12:15** Mittagspause, der Nutzer öffnet die App: *„Welches der Fahrräder war nochmal das blaue?“* Der Agent weiß Bescheid, obwohl die Frage vorhin in Telegram kam, und antwortet in der App reichhaltig: eine Kachel-Galerie, das blaue hervorgehoben, Karte mit Abholort, Chip **[💬 Verkäufer anschreiben]**.
 >
-> **13:05** Eine E-Mail vom Vermieter kommt rein. Der Agent bemerkt sie, legt eine Aufgabe „Zählerstand bis 20.12. melden“ an und behält es im Hinterkopf. Er stört jetzt nicht. Als der Nutzer abends nach Hause kommt: *„Willkommen zurück! Kleine Sache: Der Vermieter will den Zählerstand. Schick mir einfach ein Foto vom Zähler.“*
+> **13:05** Eine E-Mail vom Vermieter kommt rein. Der Agent legt eine Aufgabe „Zählerstand bis 20.12. melden“ an und eine Vormerkung „wenn zuhause“, denn der Zähler hängt im Keller. Als die App meldet, dass der Nutzer zuhause ist: *„Der Vermieter will den Zählerstand bis 20.12. Schick mir ein Foto vom Zähler, dann trag ich ihn ein.“*
 >
 > **18:30** Der Nutzer korrigiert: *„Bei Einkaufslisten bitte immer nach Supermarkt-Gang sortieren.“* Der Agent speichert das unter **Nutzer**, nicht als Skill, und zeigt es kurz als „Gelernt“-Chip an.
 >
-> **20:30** Auf dem Sofa, der Fernseher läuft. Das Wesen in der App hat eine kleine Sprechblase. Ein Tipp: *„Du hattest neulich erwähnt, dass du Gitarre lernen willst. Ich bin über einen ziemlich guten Anfängerkurs gestolpert, magst du mal reinschauen?“*
+> **15:00** Der Nutzer sitzt in einem langen Meeting. Zwei unwichtige Infos des Agenten werden gesammelt statt zugestellt. Nach dem Meeting kommt eine kurze Nachricht mit beiden Punkten.
 >
 > **22:00** Ruhezeit. Das Wesen schläft. In der Nacht arbeitet der Agent an einer Recherche, schickt aber keine Pushs. Am nächsten Morgen liegt ein Bericht im Feed, dazu ein **Lernvorschlag**: *„Ich habe dreimal Kleinanzeigen durchsucht. Soll ich daraus einen Skill ‚Gebrauchtkauf-Recherche‘ machen?“* Ein Knopf für Ja, ein Knopf für „Zeig erst“.

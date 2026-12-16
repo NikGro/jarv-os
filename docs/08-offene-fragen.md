@@ -18,9 +18,13 @@ Haushalte wollen einen gemeinsamen Agenten, aber getrennte Privatsphäre.
 Zu viele Freigaben nerven, zu wenige sind gefährlich.
 *Einschätzung:* Konservativ starten. Nach wiederholten Freigaben schlägt der Agent selbst eine „Immer erlauben“-Regel vor.
 
-### 5. Momente erkennen ohne Überwachungsgefühl
-Momente wie „kommt nach Hause“ oder „Sofa, TV an“ brauchen Signale (Standort, Home Assistant, Handy-Nutzung). Das kann sich schnell nach Überwachung anfühlen.
-*Einschätzung:* Jede Signalquelle einzeln und verständlich freigeben („Darf Nova merken, wenn du nach Hause kommst?“), alles lokal auswerten. Ohne Signale funktioniert es trotzdem, dann sind die Momente gröber (App geöffnet, Tageszeit).
+### 5. Lage-Signale ohne Überwachungsgefühl
+Die Lage braucht Signale (Standort, Home Assistant, Handy-Nutzung). Das kann sich schnell nach Überwachung anfühlen.
+*Einschätzung:* Jede Quelle einzeln freigeben, alles lokal auswerten, nur kurzen Verlauf speichern, und jederzeit in der Lage-Anzeige sehen und korrigieren können. Offen: Welche Signale liefert die App auf iOS zuverlässig im Hintergrund (Akku, Systemgrenzen)?
+
+### 5b. Löschen von Passwort-Nachrichten je Kanal
+Ob und wie lange ein Bot Nutzernachrichten löschen darf, unterscheidet sich je Plattform und kann sich ändern.
+*Einschätzung:* Pro Kanal-Adapter prüfen und im Kanalprofil festhalten; Standard ist „löschen, wo möglich“.
 
 ### 6. Skills teilen
 Sollen gelernte Skills mit der Community geteilt werden können?

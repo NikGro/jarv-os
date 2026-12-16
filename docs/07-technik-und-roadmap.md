@@ -38,7 +38,7 @@ jarv-os/
 │   ├── triggers/
 │   ├── knowledge/
 │   ├── tools/              # native Tools (tasks, lists, browser, files, notify, …)
-│   ├── proactivity/        # Anliegen, Momente, Bemerken (Auslöser), Muße
+│   ├── proactivity/        # Lage (Signale), Auslöser, Vormerkungen, Zustellregeln
 │   ├── channels/           # Kanalprofile, Telegram usw.
 │   └── provider/           # Claude-Anbindung (Abo, später API-Key), Modellrollen
 ├── voice/                  # Sprachdienst (STT/TTS/VAD)
@@ -50,7 +50,7 @@ jarv-os/
 ├── web/                    # Web-GUI / PWA / Telegram Mini App
 ├── apps/mobile/            # Expo (iOS + Android)
 ├── workspaces/
-│   ├── home-image/         # Incus-Image für das Zuhause (inkl. Eingänge: crontab, notify-send, chromium … → native Wege)
+│   ├── home-image/         # Incus-Image für das Zuhause (schreibgeschützte Jarv-OS-Basis + persönliche Schicht)
 │   └── bench-images/
 ├── extensions/             # offizielle Integrationen, Kanäle, MCP-Pakete
 ├── skills/builtin/         # mitgelieferte Skills
@@ -76,10 +76,10 @@ Die Reihenfolge folgt einem Grundsatz: **erst das Erlebnis beweisen, dann das OS
 ### Phase 1 · Der Agent wird nützlich (MVP)
 *Ziel: Early Adopters nutzen es täglich.*
 
-- Eval-Suite v1 (Widgets, Absicht-statt-Wortlaut, Anliegen & Ton der Proaktivität, Lernen, Sicherheit)
+- Eval-Suite v1 (Widgets, Wahl der nativen Wege, Respekt vor Nutzervorgaben, Zusagen, Lernen, Sicherheit)
 - Chromium im Zuhause + Live-Ansicht + Übernahme
 - Subagenten + Aktivitäts-Ansicht
-- Proaktivität: Anliegen mit Gewicht, Momente (App geöffnet, Tagesbeginn, Termin), Sprechblase am Wesen, Kennenlernphase
+- Proaktivität: Lage aus Kalender, Web-Aktivität und Ruhezeiten; Vormerkungen (inkl. Zusagen-Erkennung); Zustellregeln mit „Gesammelt“
 - Bemerken: Zeitplan, Webhook; Kontingent-Steuerung
 - Fähigkeiten-Bereich: Skills (Agent-Skills-Format) + Lernschleife, Werkzeuge (nativ + MCP)
 - Telegram-Kanal (eigene Gespräche, gemeinsames Gedächtnis, Sprachnachrichten)
@@ -87,7 +87,9 @@ Die Reihenfolge folgt einem Grundsatz: **erst das Erlebnis beweisen, dann das OS
 - Gesprächsmodus (Sprache) im Web
 - PWA + Web-Push
 - Das Wesen (Web) mit Grund-Zuständen
-- Saubere Wege: Fähigkeiten-Register, Eingänge (crontab → Automationen, notify-send, Browser), Passwörter automatisch in den Tresor, Reparaturen-Ansicht
+- Zuhause mit geschützter Basis; crontab/systemd-Timer in der GUI abbilden
+- Tresor-Werkzeuge, Erkennung von Zugangsdaten im Chat, sicheres Eingabe-Widget
+- Systemzustand-Ansicht
 - Installation als **„Jarv-OS Supervised“** (Debian + Installer-Skript)
 
 ### Phase 2 · Das OS
@@ -105,6 +107,7 @@ Die Reihenfolge folgt einem Grundsatz: **erst das Erlebnis beweisen, dann das OS
 
 - iOS- und Android-Apps: Push mit Aktionen, Homescreen-Widgets, Live Activities, Share-Extension, Sprache
 - Fernzugriff (Tailscale-Integration, Relay-Beta)
+- Lage-Signale aus der App (Geofence, Bewegung, Fokus, Ladekabel) und Home Assistant
 - Beobachter (Skript-Trigger), Web-Änderung, Datei-Trigger
 - Erweiterungs-Katalog (Integrationen, MCP-Server, Skill-Packs, Widget-Packs)
 - MCP-Apps-Unterstützung für Dritt-UI
@@ -134,8 +137,8 @@ Diese Entscheidungen sind später teuer zu ändern:
 |------|-----------|
 | Zero-Tinkering | Onboarding bis erste nützliche Antwort < 10 min; 0 Dateien manuell editiert |
 | Synchronität | Änderung → sichtbar auf allen Clients < 300 ms (lokal) |
-| Saubere Wege | < 1 % der Läufe mit Umweg ohne ausdrücklichen Nutzerwunsch; 0 Klartext-Passwörter in Journal/Notizbuch/Skills (außer gewollt) |
-| Proaktivität | Proaktive Nachrichten werden überwiegend beantwortet oder positiv aufgenommen statt ignoriert; 100 % der Zusagen werden fristgerecht aufgegriffen; Gesprächsreserve des Kontingents nie unterschritten |
+| Freiheit ohne Bruch | < 1 % Umwege ohne Nutzerwunsch; 0 % Abweichungen von ausdrücklichen Vorgaben; 100 % der crontab/Timer-Einträge in der GUI sichtbar; 0 Klartext-Passwörter in Jarv-OS-Speichern (außer gewollt) |
+| Proaktivität | 0 Zustellungen gegen die Zustellregeln; 100 % der Zusagen werden fristgerecht aufgegriffen; Gesprächsreserve des Kontingents nie unterschritten |
 | Lernen | ≥ 60 % der Lernvorschläge angenommen; gelernte Skills ≥ 85 % Erfolgsquote |
 | Vertrauen | 100 % der 🟠-Aktionen mit Freigabe; 0 Abflüsse von Zugangsdaten in Injection-Evals |
 | Sprache | Ende des Sprechens → erster gesprochener Satz < 2 s (Mini-PC) |

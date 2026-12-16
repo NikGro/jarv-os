@@ -12,7 +12,7 @@ Ein Agent mit Shell, Browser, E-Mail und Smart-Home-Zugriff ist mächtig und dam
 | **Ausbruch aus dem Arbeitsplatz** | Exploit im Container | Unprivilegierte Incus-Container, seccomp/AppArmor, kein Incus-Socket, optional Werkbänke als VM |
 | **Fremde Absender** | Jemand schreibt dem Telegram-Bot | Kanal-Identitätsbindung, Quarantäne |
 | **Kompromittierte Erweiterung** | Bösartiger MCP-Server | Container-Isolation, Netz-Allowlist, Manifest-Berechtigungen, Katalog-Review |
-| **Kontingent leer** | Endlosschleife eines Beobachters | Reserve für Gespräche, Limits pro Auslöser, Schleifen-Erkennung, Hinweis über „Reparaturen“ |
+| **Kontingent leer** | Endlosschleife eines Beobachters | Reserve für Gespräche, Limits pro Auslöser, Schleifen-Erkennung, Hinweis in den Einstellungen |
 
 ## Berechtigungsmodell
 
@@ -40,39 +40,56 @@ Die gefährliche Kombination ist bekannt: **Zugriff auf private Daten + Kontakt 
 
 Das ersetzt nicht die Robustheit der Modelle, begrenzt aber den Schaden deutlich.
 
-## Passwörter: tippen, wie man will, sauber gespeichert
+## Tresor: Passwörter, Schlüssel und Logins
 
-**Grundsatz:** Der Nutzer gibt Passwörter so, wie es für ihn natürlich ist, meistens einfach im Chat. Jarv-OS fragt nicht nach, schlägt nichts vor und belehrt nicht. Es sorgt **im Hintergrund** dafür, dass das Passwort am richtigen Ort landet und nicht dort, wo es schaden kann.
+Der Tresor ist ein **Werkzeug des Agenten**. Er kann darin jederzeit Passwörter, API-Keys, Logins und Tokens ablegen und wieder abrufen, ohne dass der Nutzer dafür den Chat verlassen muss.
 
-### Was passiert, wenn ein Passwort im Chat steht?
+### Werkzeuge
 
-> **Nutzer:** „Login für die Stadtwerke ist max@mail.de, Passwort Sonnenblume42!“
-> **Agent:** „Danke, bin drin. 🔐 *Stadtwerke* hab ich mir gemerkt.“
+| Werkzeug | Zweck |
+|----------|-------|
+| `tresor.ablegen(name, felder)` | z. B. `Stadtwerke` mit Benutzer + Passwort, oder einen API-Key, den der Agent selbst auf einer Website erzeugt hat |
+| `tresor.liste()` | Was ist gespeichert (nur Namen und Felder, keine Werte) |
+| `tresor.verwenden(name, ziel)` | Wert direkt einsetzen, ohne dass er durchs Modell läuft: Login-Felder im Browser ausfüllen, Header einer Anfrage, Umgebungsvariable für einen Befehl |
+| `tresor.lesen(name)` | Klartext holen, wenn es nicht anders geht (z. B. um ihn dem Nutzer zu nennen). Wird im Journal vermerkt |
+| `tresor.zugangsdaten_anfragen(name, felder)` | Den Nutzer um Zugangsdaten bitten, über ein sicheres Eingabefeld (siehe unten) |
 
-Dahinter:
+`verwenden` ist der Normalfall: Der Agent braucht den Wert selten selbst zu sehen.
 
-1. Jarv-OS erkennt Zugangsdaten in der Nachricht (Muster + kurze Einschätzung durch Haiku) und legt sie **automatisch im Tresor** ab, benannt nach dem Zweck („Stadtwerke“).
-2. Im **Gesprächsverlauf, im Journal und im Kontext des Modells** steht danach nur noch der Verweis `🔐 Stadtwerke`, nicht der Klartext. So landet das Passwort nicht in Zusammenfassungen, Skills oder Notizen, und es wird nicht bei jeder weiteren Anfrage erneut an das Modell geschickt.
-3. Der Agent nutzt das Passwort über den Verweis, z. B. füllt der Browser das Login-Feld direkt aus dem Tresor.
-4. In der Anzeige ist der Wert maskiert (`••••••`), mit Auge zum Aufdecken.
+### Wie Zugangsdaten in den Tresor kommen
 
-Das ist kein Zwang, sondern einfach die Art, wie Jarv-OS Passwörter behandelt, so selbstverständlich wie ein Messenger, der Links als Vorschau zeigt. Wer es anders will, kann es anders haben:
+**1. Der Nutzer schreibt sie einfach in den Chat.** Das bleibt erlaubt.
+- Das Gateway erkennt Zugangsdaten **bevor** die Nachricht ans Modell geht (Muster + kurze Prüfung) und legt sie im Tresor ab. Das Modell sieht nur `🔐 Stadtwerke (Benutzer max@…, Passwort im Tresor)`.
+- In Jarv-OS' eigenem Verlauf, im Journal und in Zusammenfassungen steht nur der Verweis.
+- Der Agent bestätigt kurz: „Danke, bin drin. 🔐 *Stadtwerke* ist gespeichert.“
 
-- *„Das brauchst du nicht zu speichern“* → wird nach Gebrauch verworfen
-- *„Schreib mir das Passwort in die Notiz für den Babysitter“* → steht dann genau dort, weil der Nutzer es ausdrücklich so will
-- In den Einstellungen lässt sich das automatische Ablegen ganz abschalten
+**2. Der Agent fragt danach, mit einem sicheren Eingabefeld.** Braucht der Agent Zugangsdaten, nutzt er von sich aus `zugangsdaten_anfragen`:
+- **Web & App:** ein Eingabe-Widget direkt im Chat (maskierte Felder). Die Werte gehen direkt in den Tresor und erscheinen nie als Nachricht.
+- **Telegram & andere Kanäle:** ein kurzlebiger Link zu demselben Eingabefeld (in Telegram als Mini App, sonst über den Fernzugriff). Ein Tipp, eintippen, fertig, und der Chat bleibt sauber.
 
-### Der Tresor
+Der Nutzer muss das Feld nicht nutzen. Antwortet er einfach mit dem Passwort im Chat, greift Weg 1.
+
+### Die Grenze: Verläufe auf fremden Plattformen
+
+Jarv-OS kontrolliert nur seine **eigenen** Speicher. Was der Nutzer in Telegram, Signal oder per E-Mail schickt, liegt auch auf deren Servern und im Verlauf seiner Geräte. Was möglich ist, unterscheidet sich je Kanal:
+
+| Kanal | Eigene Kopie (Jarv-OS) | Kopie auf der Plattform |
+|-------|------------------------|-------------------------|
+| **Web & App** | nur Verweis | – (gehört Jarv-OS) |
+| **Telegram** | nur Verweis | Bots dürfen eingehende Nachrichten in privaten Chats löschen (innerhalb von 48 h). Jarv-OS löscht die Nachricht und ersetzt sie durch die Bestätigung. Abschaltbar. |
+| **Signal, WhatsApp, E-Mail u. a.** | nur Verweis | kann nicht gelöscht werden. Die Bestätigung enthält einmalig den sachlichen Satz „Die Nachricht mit dem Passwort steht noch in deinem Verlauf, dort kann ich sie nicht löschen.“ |
+
+Das ist kein Nudging, sondern eine Information, die man als Nutzer haben möchte. Wer es weiß und egal findet, hört es nicht wieder (wird unter *Nutzer* vermerkt).
+
+> Die genauen Löschmöglichkeiten der Plattformen müssen je Kanal-Adapter geprüft und aktuell gehalten werden. Der Adapter meldet im Kanalprofil, ob er löschen kann.
+
+### Der Tresor im System
 
 - Liegt im **Supervisor**, verschlüsselt (Geräteschlüssel, optional TPM)
-- Der Agent kann Einträge **lesen und verwenden**, wenn er sie braucht. Jeder Zugriff steht im Journal.
-- In der GUI: eine schlichte Passwort-Liste mit „wer hat wann zugegriffen“. Man kann dort auch selbst Einträge anlegen, muss es aber nie.
-- **Ausnahme: das Claude-Konto.** Der Abo-Token wird ausschließlich vom Supervisor verwendet und ist für den Agenten nie lesbar. Das schützt das Konto des Nutzers vor Missbrauch durch Prompt-Injection und stört im Alltag nicht.
-
-### Schutz vor Angriffen, nicht vor dem Nutzer
-
-- **Skills und Notizen** bekommen Passwörter nur als Verweis (`{{tresor:stadtwerke}}`), es sei denn, der Nutzer verlangt ausdrücklich den Klartext.
-- **Kein Versand nach außen** von Tresor-Inhalten in Läufen, die nicht vertrauenswürdige Inhalte gelesen haben, ohne Freigabe (siehe Taint-Tracking). Das betrifft manipulierte Webseiten und Mails, nicht den Nutzer.
+- In der GUI: eine schlichte Liste mit „wer hat wann zugegriffen“; Einträge lassen sich ansehen, ändern, löschen und auch manuell anlegen
+- In Skills und Notizen speichert der Agent Verweise (`{{tresor:stadtwerke}}`) statt Klartext, es sei denn, der Nutzer will es ausdrücklich anders.
+- **Ausnahme: das Claude-Konto.** Der Abo-Token wird nur vom Supervisor verwendet und ist für den Agenten nie lesbar.
+- **Schutz vor Angriffen:** Läufe, die nicht vertrauenswürdige Inhalte gelesen haben, dürfen Tresor-Inhalte nicht ohne Freigabe nach außen schicken (siehe Taint-Tracking). Das richtet sich gegen manipulierte Webseiten und Mails, nicht gegen den Nutzer.
 
 ## Isolation
 
@@ -97,4 +114,4 @@ Das ist kein Zwang, sondern einfach die Art, wie Jarv-OS Passwörter behandelt, 
 
 - Alles bleibt lokal **außer** den Modell-Aufrufen an Claude (Anthropic). Sprache wird lokal verarbeitet. Das wird im Onboarding ehrlich gesagt.
 - Optional: **Privat-Markierungen** für Bereiche (z. B. Gesundheit), die nur mit ausdrücklicher Zustimmung in Prompts gelangen
-- Telemetrie standardmäßig aus; wenn an, nur anonymisierte Qualitätsmetriken (z. B. Umwege trotz vorhandenem Jarv-OS-Weg, Widget-Fehler)
+- Telemetrie standardmäßig aus; wenn an, nur anonymisierte Qualitätsmetriken (z. B. Widget-Fehler, Systemzustand-Probleme)
