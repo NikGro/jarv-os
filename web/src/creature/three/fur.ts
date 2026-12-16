@@ -50,9 +50,6 @@ const vertexShader = /* glsl */ `
 const fragmentShader = /* glsl */ `
   uniform vec3 uRoot;
   uniform vec3 uTip;
-  uniform vec3 uPatch;
-  uniform vec3 uPatchDir;
-  uniform float uPatchSize;
   uniform float uDensity;
   uniform vec3 uLightDir;
   uniform vec3 uSky;
@@ -74,19 +71,22 @@ const fragmentShader = /* glsl */ `
 
   void main() {
     // Haare: Zellen im Raum um die Wurzel, je Zelle ein Haar mit eigener Länge
-    vec3 q = vRoot * uDensity;
+    // Das Gitter ist schräg gestellt und jedes Haar sitzt zufällig in seiner Zelle, sonst entstehen Reihen
+    const mat3 tilt = mat3(0.788, 0.38, -0.484, -0.198, 0.904, 0.378, 0.583, -0.195, 0.789);
+    vec3 normal = tilt * vObjNormal;
+    vec3 q = tilt * vRoot * uDensity;
     vec3 cell = floor(q);
-    vec3 f = fract(q) - 0.5;
-    f -= dot(f, vObjNormal) * vObjNormal;
     float r = hash(cell);
+    vec3 jitter = vec3(hash(cell + 3.1), hash(cell + 7.7), hash(cell + 1.9)) - 0.5;
+    vec3 f = fract(q) - 0.5 - jitter * 0.55;
+    f -= dot(f, normal) * normal;
     float strand = length(f) / (0.7 * (1.0 - vH * 0.75));
     float alive = 1.0 - smoothstep(0.5 + 0.5 * r - 0.08, 0.5 + 0.5 * r, vH);
     float alpha = vH < 0.001 ? 1.0 : alive * (1.0 - smoothstep(0.45, 1.0, strand)) * (1.0 - vH * 0.35);
     if (alpha < 0.01) discard;
 
-    // Farbe: Bauch- und Schnauzenfleck, zur Spitze heller, an der Wurzel dunkler
-    float patchMask = smoothstep(uPatchSize, uPatchSize + 0.22, dot(vObjNormal, uPatchDir));
-    vec3 base = mix(mix(uRoot, uTip, vH), uPatch, patchMask) * (1.0 - uGrain * 0.5 + uGrain * r);
+    // Farbe: zur Spitze heller, an der Wurzel dunkler
+    vec3 base = mix(uRoot, uTip, vH) * (1.0 - uGrain * 0.5 + uGrain * r);
     float occlusion = mix(uSkinShade, 1.0, vH);
 
     vec3 n = normalize(vNormal);
@@ -105,9 +105,9 @@ export interface FurOptions {
   /** Länge der Haare; 0 heißt glatte Oberfläche ohne Schalen. */
   length: number;
   density: number;
-  /** Richtung (Objektraum) und Größe des hellen Flecks; ohne Fleck `size` > 1. */
-  patchDir?: Vector3;
-  patchSize?: number;
+  /** Glanzlicht (0 = matt) und Helligkeitsstreuung je Haar (0 = keine). */
+  gloss?: number;
+  grain?: number;
   /** Fellänge je Ecke (0–1), z. B. kürzer im Gesicht. */
   furScale?: (x: number, y: number, z: number) => number;
 }
@@ -158,18 +158,13 @@ export function createFur(source: BufferGeometry, options: FurOptions) {
     uTime: { value: 0 },
     uRoot: { value: new Color() },
     uTip: { value: new Color() },
-    uPatch: { value: new Color() },
-    uPatchDir: { value: options.patchDir ?? new Vector3(0, -1, 0) },
-    uPatchSize: { value: options.patchSize ?? 2 },
     uLightDir: { value: new Vector3(0.4, 0.75, 0.55).normalize() },
     uSky: { value: new Color('#fff1e2') },
     uGround: { value: new Color('#b89a8a') },
     /** Abdunklung der Haut unter dem Fell (1 = keine). */
     uSkinShade: { value: options.length > 0 ? 0.78 : 1 },
-    /** Helligkeitsstreuung je Haar (0 = keine). */
-    uGrain: { value: options.length > 0 ? 0.16 : 0 },
-    /** Glanzlicht für glatte Oberflächen. */
-    uGloss: { value: options.length > 0 ? 0 : 0.28 },
+    uGrain: { value: options.grain ?? 0 },
+    uGloss: { value: options.gloss ?? 0 },
   };
   const skin = new ShaderMaterial({ vertexShader, fragmentShader, uniforms });
   const shells = new ShaderMaterial({

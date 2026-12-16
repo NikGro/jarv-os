@@ -7,8 +7,7 @@ export type RigLook = Omit<CreatureLook, 'color'>;
 
 export const defaultLook: RigLook = {
   shape: 'round',
-  ears: 'pointed',
-  eyes: 'shiny',
+  eyes: 'bean',
   glasses: 'none',
   texture: 'fluffy',
   accessories: [],

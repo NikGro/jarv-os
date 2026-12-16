@@ -1,350 +1,532 @@
-import type {
-  Accessory,
-  CreatureEars,
-  CreatureEyes,
-  CreatureGlasses,
-  CreatureTexture,
-} from '@jarvos/schema';
+import type { Accessory, CreatureEyes, CreatureGlasses } from '@jarvos/schema';
 import {
+  CatmullRomCurve3,
   CircleGeometry,
   ConeGeometry,
   CylinderGeometry,
   DoubleSide,
+  ExtrudeGeometry,
   Group,
-  LatheGeometry,
   Mesh,
   MeshBasicMaterial,
   MeshPhysicalMaterial,
   MeshStandardMaterial,
+  Shape,
+  ShapeGeometry,
   SphereGeometry,
   Sprite,
   SpriteMaterial,
   TorusGeometry,
+  TubeGeometry,
   Vector2,
   Vector3,
   type BufferGeometry,
   type Material,
   type Object3D,
 } from 'three';
-import { createFur, type Fur } from './fur.js';
-import { textures, type Surface } from './surface.js';
-
-/** Richtung aus Gier und Nick (Bogenmaß). */
-export function direction(yaw: number, pitch: number): Vector3 {
-  return new Vector3(
-    Math.sin(yaw) * Math.cos(pitch),
-    Math.sin(pitch),
-    Math.cos(yaw) * Math.cos(pitch),
-  );
-}
-
-/** Richtet ein Teil so aus, dass seine Vorderseite (+z) vom Körper weg zeigt. */
-function faceOutward(object: Object3D): void {
-  object.lookAt(object.position.clone().multiplyScalar(2));
-}
+import type { Fur } from './fur.js';
+import { placeFacing, placeUpright, type Surface } from './surface.js';
 
 /** Teile mit Fell bestehen aus der Haut und den Schalen darüber. */
 export function furMeshes(fur: Fur): Mesh[] {
   return [new Mesh(fur.skinGeometry, fur.skin), new Mesh(fur.shellGeometry, fur.shells)];
 }
 
-// ---------- Ohren ----------
-
-interface EarDesign {
-  profile: [number, number][];
-  /** Ansatz am Kopf (Gier-Betrag, Nick) */
-  yaw: number;
-  pitch: number;
-  /** Neigung nach außen (Betrag) */
-  tilt: number;
-  depth: number;
-}
-
-const earDesigns: Record<Exclude<CreatureEars, 'none'>, EarDesign> = {
-  pointed: {
-    profile: [
-      [0, 0],
-      [0.24, 0.06],
-      [0.27, 0.25],
-      [0.2, 0.48],
-      [0.08, 0.66],
-      [0, 0.72],
-    ],
-    yaw: 0.55,
-    pitch: 1.02,
-    tilt: 0.32,
-    depth: 0.42,
-  },
-  round: {
-    profile: [
-      [0, 0],
-      [0.2, 0.02],
-      [0.27, 0.12],
-      [0.26, 0.24],
-      [0.17, 0.33],
-      [0, 0.36],
-    ],
-    yaw: 0.62,
-    pitch: 0.92,
-    tilt: 0.5,
-    depth: 0.5,
-  },
-  long: {
-    profile: [
-      [0, 0],
-      [0.14, 0.05],
-      [0.18, 0.3],
-      [0.17, 0.6],
-      [0.12, 0.82],
-      [0.05, 0.92],
-      [0, 0.94],
-    ],
-    yaw: 0.36,
-    pitch: 1.12,
-    tilt: 0.2,
-    depth: 0.4,
-  },
-};
-
-export interface Ears {
-  left: Group;
-  right: Group;
-  /** Grundneigung nach außen; die Animation wackelt um diesen Wert. */
-  tilt: number;
-  fur: Fur | null;
-  inner: MeshStandardMaterial;
-}
-
-export function createEars(kind: CreatureEars, texture: CreatureTexture, surface: Surface): Ears {
-  const inner = new MeshStandardMaterial({ color: '#ffc7d3', roughness: 0.85 });
-  const left = new Group();
-  const right = new Group();
-  if (kind === 'none') return { left, right, tilt: 0, fur: null, inner };
-
-  const design = earDesigns[kind];
-  const profile = design.profile.map(([x, y]) => new Vector2(x, y));
-  const geometry = new LatheGeometry(profile, 32);
-  geometry.scale(1, 1, design.depth);
-  geometry.computeVertexNormals();
-  const { length, density } = textures[texture];
-  const fur = createFur(geometry, { length: length * 0.55, density: density * 1.3 });
-  const innerGeometry = new LatheGeometry(
-    profile.map((p) => new Vector2(p.x * 0.62, p.y * 0.82 + 0.06)),
-    24,
-  );
-  innerGeometry.scale(1, 1, 0.12);
-
-  for (const [ear, side] of [
-    [left, -1],
-    [right, 1],
-  ] as const) {
-    const innerMesh = new Mesh(innerGeometry, inner);
-    innerMesh.position.set(0, 0, design.depth * 0.19 + length * 0.2);
-    ear.add(...furMeshes(fur), innerMesh);
-    ear.position.copy(surface.onFace(side * design.yaw, design.pitch, -0.12));
-    ear.rotation.set(-0.12, side * -0.18, side * -design.tilt);
-  }
-  return { left, right, tilt: design.tilt, fur, inner };
-}
-
-// ---------- Augen ----------
-
-export interface Eyes {
-  eyes: Group[];
-  /** Farbige Iris der funkelnden Augen, sonst `null`. */
-  iris: MeshStandardMaterial | null;
-}
-
-export function createEyes(kind: CreatureEyes, surface: Surface): Eyes {
-  const dark = new MeshPhysicalMaterial({
-    color: kind === 'sparkle' ? '#1d1530' : '#160f0c',
-    roughness: 0.12,
-    clearcoat: 1,
-    clearcoatRoughness: 0.05,
-  });
-  const shine = new MeshBasicMaterial({ color: '#ffffff' });
-  const iris =
-    kind === 'sparkle' ? new MeshStandardMaterial({ color: '#4fb3a9', roughness: 0.3 }) : null;
-  const pupil = new MeshBasicMaterial({ color: '#0b0710' });
-
-  const dot = (radius: number, x: number, y: number, z: number) => {
-    const mesh = new Mesh(new SphereGeometry(radius, 14, 10), shine);
-    mesh.position.set(x, y, z);
-    return mesh;
-  };
-
-  const eyes = [-1, 1].map((side) => {
-    const eye = new Group();
-    eye.position.copy(surface.onFace(side * 0.36, 0.05, -0.02));
-    faceOutward(eye);
-    if (kind === 'buttons') {
-      const ball = new Mesh(new SphereGeometry(0.085, 24, 18), dark);
-      ball.scale.set(1, 1.1, 0.6);
-      eye.add(ball, dot(0.025, 0.025, 0.035, 0.05));
-    } else if (kind === 'sparkle' && iris) {
-      const ball = new Mesh(new SphereGeometry(0.17, 32, 24), dark);
-      ball.scale.set(1, 1.2, 0.5);
-      const ring = new Mesh(new CircleGeometry(0.115, 32), iris);
-      ring.scale.set(1, 1.2, 1);
-      ring.position.z = 0.087;
-      const center = new Mesh(new CircleGeometry(0.06, 24), pupil);
-      center.scale.set(1, 1.2, 1);
-      center.position.z = 0.089;
-      eye.add(
-        ball,
-        ring,
-        center,
-        dot(0.05, 0.05 * -side + 0.02, 0.08, 0.1),
-        dot(0.026, -0.05, -0.07, 0.1),
-        dot(0.016, 0.075, -0.03, 0.1),
-      );
-    } else {
-      const ball = new Mesh(new SphereGeometry(0.15, 32, 24), dark);
-      ball.scale.set(1, 1.2, 0.55);
-      eye.add(ball, dot(0.045, 0.05 * -side + 0.03, 0.07, 0.07), dot(0.02, -0.04, -0.07, 0.075));
-    }
-    return eye;
-  });
-  return { eyes, iris };
-}
-
-// ---------- Brillen ----------
-
-export function createGlasses(kind: CreatureGlasses, surface: Surface): Group | null {
-  if (kind === 'none') return null;
-  const group = new Group();
-  const frame = new MeshStandardMaterial({
-    color: kind === 'round' ? '#5a3826' : '#1d1a1f',
-    roughness: 0.35,
-    metalness: 0.2,
-  });
-  const lens =
-    kind === 'sun'
-      ? new MeshPhysicalMaterial({
-          color: '#1b1b24',
-          roughness: 0.1,
-          clearcoat: 1,
-          transparent: true,
-          opacity: 0.9,
-        })
-      : new MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.1 });
-  const radius = 0.23;
-  const lift = 0.1;
-  for (const side of [-1, 1]) {
-    const holder = new Group();
-    holder.position.copy(surface.onFace(side * 0.36, 0.05, lift));
-    faceOutward(holder);
-    const ring =
-      kind === 'square'
-        ? new Mesh(new TorusGeometry(radius * 1.12, 0.026, 8, 4), frame)
-        : new Mesh(new TorusGeometry(radius, 0.024, 10, 40), frame);
-    if (kind === 'square') ring.rotation.z = Math.PI / 4;
-    const glass = new Mesh(new CircleGeometry(radius, 32), lens);
-    glass.position.z = -0.004;
-    holder.add(ring, glass);
-    group.add(holder);
-    // Bügel zu den Seiten
-    group.add(
-      surface.stroke(
-        [
-          [side * 0.6, 0.08],
-          [side * 0.8, 0.1],
-          [side * 1.0, 0.1],
-        ],
-        0.02,
-        frame,
-        lift * 0.4,
-      ),
-    );
-  }
-  group.add(
-    surface.stroke(
-      [
-        [-0.13, 0.1],
-        [0, 0.14],
-        [0.13, 0.1],
-      ],
-      0.02,
-      frame,
-      lift,
-    ),
-  );
-  return group;
-}
-
-// ---------- Accessoires ----------
-
-export interface AccessoryMaterials {
-  /** Stoff in der Gegenfarbe des Wesens (Mütze, Schal). */
-  trim: MeshStandardMaterial;
-}
-
 function material(color: string, roughness = 0.7, metalness = 0): MeshStandardMaterial {
   return new MeshStandardMaterial({ color, roughness, metalness });
 }
 
-/** Ein Teil, das außen auf dem Fell sitzt und vom Körper weg zeigt. */
-function placeOnFur(object: Object3D, surface: Surface, yaw: number, pitch: number, lift = 0) {
-  object.position.copy(surface.onFur(direction(yaw, pitch), lift));
-  faceOutward(object);
+/** Glänzend wie ein lackierter Knopf. */
+function glossy(color: string): MeshPhysicalMaterial {
+  return new MeshPhysicalMaterial({
+    color,
+    roughness: 0.15,
+    clearcoat: 1,
+    clearcoatRoughness: 0.05,
+  });
+}
+
+/** Ein geschlossener Umriss in der Ebene (Brillengläser, Sternaugen). */
+type Outline = Vector2[];
+
+function sampled(steps: number, point: (t: number) => [number, number]): Outline {
+  return Array.from({ length: steps }, (_, i) => new Vector2(...point((i / steps) * Math.PI * 2)));
+}
+
+const outlines = {
+  circle: (r: number) => sampled(48, (t) => [Math.cos(t) * r, Math.sin(t) * r]),
+  rounded: (w: number, h: number, power = 5) =>
+    sampled(64, (t) => {
+      const c = Math.cos(t);
+      const s = Math.sin(t);
+      return [
+        w * Math.sign(c) * Math.abs(c) ** (2 / power),
+        h * Math.sign(s) * Math.abs(s) ** (2 / power),
+      ];
+    }),
+  /** Unten schmaler, oben breiter, wie eine klassische Sonnenbrille. */
+  shades: (w: number, h: number) =>
+    sampled(64, (t) => {
+      const c = Math.cos(t);
+      const s = Math.sin(t);
+      const x = w * Math.sign(c) * Math.abs(c) ** 0.45;
+      const y = h * Math.sign(s) * Math.abs(s) ** 0.6;
+      return [x * (y < 0 ? 0.82 + 0.18 * (1 + y / h) : 1), y];
+    }),
+  heart: (r: number) =>
+    sampled(72, (t) => {
+      const x = 16 * Math.sin(t) ** 3;
+      const y = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t);
+      return [(x / 16) * r, ((y + 2) / 16) * r];
+    }),
+  star: (r: number) =>
+    sampled(80, (t) => {
+      const radius = r * (0.62 + 0.38 * (0.5 + 0.5 * Math.cos(5 * (t - Math.PI / 2))) ** 1.4);
+      return [Math.cos(t) * radius, Math.sin(t) * radius];
+    }),
+};
+
+function shapeOf(outline: Outline): Shape {
+  return new Shape(outline);
+}
+
+/** Ein Rahmen entlang eines Umrisses. */
+function frame(outline: Outline, thickness: number, mat: Material): Mesh {
+  const curve = new CatmullRomCurve3(
+    outline.map((p) => new Vector3(p.x, p.y, 0)),
+    true,
+  );
+  return new Mesh(new TubeGeometry(curve, outline.length * 2, thickness, 8, true), mat);
+}
+
+// ---------- Augen ----------
+
+interface EyeDesign {
+  /** Zusätzlicher Abstand zur Mitte. */
+  spread: number;
+  build(side: number, materials: EyeMaterials): Object3D[];
+}
+
+interface EyeMaterials {
+  dark: MeshPhysicalMaterial;
+  shine: MeshBasicMaterial;
+  white: MeshPhysicalMaterial;
+  iris: MeshStandardMaterial;
+}
+
+function ball(radius: number, scale: [number, number, number], mat: Material): Mesh {
+  const mesh = new Mesh(new SphereGeometry(radius, 24, 18), mat);
+  mesh.scale.set(...scale);
+  return mesh;
+}
+
+function dot(radius: number, x: number, y: number, z: number, mat: Material): Mesh {
+  const mesh = new Mesh(new SphereGeometry(radius, 12, 8), mat);
+  mesh.position.set(x, y, z);
+  return mesh;
+}
+
+function bean(side: number, { dark, shine }: EyeMaterials): Object3D[] {
+  return [
+    ball(0.062, [0.86, 1.3, 0.62], dark),
+    dot(0.017, -side * 0.012 + 0.012, 0.035, 0.04, shine),
+  ];
+}
+
+const eyeDesigns: Record<CreatureEyes, EyeDesign> = {
+  bean: { spread: 0, build: bean },
+  dot: {
+    spread: 0,
+    build: (_, { dark, shine }) => [
+      ball(0.042, [1, 1, 0.6], dark),
+      dot(0.011, 0.012, 0.016, 0.026, shine),
+    ],
+  },
+  round: {
+    spread: 0.02,
+    build: (side, { dark, shine }) => [
+      ball(0.086, [1, 1.06, 0.56], dark),
+      dot(0.026, -side * 0.02 + 0.02, 0.034, 0.05, shine),
+      dot(0.012, -0.022, -0.032, 0.05, shine),
+    ],
+  },
+  sparkle: {
+    spread: 0.02,
+    build: (side, { dark, shine, iris }) => {
+      const ring = new Mesh(new CircleGeometry(0.06, 32), iris);
+      ring.scale.set(1, 1.2, 1);
+      ring.position.z = 0.054;
+      const pupil = new Mesh(new CircleGeometry(0.03, 24), dark);
+      pupil.scale.set(1, 1.2, 1);
+      pupil.position.z = 0.056;
+      return [
+        ball(0.09, [0.96, 1.2, 0.6], dark),
+        ring,
+        pupil,
+        dot(0.025, -side * 0.025 + 0.012, 0.045, 0.066, shine),
+        dot(0.013, -0.028, -0.04, 0.066, shine),
+        dot(0.008, 0.04, -0.018, 0.066, shine),
+      ];
+    },
+  },
+  googly: {
+    spread: 0.02,
+    build: (side, { dark, white }) => [
+      ball(0.085, [1, 1.05, 0.62], white),
+      dot(0.042, side * 0.012, -0.012, 0.042, dark),
+    ],
+  },
+  lashes: {
+    spread: 0,
+    build: (side, materials) => {
+      const lashes = [0.35, 0.7, 1.05].map((angle) => {
+        const lash = new Mesh(new CylinderGeometry(0.007, 0.01, 0.05, 6), materials.dark);
+        const a = Math.PI / 2 - side * angle;
+        lash.position.set(Math.cos(a) * 0.075, Math.sin(a) * 0.1, 0.012);
+        lash.rotation.z = a - Math.PI / 2;
+        return lash;
+      });
+      return [...bean(side, materials), ...lashes];
+    },
+  },
+  sleepy: {
+    spread: 0,
+    build: (_, { dark, shine }) => {
+      // Halb geschlossen: eine flache Bohne unter einem Lid
+      const eye = ball(0.062, [0.95, 0.7, 0.6], dark);
+      eye.position.y = -0.015;
+      const lid = new Mesh(new TorusGeometry(0.06, 0.011, 6, 20, Math.PI), dark);
+      lid.scale.set(1.05, 0.3, 1);
+      lid.rotation.z = Math.PI;
+      lid.position.set(0, 0.03, 0.02);
+      return [eye, lid, dot(0.01, 0.015, 0.002, 0.034, shine)];
+    },
+  },
+  wide: { spread: 0.12, build: bean },
+  star: {
+    spread: 0.02,
+    build: (side, { dark, shine }) => {
+      const geometry = new ExtrudeGeometry(shapeOf(outlines.star(0.09)), {
+        depth: 0.02,
+        bevelEnabled: true,
+        bevelThickness: 0.015,
+        bevelSize: 0.012,
+        bevelSegments: 3,
+      });
+      return [new Mesh(geometry, dark), dot(0.016, -side * 0.02 + 0.01, 0.03, 0.05, shine)];
+    },
+  },
+};
+
+/** Die Augen sind für ein Wesen dieser Größe gestaltet und werden gemeinsam vergrößert. */
+export const EYE_SCALE = 1.4;
+
+export interface Eyes {
+  /** Die offenen Augen, je eine Gruppe für links und rechts. */
+  eyes: Group[];
+  /** Mitte der Augen auf dem Gesicht. */
+  centers: [number, number][];
+  iris: MeshStandardMaterial;
+  /** Das Dunkle der Augen; auf sehr dunklem Fell wird es hell. */
+  dark: MeshPhysicalMaterial;
+}
+
+export function createEyes(kind: CreatureEyes, surface: Surface): Eyes {
+  const design = eyeDesigns[kind];
+  const materials: EyeMaterials = {
+    dark: glossy(kind === 'sparkle' ? '#1d1530' : '#120c0a'),
+    shine: new MeshBasicMaterial({ color: '#ffffff' }),
+    white: glossy('#fbfbf8'),
+    iris: material('#4fb3a9', 0.3),
+  };
+  const { y, spread } = surface.face;
+  const centers = [-1, 1].map((side): [number, number] => [side * (spread + design.spread), y]);
+  const eyes = centers.map(([x], i) => {
+    const side = i === 0 ? -1 : 1;
+    const eye = new Group();
+    eye.add(...design.build(side, materials));
+    eye.scale.setScalar(EYE_SCALE);
+    const { position, normal } = surface.onFace(x, y, -0.01);
+    return placeFacing(eye, position, normal);
+  });
+  return { eyes, centers, iris: materials.iris, dark: materials.dark };
+}
+
+// ---------- Brillen ----------
+
+const LENS = 0.17;
+
+interface GlassesDesign {
+  outline: Outline;
+  frame: string;
+  lens: { color: string; opacity: number };
+  /** Nur ein Glas, rechts. */
+  single?: boolean;
+}
+
+const glassesDesigns: Record<Exclude<CreatureGlasses, 'none'>, GlassesDesign> = {
+  round: {
+    outline: outlines.circle(LENS),
+    frame: '#3b2a22',
+    lens: { color: '#ffffff', opacity: 0.12 },
+  },
+  square: {
+    outline: outlines.rounded(LENS * 1.1, LENS * 0.88),
+    frame: '#1d1a1f',
+    lens: { color: '#ffffff', opacity: 0.12 },
+  },
+  sun: {
+    outline: outlines.shades(LENS * 1.15, LENS * 0.85),
+    frame: '#141318',
+    lens: { color: '#16161d', opacity: 0.92 },
+  },
+  heart: {
+    outline: outlines.heart(LENS * 1.15),
+    frame: '#d6336c',
+    lens: { color: '#ff7aa8', opacity: 0.55 },
+  },
+  star: {
+    outline: outlines.star(LENS * 1.3),
+    frame: '#e9b308',
+    lens: { color: '#ffd84d', opacity: 0.4 },
+  },
+  monocle: {
+    outline: outlines.circle(LENS * 1.1),
+    frame: '#c9a227',
+    lens: { color: '#ffffff', opacity: 0.12 },
+    single: true,
+  },
+};
+
+export function createGlasses(
+  kind: CreatureGlasses,
+  surface: Surface,
+  centers: [number, number][],
+) {
+  if (kind === 'none') return null;
+  const design = glassesDesigns[kind];
+  const group = new Group();
+  const frameMaterial = material(design.frame, 0.35, 0.25);
+  const lensMaterial = new MeshPhysicalMaterial({
+    color: design.lens.color,
+    roughness: 0.1,
+    clearcoat: 1,
+    transparent: true,
+    opacity: design.lens.opacity,
+    depthWrite: false,
+  });
+  const lift = 0.07;
+  const lenses = design.single ? centers.slice(1) : centers;
+  for (const [x, y] of lenses) {
+    const holder = new Group();
+    const glass = new Mesh(new ShapeGeometry(shapeOf(design.outline)), lensMaterial);
+    glass.position.z = -0.004;
+    holder.add(frame(design.outline, 0.014, frameMaterial), glass);
+    const { position, normal } = surface.onFace(x, y, lift);
+    group.add(placeFacing(holder, position, normal));
+  }
+  const [left, right] = centers as [[number, number], [number, number]];
+  if (design.single) {
+    // Kette vom Monokel zur Seite hinunter
+    const x = right[0] + LENS * 0.8;
+    const y = right[1] - LENS * 0.7;
+    group.add(
+      surface.stroke(
+        [
+          [x, y],
+          [x + 0.12, y - 0.2],
+          [x + 0.3, y - 0.18],
+        ],
+        0.009,
+        frameMaterial,
+        lift * 0.5,
+      ),
+    );
+  } else {
+    const inner = right[0] - LENS * 1.05;
+    group.add(
+      surface.stroke(
+        [
+          [-inner, left[1] + 0.02],
+          [0, left[1] + 0.05],
+          [inner, right[1] + 0.02],
+        ],
+        0.013,
+        frameMaterial,
+        lift,
+      ),
+    );
+  }
+  return group;
+}
+
+// ---------- Extras ----------
+
+export interface AccessoryMaterials {
+  /** Stoff in der Gegenfarbe des Wesens (Mützen, Schal). */
+  trim: MeshStandardMaterial;
+}
+
+/** Richtung in der Körperebene (`angle` wie beim Umriss) mit etwas Neigung nach vorn. */
+function around(angle: number, forward: number): Vector3 {
+  return new Vector3(Math.cos(angle), Math.sin(angle), forward).normalize();
+}
+
+/** Der Scheitel: oben, leicht nach vorn, zwischen eventuellen Ohren. */
+function crownPoint(surface: Surface, lift = 0) {
+  return surface.onFur(around(Math.PI / 2, 0.18), lift);
+}
+
+function onTop(object: Object3D, surface: Surface, lift = 0, tilt = 0): Object3D {
+  const { position, normal } = crownPoint(surface, lift);
+  placeUpright(object, position, normal);
+  object.rotateZ(tilt);
   return object;
 }
 
 function beanie(surface: Surface, { trim }: AccessoryMaterials): Object3D {
   const group = new Group();
-  const reach = 0.86;
-  const cap = new Mesh(new SphereGeometry(1, 48, 20, 0, Math.PI * 2, 0, reach), trim);
-  const brim = new Mesh(new TorusGeometry(Math.sin(reach), 0.085, 12, 56), trim);
+  const cap = new Mesh(new SphereGeometry(0.4, 40, 16, 0, Math.PI * 2, 0, Math.PI / 2), trim);
+  cap.scale.set(1, 0.95, 1);
+  const brim = new Mesh(new TorusGeometry(0.4, 0.07, 12, 48), trim);
   brim.rotation.x = Math.PI / 2;
-  brim.position.y = Math.cos(reach);
-  const pompom = new Mesh(new SphereGeometry(0.15, 20, 14), material('#fff6ec', 1));
-  pompom.position.y = 1.04;
+  const pompom = new Mesh(new SphereGeometry(0.11, 20, 14), material('#fff6ec', 1));
+  pompom.position.y = 0.42;
   group.add(cap, brim, pompom);
-  // Etwas größer als das Fell, damit die Mütze darauf sitzt statt darin zu versinken
-  const k = 1 - surface.bulge * Math.cos(reach) + surface.furLength * 1.1 + 0.03;
-  group.scale.copy(surface.scale).multiplyScalar(k);
-  group.scale.y *= 1.08;
-  group.rotation.z = 0.12;
-  return group;
+  return onTop(group, surface, -0.1, -0.12);
+}
+
+function beret(surface: Surface, { trim }: AccessoryMaterials): Object3D {
+  const group = new Group();
+  const disc = new Mesh(new SphereGeometry(0.44, 40, 16), trim);
+  disc.scale.set(1, 0.26, 1);
+  const stem = new Mesh(new CylinderGeometry(0.02, 0.03, 0.08, 10), trim);
+  stem.position.y = 0.13;
+  group.add(disc, stem);
+  return onTop(group, surface, 0.0, 0.3);
 }
 
 function crown(surface: Surface): Object3D {
   const gold = material('#f2c230', 0.3, 0.55);
   const gem = material('#e0335d', 0.2);
   const group = new Group();
-  const band = new Mesh(new CylinderGeometry(0.3, 0.34, 0.16, 28, 1, true), gold);
+  const band = new Mesh(new CylinderGeometry(0.24, 0.27, 0.13, 28, 1, true), gold);
   band.material.side = DoubleSide;
+  band.position.y = 0.06;
   group.add(band);
   for (let i = 0; i < 5; i++) {
     const angle = (i / 5) * Math.PI * 2;
-    const spike = new Mesh(new ConeGeometry(0.075, 0.2, 12), gold);
-    spike.position.set(Math.sin(angle) * 0.3, 0.17, Math.cos(angle) * 0.3);
-    const tip = new Mesh(new SphereGeometry(0.035, 10, 8), gem);
-    tip.position.set(Math.sin(angle) * 0.3, 0.29, Math.cos(angle) * 0.3);
+    const spike = new Mesh(new ConeGeometry(0.06, 0.16, 12), gold);
+    spike.position.set(Math.sin(angle) * 0.24, 0.2, Math.cos(angle) * 0.24);
+    const tip = new Mesh(new SphereGeometry(0.03, 10, 8), gem);
+    tip.position.set(Math.sin(angle) * 0.24, 0.3, Math.cos(angle) * 0.24);
     group.add(spike, tip);
   }
-  group.position.set(0.1, surface.top + surface.furLength * 0.9 + 0.06, 0.02);
-  group.rotation.set(0.1, 0, -0.18);
-  group.scale.setScalar(1.3);
+  return onTop(group, surface, -0.04, -0.15);
+}
+
+function partyhat(surface: Surface, { trim }: AccessoryMaterials): Object3D {
+  const group = new Group();
+  const cone = new Mesh(new ConeGeometry(0.22, 0.52, 32), trim);
+  cone.position.y = 0.26;
+  const stripe = material('#fff6ec', 0.8);
+  for (const [y, r] of [
+    [0.1, 0.18],
+    [0.28, 0.105],
+  ] as const) {
+    const ring = new Mesh(new TorusGeometry(r, 0.022, 8, 32), stripe);
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = y;
+    group.add(ring);
+  }
+  const pompom = new Mesh(new SphereGeometry(0.07, 16, 12), material('#ffc83d', 0.9));
+  pompom.position.y = 0.54;
+  group.add(cone, pompom);
+  return onTop(group, surface, -0.04, -0.22);
+}
+
+function headphones(surface: Surface): Object3D {
+  const dark = material('#2b2b33', 0.45, 0.2);
+  const cushion = material('#4a4a55', 0.9);
+  const { outline } = surface;
+  const lift = surface.furLength * 0.85 + 0.05;
+  // Bügel über den geglätteten Umriss, damit er nicht jeder Ohrenbeuge folgt
+  const smoothed = (angle: number) => {
+    let sum = 0;
+    for (let i = -6; i <= 6; i++) sum += outline.radius(angle + i * 0.06);
+    return Math.min(sum / 13, outline.radius(Math.PI / 2) + 0.12);
+  };
+  const start = 0.22;
+  const points = Array.from({ length: 25 }, (_, i) => {
+    const angle = start + (i / 24) * (Math.PI - 2 * start);
+    const r = smoothed(angle) + lift;
+    return new Vector3(Math.cos(angle) * r, Math.sin(angle) * r, 0);
+  });
+  const group = new Group();
+  group.add(new Mesh(new TubeGeometry(new CatmullRomCurve3(points), 64, 0.035, 8), dark));
+  for (const side of [-1, 1]) {
+    const angle = side < 0 ? Math.PI - start : start;
+    const r = outline.radius(angle);
+    const cup = new Group();
+    const shell = new Mesh(new CylinderGeometry(0.17, 0.17, 0.1, 32), dark);
+    const pad = new Mesh(new CylinderGeometry(0.15, 0.15, 0.06, 32), cushion);
+    pad.position.y = -0.06;
+    cup.add(shell, pad);
+    cup.position.set(Math.cos(angle) * (r + lift * 0.6), Math.sin(angle) * r, 0);
+    cup.rotation.z = side * (Math.PI / 2) - side * start;
+    group.add(cup);
+  }
   return group;
+}
+
+function sprout(surface: Surface): Object3D {
+  const green = material('#4caf50', 0.6);
+  const group = new Group();
+  const stem = new Mesh(new CylinderGeometry(0.018, 0.024, 0.2, 10), green);
+  stem.position.y = 0.1;
+  group.add(stem);
+  for (const side of [-1, 1]) {
+    const leaf = new Mesh(new SphereGeometry(0.09, 20, 12), green);
+    leaf.scale.set(1.3, 0.5, 0.7);
+    leaf.position.set(side * 0.1, 0.22, 0);
+    leaf.rotation.z = side * 0.45;
+    group.add(leaf);
+  }
+  return onTop(group, surface, -0.03, 0.08);
+}
+
+function halo(surface: Surface): Object3D {
+  const ring = new Mesh(
+    new TorusGeometry(0.3, 0.032, 12, 48),
+    new MeshStandardMaterial({ color: '#ffd84d', emissive: '#ffb800', emissiveIntensity: 0.6 }),
+  );
+  ring.rotation.x = Math.PI / 2 - 0.3;
+  ring.position.set(0, surface.peak + surface.furLength + 0.2, 0.05);
+  return ring;
+}
+
+/** Schleife oder Blume sitzt seitlich oben am Kopf. */
+function sidePiece(object: Object3D, surface: Surface): Object3D {
+  const { position, normal } = surface.onFur(around(0.95, 0.55), 0.02);
+  placeFacing(object, position, normal);
+  object.rotateZ(-0.4);
+  return object;
 }
 
 function bow(surface: Surface): Object3D {
   const ribbon = material('#ff5d8f', 0.55);
   const group = new Group();
   for (const side of [-1, 1]) {
-    const loop = new Mesh(new SphereGeometry(0.13, 20, 14), ribbon);
+    const loop = new Mesh(new SphereGeometry(0.11, 20, 14), ribbon);
     loop.scale.set(1.35, 0.85, 0.45);
-    loop.position.x = side * 0.13;
+    loop.position.x = side * 0.11;
     loop.rotation.z = side * 0.25;
     group.add(loop);
   }
-  const knot = new Mesh(new SphereGeometry(0.06, 14, 10), ribbon);
+  const knot = new Mesh(new SphereGeometry(0.05, 14, 10), ribbon);
   knot.position.z = 0.03;
   group.add(knot);
-  placeOnFur(group, surface, 0.6, 0.78, 0.02);
-  group.rotateZ(-0.5);
-  return group;
+  return sidePiece(group, surface);
 }
 
 function flower(surface: Surface): Object3D {
@@ -352,33 +534,37 @@ function flower(surface: Surface): Object3D {
   const group = new Group();
   for (let i = 0; i < 5; i++) {
     const angle = (i / 5) * Math.PI * 2;
-    const leaf = new Mesh(new SphereGeometry(0.075, 16, 10), petal);
+    const leaf = new Mesh(new SphereGeometry(0.1, 16, 10), petal);
     leaf.scale.set(1.5, 0.8, 0.35);
-    leaf.position.set(Math.cos(angle) * 0.09, Math.sin(angle) * 0.09, 0);
+    leaf.position.set(Math.cos(angle) * 0.12, Math.sin(angle) * 0.12, 0);
     leaf.rotation.z = angle;
     group.add(leaf);
   }
-  const center = new Mesh(new SphereGeometry(0.055, 14, 10), material('#ffc83d', 0.5));
-  center.position.z = 0.02;
+  const center = new Mesh(new SphereGeometry(0.075, 14, 10), material('#ffc83d', 0.5));
+  center.position.z = 0.03;
   group.add(center);
-  placeOnFur(group, surface, -0.62, 0.74, 0.02);
-  group.scale.setScalar(1.5);
-  return group;
+  return sidePiece(group, surface);
+}
+
+/** Höhe des Halses: unter dem Gesicht, aber über der Unterkante. */
+function neckHeight(surface: Surface): number {
+  return Math.max(surface.face.y - 0.46, surface.bottom * 0.62);
 }
 
 function scarf(surface: Surface, { trim }: AccessoryMaterials): Object3D {
-  const pitch = -0.42;
-  // Der Schal liegt eng im Fell: Mitte knapp unter der Felloberfläche, dicker Wulst
-  const r = surface.radius(direction(0, pitch)) + surface.furLength * 0.2 - 0.03;
+  const y = neckHeight(surface);
+  const { width, depth } = surface.girth(y, 0.1);
+  const fur = surface.furLength * 0.3;
   const group = new Group();
-  const wrap = new Mesh(new TorusGeometry(1, 0.13, 16, 64), trim);
+  const wrap = new Mesh(new TorusGeometry(1, 0.1, 16, 64), trim);
   wrap.rotation.x = Math.PI / 2;
-  wrap.scale.set(surface.scale.x * Math.cos(pitch) * r, surface.scale.z * Math.cos(pitch) * r, 1.4);
-  wrap.position.y = surface.scale.y * Math.sin(pitch) * r;
-  const tail = new Mesh(new CylinderGeometry(0.12, 0.13, 0.46, 16), trim);
+  wrap.scale.set(width + fur, depth + fur, 1.3);
+  wrap.position.y = y;
+  const tail = new Mesh(new CylinderGeometry(0.1, 0.11, 0.38, 16), trim);
   tail.scale.z = 0.45;
-  placeOnFur(tail, surface, 0.42, -0.68, 0.06);
-  tail.rotation.set(0.25, 0, 0.18);
+  const { position, normal } = surface.onFace(width * 0.45, y - 0.17, 0.06);
+  placeFacing(tail, position, normal);
+  tail.rotation.z = 0.2;
   group.add(wrap, tail);
   return group;
 }
@@ -387,15 +573,50 @@ function bowtie(surface: Surface): Object3D {
   const cloth = material('#d23a5e', 0.6);
   const group = new Group();
   for (const side of [-1, 1]) {
-    const wing = new Mesh(new ConeGeometry(0.1, 0.2, 16), cloth);
+    const wing = new Mesh(new ConeGeometry(0.09, 0.18, 16), cloth);
     wing.rotation.z = (side * Math.PI) / 2;
-    wing.position.x = side * 0.1;
+    wing.position.x = side * 0.09;
     wing.scale.z = 0.5;
     group.add(wing);
   }
-  const knot = new Mesh(new SphereGeometry(0.05, 12, 10), cloth);
-  group.add(knot);
-  placeOnFur(group, surface, 0, -0.5, 0.02);
+  group.add(new Mesh(new SphereGeometry(0.045, 12, 10), cloth));
+  const { position, normal } = surface.onFace(0, neckHeight(surface), 0.02);
+  return placeFacing(group, position, normal);
+}
+
+function blush(surface: Surface): Object3D {
+  const group = new Group();
+  const pink = new MeshBasicMaterial({
+    color: '#ff6f91',
+    transparent: true,
+    opacity: 0.45,
+    depthWrite: false,
+  });
+  const { y, spread } = surface.face;
+  for (const side of [-1, 1]) {
+    const cheek = new Mesh(new CircleGeometry(0.075, 24), pink);
+    cheek.scale.set(1.35, 0.8, 1);
+    const { position, normal } = surface.onFace(side * (spread + 0.1), y - 0.12, 0.005);
+    group.add(placeFacing(cheek, position, normal));
+  }
+  return group;
+}
+
+function freckles(surface: Surface): Object3D {
+  const group = new Group();
+  const brown = new MeshBasicMaterial({ color: '#7a4a32', transparent: true, opacity: 0.7 });
+  const { y, spread } = surface.face;
+  for (const side of [-1, 1]) {
+    for (const [dx, dy] of [
+      [0.06, -0.1],
+      [0.12, -0.12],
+      [0.09, -0.16],
+    ] as const) {
+      const spot = new Mesh(new CircleGeometry(0.014, 12), brown);
+      const { position, normal } = surface.onFace(side * (spread + dx), y + dy, 0.005);
+      group.add(placeFacing(spot, position, normal));
+    }
+  }
   return group;
 }
 
@@ -407,8 +628,18 @@ export function createAccessory(
   switch (kind) {
     case 'beanie':
       return beanie(surface, materials);
+    case 'beret':
+      return beret(surface, materials);
     case 'crown':
       return crown(surface);
+    case 'partyhat':
+      return partyhat(surface, materials);
+    case 'headphones':
+      return headphones(surface);
+    case 'sprout':
+      return sprout(surface);
+    case 'halo':
+      return halo(surface);
     case 'bow':
       return bow(surface);
     case 'flower':
@@ -417,6 +648,10 @@ export function createAccessory(
       return scarf(surface, materials);
     case 'bowtie':
       return bowtie(surface);
+    case 'blush':
+      return blush(surface);
+    case 'freckles':
+      return freckles(surface);
   }
 }
 

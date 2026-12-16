@@ -60,6 +60,26 @@ class Fallback extends Component<
   }
 }
 
+/** Farbe und Aussehen aus dem Baukasten; das Aussehen als Text, damit ein neuer Sync-Stand
+ * mit gleichem Aussehen nichts neu baut. */
+function useLook(): { color: string; look: string } {
+  const { objects } = useJarvState();
+  const data = objectsOfKind(objects, 'creature')[0]?.data;
+  if (!data) return { color: defaultCreatureColor, look: JSON.stringify(defaultLook) };
+  const { shape, eyes, glasses, texture, accessories } = data;
+  return {
+    color: data.color,
+    look: JSON.stringify({ shape, eyes, glasses, texture, accessories } satisfies RigLook),
+  };
+}
+
+/** Form und Augen für die 2D-Figur. */
+function useFlatLook(): Pick<RigLook, 'shape' | 'eyes'> {
+  const { look } = useLook();
+  const { shape, eyes } = JSON.parse(look) as RigLook;
+  return { shape, eyes };
+}
+
 /**
  * Das Wesen: in 3D mit Fell, wo WebGL verfügbar ist, sonst als 2D-Figur.
  * Die Stimmung bestimmt Haltung, Gesicht und Begleitzeichen; Gesten legen sich kurz darüber.
@@ -81,24 +101,10 @@ function Creature3D({
   still?: boolean;
 }) {
   const stage = useStage();
-  const { objects } = useJarvState();
-  const data = objectsOfKind(objects, 'creature')[0]?.data;
-  const color = data?.color ?? defaultCreatureColor;
-  // Als Text, damit ein neuer Sync-Stand mit gleichem Aussehen nichts neu baut
-  const look = JSON.stringify(
-    data
-      ? {
-          shape: data.shape,
-          ears: data.ears,
-          eyes: data.eyes,
-          glasses: data.glasses,
-          texture: data.texture,
-          accessories: data.accessories,
-        }
-      : defaultLook,
-  );
+  const { color, look } = useLook();
   const canvas = useRef<HTMLCanvasElement>(null);
   const follow = size >= FOLLOW_SIZE;
+  const flat = useFlatLook();
 
   useEffect(() => {
     const element = canvas.current;
@@ -124,6 +130,7 @@ function Creature3D({
   if (!stage)
     return (
       <Creature2D
+        look={flat}
         mood={mood}
         size={size}
         still={still}
@@ -145,10 +152,12 @@ function Creature3D({
 /** Das Wesen, wo immer es in der Oberfläche auftaucht. */
 export function Creature(props: Parameters<typeof Creature3D>[0]) {
   const { mood, size, still, cue, label } = props;
+  const flat = useFlatLook();
   return (
     <Fallback
       fallback={
         <Creature2D
+          look={flat}
           mood={mood ?? 'awake'}
           size={size ?? 36}
           still={still ?? false}

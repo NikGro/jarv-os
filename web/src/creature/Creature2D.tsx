@@ -1,6 +1,7 @@
-import type { Gesture } from '@jarvos/schema';
+import type { CreatureEyes, CreatureLook, Gesture } from '@jarvos/schema';
 import { useEffect, useId, useRef } from 'react';
 import type { Mood } from './mood.js';
+import { path, silhouette, silhouettePath } from './silhouette.js';
 
 /** Ab dieser Größe bekommt das Wesen Fell-Kante, Blickverfolgung und Begleitzeichen (Zz, Funken). */
 const DETAIL_SIZE = 56;
@@ -36,8 +37,29 @@ function useLookAtPointer(enabled: boolean) {
   return ref;
 }
 
+/** Größe der Augen je Art in der 100er-Zeichenfläche (Halbachsen quer, hoch). */
+const eyeSizes: Record<CreatureEyes, [number, number]> = {
+  bean: [2.6, 3.9],
+  dot: [1.9, 1.9],
+  round: [3.5, 3.7],
+  sparkle: [3.6, 4.4],
+  googly: [3.5, 3.6],
+  lashes: [2.6, 3.9],
+  sleepy: [2.8, 2.2],
+  wide: [2.6, 3.9],
+  star: [3.4, 3.4],
+};
+
+/** Zusätzlicher Abstand der Augen zur Mitte, wie im 3D-Modell. */
+const eyeSpread: Partial<Record<CreatureEyes, number>> = { wide: 0.12, round: 0.02, sparkle: 0.02 };
+
+/** Zeichenfläche: Mitte des Körpers und eine Einheit des Umrisses. */
+const CX = 50;
+const CY = 54;
+const UNIT = 40;
+
 /**
- * Das Wesen: eine eigene, rundliche Figur in der Farbe, die der Nutzer gewählt hat.
+ * Das Wesen als 2D-Figur: derselbe Umriss wie in 3D, kleine glänzende Augen, kein Mund.
  * Jede Stimmung hat eine eigene Haltung; Bewegungen laufen über CSS und
  * entfallen bei „reduzierter Bewegung“. Rückfall, wo kein WebGL zur Verfügung steht.
  */
@@ -47,6 +69,7 @@ export function Creature2D({
   label,
   still = false,
   gesture = null,
+  look = { shape: 'round', eyes: 'bean' },
 }: {
   mood?: Mood;
   size?: number;
@@ -56,11 +79,21 @@ export function Creature2D({
   still?: boolean;
   /** Beschriftung für Screenreader; ohne gilt das Wesen als Schmuck. */
   label?: string;
+  /** Form und Augen aus dem Baukasten. */
+  look?: Pick<CreatureLook, 'shape' | 'eyes'>;
 }) {
   const id = useId().replace(/:/g, '');
   const detailed = size >= DETAIL_SIZE;
   const ref = useLookAtPointer(detailed);
   const a11y = label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true };
+  const { face, bottom } = silhouette(look.shape);
+  const spread = (face.spread + (eyeSpread[look.eyes] ?? 0)) * UNIT;
+  const eyeY = CY - face.y * UNIT;
+  const [rx, ry] = eyeSizes[look.eyes];
+  const sides = [-1, 1] as const;
+  const eyeX = (side: number) => CX + side * spread;
+  const arc = (side: number, dy: number) =>
+    path`M${eyeX(side) - 3.2} ${eyeY} Q${eyeX(side)} ${eyeY + dy} ${eyeX(side) + 3.2} ${eyeY}`;
 
   return (
     <svg
@@ -85,67 +118,65 @@ export function Creature2D({
         )}
       </defs>
 
-      <ellipse className="shadow" cx="50" cy="94" rx="24" ry="3.5" />
+      <ellipse className="shadow" cx="50" cy={CY - bottom * UNIT + 3} rx="24" ry="3.5" />
 
       <g className="creature-pose">
         <g className="creature-body">
-          <g className="ear ear-left">
-            <path d="M27 30 C20 14 22 6 28 5 C35 6 39 17 40 24 Z" />
-            <path className="ear-inner" d="M29 25 C26 16 27 11 29.5 10.5 C33 11 35 17 36 22 Z" />
-          </g>
-          <g className="ear ear-right">
-            <path d="M73 30 C80 14 78 6 72 5 C65 6 61 17 60 24 Z" />
-            <path className="ear-inner" d="M71 25 C74 16 73 11 70.5 10.5 C67 11 65 17 64 22 Z" />
-          </g>
           <path
             className="torso"
             fill={`url(#${id}-fur)`}
             filter={detailed ? `url(#${id}-fluff)` : undefined}
-            d="M50 17 C75 17 89 35 89 57 C89 79 73 91 50 91 C27 91 11 79 11 57 C11 35 25 17 50 17 Z"
+            d={silhouettePath(look.shape, CX, CY, UNIT)}
           />
-          <ellipse className="belly" cx="50" cy="71" rx="21" ry="15" />
-          <ellipse className="foot" cx="36" cy="90" rx="8" ry="4" />
-          <ellipse className="foot" cx="64" cy="90" rx="8" ry="4" />
-
           <g className="face">
             <g className="brows">
-              <path d="M31 42 L42 38" />
-              <path d="M69 42 L58 38" />
+              {sides.map((side) => (
+                <path
+                  key={side}
+                  d={path`M${eyeX(side) + side * 3.4} ${eyeY - 5} L${eyeX(side) - side * 2.6} ${eyeY - 7}`}
+                />
+              ))}
             </g>
             <g className="brows-focus">
-              <path d="M31 40 Q36.5 37.5 42 39.5" />
-              <path d="M69 40 Q63.5 37.5 58 39.5" />
+              {sides.map((side) => (
+                <path
+                  key={side}
+                  d={path`M${eyeX(side) - 3} ${eyeY - 5.6} Q${eyeX(side)} ${eyeY - 6.4} ${eyeX(side) + 3} ${eyeY - 5.6}`}
+                />
+              ))}
             </g>
             <g className="eyes">
               <g className="blink">
-                <g className="eye">
-                  <ellipse cx="38" cy="51" rx="6.2" ry="7.4" />
-                  <circle className="shine" cx="40" cy="48" r="2.1" />
-                  <circle className="shine small" cx="36.4" cy="54" r="1" />
-                </g>
-                <g className="eye">
-                  <ellipse cx="62" cy="51" rx="6.2" ry="7.4" />
-                  <circle className="shine" cx="64" cy="48" r="2.1" />
-                  <circle className="shine small" cx="60.4" cy="54" r="1" />
-                </g>
+                {sides.map((side) =>
+                  look.eyes === 'googly' ? (
+                    <g key={side} className="eye googly">
+                      <circle className="sclera" cx={eyeX(side)} cy={eyeY} r={rx} />
+                      <circle cx={eyeX(side) + side * 0.6} cy={eyeY + 0.6} r={rx * 0.5} />
+                    </g>
+                  ) : (
+                    <g key={side} className="eye">
+                      <ellipse cx={eyeX(side)} cy={eyeY} rx={rx} ry={ry} />
+                      <circle
+                        className="shine"
+                        cx={eyeX(side) + 0.8}
+                        cy={eyeY - ry * 0.4}
+                        r={rx * 0.32}
+                      />
+                    </g>
+                  ),
+                )}
               </g>
             </g>
-
             <g className="eyes-closed">
-              <path d="M32 52 Q38 57 44 52" />
-              <path d="M56 52 Q62 57 68 52" />
+              {sides.map((side) => (
+                <path key={side} d={arc(side, 2.6)} />
+              ))}
             </g>
             <g className="eyes-happy">
-              <path d="M32 54 Q38 45 44 54" />
-              <path d="M56 54 Q62 45 68 54" />
+              {sides.map((side) => (
+                <path key={side} d={arc(side, -3.4)} />
+              ))}
             </g>
-            <ellipse className="cheek" cx="28" cy="62" rx="5" ry="3" />
-            <ellipse className="cheek" cx="72" cy="62" rx="5" ry="3" />
-            <path className="mouth mouth-smile" d="M45 62 Q50 66.5 55 62" />
-            <path className="mouth mouth-frown" d="M45.5 65 Q50 61.5 54.5 65" />
-            <ellipse className="mouth mouth-open" cx="50" cy="64" rx="3.4" ry="2.6" />
-            <path className="mouth mouth-laugh" d="M44.5 61.5 Q50 70 55.5 61.5 Z" />
-            <circle className="mouth mouth-o" cx="52" cy="64" r="1.8" />
           </g>
         </g>
       </g>

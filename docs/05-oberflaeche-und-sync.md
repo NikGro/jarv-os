@@ -325,20 +325,21 @@ Ein **echtes, 3D-gerendertes Wesen**, das auf Geschehnisse reagiert. Es ist die 
 
 ### Gestaltung
 
-Das Aussehen wird in den Einstellungen zusammengestellt und gehört zum Objekt `creature`. Jede Änderung erscheint sofort an allen Stellen und auf allen Geräten. „Überrasch mich“ würfelt ein stimmiges Aussehen.
+Das Wesen ist ein **weiches, aufgeblasenes Plüschwesen ohne Mund**: eine runde Silhouette, zwei kleine glänzende Augen, sonst nichts, was menschlich wirkt. Gefühle zeigt es über Augen, Blick und Körper. So bleibt es freundlich und wirkt nie unheimlich.
+
+Das Aussehen wird in den Einstellungen in einem **Baukasten** zusammengestellt und gehört zum Objekt `creature`. Oben steht groß das Wesen, darunter Reiter (Form, Augen, Brille, Extras, Oberfläche) mit **Bild-Kacheln** statt Textknöpfen; der Name jeder Möglichkeit steht als Tooltip und für Screenreader daran. Jede Änderung erscheint sofort an allen Stellen und auf allen Geräten. „Überrasch mich“ würfelt ein stimmiges Aussehen. Unbekannte Werte (etwa aus einer älteren Version) fallen beim Laden auf den Standard zurück.
 
 | Was | Auswahl | im Schema |
 |-----|---------|-----------|
-| **Farbe** | Grundfarbe aus der Palette oder frei gewählt; daraus entsteht die Akzentfarbe der Oberfläche. Iris und Stoffe (Mütze, Schal) nehmen die Gegenfarbe | `color` |
-| **Form** | kugelig, schlank, knuddelig | `shape` |
-| **Ohren** | spitz, rund, lang, keine | `ears` |
-| **Augen** | glänzend, Knopfaugen, funkelnd mit farbiger Iris | `eyes` |
-| **Brille** | keine, rund, eckig, Sonnenbrille | `glasses` |
-| **Oberfläche** | flauschiges Fell, kurzer Plüsch, glatt mit leichtem Glanz | `texture` |
-| **Accessoires** | je eines am Kopf (Mütze, Krone), am Ohr (Schleife, Blume) und am Hals (Schal, Fliege) | `accessories` |
+| **Farbe** | 16 Farben in der Palette (auch Weiß, Grau, Schwarz) oder frei gewählt; daraus entsteht die Akzentfarbe der Oberfläche. Iris und Stoffe (Mützen, Schal) nehmen die Gegenfarbe, auf sehr dunklem Fell werden die Augen hell | `color` |
+| **Form** | Kugel, Kissen, Bohne, Tropfen, Dreieck, Herz, Wolke, Blüte, Stern, Bär, Katze, Hase | `shape` |
+| **Augen** | Bohnen, Pünktchen, Kulleraugen, funkelnd mit farbiger Iris, Wackelaugen, mit Wimpern, verschlafen, weit auseinander, Sterne | `eyes` |
+| **Brille** | keine, rund, eckig, Sonnenbrille, Herzbrille, Sternbrille, Monokel | `glasses` |
+| **Oberfläche** | flauschig, zottelig, kurzer Plüsch, glänzend glatt, matt wie Knete | `texture` |
+| **Extras** | je eines am Kopf (Mütze, Baskenmütze, Krone, Partyhut, Kopfhörer, Spross, Heiligenschein), an der Seite (Schleife, Blume), am Hals (Schal, Fliege) und im Gesicht (rosige Wangen, Sommersprossen) | `accessories` |
 | **Stimme** | passend zum Charakter, siehe Sprache | – |
 
-Später kommen weitere Bausteine dazu: Muster (Flecken, Streifen), Zweitfarbe, Antennen und Hörner, Federn oder Schuppen, und Accessoires, die mit der Zeit dazukommen, etwa für gelernte Skill-Kategorien.
+Später kommen weitere Bausteine dazu: Muster (Flecken, Streifen), Zweitfarbe, Antennen und Hörner, und Extras, die mit der Zeit dazukommen, etwa für gelernte Skill-Kategorien.
 
 ### Zustände (deterministisch, vom Event-Bus gesteuert)
 
@@ -346,33 +347,33 @@ Später kommen weitere Bausteine dazu: Muster (Flecken, Streifen), Zweitfarbe, A
 |---------|----------|------------------------|
 | `schlaeft` | Ruhezeit, lange inaktiv | eingerollt, Augen zu, langsames Atmen |
 | `wach` | Standard | blinzelt, schaut sich um, Fell bewegt sich leicht |
-| `hoert_zu` | Nutzer tippt oder spricht | neigt den Kopf, Ohren hoch, reagiert auf Lautstärke |
-| `denkt` | Modell-Aufruf läuft | Blick wandert, Pfote am Kinn |
-| `spricht` | Sprachausgabe läuft | Mund synchron zur Sprache (Visemes) |
+| `hoert_zu` | Nutzer tippt oder spricht | neigt den Kopf, Augen groß, reagiert auf Lautstärke |
+| `denkt` | Modell-Aufruf läuft | Blick wandert nach oben, Denkblasen |
+| `spricht` | Sprachausgabe läuft | der Körper federt im Takt der Sprache |
 | `arbeitet` | Hintergrundarbeit läuft | Werkzeug in der Hand je nach Tätigkeit (🔎, 🔧, 🏠); Subagenten als kleine Helferlein |
 | `wartet` | Freigabe/Rückfrage offen | schaut den Nutzer direkt an |
 | `freut_sich` | Erfolg, Lob | Hüpfer, Fell plustert sich |
-| `besorgt` | Fehler, Kontingent knapp | duckt sich, Ohren angelegt |
+| `besorgt` | Fehler, Kontingent knapp | duckt sich, Brauen hoch |
 | `lernt` | Lern-Wächter hat etwas abgelegt | „Aha“-Geste |
 
 Die Grundzustände bleiben deterministisch. Dazu kommen **Gesten**, die das Modell an Wendepunkten seiner Arbeit selbst setzt (siehe unten).
 
 ### Stand in der Web-GUI
 
-In der Web-GUI lebt das Wesen als **Echtzeit-3D-Figur**: rundlich, mit Fell, Ohren, großen glänzenden Augen und einem hellen Bauch- und Gesichtsfleck, in der gewählten Farbe des Wesens. Im Chat **wacht es oben über das Gespräch**, groß und mittig, mit Name und Stimmung darunter. An den einzelnen Nachrichten hängt es nicht. Außerhalb des Chats sitzt es klein in der Seitenleiste, dazu als Vorschau in den Einstellungen. Ab mittlerer Größe schaut es dem Mauszeiger nach.
+In der Web-GUI lebt das Wesen als **Echtzeit-3D-Figur** in der gewählten Form, Farbe und Oberfläche, mit kleinen glänzenden Augen und ohne Mund. Im Chat **wacht es oben über das Gespräch**, groß und mittig, mit Name und Stimmung darunter. An den einzelnen Nachrichten hängt es nicht. Außerhalb des Chats sitzt es klein in der Seitenleiste, dazu als Vorschau in den Einstellungen. Ab mittlerer Größe schaut es dem Mauszeiger nach.
 
 Die Stimmung folgt deterministisch dem Geschehen (im Code mit englischen Namen):
 
 | Stimmung | Wann | Darstellung |
 |----------|------|-------------|
 | `awake` (wach) | Standard | atmet, blinzelt, Fell weht leicht |
-| `listening` (hört zu) | im Eingabefeld steht Text | neigt den Kopf, Ohren gespitzt |
-| `thinking` (denkt nach) | das Modell denkt nach | Blick nach oben, Denkblasen |
-| `working` (arbeitet) | ein Werkzeug läuft | konzentrierter Blick, gesenkte Brauen, emsiges Wippen |
-| `speaking` (spricht) | die Antwort wird geschrieben | Mund bewegt sich |
+| `listening` (hört zu) | im Eingabefeld steht Text | neigt den Kopf, Augen groß |
+| `thinking` (denkt nach) | das Modell denkt nach | Augen wandern nach oben, Denkblasen |
+| `working` (arbeitet) | ein Werkzeug läuft | schmale Augen, die hin und her wandern, gesenkte Brauen, emsiges Wippen |
+| `speaking` (spricht) | die Antwort wird geschrieben | der Körper federt im Takt |
 | `waiting` (wartet) | Antwortknöpfe offen oder Claude-Konto fehlt | schaut her, wippt |
 | `happy` (freut sich) | kurz nach einer fertigen Antwort | Hüpfer, lachende Augen, Funken |
-| `worried` (besorgt) | Fehler in der letzten Antwort, keine Verbindung zum Core | Ohren hängen, Brauen hoch, Schweißtropfen |
+| `worried` (besorgt) | Fehler in der letzten Antwort, keine Verbindung zum Core | kleine Augen, Brauen hoch, Schweißtropfen |
 | `sleeping` (schläft) | fünf Minuten ohne Bedienung | Augen zu, tiefer Atem, Zz |
 
 Woran der Agent gerade ist, steht als `phase` (`thinking`, `working`, `writing`) an der laufenden Antwort. Der Core setzt sie aus dem Strom des Modells: Ein Denkblock heißt nachdenken, ein Werkzeugaufruf heißt arbeiten, Text heißt schreiben.
@@ -383,23 +384,23 @@ Woran der Agent gerade ist, steht als `phase` (`thinking`, `working`, `writing`)
 |-------|------|-------------|
 | `idea` | eine gute Idee, die Lösung gefunden | Augen groß, kleiner Hüpfer, Glühbirne |
 | `nod` | etwas hat geklappt, Zustimmung | nickt mit lachenden Augen |
-| `headshake` | verrannt, etwas klappt nicht | schüttelt den Kopf, Augen zugekniffen, Ohren hängen |
+| `headshake` | verrannt, etwas klappt nicht | schüttelt den Kopf, Augen zugekniffen, Brauen hoch |
 | `puzzled` | etwas ist unklar oder überraschend | legt den Kopf schief, Fragezeichen |
 
 Das Modell setzt Gesten mit dem Werkzeug `gesture`, an echten Wendepunkten und möglichst zusammen mit anderen Werkzeugaufrufen. Das Werkzeug erscheint nicht unter den benutzten Werkzeugen der Antwort. Schlägt ein Werkzeug fehl, schüttelt das Wesen von selbst den Kopf. Die Oberfläche spielt nur neue Gesten ab, nacheinander. Stauen sie sich, verfallen die älteren, damit das Wesen nicht hinterherhinkt.
 
-Bei „reduzierter Bewegung“ steht das Wesen still in der Haltung seiner Stimmung, ohne Gesten. Ohne WebGL (oder solange der 3D-Teil lädt) zeigt die Oberfläche eine **gezeichnete 2D-Figur** (SVG) mit denselben Stimmungen und Gesten.
+Bei „reduzierter Bewegung“ steht das Wesen still in der Haltung seiner Stimmung, ohne Gesten. Ohne WebGL (oder solange der 3D-Teil lädt) zeigt die Oberfläche eine **gezeichnete 2D-Figur** (SVG) mit demselben Umriss, denselben Stimmungen und Gesten.
 
 ### Technik
 
-- **Renderer: three.js (WebGL).** Das Wesen wird **prozedural** aufgebaut: Körper, Ohren, Füße und Gesicht entstehen im Code, ohne Modelldateien. Die Stimmungen sind Haltungen, zwischen denen weich überblendet wird, plus Gesichtsteile (Augen, Brauen, Mund) und kleine Effekte (Denkblasen, Funken, Zz).
+- **Renderer: three.js (WebGL).** Das Wesen wird **prozedural** aufgebaut, ohne Modelldateien. Jede Form ist ein 2D-Umriss als Abstandsfeld (Kreise, Dreiecke, Herz, weich verschmolzen). Daraus wird ein Kissen aufgeblasen: Wie dick der Körper an einer Stelle ist, hängt vom (weichgezeichneten) Abstand zum Rand ab, so wölben sich auch Ohren rund und ohne Falten. Derselbe Umriss zeichnet die 2D-Figur und die Kacheln im Baukasten. Die Stimmungen sind Haltungen, zwischen denen weich überblendet wird, plus Augen, Lider, Brauen, Blickrichtung und kleine Effekte (Denkblasen, Funken, Zz).
 - **Fell:** Echtzeit-Fell mit **Shell-Texturing**: eine deckende Haut und bis zu 36 durchscheinende Schichten darüber, als Instanzen in einem Aufruf gezeichnet. Ein Shader formt daraus einzelne Härchen, die sich mit Schwerkraft und Wind biegen. Kleine Figuren bekommen weniger Schichten.
 - **Ein Renderer für alle Figuren auf der Seite:** Ein gemeinsamer WebGL-Kontext zeichnet jedes sichtbare Wesen nacheinander und kopiert das Bild in dessen eigenes Canvas. So reichen auch viele Wesen im Verlauf für einen einzigen Kontext.
 - **Leistung:** höchstens 30 Bilder pro Sekunde; unsichtbare Figuren (außerhalb des Bildausschnitts, Tab im Hintergrund) werden nicht gezeichnet; ältere Antworten zeigen ein ruhendes Wesen. three.js wird erst nachgeladen, wenn ein Wesen erscheint, und liegt in einem eigenen Paket.
 - **Apps:** Die Apps nutzen dieselbe Szene über `expo-gl`, auf dem three.js läuft. So sieht das Wesen überall gleich aus.
 - **Wo kein Echtzeit-3D möglich ist** (Homescreen-Widgets, Live Activities, Benachrichtigungen, Telegram-Sticker): **vorgerenderte Bilder und kurze Clips** des persönlichen Wesens je Zustand. Sie werden nach jeder Änderung am Aussehen einmal auf dem Jarv-OS-Gerät neu gerendert.
 - **Barrierefreiheit:** Text-Label je Zustand („Jarv · denkt“), reduzierte Bewegung wird respektiert.
-- **Baukasten:** Körperform, Ohren, Augen, Brille, Oberfläche und Accessoires sind prozedurale Bausteine. Ändert sich das Aussehen, baut der gemeinsame Renderer das Modell einmal neu und gibt das alte frei. Ein Aussehen, das er nicht darstellen kann, lässt das bisherige Wesen stehen. Fällt der 3D-Teil ganz aus, übernimmt die 2D-Figur. Die 2D-Figur zeigt nur Farbe, Stimmungen und Gesten, nicht den Baukasten.
+- **Baukasten:** Form, Augen, Brille, Oberfläche und Extras sind prozedurale Bausteine; Extras sitzen auf dem Fell und richten sich nach dem Umriss (Scheitel, Seite, Hals). Ändert sich das Aussehen, baut der gemeinsame Renderer das Modell einmal neu und gibt das alte frei. Ein Aussehen, das er nicht darstellen kann, lässt das bisherige Wesen stehen. Fällt der 3D-Teil ganz aus, übernimmt die 2D-Figur. Sie zeigt Farbe, Form, Augen, Stimmungen und Gesten, aber keine Brille, Oberfläche und Extras.
 - Die Wesen sind **eigene Figuren** von Jarv-OS, keine Nachbildungen bekannter Charaktere.
 
 ## Bildschirm am Gerät

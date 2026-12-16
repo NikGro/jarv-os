@@ -26,39 +26,88 @@ export const ListData = z.object({
   items: z.array(ListItem).default([]),
 });
 
-/** Körperform des Wesens: kugelig, schlank oder knuddelig breit. */
-export const CreatureShape = z.enum(['round', 'tall', 'wide']);
+/** Körperform des Wesens: eine weiche, aufgeblasene Silhouette. */
+export const CreatureShape = z.enum([
+  'round',
+  'squircle',
+  'pill',
+  'drop',
+  'triangle',
+  'heart',
+  'cloud',
+  'flower',
+  'star',
+  'bear',
+  'cat',
+  'bunny',
+]);
 export type CreatureShape = z.infer<typeof CreatureShape>;
 
-/** Ohren: spitz, rund, lang (wie ein Hase) oder keine. */
-export const CreatureEars = z.enum(['pointed', 'round', 'long', 'none']);
-export type CreatureEars = z.infer<typeof CreatureEars>;
-
-/** Augen: groß und glänzend, kleine Knopfaugen oder funkelnd mit farbiger Iris. */
-export const CreatureEyes = z.enum(['shiny', 'buttons', 'sparkle']);
+/** Augen: kleine glänzende Bohnen, Punkte, Kulleraugen und mehr. */
+export const CreatureEyes = z.enum([
+  'bean',
+  'dot',
+  'round',
+  'sparkle',
+  'googly',
+  'lashes',
+  'sleepy',
+  'wide',
+  'star',
+]);
 export type CreatureEyes = z.infer<typeof CreatureEyes>;
 
-/** Brille: keine, rund, eckig oder Sonnenbrille. */
-export const CreatureGlasses = z.enum(['none', 'round', 'square', 'sun']);
+/** Brille: keine oder eine von sechs Fassungen. */
+export const CreatureGlasses = z.enum([
+  'none',
+  'round',
+  'square',
+  'sun',
+  'heart',
+  'star',
+  'monocle',
+]);
 export type CreatureGlasses = z.infer<typeof CreatureGlasses>;
 
-/** Oberfläche: langes, flauschiges Fell, kurzer Plüsch oder glatt. */
-export const CreatureTexture = z.enum(['fluffy', 'plush', 'smooth']);
+/** Oberfläche: Fell in drei Längen, glänzend glatt oder matt wie Knete. */
+export const CreatureTexture = z.enum(['fluffy', 'shaggy', 'plush', 'smooth', 'clay']);
 export type CreatureTexture = z.infer<typeof CreatureTexture>;
 
 /** Accessoires. Jedes sitzt an einer Stelle; pro Stelle passt eines. */
-export const Accessory = z.enum(['beanie', 'crown', 'bow', 'flower', 'scarf', 'bowtie']);
+export const Accessory = z.enum([
+  'beanie',
+  'beret',
+  'crown',
+  'partyhat',
+  'headphones',
+  'sprout',
+  'halo',
+  'bow',
+  'flower',
+  'scarf',
+  'bowtie',
+  'blush',
+  'freckles',
+]);
 export type Accessory = z.infer<typeof Accessory>;
 
 export const accessorySlots = {
   beanie: 'head',
+  beret: 'head',
   crown: 'head',
-  bow: 'ear',
-  flower: 'ear',
+  partyhat: 'head',
+  headphones: 'head',
+  sprout: 'head',
+  halo: 'head',
+  bow: 'side',
+  flower: 'side',
   scarf: 'neck',
   bowtie: 'neck',
+  blush: 'face',
+  freckles: 'face',
 } as const satisfies Record<Accessory, string>;
 export type AccessorySlot = (typeof accessorySlots)[Accessory];
+export const ACCESSORY_SLOTS = 4;
 
 /** Legt ein Accessoire an oder ab. Ein neues ersetzt, was an derselben Stelle sitzt. */
 export function toggleAccessory(list: readonly Accessory[], item: Accessory): Accessory[] {
@@ -68,23 +117,24 @@ export function toggleAccessory(list: readonly Accessory[], item: Accessory): Ac
 
 /**
  * Das Wesen: Name des Agenten, Grundfarbe (daraus entsteht die Akzentfarbe) und Aussehen.
+ * Unbekannte Werte beim Aussehen (etwa aus einer älteren Version) fallen auf den Standard zurück,
+ * statt das ganze Wesen ungültig zu machen.
  */
 export const CreatureData = z.object({
   name: z.string().trim().min(1).max(60),
   color: z.string().regex(/^#[0-9a-f]{6}$/i),
-  shape: CreatureShape.default('round'),
-  ears: CreatureEars.default('pointed'),
-  eyes: CreatureEyes.default('shiny'),
-  glasses: CreatureGlasses.default('none'),
-  texture: CreatureTexture.default('fluffy'),
+  shape: CreatureShape.catch('round'),
+  eyes: CreatureEyes.catch('bean'),
+  glasses: CreatureGlasses.catch('none'),
+  texture: CreatureTexture.catch('fluffy'),
   accessories: z
     .array(Accessory)
-    .max(3)
-    .default([])
+    .max(ACCESSORY_SLOTS)
     .refine(
       (list) => new Set(list.map((item) => accessorySlots[item])).size === list.length,
       'Pro Stelle passt nur ein Accessoire',
-    ),
+    )
+    .catch([]),
 });
 
 /** Wie das Wesen aussieht, ohne Name. */

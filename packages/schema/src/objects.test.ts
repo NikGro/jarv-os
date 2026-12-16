@@ -13,23 +13,26 @@ describe('parseObjectData', () => {
   });
 
   it('gibt dem Wesen ein Standard-Aussehen und erlaubt ein Accessoire pro Stelle', () => {
-    expect(parseObjectData('creature', { name: 'Nova', color: '#f2780c' })).toEqual({
-      name: 'Nova',
-      color: '#f2780c',
+    const base = { name: 'Nova', color: '#f2780c' };
+    expect(parseObjectData('creature', base)).toEqual({
+      ...base,
       shape: 'round',
-      ears: 'pointed',
-      eyes: 'shiny',
+      eyes: 'bean',
       glasses: 'none',
       texture: 'fluffy',
       accessories: [],
     });
-    const base = { name: 'Nova', color: '#f2780c' };
-    expect(() =>
-      parseObjectData('creature', { ...base, accessories: ['beanie', 'bow', 'scarf'] }),
-    ).not.toThrow();
-    expect(() =>
-      parseObjectData('creature', { ...base, accessories: ['beanie', 'crown'] }),
-    ).toThrow();
+    const parse = (accessories: string[]) =>
+      parseObjectData('creature', { ...base, accessories }).accessories;
+    expect(parse(['beanie', 'bow', 'scarf', 'blush'])).toEqual(['beanie', 'bow', 'scarf', 'blush']);
+    // Zwei Hüte gehen nicht; ungültige Listen fallen auf „keine“ zurück
+    expect(parse(['beanie', 'crown'])).toEqual([]);
+  });
+
+  it('ersetzt unbekannte Werte älterer Versionen durch den Standard', () => {
+    const old = { name: 'Nova', color: '#f2780c', shape: 'tall', ears: 'long', eyes: 'shiny' };
+    expect(parseObjectData('creature', old)).toMatchObject({ shape: 'round', eyes: 'bean' });
+    expect(parseObjectData('creature', old)).not.toHaveProperty('ears');
   });
 
   it('lehnt ungültige Farben des Wesens ab', () => {
@@ -43,6 +46,7 @@ describe('toggleAccessory', () => {
     expect(toggleAccessory(['beanie', 'scarf'], 'beanie')).toEqual(['scarf']);
     expect(toggleAccessory(['beanie', 'scarf'], 'crown')).toEqual(['scarf', 'crown']);
     expect(toggleAccessory(['bow'], 'bowtie')).toEqual(['bow', 'bowtie']);
+    expect(toggleAccessory(['headphones'], 'halo')).toEqual(['halo']);
   });
 });
 

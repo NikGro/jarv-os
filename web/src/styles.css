@@ -292,32 +292,6 @@ svg {
   transition: transform 0.4s cubic-bezier(0.3, 1.4, 0.5, 1);
 }
 
-.creature .ear {
-  fill: color-mix(in oklch, var(--fur) 82%, black);
-  transition: transform 0.35s ease;
-}
-
-.creature .ear-left {
-  transform-origin: 90% 100%;
-}
-
-.creature .ear-right {
-  transform-origin: 10% 100%;
-}
-
-.creature .ear-inner {
-  fill: color-mix(in oklch, var(--fur) 45%, #ffd2dc);
-}
-
-.creature .belly {
-  fill: color-mix(in oklch, var(--fur) 42%, white);
-  opacity: 0.9;
-}
-
-.creature .foot {
-  fill: color-mix(in oklch, var(--fur) 70%, black);
-}
-
 .creature .face {
   transition: transform 0.3s ease-out;
 }
@@ -330,6 +304,11 @@ svg {
   fill: var(--ink);
 }
 
+.creature .eyes circle {
+  fill: var(--ink);
+}
+
+.creature .eyes .sclera,
 .creature .shine {
   fill: #fff;
 }
@@ -341,8 +320,7 @@ svg {
 .creature .eyes-closed,
 .creature .eyes-happy,
 .creature .brows,
-.creature .brows-focus,
-.creature .mouth {
+.creature .brows-focus {
   fill: none;
   stroke: var(--ink);
   stroke-width: 2.4;
@@ -354,10 +332,6 @@ svg {
 .creature .eyes-happy,
 .creature .brows,
 .creature .brows-focus,
-.creature .mouth-frown,
-.creature .mouth-open,
-.creature .mouth-o,
-.creature .mouth-laugh,
 .creature .thought,
 .creature .zz,
 .creature .sparkles,
@@ -366,26 +340,6 @@ svg {
 .creature .sweat {
   opacity: 0;
   transition: opacity 0.25s ease;
-}
-
-.creature .mouth-open {
-  fill: #6b2433;
-  stroke-width: 1.6;
-}
-
-.creature .mouth-o {
-  fill: var(--ink);
-  stroke: none;
-}
-
-.creature .mouth-laugh {
-  fill: #6b2433;
-  stroke-width: 1.8;
-}
-
-.creature .cheek {
-  fill: #ff6f91;
-  opacity: 0.35;
 }
 
 .creature .extras {
@@ -420,12 +374,6 @@ svg {
   font: 800 16px var(--font, sans-serif);
 }
 
-.creature-preview {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
 /* Grundbewegung: atmen und blinzeln */
 .creature-body {
   animation: creature-breathe 4.2s ease-in-out infinite;
@@ -435,15 +383,9 @@ svg {
   animation: creature-blink 5.6s infinite;
 }
 
-/* Hört zu: Kopf geneigt, Ohren gespitzt, Augen groß */
+/* Hört zu: Kopf geneigt, Augen groß */
 .mood-listening .creature-pose {
   transform: rotate(-5deg);
-}
-.mood-listening .ear-left {
-  transform: rotate(-8deg);
-}
-.mood-listening .ear-right {
-  transform: rotate(8deg);
 }
 .mood-listening .eyes {
   transform: scale(1.08);
@@ -453,10 +395,6 @@ svg {
 .creature.mood-thinking .face {
   transform: translate(2.4px, -3px);
 }
-.mood-thinking .mouth-smile {
-  opacity: 0;
-}
-.mood-thinking .mouth-o,
 .mood-thinking .thought {
   opacity: 1;
 }
@@ -484,13 +422,9 @@ svg {
   transform: translateY(1.5px);
 }
 
-/* Spricht: Mund bewegt sich */
-.mood-speaking .mouth-smile {
-  opacity: 0;
-}
-.mood-speaking .mouth-open {
-  opacity: 1;
-  animation: creature-talk 0.32s ease-in-out infinite alternate;
+/* Spricht: kein Mund, der Körper federt im Takt der Worte */
+.mood-speaking .creature-body {
+  animation: creature-talk 0.34s ease-in-out infinite alternate;
 }
 
 /* Wartet: schaut her und wippt leicht */
@@ -509,53 +443,33 @@ svg {
   opacity: 0;
 }
 .mood-happy .eyes-happy,
-.mood-happy .mouth-laugh,
 .mood-happy .sparkles {
   opacity: 1;
-}
-.mood-happy .mouth-smile {
-  opacity: 0;
 }
 .mood-happy .sparkles path {
   animation: creature-twinkle 0.9s ease-in-out infinite alternate;
 }
 
-/* Besorgt: Ohren hängen, Brauen hoch, Schweißtropfen */
-.mood-worried .ear-left {
-  transform: rotate(-24deg);
-}
-.mood-worried .ear-right {
-  transform: rotate(24deg);
-}
+/* Besorgt: Brauen hoch, Schweißtropfen */
+
 .mood-worried .eyes {
   transform: scale(0.9);
 }
 .mood-worried .brows,
-.mood-worried .mouth-frown,
 .mood-worried .sweat {
   opacity: 1;
-}
-.mood-worried .mouth-smile {
-  opacity: 0;
 }
 
 /* Schläft: Augen zu, tiefer atmen, Zz */
 .mood-sleeping .creature-body {
   animation: creature-sleep 5.5s ease-in-out infinite;
 }
-.mood-sleeping .eyes,
-.mood-sleeping .mouth-smile {
+.mood-sleeping .eyes {
   opacity: 0;
 }
 .mood-sleeping .eyes-closed,
 .mood-sleeping .zz {
   opacity: 1;
-}
-.mood-sleeping .ear-left {
-  transform: rotate(-12deg);
-}
-.mood-sleeping .ear-right {
-  transform: rotate(12deg);
 }
 .mood-sleeping .zz text {
   animation: creature-float 3s ease-in-out infinite;
@@ -590,35 +504,25 @@ svg {
 .gesture-nod .eyes {
   opacity: 0;
 }
-.gesture-nod .eyes-happy,
-.gesture-nod .mouth-smile {
+.gesture-nod .eyes-happy {
   opacity: 1;
 }
 .gesture-headshake .creature-pose {
   animation: creature-shake 0.4s ease-in-out 3;
 }
-.gesture-headshake .eyes,
-.gesture-headshake .mouth-smile,
-.gesture-headshake .mouth-open,
-.gesture-headshake .mouth-o {
+.gesture-headshake .eyes {
   opacity: 0;
 }
 .gesture-headshake .eyes-closed,
-.gesture-headshake .brows,
-.gesture-headshake .mouth-frown {
+.gesture-headshake .brows {
   opacity: 1;
 }
 .gesture-puzzled .creature-pose {
   transform: rotate(9deg);
 }
 .gesture-puzzled .brows,
-.gesture-puzzled .question,
-.gesture-puzzled .mouth-o {
+.gesture-puzzled .question {
   opacity: 1;
-}
-.gesture-puzzled .mouth-smile,
-.gesture-puzzled .mouth-open {
-  opacity: 0;
 }
 
 @keyframes creature-busy {
@@ -679,11 +583,8 @@ svg {
 }
 
 @keyframes creature-talk {
-  from {
-    transform: scaleY(0.35);
-  }
   to {
-    transform: scaleY(1.1);
+    transform: translateY(-1.2px) scale(0.99, 1.015);
   }
 }
 
@@ -926,30 +827,124 @@ input[type='checkbox'] {
   gap: 8px;
 }
 
-.chip-options {
+/* Baukasten des Wesens: Bühne, Reiter, Kacheln mit Bild */
+.creature-stage {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 8px 0 4px;
+}
+
+.creature-name {
+  align-items: end;
+}
+
+.creature-name .field {
+  flex: 1;
+}
+
+.look-tabs {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--surface-border);
 }
 
-.chip-option {
-  padding: 7px 14px;
+.look-tab {
+  flex: none;
+  padding: 8px 16px;
+  border: none;
   border-radius: var(--radius-pill);
-  border: 1px solid var(--surface-border);
-  background: var(--surface);
-  font-size: 0.9rem;
-}
-
-.chip-option:hover {
-  background: var(--accent-soft);
-}
-
-.chip-option[aria-checked='true'],
-.chip-option[aria-pressed='true'] {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--on-accent);
+  background: none;
+  color: var(--text-muted);
   font-weight: 600;
+}
+
+.look-tab:hover {
+  color: var(--text);
+}
+
+.look-tab[aria-selected='true'] {
+  background: var(--surface-raised);
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--surface-border);
+}
+
+.look-panel {
+  display: grid;
+  gap: 12px;
+}
+
+.look-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 10px;
+}
+
+.look-tile {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border: 2px solid transparent;
+  border-radius: 18px;
+  background: color-mix(in oklch, var(--text) 7%, transparent);
+  transition:
+    border-color 0.15s ease,
+    transform 0.15s ease;
+}
+
+.look-tile:hover {
+  transform: translateY(-1px);
+}
+
+.look-tile[aria-checked='true'],
+.look-tile[aria-pressed='true'] {
+  border-color: var(--accent);
+}
+
+.option-icon {
+  --fur: var(--creature);
+}
+
+.option-icon .icon-head {
+  fill: color-mix(in oklch, var(--text-muted) 45%, transparent);
+}
+
+.option-icon .icon-part {
+  fill: var(--text);
+}
+
+.option-icon .icon-line {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+
+.option-icon .thin {
+  stroke-width: 1.4;
+}
+
+.option-icon .icon-cut {
+  fill: color-mix(in oklch, var(--text-muted) 70%, var(--background));
+}
+
+.option-icon .icon-eye {
+  fill: color-mix(in oklch, var(--text) 50%, transparent);
+}
+
+.option-icon .icon-body {
+  fill: var(--creature);
+}
+
+.option-icon .icon-gloss {
+  stop-color: color-mix(in oklch, var(--fur) 30%, white);
+}
+
+.option-icon .icon-highlight {
+  fill: rgb(255 255 255 / 0.55);
 }
 
 .link-button {

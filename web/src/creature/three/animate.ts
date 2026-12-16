@@ -20,21 +20,16 @@ const keys = [
   'lean',
   'lift',
   'squash',
+  'gazeX',
+  'gazeY',
   'yaw',
   'pitch',
-  'earLeft',
-  'earRight',
   'eyeOpen',
   'eyeScale',
   'closed',
   'happyEyes',
   'brows',
   'focus',
-  'smile',
-  'frown',
-  'open',
-  'laugh',
-  'oMouth',
   'thought',
   'zz',
   'sparkles',
@@ -49,21 +44,16 @@ const neutral: Record<PoseKey, number> = {
   lean: 0,
   lift: 0,
   squash: 0,
+  gazeX: 0,
+  gazeY: 0,
   yaw: 0,
   pitch: 0,
-  earLeft: 0,
-  earRight: 0,
   eyeOpen: 1,
   eyeScale: 1,
   closed: 0,
   happyEyes: 0,
   brows: 0,
   focus: 0,
-  smile: 1,
-  frown: 0,
-  open: 0,
-  laugh: 0,
-  oMouth: 0,
   thought: 0,
   zz: 0,
   sparkles: 0,
@@ -72,95 +62,42 @@ const neutral: Record<PoseKey, number> = {
   sweat: 0,
 };
 
-/** Haltung je Stimmung, als Abweichung von der neutralen Haltung. */
+/** Haltung je Stimmung, als Abweichung von der neutralen Haltung. Das Wesen hat keinen Mund:
+ * Es zeigt sich über Augen, Blick und Körper. */
 const poses: Record<Mood, Partial<Record<PoseKey, number>>> = {
   awake: {},
-  listening: { tilt: 0.14, earLeft: -0.2, earRight: 0.2, eyeScale: 1.1, lean: 0.06 },
-  thinking: { yaw: 0.25, pitch: 0.2, smile: 0, oMouth: 1, thought: 1, tilt: -0.06 },
-  working: {
-    focus: 1,
-    eyeOpen: 0.7,
-    smile: 0.6,
-    lean: 0.1,
-    pitch: -0.1,
-    earLeft: -0.12,
-    earRight: 0.12,
-  },
-  speaking: { smile: 0, open: 1 },
-  waiting: { eyeScale: 1.12, lean: 0.08 },
-  happy: {
-    eyeOpen: 0,
-    happyEyes: 1,
-    smile: 0,
-    laugh: 1,
-    sparkles: 1,
-    earLeft: -0.15,
-    earRight: 0.15,
-  },
-  worried: {
-    earLeft: 0.55,
-    earRight: -0.55,
-    eyeScale: 0.88,
-    brows: 1,
-    smile: 0,
-    frown: 1,
-    sweat: 1,
-    squash: 0.04,
-  },
-  sleeping: {
-    eyeOpen: 0,
-    closed: 1,
-    smile: 0,
-    oMouth: 0.7,
-    zz: 1,
-    earLeft: 0.3,
-    earRight: -0.3,
-    squash: 0.07,
-    pitch: -0.12,
-  },
+  listening: { tilt: 0.14, eyeScale: 1.12, lean: 0.06 },
+  thinking: { yaw: 0.22, pitch: 0.16, gazeX: 0.035, gazeY: 0.045, thought: 1, tilt: -0.06 },
+  working: { focus: 1, eyeOpen: 0.72, lean: 0.1, pitch: -0.08, gazeY: -0.02 },
+  speaking: { eyeScale: 1.04 },
+  waiting: { eyeScale: 1.14, lean: 0.08 },
+  happy: { eyeOpen: 0, happyEyes: 1, sparkles: 1 },
+  worried: { eyeScale: 0.86, brows: 1, sweat: 1, squash: 0.04, gazeY: -0.02 },
+  sleeping: { eyeOpen: 0, closed: 1, zz: 1, squash: 0.07, pitch: -0.12 },
 };
 
 /** Gesicht und Haltung je Geste; die Bewegung (Nicken, Schütteln, Hüpfer) kommt dazu. */
 const gesturePoses: Record<Gesture, Partial<Record<PoseKey, number>>> = {
   idea: {
     eyeOpen: 1,
-    eyeScale: 1.22,
-    earLeft: -0.3,
-    earRight: 0.3,
+    eyeScale: 1.28,
     bulb: 1,
-    smile: 0,
-    open: 0.8,
     pitch: 0.14,
+    gazeY: 0.03,
     closed: 0,
     thought: 0,
     focus: 0,
   },
-  nod: { eyeOpen: 0, happyEyes: 1, smile: 1.15, open: 0, oMouth: 0, thought: 0, focus: 0 },
-  headshake: {
-    eyeOpen: 0,
-    closed: 1,
-    brows: 1,
-    focus: 0,
-    smile: 0,
-    open: 0,
-    oMouth: 0,
-    frown: 1,
-    earLeft: 0.4,
-    earRight: -0.4,
-    thought: 0,
-  },
+  nod: { eyeOpen: 0, happyEyes: 1, thought: 0, focus: 0 },
+  headshake: { eyeOpen: 0, closed: 1, brows: 1, focus: 0, thought: 0 },
   puzzled: {
     tilt: 0.26,
     brows: 0.75,
     focus: 0,
-    eyeScale: 1.08,
-    smile: 0,
-    open: 0,
-    oMouth: 1,
+    eyeScale: 1.1,
+    gazeX: -0.03,
     question: 1,
     thought: 0,
-    earLeft: -0.25,
-    earRight: 0.35,
   },
 };
 
@@ -229,8 +166,9 @@ export function updatePose(
     target.yaw = Math.sin(t * 0.37) * 0.22 + Math.sin(t * 0.13) * 0.1;
     target.pitch = Math.sin(t * 0.29) * 0.06;
   } else if (motion && mood === 'working') {
-    // Beim Arbeiten wandert der Blick konzentriert hin und her
-    target.yaw = Math.sin(t * 0.9) * 0.1;
+    // Beim Arbeiten wandern Kopf und Augen konzentriert hin und her
+    target.yaw = Math.sin(t * 0.9) * 0.08;
+    target.gazeX = Math.sin(t * 0.9) * 0.04;
   }
 
   // Gesten legen sich für kurze Zeit über die Stimmung
@@ -266,20 +204,22 @@ export function updatePose(
   let bob = 0;
   if (motion && mood === 'waiting') bob = Math.sin(t * 2.6) * 0.04;
   if (motion && mood === 'working') bob = Math.abs(Math.sin(t * 4.2)) * 0.025;
-  const talk = motion && mood === 'speaking' ? 0.45 + 0.55 * Math.abs(Math.sin(t * 9.5)) : 1;
+  // Ohne Mund spricht der Körper: ein kleines, lebendiges Federn im Takt der Worte
+  const talk =
+    motion && mood === 'speaking'
+      ? Math.abs(Math.sin(t * 7.5)) * 0.025 + Math.abs(Math.sin(t * 3.1)) * 0.012
+      : 0;
 
   rig.pose.rotation.z = -values.tilt;
   rig.pose.rotation.x = values.lean;
   rig.pose.rotation.y = values.yaw + move.yaw;
-  rig.pose.position.y = values.lift + hop + bob + move.lift;
+  rig.pose.position.y = values.lift + hop + bob + talk + move.lift;
   rig.body.rotation.x = -(values.pitch + move.pitch);
-  const squash = values.squash + breathe * breathDepth + stretch;
+  const squash = values.squash + breathe * breathDepth + stretch - talk * 0.8;
   rig.body.scale.set(1 + squash * 0.6, 1 - squash, 1 + squash * 0.6);
   rig.body.position.y = -squash * 0.9;
 
-  rig.earLeft.rotation.z = rig.earTilt + values.earLeft + (motion ? Math.sin(t * 2.1) * 0.03 : 0);
-  rig.earRight.rotation.z =
-    -rig.earTilt + values.earRight - (motion ? Math.sin(t * 2.1 + 1) * 0.03 : 0);
+  rig.gaze.position.set(values.gazeX, values.gazeY, 0);
 
   for (const eye of rig.eyes) {
     const open = values.eyeOpen * blink;
@@ -297,12 +237,6 @@ export function updatePose(
   show(rig.eyesHappy, values.happyEyes);
   show(rig.brows, values.brows);
   show(rig.focusBrows, values.focus);
-  show(rig.mouthSmile, values.smile);
-  show(rig.mouthFrown, values.frown);
-  show(rig.mouthLaugh, values.laugh);
-  show(rig.mouthO, values.oMouth);
-  rig.mouthOpen.visible = values.open > 0.03;
-  rig.mouthOpen.scale.set(values.open, values.open * talk * 0.85, 1);
   show(rig.sweat, values.sweat);
 
   rig.thought.forEach((bubble, i) => {
@@ -313,7 +247,11 @@ export function updatePose(
     const phase = motion ? (t * 0.35 + i * 0.5) % 1 : 0.5;
     sprite.visible = values.zz > 0.03;
     sprite.material.opacity = values.zz * Math.sin(phase * Math.PI);
-    sprite.position.set(0.72 + i * 0.28 + phase * 0.2, 0.9 + i * 0.32 + phase * 0.3, 0.3);
+    sprite.position.set(
+      0.62 + i * 0.28 + phase * 0.2,
+      rig.peak - 0.15 + i * 0.32 + phase * 0.3,
+      0.3,
+    );
   });
   rig.sparkles.forEach((sprite, i) => {
     const twinkle = motion ? 0.7 + 0.3 * Math.sin(t * 7 + i * 2) : 1;
@@ -328,7 +266,7 @@ export function updatePose(
   rig.bulb.visible = values.bulb > 0.03;
   rig.bulb.material.opacity = Math.min(values.bulb * 1.3, 1);
   rig.bulb.scale.setScalar(0.8 * Math.max(values.bulb, 0.001) * (1 + pop));
-  rig.bulb.position.y = 1.35 + (motion ? Math.sin(t * 3) * 0.03 : 0);
+  rig.bulb.position.y = rig.peak + 0.4 + (motion ? Math.sin(t * 3) * 0.03 : 0);
   rig.question.visible = values.question > 0.03;
   rig.question.material.opacity = Math.min(values.question * 1.3, 1);
   rig.question.scale.setScalar(0.55 * Math.max(values.question, 0.001));
