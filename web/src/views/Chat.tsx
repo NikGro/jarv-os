@@ -10,7 +10,9 @@ import { ConnectForm, needsConnection, useAccount } from '../account.js';
 import { Composer } from '../chat/Composer.js';
 import { ConversationList } from '../chat/ConversationList.js';
 import { MessageView } from '../chat/MessageView.js';
-import { ConnectionBadge, ErrorNote, IconButton, Orb } from '../components.js';
+import { ConnectionBadge, ErrorNote, IconButton } from '../components.js';
+import { Creature } from '../creature/Creature.js';
+import { useMood } from '../creature/useMood.js';
 import { formatDay, groupByDay } from '../format.js';
 import { useI18n } from '../i18n.js';
 import { Icon } from '../icons.js';
@@ -32,6 +34,7 @@ export function Chat({ creatureName, param }: { creatureName: string; param: str
   const { t, locale } = useI18n();
   const { objects, status } = useJarvState();
   const account = useAccount();
+  const mood = useMood();
   const { run, attempt, error, client } = useAction();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
@@ -168,7 +171,7 @@ export function Chat({ creatureName, param }: { creatureName: string; param: str
         <div ref={content} className="chat-content">
           {messages.length === 0 ? (
             <div className="chat-empty">
-              <Orb size={72} />
+              <Creature size={132} mood={mood} label={creatureName} />
               <h2>{t('greeting', { name: creatureName })}</h2>
               {needsConnection(account) ? (
                 <div className="onboarding">

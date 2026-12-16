@@ -1,6 +1,7 @@
 import type { MessageKey } from '@jarvos/i18n';
 import type { MessageError } from '@jarvos/schema';
-import { CopyButton, IconButton, Orb } from '../components.js';
+import { CopyButton, IconButton } from '../components.js';
+import { Creature } from '../creature/Creature.js';
 import { formatTime } from '../format.js';
 import { useI18n } from '../i18n.js';
 import { Icon } from '../icons.js';
@@ -104,7 +105,13 @@ export function MessageView({
 
   return (
     <li className={`message agent ${status}`}>
-      <Orb size={28} active={streaming} />
+      <Creature
+        size={30}
+        mood={
+          streaming ? (text ? 'speaking' : 'thinking') : status === 'error' ? 'worried' : 'awake'
+        }
+        still={!isLast}
+      />
       <div className="message-body">
         {chips.length > 0 && (
           <ul className="tool-chips" aria-label={t('chat.tools')}>

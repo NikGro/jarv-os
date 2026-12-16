@@ -232,17 +232,6 @@ export function Segmented<T extends string>({
   );
 }
 
-/** Das Wesen als Kugel. Pulsiert, solange der Agent arbeitet. */
-export function Orb({ size = 36, active = false }: { size?: number; active?: boolean }) {
-  return (
-    <span
-      className={`orb${active ? ' active' : ''}`}
-      style={{ width: size, height: size }}
-      aria-hidden="true"
-    />
-  );
-}
-
 /** Kopiert Text in die Zwischenablage und bestätigt kurz mit einem Häkchen. */
 export function CopyButton({ text, label }: { text: string; label: string }) {
   const { t } = useI18n();

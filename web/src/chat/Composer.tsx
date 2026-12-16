@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type SubmitEvent } from 'react';
 import { useI18n } from '../i18n.js';
+import { setTyping } from '../creature/typing.js';
 import { Icon } from '../icons.js';
 
 /** Höchste Höhe des Eingabefelds, danach scrollt es. */
@@ -35,6 +36,17 @@ export function Composer({
     element.style.height = 'auto';
     element.style.height = `${String(Math.min(element.scrollHeight, MAX_HEIGHT))}px`;
   }, [text]);
+
+  // Das Wesen hört zu, solange etwas im Feld steht.
+  useEffect(() => {
+    setTyping(text.trim().length > 0);
+  }, [text]);
+  useEffect(
+    () => () => {
+      setTyping(false);
+    },
+    [],
+  );
 
   useEffect(() => {
     if (window.matchMedia('(pointer: fine)').matches) area.current?.focus();

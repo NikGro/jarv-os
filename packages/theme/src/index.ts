@@ -76,6 +76,8 @@ function hexToRgb(value: string): { r: number; g: number; b: number } {
 /** Alle Design-Tokens eines Themes als CSS-Variablen-Werte. */
 export interface Theme {
   mode: ThemeMode;
+  /** Die Farbe des Wesens selbst, unverändert (für die Gestalt des Wesens). */
+  creature: string;
   accent: string;
   accentHover: string;
   accentSoft: string;
@@ -108,6 +110,7 @@ export function createTheme(creatureColor: string, mode: ThemeMode): Theme {
 
   return {
     mode,
+    creature: hex(source),
     accent: accentHex,
     accentHover: hex(hover),
     accentSoft: withAlpha(accent, mode === 'dark' ? 0.16 : 0.12),

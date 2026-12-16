@@ -2,7 +2,9 @@ import type { MessageKey } from '@jarvos/i18n';
 import { objectsOfKind } from '@jarvos/sdk';
 import { ConversationList } from './chat/ConversationList.js';
 import { summarizeConversations } from './chat/conversations.js';
-import { ConnectionBadge, IconButton, Orb } from './components.js';
+import { ConnectionBadge, IconButton } from './components.js';
+import { Creature } from './creature/Creature.js';
+import { useMood } from './creature/useMood.js';
 import { useI18n } from './i18n.js';
 import { Icon, type IconName } from './icons.js';
 import { useJarvState } from './jarv.js';
@@ -42,7 +44,8 @@ export function App() {
   const route = useRoute();
   const creature = objectsOfKind(objects, 'creature')[0];
   const name = creature?.data.name ?? t('app.name');
-  const working = objectsOfKind(objects, 'message').some((m) => m.data.status === 'streaming');
+  const mood = useMood();
+  const moodLabel = t('creature.label', { name, mood: t(`creature.mood.${mood}`) });
   const activeConversation =
     route.view === 'chat'
       ? (route.param ?? summarizeConversations(objects)[0]?.conversation.id ?? null)
@@ -64,7 +67,7 @@ export function App() {
     <div className="app">
       <aside className="sidebar">
         <div className="brand">
-          <Orb size={34} active={working} />
+          <Creature size={40} mood={mood} label={moodLabel} />
           <div>
             <strong>{name}</strong>
             <ConnectionBadge />
@@ -82,7 +85,7 @@ export function App() {
       </aside>
 
       <header className="topbar">
-        <Orb size={30} active={working} />
+        <Creature size={34} mood={mood} label={moodLabel} />
         <strong>{name}</strong>
         <ConnectionBadge />
         <ThemeToggle />

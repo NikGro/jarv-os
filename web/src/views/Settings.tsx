@@ -4,6 +4,8 @@ import type { ThemePreference } from '@jarvos/theme';
 import { useState } from 'react';
 import { AccountSettings } from '../account.js';
 import { Card, ErrorNote, Segmented } from '../components.js';
+import { Creature } from '../creature/Creature.js';
+import { useMood } from '../creature/useMood.js';
 import { useI18n } from '../i18n.js';
 import { useThemePreference } from '../theme.js';
 import { useAction } from '../useAction.js';
@@ -19,12 +21,19 @@ function CreatureSettings({ creature }: { creature: JarvObject<'creature'> }) {
   const { t } = useI18n();
   const { run, error } = useAction();
   const [nameDraft, setNameDraft] = useState<string | null>(null);
+  const mood = useMood();
   const update = (changes: Partial<JarvObject<'creature'>['data']>) =>
     void run({ type: 'object.update', id: creature.id, changes });
 
   return (
     <Card>
-      <h2>{t('settings.creature.title')}</h2>
+      <header className="creature-preview">
+        <Creature size={104} mood={mood} label={creature.data.name} />
+        <div>
+          <h2>{t('settings.creature.title')}</h2>
+          <p className="muted">{t(`creature.mood.${mood}`)}</p>
+        </div>
+      </header>
       <label className="field">
         <span>{t('settings.creature.name')}</span>
         <input

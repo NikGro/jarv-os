@@ -351,6 +351,25 @@ Ein **echtes, 3D-gerendertes Wesen**, das auf Geschehnisse reagiert. Es ist die 
 
 Das LLM kann Stimmungs-Hinweise setzen (`verspielt | ernst`), die Animationsvarianten auswählen. Die Grundzustände bleiben deterministisch.
 
+### Stand in der Web-GUI: das Wesen in 2D
+
+Bis das 3D-Wesen da ist, lebt in der Web-GUI eine **gezeichnete 2D-Figur** (SVG): rundlich, mit Ohren, großen Augen und flauschiger Kante, in der gewählten Farbe des Wesens. Sie sitzt in der Seitenleiste, groß im leeren Gespräch, klein an jeder Antwort und als Vorschau in den Einstellungen. Ab mittlerer Größe folgen die Augen dem Mauszeiger.
+
+Die Stimmung folgt deterministisch dem Geschehen (im Code mit englischen Namen):
+
+| Stimmung | Wann | Darstellung |
+|----------|------|-------------|
+| `awake` (wach) | Standard | atmet, blinzelt |
+| `listening` (hört zu) | im Eingabefeld steht Text | neigt den Kopf, Ohren gespitzt |
+| `thinking` (denkt) | Antwort läuft, noch ohne Text | Blick nach oben, Denkblasen |
+| `speaking` (spricht) | Antwort wird geschrieben | Mund bewegt sich |
+| `waiting` (wartet) | Antwortknöpfe offen oder Claude-Konto fehlt | schaut her, wippt |
+| `happy` (freut sich) | kurz nach einer fertigen Antwort | Hüpfer, lachende Augen, Funken |
+| `worried` (besorgt) | Fehler in der letzten Antwort, keine Verbindung zum Core | Ohren hängen, Brauen hoch, Schweißtropfen |
+| `sleeping` (schläft) | fünf Minuten ohne Bedienung | Augen zu, tiefer Atem, Zz |
+
+Bei „reduzierter Bewegung“ entfallen alle Animationen, die Haltungen bleiben. Die Figur bleibt auch später nützlich: als leichte Variante, wo kein Echtzeit-3D möglich ist.
+
 ### Technik
 
 - **Format:** ein glTF-2.0-Modell je Grundform mit Skelett-Animationen je Zustand und Blendshapes für Gesicht und Mund. Texturen und Materialien sind austauschbar (PBR-Materialien).

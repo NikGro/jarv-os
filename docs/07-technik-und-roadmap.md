@@ -73,6 +73,7 @@ Stand: ✅ erledigt · ⬜ offen
 - ✅ Objektmodell + Event-Log (SQLite) + WebSocket-Sync mit JSON-Patches
 - ✅ Web-GUI: Aufgaben- und Listen-Ansicht, live synchron zwischen allen Clients
 - ✅ Gestaltung: Akzentfarbe aus der Farbe des Wesens, Dunkel-/Hell-Modus umschaltbar
+- ✅ Das Wesen in der Web-GUI als 2D-Figur mit acht Stimmungen, die dem Geschehen folgen (Platzhalter bis zum 3D-Wesen)
 - ✅ Mehrsprachigkeit: alle Texte über Übersetzungsschlüssel, Deutsch und Englisch
 - ✅ Agent im Core: Claude Code im Hintergrund über das Claude Agent SDK, Modellrollen Opus/Sonnet/Haiku 5.5, Jarv-OS-Werkzeuge für Aufgaben, Listen und Gedächtnis
 - ✅ Chat in der Web-GUI als Vollbild mit mehreren Gesprächen: Live-Streaming, Markdown, Stoppen und Wiederholen

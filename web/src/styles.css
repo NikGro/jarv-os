@@ -246,21 +246,384 @@ svg {
 
 /* ---------- Wesen ---------- */
 
-.orb {
-  display: inline-block;
+/* ---------- Das Wesen ---------- */
+
+.creature {
+  --ink: #241a16;
+  --fur: var(--creature);
   flex: none;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, var(--accent-hover), var(--accent) 65%);
-  box-shadow: 0 0 14px var(--glow);
+  overflow: visible;
 }
 
-.orb.active {
-  animation: pulse 1.6s ease-in-out infinite;
+.creature * {
+  transform-box: fill-box;
+  transform-origin: center;
 }
 
-@keyframes pulse {
+.fur-light {
+  stop-color: color-mix(in oklch, var(--fur) 68%, white);
+}
+
+.fur-base {
+  stop-color: var(--fur);
+}
+
+.fur-dark {
+  stop-color: color-mix(in oklch, var(--fur) 72%, black);
+}
+
+.creature .shadow {
+  fill: rgb(0 0 0 / 0.14);
+}
+
+[data-mode='dark'] .creature .shadow {
+  fill: rgb(0 0 0 / 0.4);
+}
+
+.creature-pose,
+.creature-body {
+  transform-origin: 50% 100%;
+}
+
+.creature-pose {
+  transition: transform 0.4s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+
+.creature .ear {
+  fill: color-mix(in oklch, var(--fur) 82%, black);
+  transition: transform 0.35s ease;
+}
+
+.creature .ear-left {
+  transform-origin: 90% 100%;
+}
+
+.creature .ear-right {
+  transform-origin: 10% 100%;
+}
+
+.creature .ear-inner {
+  fill: color-mix(in oklch, var(--fur) 45%, #ffd2dc);
+}
+
+.creature .belly {
+  fill: color-mix(in oklch, var(--fur) 42%, white);
+  opacity: 0.9;
+}
+
+.creature .foot {
+  fill: color-mix(in oklch, var(--fur) 70%, black);
+}
+
+.creature .face {
+  transition: transform 0.3s ease-out;
+}
+
+.creature.detailed .face {
+  transform: translate(var(--look-x, 0), var(--look-y, 0));
+}
+
+.creature .eyes ellipse {
+  fill: var(--ink);
+}
+
+.creature .shine {
+  fill: #fff;
+}
+
+.creature .eyes {
+  transition: transform 0.25s ease;
+}
+
+.creature .eyes-closed,
+.creature .eyes-happy,
+.creature .brows,
+.creature .mouth {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.creature .eyes-closed,
+.creature .eyes-happy,
+.creature .brows,
+.creature .mouth-frown,
+.creature .mouth-open,
+.creature .mouth-o,
+.creature .mouth-laugh,
+.creature .thought,
+.creature .zz,
+.creature .sparkles,
+.creature .sweat {
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+
+.creature .mouth-open {
+  fill: #6b2433;
+  stroke-width: 1.6;
+}
+
+.creature .mouth-o {
+  fill: var(--ink);
+  stroke: none;
+}
+
+.creature .mouth-laugh {
+  fill: #6b2433;
+  stroke-width: 1.8;
+}
+
+.creature .cheek {
+  fill: #ff6f91;
+  opacity: 0.35;
+}
+
+.creature .extras {
+  fill: var(--text-muted);
+}
+
+.creature .zz text {
+  font: 700 11px var(--font, sans-serif);
+}
+
+.creature .sparkles {
+  fill: var(--warning);
+}
+
+.creature .sweat {
+  fill: #7cc4ff;
+}
+
+.creature-preview {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+/* Grundbewegung: atmen und blinzeln */
+.creature-body {
+  animation: creature-breathe 4.2s ease-in-out infinite;
+}
+
+.creature .blink {
+  animation: creature-blink 5.6s infinite;
+}
+
+/* Hört zu: Kopf geneigt, Ohren gespitzt, Augen groß */
+.mood-listening .creature-pose {
+  transform: rotate(-5deg);
+}
+.mood-listening .ear-left {
+  transform: rotate(-8deg);
+}
+.mood-listening .ear-right {
+  transform: rotate(8deg);
+}
+.mood-listening .eyes {
+  transform: scale(1.08);
+}
+
+/* Denkt: Blick nach oben, Denkblasen */
+.creature.mood-thinking .face {
+  transform: translate(2.4px, -3px);
+}
+.mood-thinking .mouth-smile {
+  opacity: 0;
+}
+.mood-thinking .mouth-o,
+.mood-thinking .thought {
+  opacity: 1;
+}
+.mood-thinking .thought circle {
+  animation: creature-dot 1.2s ease-in-out infinite;
+}
+.mood-thinking .thought circle:nth-child(2) {
+  animation-delay: 0.2s;
+}
+.mood-thinking .thought circle:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
+/* Spricht: Mund bewegt sich */
+.mood-speaking .mouth-smile {
+  opacity: 0;
+}
+.mood-speaking .mouth-open {
+  opacity: 1;
+  animation: creature-talk 0.32s ease-in-out infinite alternate;
+}
+
+/* Wartet: schaut her und wippt leicht */
+.mood-waiting .creature-body {
+  animation: creature-bob 2.4s ease-in-out infinite;
+}
+.mood-waiting .eyes {
+  transform: scale(1.1);
+}
+
+/* Freut sich: Hüpfer, lachende Augen, Funken */
+.mood-happy .creature-body {
+  animation: creature-hop 0.7s ease-out 2;
+}
+.mood-happy .eyes {
+  opacity: 0;
+}
+.mood-happy .eyes-happy,
+.mood-happy .mouth-laugh,
+.mood-happy .sparkles {
+  opacity: 1;
+}
+.mood-happy .mouth-smile {
+  opacity: 0;
+}
+.mood-happy .sparkles path {
+  animation: creature-twinkle 0.9s ease-in-out infinite alternate;
+}
+
+/* Besorgt: Ohren hängen, Brauen hoch, Schweißtropfen */
+.mood-worried .ear-left {
+  transform: rotate(-24deg);
+}
+.mood-worried .ear-right {
+  transform: rotate(24deg);
+}
+.mood-worried .eyes {
+  transform: scale(0.9);
+}
+.mood-worried .brows,
+.mood-worried .mouth-frown,
+.mood-worried .sweat {
+  opacity: 1;
+}
+.mood-worried .mouth-smile {
+  opacity: 0;
+}
+
+/* Schläft: Augen zu, tiefer atmen, Zz */
+.mood-sleeping .creature-body {
+  animation: creature-sleep 5.5s ease-in-out infinite;
+}
+.mood-sleeping .eyes,
+.mood-sleeping .mouth-smile {
+  opacity: 0;
+}
+.mood-sleeping .eyes-closed,
+.mood-sleeping .zz {
+  opacity: 1;
+}
+.mood-sleeping .ear-left {
+  transform: rotate(-12deg);
+}
+.mood-sleeping .ear-right {
+  transform: rotate(12deg);
+}
+.mood-sleeping .zz text {
+  animation: creature-float 3s ease-in-out infinite;
+}
+.mood-sleeping .zz text:nth-child(2) {
+  animation-delay: 1.5s;
+}
+
+@keyframes creature-breathe {
   50% {
-    transform: scale(1.08);
+    transform: scale(1.012, 0.985);
+  }
+}
+
+@keyframes creature-sleep {
+  0%,
+  100% {
+    transform: translateY(2px) scale(1.02, 0.96);
+  }
+  50% {
+    transform: translateY(2px) scale(1.04, 0.93);
+  }
+}
+
+@keyframes creature-blink {
+  0%,
+  92%,
+  100% {
+    transform: scaleY(1);
+  }
+  95% {
+    transform: scaleY(0.1);
+  }
+}
+
+@keyframes creature-talk {
+  from {
+    transform: scaleY(0.35);
+  }
+  to {
+    transform: scaleY(1.1);
+  }
+}
+
+@keyframes creature-bob {
+  50% {
+    transform: translateY(-2px);
+  }
+}
+
+@keyframes creature-hop {
+  0% {
+    transform: scale(1.06, 0.92);
+  }
+  40% {
+    transform: translateY(-9px) scale(0.96, 1.05);
+  }
+  75% {
+    transform: translateY(0) scale(1.05, 0.95);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes creature-dot {
+  50% {
+    transform: scale(1.35);
+    opacity: 0.5;
+  }
+}
+
+@keyframes creature-twinkle {
+  from {
+    transform: scale(0.6) rotate(0deg);
+  }
+  to {
+    transform: scale(1.1) rotate(25deg);
+  }
+}
+
+@keyframes creature-float {
+  0% {
+    transform: translate(0, 4px);
+    opacity: 0;
+  }
+  30%,
+  70% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(4px, -6px);
+    opacity: 0;
+  }
+}
+
+.creature.still * {
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .creature *,
+  .creature-body {
+    animation: none !important;
+    transition: none !important;
   }
 }
 
@@ -782,7 +1145,7 @@ input[type='checkbox'] {
   overflow-wrap: anywhere;
 }
 
-.message.agent .orb {
+.message.agent .creature {
   margin-top: 2px;
 }
 
