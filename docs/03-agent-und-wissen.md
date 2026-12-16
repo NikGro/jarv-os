@@ -21,7 +21,7 @@ Subagenten sind **Delegationen**, keine Persönlichkeiten:
 | Lebensdauer | dauerhaft | bis der Auftrag erledigt ist |
 | Modell | Opus 5.5 | je nach Auftrag Sonnet 5.5 oder Haiku 5.5 |
 
-**Visualisierung:** Jeder Lauf erscheint in der Ansicht **„Aktivität“** als Live-Baum:
+**Visualisierung:** Jeder Lauf erscheint im **Hintergrund-Fenster** (siehe [Kapitel 5](05-oberflaeche-und-sync.md#das-hintergrund-fenster)), auf Wunsch als Baum:
 
 ```
 🧠 Hauptagent · „Kinderfahrrad finden“                  01:42
@@ -178,7 +178,7 @@ Er liest die Tool-Aufrufe und Befehle des Hauptagenten und seiner Subagenten mit
 - **Den Nutzer kurz darauf hinweisen**, wenn der Nutzer den Umweg verlangt hat und die Folge vielleicht nicht kennt
 - **Verwerfen**, wenn der Nutzer dafür schon ein generelles Okay gegeben hat. Solche Okays stehen unter *Nutzer* („crontab ist für ihn okay“), und der Wege-Wächter sieht sie und meldet diese Fälle gar nicht erst.
 
-Der Wege-Wächter blockiert nie etwas, er gibt nur Hinweise. Seine Hinweise stehen im Journal, so dass man in der Aktivitäts-Ansicht sehen kann, wo und warum abgewichen wurde.
+Der Wege-Wächter blockiert nie etwas, er gibt nur Hinweise. Seine Hinweise stehen im Journal, so dass man im Hintergrund-Fenster sehen kann, wo und warum abgewichen wurde.
 
 ## Kontext-Management
 

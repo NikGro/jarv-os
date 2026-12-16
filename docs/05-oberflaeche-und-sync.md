@@ -137,7 +137,7 @@ Im Sprachmodus bekommt der Agent das Kanalprofil „Sprache“: kurze Sätze, ke
 ├───────────────┬─────────────────────────────────────────────────────┤
 │ 🏠 Heute       │                                                     │
 │ 💬 Chat        │   Hauptbereich                                      │
-│ ⚡ Aktivität   │                                                     │
+│ ⚙️ Hintergrund │                                                     │
 │ ✅ Aufgaben    │                                                     │
 │ 📋 Listen      │                                                     │
 │ ⏰ Automationen│                                                     │
@@ -151,9 +151,9 @@ Im Sprachmodus bekommt der Agent das Kanalprofil „Sprache“: kurze Sätze, ke
 
 | Ansicht | Zweck |
 |---------|-------|
-| **🏠 Heute** | Wesen, Nachrichten des Agenten, offene Arbeit, Termine und Aufgaben, laufende Aktivitäten, angepinnte Widgets |
+| **🏠 Heute** | Wesen, Nachrichten des Agenten, offene Arbeit, Termine und Aufgaben, angepinnte Widgets |
 | **💬 Chat** | Gespräche in Web/App (Telegram-Verläufe sind lesbar, aber getrennt), Widgets, Anhänge, Sprache. Optionales Kontext-Panel: welche Skills, Werkzeuge und Notizen benutzt wurden |
-| **⚡ Aktivität** | Live-Baum aller Läufe (Hauptagent, Subagenten, Trigger) mit Tool-Aufrufen, Verbrauch, Dauer |
+| **⚙️ Hintergrund** | Eigenes Fenster für alles, was im Hintergrund läuft (siehe unten) |
 | **✅ Aufgaben / 📋 Listen** | Vollwertige Todo- und Listen-Apps, gemeinsam mit dem Agenten. Aufgaben können ihm zugewiesen werden |
 | **⏰ Automationen** | Herzschlag (🔒, nur Verlauf), Zeitpläne und Ereignis-Auslöser als Karten, grafischer Editor „Wenn … dann …“, Verbrauch pro Auslöser |
 | **🧰 Fähigkeiten** | Zwei Reiter: **📘 Skills** (Bibliothek, Versionen, was der Lern-Wächter neu angelegt hat) und **🔧 Werkzeuge** (native Tools, Integrationen, MCP-Server, Berechtigungen) |
@@ -166,23 +166,39 @@ Im Sprachmodus bekommt der Agent das Kanalprofil „Sprache“: kurze Sätze, ke
 
 Alles, was der Agent im Hintergrund tut, soll man sehen können, ohne danach suchen zu müssen.
 
-### Hintergrund-Leiste im Chat
+### Das Hintergrund-Fenster
 
-Über dem Eingabefeld in Web und App sitzt eine schmale Leiste, die nur erscheint, wenn im Hintergrund etwas läuft:
+Hintergrundarbeit hat ein **eigenes Menü bzw. Fenster** („⚙️ Hintergrund“). Man erreicht es über die Seitenleiste oder ein Symbol mit Zähler oben in der Kopfzeile (z. B. `⚙️ 3`), in den Apps als eigener Bildschirm.
 
 ```
-⚙️ 2 Subagenten · 📌 3× offene Arbeit · 🧭 1 Hinweis                    [▾]
+┌─ ⚙️ Hintergrund ────────────────────────────────────────────────────────┐
+│ Läuft jetzt                     │  🔎 Recherche eBay  · Subagent        │
+│ ▶ 🔎 Recherche eBay     01:10   │  Auftrag: 20-Zoll-Kinderfahrrad <150€ │
+│   🔎 Recherche Kleinanz. 00:51  │  Schritt 7/~12 · Werkbank #4          │
+│   📌 Steuerunterlagen   3/7     │  ─────────────────────────────────── │
+│   📚 Lern-Wächter       läuft   │  14:02 browser.open  ebay.de/…        │
+│                                  │  14:02 browser.read  Seite 3          │
+│ Wartet                           │  14:03 💭 „Zwei Angebote zu weit…“   │
+│   📌 Fahrrad kaufen  (Antwort)   │  [🖥️ Live zuschauen]                  │
+│                                  │                                       │
+│ Verlauf (heute)                  │  [⏸ Pausieren]   [✖ Abbrechen]        │
+│   ✓ 💓 Herzschlag 13:30 still    │                                       │
+│   ✓ ⏰ Morgenbriefing 07:00      │                                       │
+└──────────────────────────────────────────────────────────────────────────┘
 ```
 
-Aufgeklappt zeigt sie jeden Eintrag mit Status, Fortschritt und dem aktuellen Schritt („Recherche eBay: Seite 3/5“). Ein Tipp führt in die Aktivitäts-Ansicht mit allen Details: Tool-Aufrufe, Screenshots, Verbrauch. Dort findet man auch, was Herzschlag, Lern-Wächter und Wege-Wächter zuletzt getan haben.
+- **Links die Liste**, gruppiert nach *Läuft jetzt* (Subagenten, offene Arbeit in Bearbeitung, Wächter, Auslöser-Läufe), *Wartet* (offene Arbeit, die auf etwas wartet) und *Verlauf*.
+- **Rechts die Details** zum ausgewählten Eintrag: Auftrag, Fortschritt, Schritte und Tool-Aufrufe live mitlaufend, Gedanken (falls eingeschaltet), Screenshots, Verbrauch. Bei Browser-Arbeit führt **„Live zuschauen“** in die Live-Ansicht.
+- **Eingreifen:** pausieren, abbrechen, bei offener Arbeit auch „Weitermachen“. Wird abgebrochen, erfährt der Hauptagent davon und erwähnt es nicht weiter als offen.
+- Im Chat bleibt nur ein kleiner Hinweis, z. B. das Symbol mit Zähler. Das Gespräch selbst bleibt aufgeräumt.
 
-In den Apps zeigt zusätzlich die **Live Activity** (iOS) bzw. die Laufzeit-Benachrichtigung (Android), dass gerade gearbeitet wird.
+In den Apps zeigt zusätzlich die **Live Activity** (iOS) bzw. die Laufzeit-Benachrichtigung (Android), dass gerade gearbeitet wird. Ein Tipp darauf öffnet das Hintergrund-Fenster.
 
 ### Gedanken auf Wunsch
 
 Claude kann vor der Antwort „nachdenken“ (Extended Thinking). Jarv-OS zeigt diese Gedanken **auf Wunsch**:
 
-- An jeder Antwort sitzt ein eingeklappter Bereich **„💭 Gedanken“**, der aufklappbar ist. Er erscheint auch an Hintergrundläufen in der Aktivitäts-Ansicht.
+- An jeder Antwort sitzt ein eingeklappter Bereich **„💭 Gedanken“**, der aufklappbar ist. Er erscheint auch in den Details im Hintergrund-Fenster.
 - Einstellung: **aus · einklappbar (Standard) · immer offen**
 - Die Gedanken kommen so, wie die Claude-API sie liefert. Je nach Modell können das Zusammenfassungen des Denkprozesses sein, nicht der vollständige Wortlaut.
 - In Telegram & Co. werden keine Gedanken angezeigt.
@@ -242,27 +258,46 @@ Dieser Server kann aber **schlank und blind** sein:
 
 ## Das Wesen (Avatar)
 
-Ein kleines, personalisiertes Wesen, das auf Geschehnisse reagiert: **Statusanzeige mit Persönlichkeit**.
+Ein **echtes, 3D-gerendertes Wesen**, das auf Geschehnisse reagiert. Es ist die sichtbare Gestalt des Agenten und wird im Onboarding gemeinsam mit Name und Charakter gestaltet.
 
-### Zustandsmaschine (deterministisch, vom Event-Bus gesteuert)
+### Gestaltung
+
+| Was | Auswahl (Beispiele) |
+|-----|---------------------|
+| **Grundform** | einige Spezies/Körperformen (rundlich-knuffig, schlank, vierbeinig, schwebend …) |
+| **Oberfläche / Textur** | **Fell** (kurz, lang, flauschig), Plüsch, Samt, Federn, Schuppen, glatt/gummiartig, Stein, leicht leuchtend |
+| **Farben & Muster** | Grundfarbe, Zweitfarbe, Muster (Flecken, Streifen, Verlauf) |
+| **Gesicht** | Augenform und -farbe, Ohren/Antennen/Hörner |
+| **Accessoires** | Kleinigkeiten, die mit der Zeit dazukommen, z. B. für gelernte Skill-Kategorien |
+| **Stimme** | passend zum Charakter, siehe Sprache |
+
+### Zustände (deterministisch, vom Event-Bus gesteuert)
 
 | Zustand | Auslöser | Darstellung (Beispiel) |
 |---------|----------|------------------------|
-| `schlaeft` | Ruhezeit, lange inaktiv | Augen zu, langsames Atmen |
-| `wach` | Standard | blinzelt, schaut sich um |
-| `hoert_zu` | Nutzer tippt oder spricht | neigt den Kopf, reagiert auf Lautstärke |
-| `denkt` | Modell-Aufruf läuft | Augen wandern, Gedankenblasen |
-| `spricht` | Sprachausgabe läuft | Mund/Leuchten synchron zur Audio-Amplitude |
-| `arbeitet` | Tools/Subagenten aktiv | Accessoire je nach Werkzeug (🔎 Browser, 🔧 Shell, 🏠 HA); Subagenten als kleine „Helferlein“ |
-| `wartet` | Freigabe/Rückfrage offen | schaut den Nutzer an, sanftes Pulsieren |
-| `freut_sich` | Erfolg, Lob | Hüpfer, Funkeln |
-| `besorgt` | Fehler, Kontingent knapp, Warnung | zerknirscht, Farbe nach Schwere |
-| `lernt` | neuer Skill / Nutzer-Eintrag | Glühbirne, „Aha“-Moment |
+| `schlaeft` | Ruhezeit, lange inaktiv | eingerollt, Augen zu, langsames Atmen |
+| `wach` | Standard | blinzelt, schaut sich um, Fell bewegt sich leicht |
+| `hoert_zu` | Nutzer tippt oder spricht | neigt den Kopf, Ohren hoch, reagiert auf Lautstärke |
+| `denkt` | Modell-Aufruf läuft | Blick wandert, Pfote am Kinn |
+| `spricht` | Sprachausgabe läuft | Mund synchron zur Sprache (Visemes) |
+| `arbeitet` | Hintergrundarbeit läuft | Werkzeug in der Hand je nach Tätigkeit (🔎, 🔧, 🏠); Subagenten als kleine Helferlein |
+| `wartet` | Freigabe/Rückfrage offen | schaut den Nutzer direkt an |
+| `freut_sich` | Erfolg, Lob | Hüpfer, Fell plustert sich |
+| `besorgt` | Fehler, Kontingent knapp | duckt sich, Ohren angelegt |
+| `lernt` | Lern-Wächter hat etwas abgelegt | „Aha“-Geste |
 
-- Das LLM kann **Stimmungs-Hinweise** setzen (`verspielt | ernst`), die Animationsvarianten wählen. Die Grundzustände bleiben deterministisch.
-- **Personalisierung** im Onboarding (Form, Farbe, Stimme). Kleine Entwicklung über Zeit, z. B. Accessoires für gelernte Skill-Kategorien.
-- **Technik:** Rive-State-Machines, eine Datei für Web, iOS und Android
+Das LLM kann Stimmungs-Hinweise setzen (`verspielt | ernst`), die Animationsvarianten auswählen. Die Grundzustände bleiben deterministisch.
+
+### Technik
+
+- **Format:** ein glTF-2.0-Modell je Grundform mit Skelett-Animationen je Zustand und Blendshapes für Gesicht und Mund. Texturen und Materialien sind austauschbar (PBR-Materialien).
+- **Fell:** Echtzeit-Fell mit **Shell-Texturing** (mehrere Schichten über dem Körper). Das sieht auf aktuellen Handys und im Browser gut aus und ist bezahlbar, und die Detailstufe passt sich der Leistung des Geräts an.
+- **Rendering im Web:** three.js bzw. React Three Fiber (WebGL/WebGPU)
+- **Rendering in den Apps:** dieselbe Szene im nativen 3D-Renderer (z. B. Filament auf Android, RealityKit/SceneKit auf iOS) oder als eingebettete Web-Ansicht. Das ist vor dem Bau der Apps zu entscheiden (siehe offene Fragen).
+- **Wo kein Echtzeit-3D möglich ist** (Homescreen-Widgets, Live Activities, Benachrichtigungen, Telegram-Sticker): **vorgerenderte Bilder und kurze Clips** des persönlichen Wesens je Zustand. Sie werden nach jeder Änderung am Aussehen einmal auf dem Jarv-OS-Gerät neu gerendert.
+- **Schwache Geräte:** automatischer Wechsel auf vorgerenderte Clips
 - **Barrierefreiheit:** Text-Label je Zustand, reduzierte Bewegung wird respektiert
+- **Aufwand ehrlich eingeschätzt:** Die Modelle, Animationen und Fell-Shader brauchen echte 3D-Artists. Das ist ein eigenes Arbeitspaket, kein Nebenbei-Feature.
 
 ## Onboarding (Ziel: unter 10 Minuten)
 

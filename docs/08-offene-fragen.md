@@ -39,3 +39,7 @@ Push-Dienst und Relay (siehe [Kapitel 5](05-oberflaeche-und-sync.md#verbindung-z
 ### 10. Technik für die Verbindung zum Handy
 iroh oder WireGuard/Headscale als Basis für Kopplung, Hole Punching und Relay?
 *Einschätzung:* iroh zuerst prüfen (Verbindung per Schlüssel, Relay-Fallback, Relays selbst betreibbar). Früh einen Prototyp bauen, denn das ist ein Kernstück der Bastelfreiheit.
+
+### 11. Das 3D-Wesen in den Apps
+Rendern die Apps das Wesen mit einem eigenen nativen Renderer (SceneKit/RealityKit, Filament) oder mit derselben three.js-Szene in einer Web-View? Und wer gestaltet Grundformen, Texturen und Animationen?
+*Einschätzung:* Mit einer Web-View anfangen (ein Code für alle Oberflächen) und die Leistung auf älteren Handys messen. Für Widgets, Live Activities und Telegram vorgerenderte Clips nutzen. Für die Grundformen früh mit 3D-Künstlern zusammenarbeiten, denn das Wesen ist das Gesicht von Jarv-OS.

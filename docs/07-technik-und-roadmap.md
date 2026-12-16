@@ -13,7 +13,7 @@
 | **Sync-Protokoll** | WebSocket, JSON-Patch, Revisions; später optional CRDT (Yjs) für Listen/Text | Einfach anzufangen, erweiterbar |
 | **Web-GUI** | React + Vite, Design-System mit eigenen Tokens; Widgets als Paket `@jarvos/widgets` | Wiederverwendbar in PWA, Telegram Mini App, React Native (über geteilte Logik + plattformspezifische Renderer) |
 | **Apps** | Expo / React Native, mit nativen Modulen für Live Activities, Widgets, Share-Extension | Ein Team, zwei Plattformen, geteilte Widget-Logik |
-| **Avatar** | Rive (State Machines) | Eine Animationsdatei für Web, iOS, Android |
+| **Avatar** | 3D: glTF 2.0 mit Skelett-Animationen, PBR-Materialien, Fell per Shell-Texturing; Web: three.js / React Three Fiber; Apps: nativer Renderer oder Web-Ansicht | Echtes 3D-Wesen mit wählbaren Texturen; vorgerenderte Clips für Widgets & Co. |
 | **Browser im Arbeitsplatz** | Chromium + CDP; Steuerung über eigene Tools (Snapshot/Accessibility-Tree + Screenshot); Stream via WebRTC (z. B. Neko/KasmVNC-artig) oder noVNC | Nativ, beobachtbar, übernehmbar |
 | **Tools** | MCP als internes und externes Protokoll | Ein Werkzeugmodell für alles |
 | **Sprache** | STT: `faster-whisper`/`whisper.cpp`; TTS: Piper; VAD: Silero; optional Wyoming-Protokoll | Lokal, ohne Konto, läuft auf Mini-PC und Pi 5 |
@@ -46,7 +46,7 @@ jarv-os/
 │   ├── schema/             # zod: Objekte, Widgets, Events, Tool-I/O  ← geteilte Wahrheit
 │   ├── widgets/            # Widget-Renderer (Web) + Text-Fallbacks
 │   ├── sdk/                # Client-SDK (Sync, Subscribe, Actions)
-│   └── avatar/             # Zustandsmaschine + Rive-Assets
+│   └── avatar/             # Zustandsmaschine, 3D-Modelle, Materialien, Render-Pipeline für Clips
 ├── web/                    # Web-GUI / PWA / Telegram Mini App
 ├── apps/mobile/            # Expo (iOS + Android)
 ├── workspaces/
@@ -78,10 +78,10 @@ Die Reihenfolge folgt einem Grundsatz: **erst das Erlebnis beweisen, dann das OS
 
 - Eval-Suite v1 (Widgets, Wahl der nativen Wege, Respekt vor Nutzervorgaben, Zusagen, Lernen, Sicherheit)
 - Chromium im Zuhause + Live-Ansicht + Übernahme
-- Subagenten + Aktivitäts-Ansicht
+- Subagenten + Hintergrund-Fenster (Liste, Details, Abbrechen)
 - Proaktivität: fester Herzschlag, Zeitpläne, Webhooks, E-Mail-Auslöser mit Filter; alle Antworten im Hauptgespräch; Ruhezeiten; Kontingent-Steuerung
 - Offene Arbeit mit unabhängigem Prüfer; Hook gegen leere Ankündigungen
-- Hintergrund-Leiste und einklappbare Gedanken im Web-Chat
+- Einklappbare Gedanken im Web-Chat
 - Wächter: Lern-Wächter nach jeder Aufgabe, Wege-Wächter im Hintergrund
 - Zeichenlimits für Charakter und Nutzer
 - Fähigkeiten-Bereich: Skills (Agent-Skills-Format) + Lernschleife, Werkzeuge (nativ + MCP)
@@ -89,7 +89,7 @@ Die Reihenfolge folgt einem Grundsatz: **erst das Erlebnis beweisen, dann das OS
 - Inline-Elemente (Chips) im Web-Chat
 - Gesprächsmodus (Sprache) im Web
 - PWA + Web-Push
-- Das Wesen (Web) mit Grund-Zuständen
+- Das Wesen (Web) als 3D-Modell mit Grund-Zuständen und ersten Texturen (Fell, Plüsch, glatt)
 - Tresor mit maskiertem Eingabefeld (Web) und Link (Telegram)
 - Installation als **„Jarv-OS Supervised“** (Debian + Installer-Skript)
 
