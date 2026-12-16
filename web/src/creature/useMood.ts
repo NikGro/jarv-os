@@ -1,6 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useAccount } from '../account.js';
 import { useJarvState } from '../jarv.js';
+import { GestureQueue, type GestureCue } from './gesture.js';
 import { deriveMood, nextMoodChange, type Mood } from './mood.js';
 import { isTyping, subscribeTyping } from './typing.js';
 
@@ -57,4 +58,20 @@ export function useMood(): Mood {
   }, [next]);
 
   return mood;
+}
+
+/** Die Geste, die das Wesen gerade zeigt (Idee, Nicken, Kopfschütteln, Stirnrunzeln). */
+export function useGesture(): GestureCue | null {
+  const { objects } = useJarvState();
+  const [queue] = useState(() => new GestureQueue());
+  useEffect(() => {
+    queue.observe(objects);
+  }, [queue, objects]);
+  useEffect(
+    () => () => {
+      queue.dispose();
+    },
+    [queue],
+  );
+  return useSyncExternalStore(queue.subscribe, queue.current);
 }

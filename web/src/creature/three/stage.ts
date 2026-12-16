@@ -6,6 +6,7 @@ import {
   SRGBColorSpace,
   WebGLRenderer,
 } from 'three';
+import type { GestureCue } from '../gesture.js';
 import type { Mood } from '../mood.js';
 import { createPoseState, updatePose, type PoseState } from './animate.js';
 import { MAX_SHELLS } from './fur.js';
@@ -19,6 +20,8 @@ export interface CreatureView {
   still: boolean;
   /** Die Augen folgen dem Zeiger. */
   follow: boolean;
+  /** Geste, die gerade läuft. */
+  cue: GestureCue | null;
 }
 
 interface Entry {
@@ -160,7 +163,7 @@ class Stage {
   };
 
   #draw(entry: Entry, now: number): void {
-    const { canvas, mood, still, follow } = entry.view;
+    const { canvas, mood, still, follow, cue } = entry.view;
     const rect = canvas.getBoundingClientRect();
     if (rect.width === 0) return;
     const ratio = Math.min(window.devicePixelRatio || 1, 2);
@@ -187,7 +190,7 @@ class Stage {
     }
     const dt = Math.min((now - entry.last) / 1000, 0.1);
     entry.last = now;
-    updatePose(entry.pose, this.#rig, { mood, now, dt, look, motion });
+    updatePose(entry.pose, this.#rig, { mood, now, dt, look, motion, cue });
     this.#rig.setShells(shellsFor(rect.width));
 
     this.#renderer.setViewport(0, 0, pixels, pixels);

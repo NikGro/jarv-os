@@ -1,4 +1,4 @@
-import type { JarvObject, ObjectData } from '@jarvos/schema';
+import { MAX_GESTURES, type JarvObject, type ObjectData, type ReplyPhase } from '@jarvos/schema';
 import type { Journal } from '../journal.js';
 import { excerpt } from '../journal.js';
 import type { Knowledge } from '../knowledge.js';
@@ -28,7 +28,8 @@ type ReplyChanges = Partial<Pick<ObjectData<'message'>, 'status' | 'error'>>;
 /**
  * Verbindet Gespräche mit dem Agenten: Jede neue Nachricht des Nutzers startet einen Lauf.
  * Die Antwort entsteht als eigenes Objekt und wird live fortgeschrieben, samt benutzter
- * Werkzeuge, angehängter Objekte und Auswahlknöpfe.
+ * Werkzeuge, angehängter Objekte und Auswahlknöpfe. Dazu kommt, woran der Agent gerade ist
+ * (nachdenken, arbeiten, schreiben) und welche Gesten das Wesen dabei zeigt.
  * Pro Gespräch läuft immer nur ein Lauf; weitere Nachrichten warten in einer Schlange.
  * Jeder abgeschlossene Lauf landet als Eintrag im Journal.
  */
@@ -146,7 +147,13 @@ export class ChatService {
       {
         type: 'object.create',
         kind: 'message',
-        data: { conversationId, role: 'agent', text: '', status: 'streaming' },
+        data: {
+          conversationId,
+          role: 'agent',
+          text: '',
+          status: 'streaming',
+          phase: 'thinking',
+        },
       },
       'agent',
     ).id;
@@ -156,7 +163,10 @@ export class ChatService {
       tools: [] as string[],
       attachments: [] as string[],
       choices: [] as string[],
+      gestures: [] as ObjectData<'message'>['gestures'],
+      phase: 'thinking' as ReplyPhase | null,
     };
+    const silent = new Set(tools.filter((t) => t.silent).map((t) => t.name));
     let lastFlush = 0;
     let pending: ReturnType<typeof setTimeout> | undefined;
     const flush = (changes: ReplyChanges = {}) => {
@@ -178,6 +188,16 @@ export class ChatService {
         reply.choices = choices;
         flush();
       },
+      gesture: (gesture) => {
+        if (reply.gestures.length >= MAX_GESTURES) return;
+        reply.gestures.push(gesture);
+        flush();
+      },
+    };
+    const setPhase = (phase: ReplyPhase) => {
+      if (reply.phase === phase) return;
+      reply.phase = phase;
+      flush();
     };
 
     const agentName =
@@ -185,6 +205,7 @@ export class ChatService {
         ?.data.name ?? 'Jarv';
 
     const finish = (changes: ReplyChanges) => {
+      reply.phase = null;
       flush(abort.signal.aborted ? { status: 'stopped' } : changes);
     };
 
@@ -199,19 +220,30 @@ export class ChatService {
       })) {
         if (abort.signal.aborted) break;
         switch (output.type) {
+          case 'thinking':
+            setPhase('thinking');
+            break;
           case 'text':
             reply.text += output.delta;
+            reply.phase = 'writing';
             // Höchstens alle `flushIntervalMs` speichern, aber nie Text liegen lassen,
             // wenn das Modell danach eine Pause macht.
             if (Date.now() - lastFlush >= flushIntervalMs) flush();
             else pending ??= setTimeout(flush, flushIntervalMs - (Date.now() - lastFlush));
             break;
           case 'tool':
+            if (silent.has(output.name)) break;
             reply.tools.push(output.name);
+            reply.phase = 'working';
             flush();
             break;
+          case 'tool_result':
+            // Klappt etwas nicht, schüttelt das Wesen den Kopf; danach geht es ans Weiterdenken.
+            if (!output.ok) context.gesture('headshake');
+            setPhase('thinking');
+            break;
           case 'done':
-            flush({ status: 'done' });
+            finish({ status: 'done' });
             journal.add({
               channel: conversation.data.channel,
               request: message.data.text,

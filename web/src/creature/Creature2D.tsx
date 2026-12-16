@@ -1,3 +1,4 @@
+import type { Gesture } from '@jarvos/schema';
 import { useEffect, useId, useRef } from 'react';
 import type { Mood } from './mood.js';
 
@@ -45,9 +46,12 @@ export function Creature2D({
   size = 36,
   label,
   still = false,
+  gesture = null,
 }: {
   mood?: Mood;
   size?: number;
+  /** Eine Geste, die sich kurz über die Stimmung legt. */
+  gesture?: Gesture | null;
   /** Ohne Bewegung, z. B. bei älteren Nachrichten im Verlauf. */
   still?: boolean;
   /** Beschriftung für Screenreader; ohne gilt das Wesen als Schmuck. */
@@ -61,7 +65,7 @@ export function Creature2D({
   return (
     <svg
       ref={ref}
-      className={`creature mood-${mood}${detailed ? ' detailed' : ''}${still ? ' still' : ''}`}
+      className={`creature mood-${mood}${gesture ? ` gesture-${gesture}` : ''}${detailed ? ' detailed' : ''}${still ? ' still' : ''}`}
       width={size}
       height={size}
       viewBox="0 0 100 100"
@@ -107,6 +111,10 @@ export function Creature2D({
             <g className="brows">
               <path d="M31 42 L42 38" />
               <path d="M69 42 L58 38" />
+            </g>
+            <g className="brows-focus">
+              <path d="M31 40 Q36.5 37.5 42 39.5" />
+              <path d="M69 40 Q63.5 37.5 58 39.5" />
             </g>
             <g className="eyes">
               <g className="blink">
@@ -161,6 +169,14 @@ export function Creature2D({
             <path d="M14 20 l2 -6 l2 6 l6 2 l-6 2 l-2 6 l-2 -6 l-6 -2 Z" />
             <path d="M84 30 l1.4 -4 l1.4 4 l4 1.4 l-4 1.4 l-1.4 4 l-1.4 -4 l-4 -1.4 Z" />
           </g>
+          <g className="bulb">
+            <circle className="bulb-glow" cx="50" cy="-4" r="11" />
+            <path d="M50 -11 A6.5 6.5 0 0 1 54 0.5 L53 3 L47 3 L46 0.5 A6.5 6.5 0 0 1 50 -11 Z" />
+            <rect className="bulb-base" x="47" y="3.6" width="6" height="2.4" rx="1" />
+          </g>
+          <text className="question" x="80" y="20">
+            ?
+          </text>
           <g className="sweat">
             <path d="M84 36 C84 36 80 42 80 44.5 A4 4 0 0 0 88 44.5 C88 42 84 36 84 36 Z" />
           </g>

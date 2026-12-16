@@ -244,17 +244,11 @@ svg {
   text-align: center;
 }
 
-/* ---------- Wesen ---------- */
-
 /* ---------- Das Wesen ---------- */
 
 .creature-3d {
   display: block;
   flex: none;
-}
-
-.message.agent .creature-3d {
-  margin-top: 2px;
 }
 
 .creature {
@@ -347,6 +341,7 @@ svg {
 .creature .eyes-closed,
 .creature .eyes-happy,
 .creature .brows,
+.creature .brows-focus,
 .creature .mouth {
   fill: none;
   stroke: var(--ink);
@@ -358,6 +353,7 @@ svg {
 .creature .eyes-closed,
 .creature .eyes-happy,
 .creature .brows,
+.creature .brows-focus,
 .creature .mouth-frown,
 .creature .mouth-open,
 .creature .mouth-o,
@@ -365,6 +361,8 @@ svg {
 .creature .thought,
 .creature .zz,
 .creature .sparkles,
+.creature .bulb,
+.creature .question,
 .creature .sweat {
   opacity: 0;
   transition: opacity 0.25s ease;
@@ -404,6 +402,22 @@ svg {
 
 .creature .sweat {
   fill: #7cc4ff;
+}
+
+.creature .bulb {
+  fill: #ffd84d;
+}
+
+.creature .bulb-glow {
+  fill: rgb(255 214 90 / 0.35);
+}
+
+.creature .bulb-base {
+  fill: #8a7f73;
+}
+
+.creature .question {
+  font: 800 16px var(--font, sans-serif);
 }
 
 .creature-preview {
@@ -454,6 +468,20 @@ svg {
 }
 .mood-thinking .thought circle:nth-child(3) {
   animation-delay: 0.4s;
+}
+
+/* Arbeitet: konzentrierter Blick, Brauen gesenkt, emsiges Wippen */
+.mood-working .creature-body {
+  animation: creature-busy 0.5s ease-in-out infinite alternate;
+}
+.mood-working .brows-focus {
+  opacity: 1;
+}
+.mood-working .eyes {
+  transform: scaleY(0.75);
+}
+.creature.mood-working .face {
+  transform: translateY(1.5px);
 }
 
 /* Spricht: Mund bewegt sich */
@@ -534,6 +562,93 @@ svg {
 }
 .mood-sleeping .zz text:nth-child(2) {
   animation-delay: 1.5s;
+}
+
+/* Gesten legen sich kurz über die Stimmung */
+.gesture-idea .creature-body {
+  animation: creature-hop 0.6s ease-out 1;
+}
+.gesture-idea .bulb {
+  opacity: 1;
+  animation: creature-pop 0.5s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.gesture-idea .eyes {
+  transform: scale(1.15);
+}
+.gesture-idea .thought,
+.gesture-nod .thought,
+.gesture-headshake .thought,
+.gesture-puzzled .thought,
+.gesture-nod .brows-focus,
+.gesture-headshake .brows-focus,
+.gesture-puzzled .brows-focus {
+  opacity: 0;
+}
+.gesture-nod .creature-pose {
+  animation: creature-nod 0.55s ease-in-out 2;
+}
+.gesture-nod .eyes {
+  opacity: 0;
+}
+.gesture-nod .eyes-happy,
+.gesture-nod .mouth-smile {
+  opacity: 1;
+}
+.gesture-headshake .creature-pose {
+  animation: creature-shake 0.4s ease-in-out 3;
+}
+.gesture-headshake .eyes,
+.gesture-headshake .mouth-smile,
+.gesture-headshake .mouth-open,
+.gesture-headshake .mouth-o {
+  opacity: 0;
+}
+.gesture-headshake .eyes-closed,
+.gesture-headshake .brows,
+.gesture-headshake .mouth-frown {
+  opacity: 1;
+}
+.gesture-puzzled .creature-pose {
+  transform: rotate(9deg);
+}
+.gesture-puzzled .brows,
+.gesture-puzzled .question,
+.gesture-puzzled .mouth-o {
+  opacity: 1;
+}
+.gesture-puzzled .mouth-smile,
+.gesture-puzzled .mouth-open {
+  opacity: 0;
+}
+
+@keyframes creature-busy {
+  to {
+    transform: translateY(-1.5px);
+  }
+}
+
+@keyframes creature-nod {
+  50% {
+    transform: translateY(2px) rotate(0deg) scaleY(0.95);
+  }
+}
+
+@keyframes creature-shake {
+  25% {
+    transform: rotate(-7deg);
+  }
+  75% {
+    transform: rotate(7deg);
+  }
+}
+
+@keyframes creature-pop {
+  from {
+    transform: scale(0.2);
+  }
+  to {
+    transform: scale(1);
+  }
 }
 
 @keyframes creature-breathe {
@@ -1083,8 +1198,7 @@ input[type='checkbox'] {
 
 .chat-header {
   align-items: center;
-  padding: 14px 24px;
-  border-bottom: 1px solid var(--surface-border);
+  padding: 14px 24px 0;
 }
 
 .view-header h1.chat-title {
@@ -1093,6 +1207,25 @@ input[type='checkbox'] {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.watcher {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 10px 24px 6px;
+  border-bottom: 1px solid var(--surface-border);
+}
+
+.watcher-caption {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.watcher-caption strong {
+  color: var(--text);
+  font-weight: 600;
 }
 
 .chat-scroll {
@@ -1152,10 +1285,6 @@ input[type='checkbox'] {
   border: 1px solid var(--surface-border);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-
-.message.agent .creature {
-  margin-top: 2px;
 }
 
 .message-body {
@@ -2150,7 +2279,11 @@ input[type='color']::-moz-color-swatch {
   }
 
   .chat-header {
-    padding: 8px 12px;
+    padding: 8px 12px 0;
+  }
+
+  .watcher {
+    padding: 4px 12px 6px;
   }
 
   .messages {

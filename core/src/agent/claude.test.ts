@@ -36,6 +36,36 @@ describe('mapSdkMessage', () => {
     expect(start('other')).toEqual({ type: 'tool', name: 'other' });
   });
 
+  it('meldet Nachdenken und Ergebnisse der Werkzeuge', () => {
+    expect(
+      mapSdkMessage(
+        as({
+          type: 'stream_event',
+          parent_tool_use_id: null,
+          event: { type: 'content_block_start', index: 0, content_block: { type: 'thinking' } },
+        }),
+      ),
+    ).toEqual({ type: 'thinking' });
+    const results = (...errors: boolean[]) =>
+      mapSdkMessage(
+        as({
+          type: 'user',
+          parent_tool_use_id: null,
+          message: {
+            role: 'user',
+            content: errors.map((is_error) => ({
+              type: 'tool_result',
+              tool_use_id: 't',
+              is_error,
+            })),
+          },
+        }),
+      );
+    expect(results(false)).toEqual({ type: 'tool_result', ok: true });
+    expect(results(false, true)).toEqual({ type: 'tool_result', ok: false });
+    expect(results()).toBeNull();
+  });
+
   it('erkennt fehlenden Zugang', () => {
     expect(mapSdkMessage(as({ type: 'assistant', error: 'authentication_failed' }))).toMatchObject({
       type: 'error',

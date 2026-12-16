@@ -50,10 +50,25 @@ export type MessageError = z.infer<typeof MessageError>;
 /** Höchstzahl an Auswahlknöpfen unter einer Antwort. */
 export const MAX_CHOICES = 6;
 
+/** Woran der Agent gerade ist, solange eine Antwort läuft. */
+export const ReplyPhase = z.enum(['thinking', 'working', 'writing']);
+export type ReplyPhase = z.infer<typeof ReplyPhase>;
+
+/**
+ * Gesten, mit denen das Wesen während einer Antwort zeigt, wie es läuft:
+ * eine Idee, zustimmendes Nicken, Kopfschütteln (verrannt, klappt nicht), Stirnrunzeln.
+ */
+export const Gesture = z.enum(['idea', 'nod', 'headshake', 'puzzled']);
+export type Gesture = z.infer<typeof Gesture>;
+
+/** Höchstzahl an Gesten in einer Antwort. */
+export const MAX_GESTURES = 40;
+
 /**
  * Eine Nachricht in einem Gespräch. Antworten des Agenten werden live fortgeschrieben.
  * `tools` nennt die benutzten Werkzeuge, `attachments` verweist auf Objekte, die als
  * Live-Widget unter der Antwort erscheinen, `choices` sind Antworten zum Antippen.
+ * `phase` und `gestures` steuern das Wesen, solange die Antwort entsteht.
  */
 export const MessageData = z.object({
   conversationId: ObjectId,
@@ -64,6 +79,8 @@ export const MessageData = z.object({
   tools: z.array(z.string().max(100)).default([]),
   attachments: z.array(ObjectId).default([]),
   choices: z.array(z.string().trim().min(1).max(200)).max(MAX_CHOICES).default([]),
+  phase: ReplyPhase.nullable().default(null),
+  gestures: z.array(Gesture).max(MAX_GESTURES).default([]),
 });
 
 /** Alle Objektarten mit ihrem Inhalt. Neue Arten werden nur hier ergänzt. */

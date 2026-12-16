@@ -46,6 +46,8 @@ export function App() {
   const name = creature?.data.name ?? t('app.name');
   const mood = useMood();
   const moodLabel = t('creature.label', { name, mood: t(`creature.mood.${mood}`) });
+  // Im Chat wacht das Wesen am Eingabefeld; oben steht es dann ruhig als Erkennungszeichen.
+  const resting = route.view === 'chat';
   const activeConversation =
     route.view === 'chat'
       ? (route.param ?? summarizeConversations(objects)[0]?.conversation.id ?? null)
@@ -67,7 +69,7 @@ export function App() {
     <div className="app">
       <aside className="sidebar">
         <div className="brand">
-          <Creature size={40} mood={mood} label={moodLabel} />
+          <Creature size={40} mood={mood} label={moodLabel} still={resting} />
           <div>
             <strong>{name}</strong>
             <ConnectionBadge />
@@ -85,7 +87,7 @@ export function App() {
       </aside>
 
       <header className="topbar">
-        <Creature size={34} mood={mood} label={moodLabel} />
+        <Creature size={34} mood={mood} label={moodLabel} still={resting} />
         <strong>{name}</strong>
         <ConnectionBadge />
         <ThemeToggle />

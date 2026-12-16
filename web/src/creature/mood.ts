@@ -9,6 +9,7 @@ export const moods = [
   'awake',
   'listening',
   'thinking',
+  'working',
   'speaking',
   'waiting',
   'happy',
@@ -42,6 +43,13 @@ function latestAgentMessage(objects: ObjectMap): JarvObject<'message'> | undefin
     );
 }
 
+/** Stimmung, solange eine Antwort entsteht: nachdenken, mit Werkzeugen arbeiten, schreiben. */
+function replyMood({ phase, text }: JarvObject<'message'>['data']): Mood {
+  if (phase === 'working') return 'working';
+  if (phase === 'writing' || (phase === null && text)) return 'speaking';
+  return 'thinking';
+}
+
 /** Leitet die Stimmung aus dem Zustand ab, wichtigstes zuerst. */
 export function deriveMood({
   objects,
@@ -53,7 +61,7 @@ export function deriveMood({
 }: MoodInput): Mood {
   if (!online) return 'worried';
   const streaming = objectsOfKind(objects, 'message').find((m) => m.data.status === 'streaming');
-  if (streaming) return streaming.data.text ? 'speaking' : 'thinking';
+  if (streaming) return replyMood(streaming.data);
   if (typing) return 'listening';
 
   const last = latestAgentMessage(objects);

@@ -349,11 +349,11 @@ Ein **echtes, 3D-gerendertes Wesen**, das auf Geschehnisse reagiert. Es ist die 
 | `besorgt` | Fehler, Kontingent knapp | duckt sich, Ohren angelegt |
 | `lernt` | Lern-Wächter hat etwas abgelegt | „Aha“-Geste |
 
-Das LLM kann Stimmungs-Hinweise setzen (`verspielt | ernst`), die Animationsvarianten auswählen. Die Grundzustände bleiben deterministisch.
+Die Grundzustände bleiben deterministisch. Dazu kommen **Gesten**, die das Modell an Wendepunkten seiner Arbeit selbst setzt (siehe unten).
 
 ### Stand in der Web-GUI
 
-In der Web-GUI lebt das Wesen als **Echtzeit-3D-Figur**: rundlich, mit Fell, Ohren, großen glänzenden Augen und einem hellen Bauch- und Gesichtsfleck, in der gewählten Farbe des Wesens. Es sitzt in der Seitenleiste, groß im leeren Gespräch, klein an jeder Antwort und als Vorschau in den Einstellungen. Ab mittlerer Größe schaut es dem Mauszeiger nach.
+In der Web-GUI lebt das Wesen als **Echtzeit-3D-Figur**: rundlich, mit Fell, Ohren, großen glänzenden Augen und einem hellen Bauch- und Gesichtsfleck, in der gewählten Farbe des Wesens. Im Chat **wacht es oben über das Gespräch**, groß und mittig, mit Name und Stimmung darunter. An den einzelnen Nachrichten hängt es nicht. Außerhalb des Chats sitzt es klein in der Seitenleiste, dazu als Vorschau in den Einstellungen. Ab mittlerer Größe schaut es dem Mauszeiger nach.
 
 Die Stimmung folgt deterministisch dem Geschehen (im Code mit englischen Namen):
 
@@ -361,14 +361,28 @@ Die Stimmung folgt deterministisch dem Geschehen (im Code mit englischen Namen):
 |----------|------|-------------|
 | `awake` (wach) | Standard | atmet, blinzelt, Fell weht leicht |
 | `listening` (hört zu) | im Eingabefeld steht Text | neigt den Kopf, Ohren gespitzt |
-| `thinking` (denkt) | Antwort läuft, noch ohne Text | Blick nach oben, Denkblasen |
-| `speaking` (spricht) | Antwort wird geschrieben | Mund bewegt sich |
+| `thinking` (denkt nach) | das Modell denkt nach | Blick nach oben, Denkblasen |
+| `working` (arbeitet) | ein Werkzeug läuft | konzentrierter Blick, gesenkte Brauen, emsiges Wippen |
+| `speaking` (spricht) | die Antwort wird geschrieben | Mund bewegt sich |
 | `waiting` (wartet) | Antwortknöpfe offen oder Claude-Konto fehlt | schaut her, wippt |
 | `happy` (freut sich) | kurz nach einer fertigen Antwort | Hüpfer, lachende Augen, Funken |
 | `worried` (besorgt) | Fehler in der letzten Antwort, keine Verbindung zum Core | Ohren hängen, Brauen hoch, Schweißtropfen |
 | `sleeping` (schläft) | fünf Minuten ohne Bedienung | Augen zu, tiefer Atem, Zz |
 
-Bei „reduzierter Bewegung“ steht das Wesen still in der Haltung seiner Stimmung. Ohne WebGL (oder solange der 3D-Teil lädt) zeigt die Oberfläche eine **gezeichnete 2D-Figur** (SVG) mit denselben Stimmungen.
+Woran der Agent gerade ist, steht als `phase` (`thinking`, `working`, `writing`) an der laufenden Antwort. Der Core setzt sie aus dem Strom des Modells: Ein Denkblock heißt nachdenken, ein Werkzeugaufruf heißt arbeiten, Text heißt schreiben.
+
+**Gesten** legen sich für knapp zwei Sekunden über die Stimmung und stehen als `gestures` an der Antwort:
+
+| Geste | Wann | Darstellung |
+|-------|------|-------------|
+| `idea` | eine gute Idee, die Lösung gefunden | Augen groß, kleiner Hüpfer, Glühbirne |
+| `nod` | etwas hat geklappt, Zustimmung | nickt mit lachenden Augen |
+| `headshake` | verrannt, etwas klappt nicht | schüttelt den Kopf, Augen zugekniffen, Ohren hängen |
+| `puzzled` | etwas ist unklar oder überraschend | legt den Kopf schief, Fragezeichen |
+
+Das Modell setzt Gesten mit dem Werkzeug `gesture`, an echten Wendepunkten und möglichst zusammen mit anderen Werkzeugaufrufen. Das Werkzeug erscheint nicht unter den benutzten Werkzeugen der Antwort. Schlägt ein Werkzeug fehl, schüttelt das Wesen von selbst den Kopf. Die Oberfläche spielt nur neue Gesten ab, nacheinander. Stauen sie sich, verfallen die älteren, damit das Wesen nicht hinterherhinkt.
+
+Bei „reduzierter Bewegung“ steht das Wesen still in der Haltung seiner Stimmung, ohne Gesten. Ohne WebGL (oder solange der 3D-Teil lädt) zeigt die Oberfläche eine **gezeichnete 2D-Figur** (SVG) mit denselben Stimmungen und Gesten.
 
 ### Technik
 

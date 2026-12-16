@@ -115,6 +115,7 @@
   "creature.mood.awake": "awake",
   "creature.mood.listening": "listening",
   "creature.mood.thinking": "thinking",
+  "creature.mood.working": "working",
   "creature.mood.speaking": "replying",
   "creature.mood.waiting": "waiting for you",
   "creature.mood.happy": "happy",

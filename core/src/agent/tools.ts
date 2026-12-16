@@ -1,4 +1,4 @@
-import { MAX_CHOICES } from '@jarvos/schema';
+import { Gesture, MAX_CHOICES } from '@jarvos/schema';
 import { z } from 'zod';
 import type { Journal } from '../journal.js';
 import type { Knowledge } from '../knowledge.js';
@@ -46,6 +46,17 @@ export function createTools({ store, knowledge, journal, notebook }: ToolContext
           if (!store.get(id)) throw new Error(`Object not found: ${id}`);
           context.attach(id);
         }
+        return 'Shown';
+      },
+    }),
+    defineTool({
+      name: 'gesture',
+      silent: true,
+      description:
+        'Let your creature avatar react while you work, so the user sees how it is going: "idea" when you have a good idea or found the solution, "nod" when something worked or you agree, "headshake" when you realize an approach is wrong or something did not work, "puzzled" when something is unclear or surprising. Use it only at real turning points, at most a few times per reply, ideally in parallel with your other tool calls. Never mention it in your text.',
+      input: { gesture: Gesture },
+      run: ({ gesture }, context) => {
+        context.gesture(gesture);
         return 'Shown';
       },
     }),

@@ -3,6 +3,7 @@ import { defaultCreatureColor } from '@jarvos/theme';
 import { useEffect, useRef, useState } from 'react';
 import { useJarvState } from '../jarv.js';
 import { Creature2D } from './Creature2D.js';
+import type { GestureCue } from './gesture.js';
 import type { Mood } from './mood.js';
 import type { Stage } from './three/stage.js';
 
@@ -40,15 +41,18 @@ function useStage(): Stage | null | undefined {
 
 /**
  * Das Wesen: in 3D mit Fell, wo WebGL verfügbar ist, sonst als 2D-Figur.
- * Die Stimmung bestimmt Haltung, Gesicht und Begleitzeichen.
+ * Die Stimmung bestimmt Haltung, Gesicht und Begleitzeichen; Gesten legen sich kurz darüber.
  */
 export function Creature({
   mood = 'awake',
   size = 36,
   label,
   still = false,
+  cue = null,
 }: {
   mood?: Mood;
+  /** Eine Geste, die sich kurz über die Stimmung legt. */
+  cue?: GestureCue | null;
   size?: number;
   /** Beschriftung für Screenreader; ohne gilt das Wesen als Schmuck. */
   label?: string;
@@ -64,7 +68,7 @@ export function Creature({
   useEffect(() => {
     const element = canvas.current;
     if (!stage || !element) return;
-    stage.add({ canvas: element, mood, still, follow });
+    stage.add({ canvas: element, mood, still, follow, cue });
     return () => {
       stage.remove(element);
     };
@@ -74,15 +78,23 @@ export function Creature({
 
   useEffect(() => {
     const element = canvas.current;
-    if (stage && element) stage.update({ canvas: element, mood, still, follow });
-  }, [stage, mood, still, follow]);
+    if (stage && element) stage.update({ canvas: element, mood, still, follow, cue });
+  }, [stage, mood, still, follow, cue]);
 
   useEffect(() => {
     stage?.setColor(color);
   }, [stage, color]);
 
   if (!stage)
-    return <Creature2D mood={mood} size={size} still={still} {...(label ? { label } : {})} />;
+    return (
+      <Creature2D
+        mood={mood}
+        size={size}
+        still={still}
+        gesture={cue?.gesture ?? null}
+        {...(label ? { label } : {})}
+      />
+    );
 
   return (
     <canvas

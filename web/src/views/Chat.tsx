@@ -1,5 +1,13 @@
 import type { MessageKey } from '@jarvos/i18n';
-import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import {
   messagesOf,
   newConversationAction,
@@ -12,7 +20,7 @@ import { ConversationList } from '../chat/ConversationList.js';
 import { MessageView } from '../chat/MessageView.js';
 import { ConnectionBadge, ErrorNote, IconButton } from '../components.js';
 import { Creature } from '../creature/Creature.js';
-import { useMood } from '../creature/useMood.js';
+import { useGesture, useMood } from '../creature/useMood.js';
 import { formatDay, groupByDay } from '../format.js';
 import { useI18n } from '../i18n.js';
 import { Icon } from '../icons.js';
@@ -29,12 +37,51 @@ const suggestions: MessageKey[] = [
 
 /** Ab diesem Abstand vom Ende gilt der Verlauf als „hochgescrollt“. */
 const BOTTOM_THRESHOLD = 120;
+/** Unterhalb dieser Breite (wie im Stylesheet) wird das Wesen oben etwas kleiner. */
+const NARROW_QUERY = '(width < 900px)';
+
+function useNarrow(): boolean {
+  return useSyncExternalStore(
+    (onChange) => {
+      const query = window.matchMedia(NARROW_QUERY);
+      query.addEventListener('change', onChange);
+      return () => {
+        query.removeEventListener('change', onChange);
+      };
+    },
+    () => window.matchMedia(NARROW_QUERY).matches,
+  );
+}
+
+/**
+ * Das Wesen wacht oben über das Gespräch: Es zeigt, ob es nachdenkt, arbeitet oder
+ * schreibt, und reagiert mit Gesten auf Wendepunkte.
+ */
+function Watcher({ name }: { name: string }) {
+  const { t } = useI18n();
+  const mood = useMood();
+  const cue = useGesture();
+  const narrow = useNarrow();
+  const moodText = t(`creature.mood.${mood}`);
+  return (
+    <div className="watcher">
+      <Creature
+        size={narrow ? 80 : 128}
+        mood={mood}
+        cue={cue}
+        label={t('creature.label', { name, mood: moodText })}
+      />
+      <p className="watcher-caption" aria-hidden="true">
+        <strong>{name}</strong> · {moodText}
+      </p>
+    </div>
+  );
+}
 
 export function Chat({ creatureName, param }: { creatureName: string; param: string | null }) {
   const { t, locale } = useI18n();
   const { objects, status } = useJarvState();
   const account = useAccount();
-  const mood = useMood();
   const { run, attempt, error, client } = useAction();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
@@ -124,6 +171,8 @@ export function Chat({ creatureName, param }: { creatureName: string; param: str
         </span>
       </header>
 
+      <Watcher name={creatureName} />
+
       {drawerOpen && (
         <div
           className="drawer-backdrop"
@@ -176,7 +225,6 @@ export function Chat({ creatureName, param }: { creatureName: string; param: str
         <div ref={content} className="chat-content">
           {messages.length === 0 ? (
             <div className="chat-empty">
-              <Creature size={132} mood={mood} label={creatureName} />
               <h2>{t('greeting', { name: creatureName })}</h2>
               {needsConnection(account) ? (
                 <div className="onboarding">

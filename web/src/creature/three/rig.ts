@@ -95,6 +95,33 @@ function starTexture() {
   });
 }
 
+function bulbTexture() {
+  return spriteTexture((ctx, size) => {
+    const c = size / 2;
+    const glow = ctx.createRadialGradient(c, c * 0.85, 0, c, c * 0.85, c);
+    glow.addColorStop(0, 'rgba(255,214,90,0.75)');
+    glow.addColorStop(1, 'rgba(255,214,90,0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, size, size);
+    // Glaskolben
+    ctx.fillStyle = '#ffd23f';
+    ctx.beginPath();
+    ctx.arc(c, c * 0.78, c * 0.44, Math.PI * 0.78, Math.PI * 2.22);
+    ctx.lineTo(c + c * 0.17, c * 1.4);
+    ctx.lineTo(c - c * 0.17, c * 1.4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#fff6cf';
+    ctx.beginPath();
+    ctx.arc(c - c * 0.16, c * 0.64, c * 0.12, 0, Math.PI * 2);
+    ctx.fill();
+    // Fassung
+    ctx.fillStyle = '#8a7f73';
+    ctx.fillRect(c - c * 0.19, c * 1.44, c * 0.38, c * 0.12);
+    ctx.fillRect(c - c * 0.14, c * 1.6, c * 0.28, c * 0.1);
+  });
+}
+
 /** Alle beweglichen Teile des Wesens. */
 export interface Rig {
   root: Group;
@@ -107,6 +134,8 @@ export interface Rig {
   eyesClosed: Object3D;
   eyesHappy: Object3D;
   brows: Object3D;
+  /** Konzentriert gesenkte Brauen beim Arbeiten. */
+  focusBrows: Object3D;
   mouthSmile: Object3D;
   mouthFrown: Object3D;
   mouthOpen: Mesh;
@@ -115,6 +144,8 @@ export interface Rig {
   thought: Mesh[];
   zz: Sprite[];
   sparkles: Sprite[];
+  bulb: Sprite;
+  question: Sprite;
   sweat: Object3D;
   shadow: Mesh;
   fur: Fur[];
@@ -272,6 +303,19 @@ export function createRig(): Rig {
       ),
     ),
   );
+  const focusBrows = group(
+    ...[-1, 1].map((side) =>
+      stroke(
+        [
+          [side * 0.5, 0.27],
+          [side * 0.38, 0.3],
+          [side * 0.24, 0.27],
+        ],
+        0.042,
+        ink,
+      ),
+    ),
+  );
   const mouthSmile = group(
     stroke(
       [
@@ -367,6 +411,23 @@ export function createRig(): Rig {
     root.add(sprite);
     return sprite;
   });
+  const bulb = new Sprite(
+    new SpriteMaterial({ map: bulbTexture(), transparent: true, depthWrite: false }),
+  );
+  bulb.position.set(0.82, 1.35, 0.3);
+  bulb.scale.setScalar(0.8);
+  root.add(bulb);
+  const question = new Sprite(
+    new SpriteMaterial({
+      map: letterTexture('?'),
+      color: '#7b8494',
+      transparent: true,
+      depthWrite: false,
+    }),
+  );
+  question.position.set(0.95, 1.25, 0.3);
+  question.scale.setScalar(0.55);
+  root.add(question);
   const sweatMaterial = new MeshPhysicalMaterial({
     color: '#8fd0ff',
     roughness: 0.05,
@@ -401,6 +462,7 @@ export function createRig(): Rig {
     eyesClosed,
     eyesHappy,
     brows,
+    focusBrows,
     mouthSmile,
     mouthFrown,
     mouthOpen,
@@ -409,6 +471,8 @@ export function createRig(): Rig {
     thought,
     zz,
     sparkles,
+    bulb,
+    question,
     sweat,
     shadow,
     fur,

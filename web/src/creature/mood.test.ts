@@ -19,6 +19,8 @@ function reply(data: Partial<ObjectData<'message'>>, updatedAt = now - 60_000): 
       tools: [],
       attachments: [],
       choices: [],
+      phase: null,
+      gestures: [],
       ...data,
     } as ObjectData<'message'>,
   };
@@ -46,6 +48,14 @@ describe('Stimmung des Wesens', () => {
     expect(deriveMood({ ...base, objects: reply({ status: 'streaming', text: 'Ich' }) })).toBe(
       'speaking',
     );
+  });
+
+  it('folgt der Phase der Antwort: nachdenken, arbeiten, schreiben', () => {
+    const mood = (phase: ObjectData<'message'>['phase']) =>
+      deriveMood({ ...base, objects: reply({ status: 'streaming', text: 'Ich', phase }) });
+    expect(mood('thinking')).toBe('thinking');
+    expect(mood('working')).toBe('working');
+    expect(mood('writing')).toBe('speaking');
   });
 
   it('hört zu, wenn der Nutzer schreibt, außer der Agent arbeitet', () => {

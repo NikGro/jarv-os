@@ -43,6 +43,13 @@ export function mapSdkMessage(message: SDKMessage): AgentOutput | null {
       if (event.type === 'content_block_delta' && event.delta.type === 'text_delta') {
         return { type: 'text', delta: event.delta.text };
       }
+      if (
+        event.type === 'content_block_start' &&
+        (event.content_block.type === 'thinking' ||
+          event.content_block.type === 'redacted_thinking')
+      ) {
+        return { type: 'thinking' };
+      }
       if (event.type === 'content_block_start' && event.content_block.type === 'tool_use') {
         const { name } = event.content_block;
         return {
@@ -51,6 +58,19 @@ export function mapSdkMessage(message: SDKMessage): AgentOutput | null {
         };
       }
       return null;
+    }
+    case 'user': {
+      // Ergebnisse der Werkzeuge kommen als Nachricht an das Modell zurück.
+      const { content } = message.message;
+      if (message.parent_tool_use_id !== null || typeof content === 'string') return null;
+      let found = false;
+      let ok = true;
+      for (const block of content) {
+        if (block.type !== 'tool_result') continue;
+        found = true;
+        if (block.is_error) ok = false;
+      }
+      return found ? { type: 'tool_result', ok } : null;
     }
     case 'assistant':
       if (message.error && authErrors.has(message.error)) {

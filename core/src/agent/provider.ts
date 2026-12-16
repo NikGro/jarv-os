@@ -1,4 +1,4 @@
-import type { MessageError } from '@jarvos/schema';
+import type { Gesture, MessageError } from '@jarvos/schema';
 import type { z } from 'zod';
 
 /** Was ein Werkzeug während eines Laufs an der Antwort ergänzen kann. */
@@ -7,6 +7,8 @@ export interface RunContext {
   attach(objectId: string): void;
   /** Bietet Antworten zum Antippen an. */
   offerChoices(choices: string[]): void;
+  /** Lässt das Wesen eine Geste zeigen. */
+  gesture(gesture: Gesture): void;
 }
 
 /** Ein Werkzeug, das der Agent aufrufen kann. Unabhängig vom Modell-Anbieter beschrieben. */
@@ -14,6 +16,8 @@ export interface AgentTool<Shape extends z.ZodRawShape = z.ZodRawShape> {
   name: string;
   description: string;
   input: Shape;
+  /** Erscheint nicht unter den benutzten Werkzeugen der Antwort (z. B. Gesten). */
+  silent?: boolean;
   run: (args: z.infer<z.ZodObject<Shape>>, context: RunContext) => string | Promise<string>;
 }
 
@@ -30,8 +34,12 @@ export interface AgentRunInput {
 /** Was ein Lauf des Agenten liefert, während er arbeitet. */
 export type AgentOutput =
   | { type: 'text'; delta: string }
+  /** Der Agent beginnt nachzudenken. */
+  | { type: 'thinking' }
   /** Der Agent beginnt, ein Werkzeug zu benutzen. */
   | { type: 'tool'; name: string }
+  /** Werkzeuge haben geantwortet; `ok` ist falsch, wenn eines fehlgeschlagen ist. */
+  | { type: 'tool_result'; ok: boolean }
   | { type: 'done'; sessionId: string }
   | { type: 'error'; reason: MessageError; detail: string };
 

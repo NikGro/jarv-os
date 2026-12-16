@@ -197,6 +197,33 @@ describe('ChatService', () => {
     });
   });
 
+  it('zeigt, woran der Agent ist, und sammelt die Gesten des Wesens', async () => {
+    const phases: (string | null)[] = [];
+    const { send, messages, store } = setup((input) => {
+      // Das Skript entsteht vor dem Lauf, die Geste kommt also als erste an.
+      void input.tools.find((t) => t.name === 'gesture')?.run({ gesture: 'idea' }, input.context);
+      return [
+        { type: 'thinking' },
+        { type: 'tool', name: 'gesture' },
+        { type: 'tool', name: 'read_objects' },
+        { type: 'tool_result', ok: false },
+        { type: 'text', delta: 'Geht doch' },
+        { type: 'done', sessionId: 's' },
+      ];
+    });
+    store.subscribe(() => {
+      const reply = messages()[1];
+      if (reply && phases.at(-1) !== reply.phase) phases.push(reply.phase);
+    });
+    await send('Mach mal');
+    expect(phases).toEqual(['thinking', 'working', 'thinking', 'writing', null]);
+    expect(messages()[1]).toMatchObject({
+      tools: ['read_objects'],
+      gestures: ['idea', 'headshake'],
+      phase: null,
+    });
+  });
+
   it('stoppt einen Lauf auf Wunsch und behält den bisherigen Text', async () => {
     const { store, chat, conversationId, messages, journal } = setup(() => [
       { type: 'text', delta: 'Ich fange an' },
