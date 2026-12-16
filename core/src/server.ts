@@ -6,6 +6,8 @@ import { handleAuth } from './auth.js';
 import { createGateway, SYNC_PATH, type GatewayOptions } from './gateway.js';
 import { handleHooks, type WebhookHandler } from './hooks.js';
 import { serveStatic } from './static.js';
+import { handleSpeech } from './speech-http.js';
+import type { Speech } from './speech.js';
 import type { Store } from './store.js';
 import { createTerminalBridge } from './terminal.js';
 import type { Workspace } from './workspace.js';
@@ -32,6 +34,8 @@ export interface CoreServerOptions extends GatewayOptions {
   webhook?: WebhookHandler;
   /** Arbeitsplatz, dessen Terminal unter `TERMINAL_PATH` erreichbar ist. */
   workspace?: Workspace | undefined;
+  /** Sprach-Pipeline für Diktat und Vorlesen. */
+  speech?: Speech | undefined;
 }
 
 /**
@@ -52,6 +56,7 @@ export function createCoreServer(
     }
     if (handleAuth(access, request, response)) return;
     if (options.webhook && handleHooks(options.webhook, request, response)) return;
+    if (options.speech && handleSpeech(options.speech, access, request, response)) return;
     if (options.webDir && serveStatic(options.webDir, request, response)) return;
     response.writeHead(404).end();
   });

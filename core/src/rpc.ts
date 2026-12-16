@@ -6,6 +6,7 @@ import type { ChatService } from './agent/chat.js';
 import type { Journal } from './journal.js';
 import { pillars, type Knowledge } from './knowledge.js';
 import type { Notebook } from './notebook.js';
+import type { Speech } from './speech.js';
 import type { Workspace } from './workspace.js';
 
 /** Fehler, die auf eine ungültige Anfrage zurückgehen und dem Client gezeigt werden dürfen. */
@@ -20,6 +21,7 @@ export interface RpcContext {
   access: Access;
   /** Fehlt, wenn kein Arbeitsplatz eingerichtet ist. */
   workspace?: Workspace | undefined;
+  speech?: Speech | undefined;
 }
 
 /** Wer fragt: die Sitzung der Verbindung, über die die Anfrage kam. */
@@ -42,6 +44,7 @@ function createHandlers({
   account,
   access,
   workspace,
+  speech,
 }: RpcContext): Handlers {
   const requireWorkspace = (): Workspace => {
     if (!workspace) throw new RpcError('Es ist kein Arbeitsplatz eingerichtet.');
@@ -90,6 +93,7 @@ function createHandlers({
       await access.changePassword(current, next, sessionId);
       return null;
     },
+    'speech.status': () => speech?.status() ?? { recognition: 'missing', synthesis: 'missing' },
     'workspace.status': () => workspace?.status() ?? { state: 'missing', home: null },
     'workspace.list': ({ path }) => requireWorkspace().list(path),
     'workspace.read': ({ path }) => requireWorkspace().read(path),

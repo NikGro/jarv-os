@@ -15,6 +15,9 @@ export interface Config {
   workspaceUrl: string | undefined;
   /** Gemeinsamer Schlüssel mit dem Arbeitsplatz; der Core legt ihn an. */
   workspaceKeyFile: string;
+  /** Whisper und Piper im Wyoming-Protokoll, z. B. `tcp://whisper:10300`. */
+  speechRecognitionUrl: string | undefined;
+  speechSynthesisUrl: string | undefined;
 }
 
 /** Liest die Konfiguration aus Umgebungsvariablen, mit Standardwerten für den Betrieb ohne Einrichtung. */
@@ -32,5 +35,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     workspaceUrl: env.JARVOS_WORKSPACE_URL || undefined,
     workspaceKeyFile:
       env.JARVOS_WORKSPACE_KEY_FILE ?? join(dataDir, 'geheim', 'arbeitsplatz-schluessel'),
+    speechRecognitionUrl: env.JARVOS_STT_URL || undefined,
+    speechSynthesisUrl: env.JARVOS_TTS_URL || undefined,
   };
 }

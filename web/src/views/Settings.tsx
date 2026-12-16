@@ -11,6 +11,7 @@ import {
 import type { ThemePreference } from '@jarvos/theme';
 import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { AccessSettings } from '../auth.js';
+import { SpeechSettings } from '../speech/SpeechSettings.js';
 import { TimeSettings } from '../time.js';
 import { AccountSettings } from '../account.js';
 import { Card, ErrorNote, Segmented } from '../components.js';
@@ -369,6 +370,7 @@ export function Settings({ creature }: { creature: JarvObject<'creature'> | unde
         <AccountSettings />
         <AccessSettings />
         <TimeSettings />
+        <SpeechSettings />
         <Card>
           <h2>{t('settings.appearance.title')}</h2>
           <Segmented

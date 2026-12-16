@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { SpeechEngine } from './speech.js';
 
 /** Kennung eines Objekts. */
 export const ObjectId = z.string().min(1);
@@ -216,6 +217,13 @@ export const SettingsData = z.object({
       agenda: z.string().max(200).default(''),
     })
     .default({ lastRunAt: null, agenda: '' }),
+  speech: z
+    .object({
+      engine: SpeechEngine.default('local'),
+      /** Fertige Antworten im Chat von selbst vorlesen. */
+      autoRead: z.boolean().default(false),
+    })
+    .default({ engine: 'local', autoRead: false }),
 });
 
 /** Ein Gespräch. `sessionId` verbindet es mit der Sitzung des Agenten. */

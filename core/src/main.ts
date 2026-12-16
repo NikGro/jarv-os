@@ -13,6 +13,7 @@ import { Notebook } from './notebook.js';
 import { ensureSettings, Proactive } from './proactive.js';
 import { createRpcHandler } from './rpc.js';
 import { createCoreServer, ensureCreature } from './server.js';
+import { Speech } from './speech.js';
 import { Store } from './store.js';
 import { ensureWorkspaceKey, Workspace } from './workspace.js';
 
@@ -38,6 +39,10 @@ const workspace =
   config.workspaceUrl === undefined
     ? undefined
     : new Workspace(config.workspaceUrl, ensureWorkspaceKey(config.workspaceKeyFile));
+const speech = new Speech({
+  recognitionUrl: config.speechRecognitionUrl,
+  synthesisUrl: config.speechSynthesisUrl,
+});
 const claude = { workDir: dir('zuhause'), configDir: dir('claude') };
 const access = new Access(join(config.dataDir, 'geheim'));
 const account = new ClaudeAccount(join(config.dataDir, 'geheim'), (token) =>
@@ -59,7 +64,8 @@ proactive.start();
 const server = createCoreServer(store, access, {
   webDir: config.webDir,
   workspace,
-  rpc: createRpcHandler({ ...context, chat, account, access, workspace }),
+  speech,
+  rpc: createRpcHandler({ ...context, chat, account, access, workspace, speech }),
   webhook: (id, key, payload) => proactive.webhook(id, key, payload),
   topics: {
     memory: context.knowledge.changes,

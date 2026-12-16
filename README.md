@@ -44,7 +44,7 @@ jarv-os/
 │   ├── i18n/               # Übersetzungen (Deutsch, Englisch)
 │   └── theme/              # Design-Tokens: Akzent aus der Farbe des Wesens, Dunkel/Hell
 ├── docs/                   # Konzept (Kapitel 0–8)
-├── Dockerfile, compose.yaml # Start per docker compose auf jedem Linux (Core mit Web-GUI, Arbeitsplatz)
+├── Dockerfile, compose.yaml # Start per docker compose auf jedem Linux (Core mit Web-GUI, Arbeitsplatz, Sprache)
 ├── scripts/check_docs.py   # prüft Links und Anker der Dokumentation
 ├── .github/workflows/      # CI: führt alle Prüfungen bei jedem Push aus
 ├── CONTRIBUTING.md         # Arbeitsregeln, Best Practices, Glossar
@@ -62,7 +62,7 @@ Auf jedem Linux mit Docker:
 docker compose up -d
 ```
 
-Danach `http://<rechner>:8040` öffnen und als Erstes ein Passwort festlegen; damit melden sich danach alle Geräte an. Im ersten Gespräch zeigt Jarv-OS, wie man das eigene Claude-Abo verbindet: auf einem Rechner mit Claude Code `claude setup-token` ausführen und das Token einfügen. Compose startet zwei Container: den Core mit der Web-GUI und den Arbeitsplatz, einen eigenen Debian-Rechner für den Agenten (Shell, Dateien, Terminal in der Web-GUI). Die Daten des Cores liegen im Volume `jarvos-data`, das Zuhause des Agenten in `jarvos-home`.
+Danach `http://<rechner>:8040` öffnen und als Erstes ein Passwort festlegen; damit melden sich danach alle Geräte an. Im ersten Gespräch zeigt Jarv-OS, wie man das eigene Claude-Abo verbindet: auf einem Rechner mit Claude Code `claude setup-token` ausführen und das Token einfügen. Compose startet den Core mit der Web-GUI, den Arbeitsplatz (ein eigener Debian-Rechner für den Agenten mit Shell, Dateien und Terminal in der Web-GUI) sowie Whisper und Piper für Diktat und Vorlesen; die beiden laden beim ersten Start ihre Modelle. Das Mikrofon geben Browser nur über HTTPS oder auf localhost frei. Die Daten des Cores liegen im Volume `jarvos-data`, das Zuhause des Agenten in `jarvos-home`.
 
 ## Entwickeln
 
@@ -87,7 +87,7 @@ Jede Änderung wird direkt sauber umgesetzt, nie gestapelt, und nach jedem Schri
 
 ## Status
 
-Phase 0 (Fundament) läuft. Fertig sind Objektmodell, Event-Log und Live-Sync, der Agent (Claude Code über das Agent SDK) mit Werkzeugen für Aufgaben, Listen und Gedächtnis, Journal und Notizbuch sowie die Web-GUI: Vollbild-Chat mit mehreren Gesprächen, Markdown, lebenden Widgets und Antwortknöpfen, Aufgaben nach Fälligkeit, Listen, die Seite „Gedächtnis“ (Charakter, Nutzer, Journal, Notizbuch), das Wesen als 3D-Figur mit Fell, die oben über den Chat wacht, mitdenkt, arbeitet, bei Ideen aufleuchtet und den Kopf schüttelt, wenn etwas nicht klappt, gestaltet im Baukasten mit Bild-Kacheln (zwölf Formen, Augen, Brille, Oberfläche, Extras), Dunkel-/Hell-Modus und Deutsch/Englisch. Jarv-OS meldet sich auch von selbst: per Herzschlag, mit Zeitplänen und über Webhooks, immer im zuletzt aktiven Gespräch, und in der Ansicht „Automationen“ sieht und steuert man alles. Die Web-GUI ist durch ein Passwort geschützt, das man beim ersten Öffnen festlegt, das Claude-Konto wird direkt in der Web-GUI verbunden, und alles läuft per `docker compose up`. Der Agent hat einen eigenen Arbeitsplatz: einen Debian-Container mit Shell und Dateien, den man in der Web-GUI als Dateibrowser und Terminal sieht. Als Nächstes kommen Sprache, Benachrichtigungen, der Projekt-Server und die iOS-App. Den genauen Stand zeigt die [Roadmap](docs/07-technik-und-roadmap.md#phase-0--fundament-prototyp), die Grundsatzentscheidungen stehen in [Kapitel 0](docs/00-entscheidungen.md), offene Fragen in [Kapitel 8](docs/08-offene-fragen.md).
+Phase 0 (Fundament) läuft. Fertig sind Objektmodell, Event-Log und Live-Sync, der Agent (Claude Code über das Agent SDK) mit Werkzeugen für Aufgaben, Listen und Gedächtnis, Journal und Notizbuch sowie die Web-GUI: Vollbild-Chat mit mehreren Gesprächen, Markdown, lebenden Widgets und Antwortknöpfen, Aufgaben nach Fälligkeit, Listen, die Seite „Gedächtnis“ (Charakter, Nutzer, Journal, Notizbuch), das Wesen als 3D-Figur mit Fell, die oben über den Chat wacht, mitdenkt, arbeitet, bei Ideen aufleuchtet und den Kopf schüttelt, wenn etwas nicht klappt, gestaltet im Baukasten mit Bild-Kacheln (zwölf Formen, Augen, Brille, Oberfläche, Extras), Dunkel-/Hell-Modus und Deutsch/Englisch. Jarv-OS meldet sich auch von selbst: per Herzschlag, mit Zeitplänen und über Webhooks, immer im zuletzt aktiven Gespräch, und in der Ansicht „Automationen“ sieht und steuert man alles. Die Web-GUI ist durch ein Passwort geschützt, das man beim ersten Öffnen festlegt, das Claude-Konto wird direkt in der Web-GUI verbunden, und alles läuft per `docker compose up`. Der Agent hat einen eigenen Arbeitsplatz: einen Debian-Container mit Shell und Dateien, den man in der Web-GUI als Dateibrowser und Terminal sieht. Man kann diktieren und sich Antworten vorlesen lassen, wahlweise mit Whisper und Piper auf dem Gerät oder mit der Sprache des Browsers. Als Nächstes kommen Benachrichtigungen, der Projekt-Server und die iOS-App. Den genauen Stand zeigt die [Roadmap](docs/07-technik-und-roadmap.md#phase-0--fundament-prototyp), die Grundsatzentscheidungen stehen in [Kapitel 0](docs/00-entscheidungen.md), offene Fragen in [Kapitel 8](docs/08-offene-fragen.md).
 
 ## Lizenz
 

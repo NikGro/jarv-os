@@ -14,6 +14,7 @@ import { LimitError } from './knowledge.js';
 import { NotebookError } from './notebook.js';
 import { RpcError, type RpcHandler } from './rpc.js';
 import { ActionError, type Store } from './store.js';
+import { SpeechError } from './speech.js';
 import { WorkspaceError } from './workspace.js';
 
 export const SYNC_PATH = '/sync';
@@ -39,6 +40,7 @@ const userErrors = [
   AccountError,
   AccessError,
   WorkspaceError,
+  SpeechError,
 ];
 
 function errorMessage(error: unknown): string {

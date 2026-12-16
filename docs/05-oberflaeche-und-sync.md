@@ -117,7 +117,11 @@ Spracheingabe und Vorlesen sind **fester Teil des OS**, kein Add-on.
 | **Sprachausgabe (TTS)** | Piper auf dem Gerät (gute deutsche Stimmen) | Sprach-Schnittstelle von Anthropic, sobald es eine gibt |
 | **Sprachaktivität** | VAD (z. B. Silero) für automatisches Satzende | Push-to-Talk |
 
-**Eine Pipeline für alles:** Web, Apps, Telegram-Sprachnachrichten und später Satelliten schicken ihr Audio an **dieselbe** Pipeline auf dem Gerät. Die Apps nutzen bewusst *nicht* die Spracherkennung des Handys. So klingt und versteht der Agent überall gleich, und es gibt nur eine Stelle zum Verbessern.
+**Eine Pipeline für alles:** Web, Apps, Telegram-Sprachnachrichten und später Satelliten schicken ihr Audio an **dieselbe** Pipeline auf dem Gerät. So klingt und versteht der Agent überall gleich, und es gibt nur eine Stelle zum Verbessern.
+
+**Wählbar in den Einstellungen:** Unter „Diktat und Vorlesen“ stellt man ein, wer zuhört und vorliest. Standard ist **Jarv-OS** (Whisper und Piper auf dem Gerät). Die Alternative ist **dieses Gerät**: Browser oder Handy erkennen und sprechen selbst. Das braucht keine Sprachdienste, hängt aber vom Gerät ab und kann Audio an dessen Hersteller schicken. Die Wahl gilt für alle Geräte; die Einstellungen zeigen, ob die Dienste bereit sind.
+
+**So ist es umgesetzt:** Whisper (`rhasspy/wyoming-whisper`) und Piper (`rhasspy/wyoming-piper`) laufen im Compose-Betrieb als eigene Container und sprechen das **Wyoming-Protokoll** von Home Assistant. Der Core spricht mit ihnen und bietet zwei Endpunkte an, die eine Sitzung verlangen: `POST /speech/transcribe` (PCM mit 16 kHz, 16 Bit, mono; höchstens fünf Minuten) und `POST /speech/synthesize` (Text, Antwort als WAV). Die Stimme folgt der Sprache (Deutsch: Thorsten, Englisch: Lessac). Browser geben das Mikrofon nur über **HTTPS oder auf localhost** frei; im Heimnetz über HTTP geht deshalb nur das Vorlesen, bis die Verbindung über den Projekt-Server oder die App läuft.
 
 **Warum nicht die Pipeline des KI-Anbieters?** Das wäre die erste Wahl. Anthropic bietet aber nach aktuellem Stand keine öffentliche Schnittstelle für Spracherkennung oder Sprachausgabe an; der Sprachmodus gibt es nur in den Claude-Apps selbst. Die Pipeline ist deshalb austauschbar gebaut (`speech-provider`): Sobald Anthropic so etwas anbietet, wechseln wir dorthin, für alle Kanäle auf einmal.
 
@@ -125,8 +129,8 @@ Auf dem Gerät heißt außerdem: kein zusätzliches Konto, keine Kosten, und Aud
 
 ### Wo Sprache auftaucht
 
-- **Web & Apps:** Mikrofon-Knopf im Chat (Diktat) und ein **Gesprächsmodus** (freihändig, Wesen im Vollbild, Antwort wird gestreamt vorgelesen, sobald der erste Satz steht)
-- **Vorlesen-Knopf** an jeder Antwort; optional „Antworten immer vorlesen“
+- **Web & Apps:** Mikrofon-Knopf im Chat (Diktat; das Wesen hört dabei zu) und später ein **Gesprächsmodus** (freihändig, Wesen im Vollbild, Antwort wird gestreamt vorgelesen, sobald der erste Satz steht)
+- **Vorlesen-Knopf** an jeder Antwort; optional „Antworten vorlesen“ für neue Antworten im offenen Gespräch. Vorgelesen wird eine Sprachfassung ohne Code, Tabellen und Auszeichnungen
 - **Telegram:** Sprachnachrichten werden transkribiert. Wer per Sprachnachricht fragt, bekommt optional eine Sprachnachricht zurück (einstellbar).
 - **Später:** Sprach-Satelliten im Haus, z. B. kompatibel zum **Wyoming-Protokoll** von Home Assistant, damit vorhandene HA-Voice-Hardware mit Jarv-OS sprechen kann
 
@@ -281,7 +285,7 @@ Hauptoberfläche unter `http://jarv-os.local` und über Fernzugriff; als **PWA**
 - **Claude verbinden:** Ohne funktionierenden Zugang zeigt das leere Gespräch statt der Vorschläge eine Karte mit Anleitung und Eingabefeld für das Token. In den Einstellungen: Zustand (verbunden, nicht geprüft, abgelehnt), letzte erfolgreiche Anfrage, erneut prüfen, anderes Token verwenden, trennen.
 - **Anmeldung:** Beim ersten Öffnen legt man ein Passwort fest, danach meldet sich jedes Gerät damit an (siehe [Zugang zur Oberfläche](06-sicherheit-und-vertrauen.md#zugang-zur-oberfläche)). Wird ein Gerät abgemeldet, wechselt es sofort zur Anmeldung.
 - **Automationen:** Zeitpläne (anlegen mit Name, Auftrag und einmal, täglich an Wochentagen oder im Abstand; nächster Lauf, pausieren, löschen), Webhooks (Adresse mit Schlüssel zum Kopieren, letzter Aufruf, pausieren, löschen) und der Herzschlag mit letztem Schlag und Ruhezeiten. Weckt ein Ereignis den Agenten, steht im Chat eine kleine, aufklappbare Ereigniskarte über seiner Antwort.
-- **Einstellungen:** Aussehen des Wesens, Claude-Konto, Zugang (angemeldete Geräte, Passwort ändern), Zeit und Ruhezeiten, Darstellung und Sprache.
+- **Einstellungen:** Aussehen des Wesens, Claude-Konto, Zugang (angemeldete Geräte, Passwort ändern), Zeit und Ruhezeiten, Diktat und Vorlesen, Darstellung und Sprache.
 
 ### iOS- und Android-Apps
 Gemeinsame Codebasis (React Native/Expo) mit **denselben Widget-Komponenten** wie im Web. Native Extras:

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { SessionInfo } from './access.js';
 import type { WorkspaceEntry, WorkspaceFile, WorkspaceStatus } from './workspace.js';
 import { WORKSPACE_TEXT_LIMIT } from './workspace.js';
+import type { SpeechStatus } from './speech.js';
 import { Channel, ObjectId } from './objects.js';
 
 /** Die festen Wissensbereiche, die in jedem Gespräch mitgeladen werden. */
@@ -80,6 +81,7 @@ export const rpcMethods = {
     current: z.string().min(1).max(200),
     next: z.string().min(1).max(200),
   }),
+  'speech.status': z.object({}),
   'workspace.status': z.object({}),
   'workspace.list': z.object({ path: z.string().max(1000).default('') }),
   'workspace.read': z.object({ path: z.string().min(1).max(1000) }),
@@ -113,6 +115,7 @@ export interface RpcResults {
   'access.sessions': SessionInfo[];
   'access.revoke': null;
   'access.changePassword': null;
+  'speech.status': SpeechStatus;
   'workspace.status': WorkspaceStatus;
   'workspace.list': WorkspaceEntry[];
   'workspace.read': WorkspaceFile;

@@ -29,6 +29,7 @@ export default defineConfig({
       '/sync': { target: core, ws: true },
       '/auth': { target: core },
       '/terminal': { target: core, ws: true },
+      '/speech': { target: core },
     },
   },
 });

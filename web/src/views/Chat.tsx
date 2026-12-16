@@ -26,6 +26,7 @@ import { useI18n } from '../i18n.js';
 import { Icon } from '../icons.js';
 import { useJarvState } from '../jarv.js';
 import { navigate } from '../router.js';
+import { useAutoRead } from '../speech/ReadAloud.js';
 import { useAction } from '../useAction.js';
 
 const suggestions: MessageKey[] = [
@@ -98,6 +99,7 @@ export function Chat({ creatureName, param }: { creatureName: string; param: str
     setScrollState({ conversationId: conversation?.id ?? '', atBottom: value });
   };
   const busy = messages.some((m) => m.data.status === 'streaming');
+  useAutoRead(messages);
   const last = messages.at(-1);
   /** Folgt der Verlauf neuem Inhalt? Ein Ref, weil es bei jedem Scroll-Ereignis wechselt. */
   const follow = useRef(true);

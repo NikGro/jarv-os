@@ -765,6 +765,28 @@ input[type='checkbox'] {
   color: var(--background);
 }
 
+.round-button.mic {
+  background: none;
+  color: var(--text-muted);
+}
+
+.round-button.mic:hover:not(:disabled) {
+  color: var(--text);
+  background: var(--accent-soft);
+}
+
+.round-button.mic.listening {
+  color: var(--accent);
+  background: var(--accent-soft);
+  animation: mic-listening 1.6s ease-in-out infinite;
+}
+
+@keyframes mic-listening {
+  50% {
+    box-shadow: 0 0 0 6px var(--accent-soft);
+  }
+}
+
 .icon-button,
 .confirm-button {
   height: 32px;
@@ -1836,6 +1858,41 @@ select {
   text-align: center;
 }
 
+.composer-note {
+  font-size: 0.82rem;
+  text-align: center;
+}
+
+.speech-statuses {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+  font-size: 0.88rem;
+}
+
+.speech-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.speech-status .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text-muted);
+}
+
+.speech-status.online .dot {
+  background: var(--success);
+}
+
+.speech-status.offline .dot {
+  background: var(--danger);
+}
+
 .jump-button {
   position: absolute;
   top: -48px;
@@ -2738,6 +2795,19 @@ input[type='color']::-moz-color-swatch {
   .app {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+
+  /* Feste Zeilen, damit eine ausgeblendete Kopfzeile die anderen nicht verschiebt. */
+  .topbar {
+    grid-row: 1;
+  }
+
+  .content {
+    grid-row: 2;
+  }
+
+  .bottom-nav {
+    grid-row: 3;
   }
 
   .sidebar {

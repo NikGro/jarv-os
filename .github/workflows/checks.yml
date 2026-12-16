@@ -56,7 +56,8 @@ jobs:
           cache-to: type=gha,mode=max,scope=workspace
       - name: Compose startet Core, Web-GUI und Arbeitsplatz
         run: |
-          docker compose up -d --no-build
+          # Whisper und Piper laden große Modelle; für die Prüfung reichen Core und Arbeitsplatz.
+          docker compose up -d --no-build jarvos workspace
           for i in $(seq 1 30); do
             curl -fs http://localhost:8040/health && break
             sleep 1
@@ -75,4 +76,4 @@ jobs:
               console.log(result.stdout, bad.status);
               process.exit(result.stdout.trim() === 'jarv' && bad.status === 401 ? 0 : 1);
             });"
-          docker compose logs
+          docker compose logs jarvos workspace

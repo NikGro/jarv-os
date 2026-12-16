@@ -1,19 +1,13 @@
-import { objectsOfKind } from '@jarvos/sdk';
 import { useEffect, useMemo } from 'react';
 import { Card, ErrorNote, Switch } from './components.js';
 import { useI18n } from './i18n.js';
-import { useJarvState } from './jarv.js';
+import { useSettings } from './settings.js';
 import { useAction } from './useAction.js';
 
 const DEFAULT_QUIET = { start: '22:00', end: '07:00' };
 
 function deviceTimeZone(): string {
   return Intl.DateTimeFormat().resolvedOptions().timeZone;
-}
-
-function useSettings() {
-  const { objects } = useJarvState();
-  return objectsOfKind(objects, 'settings')[0];
 }
 
 /**

@@ -8,6 +8,7 @@ import { useJarvState } from '../jarv.js';
 import { Markdown } from '../markdown.js';
 import { ListCard } from '../widgets/ListCard.js';
 import { TaskItem } from '../widgets/TaskItem.js';
+import { ReadAloudButton } from '../speech/ReadAloud.js';
 import type { Message } from './conversations.js';
 
 const errorKeys = {
@@ -210,6 +211,7 @@ export function MessageView({
           <div className="message-actions">
             <time dateTime={message.createdAt}>{time}</time>
             {text && <CopyButton text={text} label={t('common.copy')} />}
+            {text && <ReadAloudButton id={message.id} text={text} />}
             {(isLast || status !== 'done') && (
               <IconButton icon="retry" label={t('chat.retry')} onClick={onRetry} />
             )}

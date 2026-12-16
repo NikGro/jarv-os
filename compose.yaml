@@ -9,6 +9,8 @@ services:
     environment:
       JARVOS_WORKSPACE_URL: http://workspace:7070
       JARVOS_WORKSPACE_KEY_FILE: /run/jarvos/arbeitsplatz-schluessel
+      JARVOS_STT_URL: tcp://whisper:10300
+      JARVOS_TTS_URL: tcp://piper:10200
     volumes:
       - jarvos-data:/data
       - jarvos-schluessel:/run/jarvos
@@ -27,7 +29,24 @@ services:
       - jarvos-schluessel:/run/jarvos:ro
     stop_grace_period: 5s
 
+  # Sprach-Pipeline auf dem Gerät (Wyoming-Protokoll von Home Assistant). Modelle und
+  # Stimmen lädt jeder Dienst beim ersten Start herunter; danach bleibt Audio im Haus.
+  whisper:
+    image: rhasspy/wyoming-whisper:3.13.0
+    restart: unless-stopped
+    volumes:
+      - jarvos-whisper:/data
+
+  piper:
+    image: rhasspy/wyoming-piper:2.5.7
+    restart: unless-stopped
+    command: ['--voice', 'de_DE-thorsten-medium']
+    volumes:
+      - jarvos-piper:/data
+
 volumes:
   jarvos-data:
   jarvos-home:
   jarvos-schluessel:
+  jarvos-whisper:
+  jarvos-piper:
