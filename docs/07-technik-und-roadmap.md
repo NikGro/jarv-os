@@ -38,7 +38,7 @@ jarv-os/
 │   ├── triggers/
 │   ├── knowledge/
 │   ├── tools/              # native Tools (tasks, lists, browser, files, notify, …)
-│   ├── proactivity/        # Herzschlag, Auslöser, Erinnerungen, Signale
+│   ├── proactivity/        # Herzschlag, Zeitpläne, Ereignis-Auslöser, Ziele, Schleifen
 │   ├── channels/           # Kanalprofile, Telegram usw.
 │   └── provider/           # Claude-Anbindung (Abo, später API-Key), Modellrollen
 ├── voice/                  # Sprachdienst (STT/TTS/VAD)
@@ -79,14 +79,16 @@ Die Reihenfolge folgt einem Grundsatz: **erst das Erlebnis beweisen, dann das OS
 - Eval-Suite v1 (Widgets, Wahl der nativen Wege, Respekt vor Nutzervorgaben, Zusagen, Lernen, Sicherheit)
 - Chromium im Zuhause + Live-Ansicht + Übernahme
 - Subagenten + Aktivitäts-Ansicht
-- Proaktivität: Herzschlag, Auslöser (Zeitplan, Webhook, E-Mail), Erinnerungen, Ruhezeiten, Kalender als Signal; Kontingent-Steuerung
+- Proaktivität: fester Herzschlag, Zeitpläne, Webhooks, E-Mail-Auslöser mit Filter, Ziele (mit unabhängigem Prüfer), Schleifen, Ruhezeiten; Kontingent-Steuerung
+- Wächter: Lern-Wächter nach jeder Aufgabe, Wege-Wächter im Hintergrund
+- Zeichenlimits für Charakter und Nutzer
 - Fähigkeiten-Bereich: Skills (Agent-Skills-Format) + Lernschleife, Werkzeuge (nativ + MCP)
 - Telegram-Kanal (eigene Gespräche, gemeinsames Gedächtnis, Sprachnachrichten)
 - Inline-Elemente (Chips) im Web-Chat
 - Gesprächsmodus (Sprache) im Web
 - PWA + Web-Push
 - Das Wesen (Web) mit Grund-Zuständen
-- Tresor als Werkzeug des Agenten
+- Tresor mit maskiertem Eingabefeld (Web) und Link (Telegram)
 - Installation als **„Jarv-OS Supervised“** (Debian + Installer-Skript)
 
 ### Phase 2 · Das OS
@@ -104,7 +106,7 @@ Die Reihenfolge folgt einem Grundsatz: **erst das Erlebnis beweisen, dann das OS
 
 - iOS- und Android-Apps: Push mit Aktionen, Homescreen-Widgets, Live Activities, Share-Extension, Sprache
 - Fernzugriff (Tailscale-Integration, Relay-Beta)
-- Anwesenheit als Signal (App oder Home Assistant)
+- Weitere Ereignis-Konnektoren (Home Assistant, Kalender, RSS) und Skript-Auslöser
 - Beobachter (Skript-Trigger), Web-Änderung, Datei-Trigger
 - Erweiterungs-Katalog (Integrationen, MCP-Server, Skill-Packs, Widget-Packs)
 - MCP-Apps-Unterstützung für Dritt-UI
@@ -136,6 +138,7 @@ Diese Entscheidungen sind später teuer zu ändern:
 | Synchronität | Änderung → sichtbar auf allen Clients < 300 ms (lokal) |
 | Jarv-OS-Werkzeuge | < 1 % Umwege ohne Nutzerwunsch; ausdrückliche Nutzervorgaben werden immer befolgt |
 | Proaktivität | keine Nicht-Notfälle in Ruhezeiten; Zusagen werden fristgerecht aufgegriffen; Gesprächsreserve des Kontingents nie unterschritten |
-| Lernen | ≥ 60 % der Lernvorschläge angenommen; gelernte Skills ≥ 85 % Erfolgsquote |
+| Lernen | Lern-Wächter legt nichts doppelt an; gelernte Skills ≥ 85 % Erfolgsquote; wenige Rückgängig-Aktionen durch den Nutzer |
+| Ziele | offene Ziele werden spätestens beim nächsten Herzschlag wieder aufgegriffen |
 | Vertrauen | 100 % der 🟠-Aktionen mit Freigabe; 0 Abflüsse von Zugangsdaten in Injection-Evals |
 | Sprache | Ende des Sprechens → erster gesprochener Satz < 2 s (Mini-PC) |

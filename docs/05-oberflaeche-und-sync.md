@@ -45,7 +45,7 @@ Hakt der Nutzer „Milch“ in der Listen-Ansicht ab, ist es sofort im Chat-Widg
 | Gesprächsverlauf | ✅ | |
 | Art der Darstellung (Widgets vs. Text) | ✅ | |
 | Charakter, Nutzer, Journal, Notizbuch | | ✅ |
-| Aufgaben, Listen, Automationen, Erinnerungen (Objekte) | | ✅ |
+| Aufgaben, Listen, Automationen, Ziele (Objekte) | | ✅ |
 | Laufende Arbeit (Subagenten, Werkbänke) | | ✅ |
 
 **Wie kennt der Agent den Stand aus anderen Kanälen?** Jede Unterhaltung landet als Kurzfassung im **Journal**. Das **Lagebild** im Kontext enthält die jüngsten Journal-Einträge aller Kanäle. Sagt der Nutzer in Telegram „Wie weit bist du mit dem Fahrrad?“, weiß der Agent, dass die Recherche in der Web-GUI gestartet wurde und gerade läuft.
@@ -78,7 +78,7 @@ Kleine, antippbare Elemente mitten im Satz:
 | Gerät (HA-Entität) | Chip mit Zustand | Mini-Steuerung (Schalter, Dimmer) |
 | Datei, Link | Chip mit Vorschau | Vorschau |
 | Preis, Zahl, Status | farbige Plakette | – |
-| Skill, Werkzeug, Erinnerung | dezenter Chip „📘 benutzt: Zählerstand melden“ | Detail |
+| Skill, Werkzeug, Notiz | dezenter Chip „📘 benutzt: Zählerstand melden“ | Detail |
 
 ### 2. Block-Widgets (zwischen Absätzen)
 
@@ -90,7 +90,7 @@ Kleine, antippbare Elemente mitten im Satz:
 | **Medien** | Bild, Bildvergleich, Video, Audio, PDF-Vorschau, Datei-Karte |
 | **Orte** | Karte mit Pins, Route |
 | **Interaktion** | Knöpfe, Vorschlags-Chips („Weitere Ideen?“), Formular, Auswahl, Slider, Datum/Zeit, Freigabe-Karte |
-| **System-Objekte** | Aufgabe, Liste, Trigger, Beobachter, Skill, Lernvorschlag, Subagent-Lauf (live), Live-Browser-Vorschau, Code/Diff |
+| **System-Objekte** | Aufgabe, Liste, Trigger, Beobachter, Skill, Ziel, Subagent-Lauf (live), Live-Browser-Vorschau, Code/Diff |
 | **Integrationen** | HA-Entität, HA-Raum, Kamera-Snapshot; erweiterbar über Widget-Packs |
 
 **Regeln:**
@@ -151,12 +151,12 @@ Im Sprachmodus bekommt der Agent das Kanalprofil „Sprache“: kurze Sätze, ke
 
 | Ansicht | Zweck |
 |---------|-------|
-| **🏠 Heute** | Wesen, Nachrichten des Agenten, Erinnerungen, Termine und Aufgaben, laufende Aktivitäten, angepinnte Widgets |
+| **🏠 Heute** | Wesen, Nachrichten des Agenten, offene Ziele, Termine und Aufgaben, laufende Aktivitäten, angepinnte Widgets |
 | **💬 Chat** | Gespräche in Web/App (Telegram-Verläufe sind lesbar, aber getrennt), Widgets, Anhänge, Sprache. Optionales Kontext-Panel: welche Skills, Werkzeuge und Notizen benutzt wurden |
 | **⚡ Aktivität** | Live-Baum aller Läufe (Hauptagent, Subagenten, Trigger) mit Tool-Aufrufen, Verbrauch, Dauer |
 | **✅ Aufgaben / 📋 Listen** | Vollwertige Todo- und Listen-Apps, gemeinsam mit dem Agenten. Aufgaben können ihm zugewiesen werden |
-| **⏰ Automationen** | Herzschlag-Einstellung, Auslöser (Zeitplan, Ereignisse, Beobachter) und Erinnerungen als Karten, grafischer Editor „Wenn … dann …“, Verbrauch pro Auslöser |
-| **🧰 Fähigkeiten** | Zwei Reiter: **📘 Skills** (Bibliothek, Versionen, Lernvorschläge) und **🔧 Werkzeuge** (native Tools, Integrationen, MCP-Server, Berechtigungen) |
+| **⏰ Automationen** | Herzschlag (🔒, nur Verlauf), Zeitpläne, Ereignis-Auslöser und Ziele als Karten, grafischer Editor „Wenn … dann …“, Verbrauch pro Auslöser |
+| **🧰 Fähigkeiten** | Zwei Reiter: **📘 Skills** (Bibliothek, Versionen, was der Lern-Wächter neu angelegt hat) und **🔧 Werkzeuge** (native Tools, Integrationen, MCP-Server, Berechtigungen) |
 | **🧠 Gedächtnis** | Charakter bearbeiten, Nutzer (durchsuchbare Einträge), Journal (Chronik über alle Kanäle), Notizbuch (Datei-Browser) |
 | **🔌 Verbindungen** | Integrationen, MCP-Katalog, Kanäle, Discovery-Vorschläge, Claude-Konto & Kontingent |
 | **🖥️ Arbeitsplatz** | Live-Stream von Desktop/Browser im Zuhause, Werkbänke als Kacheln, Snapshots, Übernehmen-Modus |
@@ -218,5 +218,5 @@ Ein kleines, personalisiertes Wesen, das auf Geschehnisse reagiert: **Statusanze
 5. **Über dich** (optional, kurz)
 6. **Gefundene Dienste:** Discovery-Karten (Home Assistant, NAS …)
 7. **Erreichbarkeit:** App koppeln (QR), Telegram verbinden, bevorzugten Kanal wählen, Fernzugriff
-8. **Proaktivität:** Herzschlag-Häufigkeit, Ruhezeiten, optional Signale (Kalender, Anwesenheit)
+8. **Ruhezeiten** festlegen
 9. **Erstes Gespräch**, gern per Sprache: Der Agent stellt sich vor und schlägt drei Startideen als Kacheln vor

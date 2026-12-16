@@ -37,7 +37,8 @@ Jeder Knoten lässt sich aufklappen (Tool-Aufrufe, Screenshots, Verbrauch), anha
 ```
 Ereignis → Kontext bauen → Modell → [Tool-Aufrufe → Berechtigung → Ausführen]* → Antwort (kanalgerecht)
                                                 ↘ Subagent starten (eigener Loop, eigenes Kontingent)
-→ Nachbereitung durch das System: Journal · Lern-Reflexion (asynchron, Haiku)
+→ Nachbereitung durch das System: Journal · Lern-Wächter (asynchron)
+   parallel: Wege-Wächter beobachtet die Tool-Aufrufe
 ```
 
 **Runtime-Empfehlung:** Weil Jarv-OS zum Start ausschließlich **Claude über ein Abo** nutzt (siehe [Modelle](#modelle-nur-claude-fest-vorgegeben)), bauen wir auf dem **Claude Agent SDK** (TypeScript) auf. Es bringt Subagenten, MCP, Skills, Hooks und Kontext-Kompaktierung bereits mit. Jarv-OS ergänzt darüber, was spezifisch ist: Objekte, Widgets, Kanäle, Proaktivität und Rechte. Die Anbindung kapseln wir hinter einer eigenen Schnittstelle (`provider`), damit später API-Keys oder weitere Anbieter möglich sind.
@@ -64,8 +65,8 @@ flowchart TB
 
 | Bereich | Inhalt | Beispiel | Wer schreibt | Im Prompt |
 |---------|--------|----------|--------------|-----------|
-| **🫀 Charakter** | Persönlichkeit, Ton, Werte, Grenzen | „Ich bin Nova, trocken-humorvoll, duze, fasse mich kurz.“ | Nutzer; Agent nur als Vorschlag | immer (klein) |
-| **👤 Nutzer** | Alles über den Menschen **und seine Welt**: Fakten, Präferenzen, Routinen, Menschen, Orte | „Vegetarier“, „Einkaufslisten nach Gang sortieren“, „Steuerberaterin: Frau Kaya“, „Arbeitet Mo–Do“ | Agent (mit sichtbarem „Gelernt“-Hinweis), Nutzer | kompakte Zusammenfassung immer, Rest per Suche |
+| **🫀 Charakter** | Persönlichkeit, Ton, Werte, Grenzen | „Ich bin Nova, trocken-humorvoll, duze, fasse mich kurz.“ | Nutzer; Agent nur als Vorschlag | immer · **max. 2.000 Zeichen** |
+| **👤 Nutzer** | Das Wichtigste über den Menschen **und seine Welt**: Fakten, Präferenzen, Routinen, Menschen, Orte, generelle Freigaben | „Vegetarier“, „Einkaufslisten nach Gang sortieren“, „Steuerberaterin: Frau Kaya“, „crontab ist für ihn okay“ | Agent (mit sichtbarem „Gelernt“-Hinweis), Nutzer | immer · **max. 3.000 Zeichen** |
 | **📓 Journal** | Chronik: was wann passiert ist, über alle Kanäle | „16.12., Telegram: Kinderfahrrad-Recherche, Nutzer wählte #2“ | nur das System | jüngste Einträge als „Lagebild“, Rest per Suche |
 | **🗂️ Notizbuch** | Alles andere, frei strukturiert | `ortskunde/home-assistant.md`, `recherchen/fahrrad-2026/`, `projekte/umzug/index.md` | Agent (frei), Nutzer | per Suche & Inhaltsverzeichnis |
 
@@ -74,16 +75,15 @@ flowchart TB
 - Die Frage „Wo gehört das hin?“ hat fast immer eine offensichtliche Antwort: Geht es um mich (Charakter), um den Nutzer und sein Leben (Nutzer) oder ist es Arbeitsmaterial (Notizbuch)?
 - Nutzerprofil und Weltwissen sind **eins**. Die Trennung von „Präferenz“ und „Fakt“ hätte mehr verwirrt als geholfen.
 - Das Notizbuch ist ein **echtes Dateisystem** mit Markdown-Dateien. Der Agent darf Ordner anlegen, Inhaltsverzeichnisse (`index.md`) pflegen, umstrukturieren und aufräumen. Er nutzt also seine natürliche Stärke im Umgang mit Dateien, statt in ein starres Schema gezwungen zu werden.
+- **Zeichenlimits** (wie bei Hermes) halten Charakter und Nutzer kurz und scharf. Sie werden in jedem Gespräch komplett mitgeladen, also müssen sie klein bleiben. Ist das Limit erreicht, schlägt ein Schreibversuch fehl, und der Agent muss zusammenfassen, streichen oder Details ins Notizbuch auslagern. Es wird nie still etwas abgeschnitten. Die Anzeige im Prompt zeigt die Auslastung („Nutzer: 2.410 / 3.000 Zeichen“). Journal und Notizbuch haben kein Limit, weil sie nur per Suche geladen werden.
 - Ein paar **Leitplanken per Skill** (mitgeliefert, nicht erzwungen) helfen: „Halte für jeden Hauptordner eine `index.md` aktuell“, „Fakten über den Nutzer gehören nach *Nutzer*, nicht ins Notizbuch“.
 
 ### Speicherort
 
 ```
 /data/agent/
-  charakter.md               # fest, kurz (~1–2k Tokens)
-  nutzer/                    # fest; intern Einträge mit Quelle, Datum, ggf. Ablauf
-    profil.md                # kompakte Zusammenfassung (wird vom System gepflegt, immer geladen)
-    eintraege/               # einzelne Fakten/Präferenzen, durchsuchbar
+  charakter.md               # fest, max. 2.000 Zeichen, immer geladen
+  nutzer.md                  # fest, max. 3.000 Zeichen, immer geladen
   journal/                   # fest; nur das System schreibt
   notizbuch/                 # frei; der Agent organisiert selbst
   faehigkeiten/
@@ -133,34 +133,57 @@ jarvos:
 
 Im Prompt stehen nur **Name und Beschreibung**. Den Volltext lädt der Agent, wenn er den Skill braucht (progressive disclosure).
 
-### Die Lernschleife
+### Die Lernschleife: der Lern-Wächter
+
+Nach **jeder abgeschlossenen Aufgabe** läuft im Hintergrund der **Lern-Wächter**. Er prüft, ob etwas dazugelernt wurde, das abgelegt werden sollte, und wohin:
 
 ```mermaid
 flowchart LR
-    A[Lauf beendet] --> B{Reflexion<br/>Haiku 5.5, vom System angestoßen}
-    B -->|Wiederholbarer Ablauf?| C[Skill-Entwurf / -Update]
-    B -->|Etwas über den Nutzer?| P[Eintrag in „Nutzer“]
-    B -->|Arbeitsmaterial?| N[Notizbuch]
-    B -->|Charakter-Feedback?| S[Charakter-Vorschlag]
-    C --> D{Lern-Einstellung}
-    D -->|Automatisch| E[aktiv + „Gelernt“-Hinweis]
-    D -->|Mit Rückfrage| G[Lernvorschlag im Feed]
-    G -->|OK / bearbeiten / verwerfen| E
-    S --> G
+    A[Aufgabe abgeschlossen] --> W{Lern-Wächter}
+    W -->|Wiederholbarer Ablauf| C[Skill anlegen / verbessern]
+    W -->|Etwas über den Nutzer| P[Nutzer]
+    W -->|Arbeitsmaterial, Fakten| N[Notizbuch]
+    W -->|Feedback zur Persönlichkeit| S[Charakter-Vorschlag an den Nutzer]
+    W -->|nichts| X[nichts tun]
 ```
 
-**Regeln:**
+- Er sieht den Verlauf der Aufgabe, die aktuellen Inhalte von Nutzer und Notizbuch-Verzeichnis sowie die Liste der Skills, damit er nichts doppelt anlegt.
+- Er schreibt Nutzer- und Notizbuch-Einträge sowie Skills selbst und meldet es kurz („📘 Skill *Zählerstand melden* angelegt“). Die Einträge sind in der GUI sichtbar und rückgängig zu machen. Wer vorher gefragt werden will, schaltet „Lernen mit Rückfrage“ ein.
+- Änderungen am **Charakter** sind immer nur Vorschläge.
 
-1. **Erst beobachten, dann lernen.** Ein neuer Skill entsteht typischerweise ab dem zweiten ähnlichen Lauf oder wenn der Nutzer es sagt („Merk dir, wie das geht“).
-2. **Verbessern statt duplizieren.** Vor dem Anlegen wird nach ähnlichen Skills gesucht; bevorzugt wird ein Update mit Versions-Diff.
-3. **Messbar.** Erfolgsquote, letzte Nutzung, verknüpfte Läufe. Oft scheiternde Skills werden markiert, ungenutzte zum Archivieren vorgeschlagen.
-4. **Der Charakter lernt nicht still.** Änderungen sind immer Vorschläge.
-5. **Skills mit Skripten** laufen beim ersten Mal in einer Werkbank.
+**Regeln für Skills:**
+
+1. **Verbessern statt duplizieren.** Vor dem Anlegen wird nach ähnlichen Skills gesucht.
+2. **Messbar.** Erfolgsquote und letzte Nutzung. Lange ungenutzte gelernte Skills werden archiviert (nie gelöscht).
+3. **Skills mit Skripten** laufen beim ersten Mal in einer Werkbank.
+
+## Wächter: unabhängige Prüfer im Hintergrund
+
+Jarv-OS hat zwei **Wächter**. Beide sind bewusst **losgelöst vom Hauptagenten**: kein Charakter, kein Gesprächston, keine Rücksicht auf das, was der Hauptagent gern hören würde. Sie bekommen nur ihren Prüfauftrag und die nötigen Daten und laufen mit eigenem, nüchternem Prompt (Haiku 5.5 bzw. Sonnet 5.5). So prüfen sie unvoreingenommen.
+
+| Wächter | Wann | Prüft | Ergebnis |
+|---------|------|-------|----------|
+| **📚 Lern-Wächter** | nach jeder abgeschlossenen Aufgabe | Wurde etwas gelernt, das abgelegt werden sollte? | legt in Nutzer, Notizbuch oder Skills ab (siehe oben) |
+| **🧭 Wege-Wächter** | laufend, während der Agent arbeitet | Wird die Aufgabe auf dem vorgesehenen Jarv-OS-Weg gelöst? | Hinweis an den Hauptagenten |
+
+### Der Wege-Wächter
+
+Er liest die Tool-Aufrufe und Befehle des Hauptagenten und seiner Subagenten mit und vergleicht sie mit dem Register der vorgesehenen Wege (siehe [Kapitel 2](02-architektur.md#jarv-os-werkzeuge-zuerst)). Bei einer Abweichung schickt er dem Hauptagenten eine kurze, sachliche Notiz:
+
+> 🧭 *Abweichung:* `crontab -e` für einen täglichen Bericht. Vorgesehen: Automation (`trigger.create`). Folge: Der Zeitplan ist nicht in der GUI sichtbar.
+
+**Der Hauptagent entscheidet**, was er damit macht:
+
+- **Korrigieren**, wenn er den Weg selbst ohne Grund gewählt hat
+- **Den Nutzer kurz darauf hinweisen**, wenn der Nutzer den Umweg verlangt hat und die Folge vielleicht nicht kennt
+- **Verwerfen**, wenn der Nutzer dafür schon ein generelles Okay gegeben hat. Solche Okays stehen unter *Nutzer* („crontab ist für ihn okay“), und der Wege-Wächter sieht sie und meldet diese Fälle gar nicht erst.
+
+Der Wege-Wächter blockiert nie etwas, er gibt nur Hinweise. Seine Hinweise stehen im Journal, so dass man in der Aktivitäts-Ansicht sehen kann, wo und warum abgewichen wurde.
 
 ## Kontext-Management
 
-- **Fester Kopf:** Charakter + Nutzer-Zusammenfassung + **Lagebild** (Datum, Uhrzeit, aktueller Kanal und dessen Möglichkeiten, Signale (Kalender, Anwesenheit, falls freigegeben), fällige Erinnerungen, die letzten Ereignisse aus anderen Kanälen)
-- **Dynamisch:** passende Skills (Name/Beschreibung), Notizbuch-Inhaltsverzeichnis, Suchtreffer aus Nutzer, Notizbuch und Journal
+- **Fester Kopf:** Charakter + Nutzer (beide mit Zeichenlimit) + **Lagebild** (Datum, Uhrzeit, aktueller Kanal und dessen Möglichkeiten, Kalender, offene Ziele, die letzten Ereignisse aus anderen Kanälen)
+- **Dynamisch:** passende Skills (Name/Beschreibung), Notizbuch-Inhaltsverzeichnis, Suchtreffer aus Notizbuch und Journal
 - **Gesprächsverlauf** mit Kompaktierung (vom SDK); Objekte werden per Referenz statt Volltext eingebunden
 - **Prompt-Caching:** stabile Teile vorne. Das schont auch das Abo-Kontingent.
 
@@ -172,7 +195,7 @@ flowchart LR
 |-------|--------|------------|
 | `haupt` | **Claude Opus 5.5** | Hauptagent: Gespräche, Planung, schwierige Subagenten-Aufträge |
 | `arbeiter` | **Claude Sonnet 5.5** | Standard-Subagenten, Browser-Steuerung, Code, Recherche |
-| `schnell` | **Claude Haiku 5.5** | erster Blick beim Herzschlag, Einschätzung von Ereignissen, Reflexion & Lernen, Zusammenfassungen, Titel, Kanal-Formatierung |
+| `schnell` | **Claude Haiku 5.5** | erster Blick beim Herzschlag, Einschätzung von Ereignissen, Lern-Wächter, Wege-Wächter, Prüfung bei Zielen, Zusammenfassungen, Titel, Kanal-Formatierung |
 
 - Die Zuordnung ist ein **Jarv-OS-Release-Bestandteil** und wird mit der Eval-Suite getestet. Neue Modellversionen kommen per Update.
 - **Kontingent statt Euro:** Abos haben Nutzungsgrenzen statt Kosten pro Token. Jarv-OS zeigt die Auslastung des Abo-Kontingents an und plant danach: Proaktives läuft möglichst mit Haiku, und wenn das Kontingent knapp wird, stuft Jarv-OS automatisch herab (z. B. Hauptagent zeitweise auf Sonnet, weniger Herzschläge) und sagt das dem Nutzer.

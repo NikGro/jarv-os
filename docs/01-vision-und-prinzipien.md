@@ -34,7 +34,7 @@ Home Assistant hat für die Hausautomatisierung gezeigt, wie die Lösung aussieh
 Diese Prinzipien sind Entscheidungsregeln. Wenn zwei Lösungen konkurrieren, gewinnt die, die besser zu ihnen passt.
 
 ### P1 · Grafik zuerst, Chat gleichberechtigt
-Jedes Konzept (Aufgabe, Liste, Trigger, Skill, Subagent, Erinnerung, Verbindung) ist ein **Objekt mit eigener Oberfläche**. Der Chat ist *ein* Weg, diese Objekte zu erzeugen und zu verändern, aber nicht der einzige. Was im Chat entsteht, ist sofort auch in der GUI sichtbar, und umgekehrt.
+Jedes Konzept (Aufgabe, Liste, Trigger, Skill, Subagent, Ziel, Verbindung) ist ein **Objekt mit eigener Oberfläche**. Der Chat ist *ein* Weg, diese Objekte zu erzeugen und zu verändern, aber nicht der einzige. Was im Chat entsteht, ist sofort auch in der GUI sichtbar, und umgekehrt.
 
 ### P2 · Eine Wahrheit, viele Ansichten
 Es gibt genau einen Zustand im Backend. Web-GUI, Apps und der Agent selbst sind nur **Projektionen** darauf. Frontend und Backend können nicht auseinanderlaufen, weil das Frontend keinen eigenen Zustand besitzt, sondern nur abonniert. **Gespräche** dagegen gehören dem Kanal: Der Agent antwortet dort, wo er gefragt wird, mit demselben Gedächtnis und Stand der Dinge, wie ein echter Assistent (Details in [Kapitel 5](05-oberflaeche-und-sync.md)).
@@ -54,8 +54,8 @@ Jede Einstellung, die ein Nutzer anfassen *muss*, gilt als Bug. Sinnvolle Defaul
 ### P6 · Kuratiert statt beliebig
 Zum Start gibt es nur **Claude** (über das Abo des Nutzers), und Jarv-OS wählt je nach Aufgabe zwischen **Opus 5.5, Sonnet 5.5 und Haiku 5.5**. Eine Modellwahl für Nutzer gibt es nicht. Prompts, Tool-Beschreibungen, Widgets und Evals werden auf genau diese Modelle abgestimmt. Lieber eine exzellente Erfahrung als hundert mittelmäßige Kombinationen.
 
-### P7 · Proaktiv, aber mit Ruhezeiten
-Ein **Herzschlag** vom System, **Auslöser** und **Erinnerungen** sorgen dafür, dass sich der Agent von selbst meldet. Optionale Signale (Kalender, Anwesenheit) helfen ihm beim Timing. Ruhezeiten setzt das System durch (siehe [Kapitel 4](04-proaktivitaet.md)).
+### P7 · Proaktiv und dranbleibend
+Ein fester **Herzschlag**, **Zeitpläne**, **Ereignis-Auslöser** sowie **Ziele und Schleifen** sorgen dafür, dass sich der Agent von selbst meldet und nichts liegen bleibt. Ruhezeiten gelten für Benachrichtigungen (siehe [Kapitel 4](04-proaktivitaet.md)).
 
 ### P8 · Durchschaubar und umkehrbar
 Alles, was der Agent tut, steht im Journal. Riskante Aktionen brauchen Zustimmung. Arbeitsplätze haben Snapshots. Gelerntes kann man ansehen, bearbeiten und verwerfen.
@@ -82,4 +82,4 @@ Der Agent lebt auf demselben Gerät, aber in eigenen System-Containern. Der Kern
 >
 > **18:30** Der Nutzer korrigiert: *„Bei Einkaufslisten bitte immer nach Supermarkt-Gang sortieren.“* Der Agent speichert das unter **Nutzer**, nicht als Skill, und zeigt es kurz als „Gelernt“-Chip an.
 >
-> **22:00** Ruhezeit. Das Wesen schläft. In der Nacht arbeitet der Agent an einer Recherche, schickt aber keine Pushs. Am nächsten Morgen liegt ein Bericht im Feed, dazu ein **Lernvorschlag**: *„Ich habe dreimal Kleinanzeigen durchsucht. Soll ich daraus einen Skill ‚Gebrauchtkauf-Recherche‘ machen?“* Ein Knopf für Ja, ein Knopf für „Zeig erst“.
+> **22:00** Ruhezeit. Das Wesen schläft. Der Herzschlag läuft weiter: Das offene Ziel „Fahrrad kaufen“ wartet noch auf eine Antwort des Verkäufers. Der Agent schickt keine Pushs. Nach der dritten Kleinanzeigen-Suche hat der **Lern-Wächter** daraus einen Skill „Gebrauchtkauf-Recherche“ gemacht, und am Morgen steht kurz dabei: „📘 Neuer Skill: Gebrauchtkauf-Recherche“.

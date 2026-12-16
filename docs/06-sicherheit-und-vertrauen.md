@@ -42,15 +42,19 @@ Das ersetzt nicht die Robustheit der Modelle, begrenzt aber den Schaden deutlich
 
 ## Tresor
 
-Der Tresor ist ein **Werkzeug des Agenten**: Er kann Passwörter, Keys und Logins darin ablegen und jederzeit wieder nutzen.
+Der Tresor speichert Passwörter, Keys und Logins verschlüsselt im Supervisor. Der Agent nutzt ihn als Werkzeug: Er kann Einträge anlegen, auflisten und verwenden, z. B. ein Login im Browser ausfüllen oder einen API-Key für eine Anfrage einsetzen. Auch selbst erzeugte Keys (etwa von einer Website) legt er dort ab.
 
-- Schreibt der Nutzer ein Passwort in den Chat, legt der Agent es im Tresor ab und nutzt es später von dort. Der Nutzer muss den Chat dafür nicht verlassen.
-- Der Agent kann auch selbst Dinge ablegen, z. B. einen API-Key, den er auf einer Website erzeugt hat.
-- In der GUI gibt es eine einfache Liste zum Ansehen, Ändern und Löschen.
-- Verschlüsselt im Supervisor gespeichert.
+### Wie Zugangsdaten hineinkommen
+
+1. **Web-GUI und Apps:** Braucht der Agent ein Passwort, zeigt er im Chat ein **maskiertes Eingabefeld**. Der Wert geht direkt in den Tresor und steht nie im Chatverlauf.
+2. **Telegram und andere Messenger:** Der Agent schickt einen **Link** zu demselben Eingabefeld.
+3. **Besteht der Nutzer darauf, es im Chat zu schicken**, übernimmt der Agent es aus der Nachricht in den Tresor. Danach bittet er den Nutzer, die Nachricht zu löschen: „Gespeichert. Lösch die Nachricht mit dem Passwort am besten wieder aus dem Chat.“ In Jarv-OS' eigenem Verlauf wird der Wert durch einen Verweis (`🔐 Stadtwerke`) ersetzt.
+
+### Sonst
+
+- In der GUI gibt es eine einfache Liste zum Ansehen, Ändern und Löschen, mit Protokoll, wann der Agent welchen Eintrag benutzt hat.
+- In Skills und Notizen speichert der Agent Verweise auf den Tresor, keine Passwörter im Klartext.
 - **Ausnahme:** Das Claude-Konto (Abo-Token) nutzt nur der Supervisor. Der Agent kann es nicht lesen.
-
-Was der Nutzer in Telegram & Co. schreibt, bleibt im Verlauf der jeweiligen Plattform. Das liegt außerhalb von Jarv-OS und ist die Entscheidung des Nutzers.
 
 ## Isolation
 
@@ -68,7 +72,7 @@ Was der Nutzer in Telegram & Co. schreibt, bleibt im Verlauf der jeweiligen Plat
 ## Transparenz
 
 - **Journal:** lückenlos, menschenlesbar, mit Verweis auf Lauf, Auslöser, benutzte Skills und Kosten
-- **„Warum?“** an jeder Agentenaktion: zeigt Auslöser, Begründung (Kurzfassung) und genutzte Erinnerungen
+- **„Warum?“** an jeder Agentenaktion: zeigt Auslöser, Begründung (Kurzfassung) und genutzte Notizen
 - **Datenexport:** alles (Charakter, Nutzer, Journal, Notizbuch, Skills, Objekte, Dateien) als offenes Format exportierbar. Kein Lock-in.
 
 ## Datenschutz
