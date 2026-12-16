@@ -1,12 +1,13 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import type { Pillar } from '@jarvos/schema';
+import { Emitter } from './emitter.js';
 
 /** Die festen Wissensbereiche, die in jedem Gespräch komplett mitgeladen werden. */
 export const pillars = {
   character: { file: 'charakter.md', limit: 2000 },
   user: { file: 'nutzer.md', limit: 3000 },
-} as const;
-export type Pillar = keyof typeof pillars;
+} as const satisfies Record<Pillar, { file: string; limit: number }>;
 
 export class LimitError extends Error {}
 
@@ -25,6 +26,8 @@ const defaults: Record<Pillar, string> = {
  */
 export class Knowledge {
   readonly #dir: string;
+  /** Meldet jede gespeicherte Änderung. */
+  readonly changes = new Emitter();
 
   constructor(dir: string) {
     this.#dir = dir;
@@ -48,6 +51,7 @@ export class Knowledge {
       );
     }
     writeFileSync(join(this.#dir, file), text);
+    this.changes.emit();
   }
 
   /** Auslastung für die Anzeige im Prompt, z. B. „2.410 / 3.000“. */

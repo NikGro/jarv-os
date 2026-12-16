@@ -7,6 +7,7 @@ import { loadConfig } from './config.js';
 import { Journal } from './journal.js';
 import { Knowledge } from './knowledge.js';
 import { Notebook } from './notebook.js';
+import { createRpcHandler } from './rpc.js';
 import { createCoreServer, ensureCreature } from './server.js';
 import { Store } from './store.js';
 
@@ -34,7 +35,14 @@ const chat = new ChatService({
 });
 chat.ensureConversation();
 
-const server = createCoreServer(store);
+const server = createCoreServer(store, {
+  rpc: createRpcHandler({ ...context, chat }),
+  topics: {
+    memory: context.knowledge.changes,
+    journal: context.journal.changes,
+    notebook: context.notebook.changes,
+  },
+});
 server.listen(config.port, config.host, () => {
   console.log(`Jarv-OS Core läuft auf http://${config.host}:${String(config.port)}`);
 });

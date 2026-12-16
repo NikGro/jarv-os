@@ -36,7 +36,7 @@ Angetrieben von **Claude** (Opus, Sonnet und Haiku 5.5, je nach Aufgabe) über d
 ```
 jarv-os/
 ├── core/                   # Core (TypeScript): Event-Log in SQLite, Live-Sync, Wissen, Agent
-├── web/                    # Web-GUI (React + Vite): Chat, Aufgaben, Listen, Einstellungen
+├── web/                    # Web-GUI (React + Vite): Chat, Aufgaben, Listen, Gedächtnis, Einstellungen
 ├── packages/
 │   ├── schema/             # gemeinsame Typen: Objekte, Aktionen, Events, Sync, JSON-Patch
 │   ├── sdk/                # Client, der den Zustand des Cores live spiegelt
@@ -78,7 +78,7 @@ Jede Änderung wird direkt sauber umgesetzt, nie gestapelt, und nach jedem Schri
 
 ## Status
 
-Phase 0 (Fundament) läuft. Fertig sind Objektmodell, Event-Log und Live-Sync, der Agent (Claude Code über das Agent SDK) mit Werkzeugen für Aufgaben, Listen und Gedächtnis, Journal und Notizbuch sowie die Web-GUI mit Chat, Aufgaben, Listen, Wesen-Farbe, Dunkel-/Hell-Modus und Deutsch/Englisch. Als Nächstes kommen Widgets im Chat und die Seite „Gedächtnis“. Den genauen Stand zeigt die [Roadmap](docs/07-technik-und-roadmap.md#phase-0--fundament-prototyp), die Grundsatzentscheidungen stehen in [Kapitel 0](docs/00-entscheidungen.md), offene Fragen in [Kapitel 8](docs/08-offene-fragen.md).
+Phase 0 (Fundament) läuft. Fertig sind Objektmodell, Event-Log und Live-Sync, der Agent (Claude Code über das Agent SDK) mit Werkzeugen für Aufgaben, Listen und Gedächtnis, Journal und Notizbuch sowie die Web-GUI: Vollbild-Chat mit mehreren Gesprächen, Markdown, lebenden Widgets und Antwortknöpfen, Aufgaben nach Fälligkeit, Listen, die Seite „Gedächtnis“ (Charakter, Nutzer, Journal, Notizbuch), Wesen-Farbe, Dunkel-/Hell-Modus und Deutsch/Englisch. Als Nächstes kommen die Anmeldung mit dem Claude-Konto, der erste Arbeitsplatz und `docker compose up`. Den genauen Stand zeigt die [Roadmap](docs/07-technik-und-roadmap.md#phase-0--fundament-prototyp), die Grundsatzentscheidungen stehen in [Kapitel 0](docs/00-entscheidungen.md), offene Fragen in [Kapitel 8](docs/08-offene-fragen.md).
 
 ## Lizenz
 

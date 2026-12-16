@@ -84,6 +84,8 @@ export interface Theme {
   background: string;
   backgroundGlow: string;
   surface: string;
+  /** Kräftigere Fläche für Eingaben, Menüs und Seitenleiste. */
+  surfaceRaised: string;
   surfaceBorder: string;
   text: string;
   textMuted: string;
@@ -110,10 +112,11 @@ export function createTheme(creatureColor: string, mode: ThemeMode): Theme {
     accentHover: hex(hover),
     accentSoft: withAlpha(accent, mode === 'dark' ? 0.16 : 0.12),
     onAccent,
-    glow: withAlpha(source, mode === 'dark' ? 0.45 : 0.25),
+    glow: withAlpha(source, mode === 'dark' ? 0.2 : 0.12),
     background,
-    backgroundGlow: withAlpha({ ...source, l: 0.55 }, mode === 'dark' ? 0.22 : 0.14),
-    surface: mode === 'dark' ? 'rgb(255 255 255 / 0.06)' : 'rgb(255 255 255 / 0.7)',
+    backgroundGlow: withAlpha({ ...source, l: 0.55 }, mode === 'dark' ? 0.07 : 0.05),
+    surface: mode === 'dark' ? 'rgb(255 255 255 / 0.05)' : 'rgb(255 255 255 / 0.7)',
+    surfaceRaised: mode === 'dark' ? 'rgb(255 255 255 / 0.08)' : 'rgb(255 255 255 / 0.95)',
     surfaceBorder: mode === 'dark' ? 'rgb(255 255 255 / 0.1)' : 'rgb(0 0 0 / 0.08)',
     text,
     textMuted,

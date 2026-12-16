@@ -74,12 +74,13 @@ Stand: ✅ erledigt · ⬜ offen
 - ✅ Gestaltung: Akzentfarbe aus der Farbe des Wesens, Dunkel-/Hell-Modus umschaltbar
 - ✅ Mehrsprachigkeit: alle Texte über Übersetzungsschlüssel, Deutsch und Englisch
 - ✅ Agent im Core: Claude Code im Hintergrund über das Claude Agent SDK, Modellrollen Opus/Sonnet/Haiku 5.5, Jarv-OS-Werkzeuge für Aufgaben, Listen und Gedächtnis
-- ✅ Chat in der Web-GUI, Antworten werden live gestreamt
+- ✅ Chat in der Web-GUI als Vollbild mit mehreren Gesprächen: Live-Streaming, Markdown, Stoppen und Wiederholen
+- ✅ Widgets im Chat: angelegte und geänderte Objekte erscheinen als bedienbare Karten, Antwortmöglichkeiten als Knöpfe, benutzte Werkzeuge als Hinweise
+- ✅ Seite „Gedächtnis“ in der Web-GUI: Charakter, Nutzer, Journal, Notizbuch
 - ✅ Charakter und Nutzer als Dateien mit Zeichenlimits
 - ✅ Journal (Volltextsuche) und Notizbuch (Markdown-Ordner), mit Werkzeugen für den Agenten und Lagebild im Prompt
 - ⬜ Anmeldung mit dem Claude-Konto im Onboarding (bis dahin per Umgebungsvariable)
-- ⬜ Seite „Gedächtnis“ in der Web-GUI: Charakter, Nutzer, Journal, Notizbuch
-- ⬜ Widgets im Chat (Markdown, Liste, Checkliste, Tabelle, Kacheln, Knöpfe, Freigabe, Callout)
+- ⬜ Weitere Widgets im Chat (Tabelle, Kacheln, Freigabe, Callout) als eigener Katalog in `@jarvos/widgets`
 - ⬜ Ein Arbeitsplatz (Incus-System-Container) mit Shell & Dateien
 - ⬜ Läuft per `docker compose up` auf jedem Linux
 - ⬜ Spracheingabe (Diktat) und Vorlesen im Web

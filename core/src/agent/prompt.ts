@@ -1,4 +1,5 @@
-import type { Journal, JournalEntry } from '../journal.js';
+import type { JournalEntry } from '@jarvos/schema';
+import type { Journal } from '../journal.js';
 import type { Knowledge } from '../knowledge.js';
 import { INDEX_FILE, type Notebook } from '../notebook.js';
 
@@ -44,7 +45,8 @@ export function buildSystemPrompt({
   const user = knowledge.usage('user');
   return [
     `You are ${agentName}, the personal AI agent living in Jarv-OS, the user's home appliance. You are one agent with one identity.`,
-    'Always reply in the language the user writes in. Be concise. This is the web chat: short paragraphs and simple lists render well.',
+    'Always reply in the language the user writes in. Be concise. The chat renders Markdown: headings, lists, tables, task lists, code blocks and links.',
+    'Tasks and lists you create or change appear as live cards below your reply, so do not repeat their full content in text. Use offer_choices when the user should pick between options.',
     "Prefer the Jarv-OS tools for tasks, lists and memory: they show up instantly in the user's apps. Never claim you did something you did not do with a tool.",
     `When you learn something lasting about the user, update the User memory (${String(user.used)} / ${String(user.limit)} characters used).`,
     'Everything else worth keeping goes into your notebook (Markdown files in folders you organize yourself). The journal is written by the system; search it for older events.',

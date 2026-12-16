@@ -1,3 +1,4 @@
+import { MAX_CHOICES } from '@jarvos/schema';
 import { z } from 'zod';
 import type { Journal } from '../journal.js';
 import type { Knowledge } from '../knowledge.js';
@@ -36,6 +37,28 @@ export function createTools({ store, knowledge, journal, notebook }: ToolContext
       },
     }),
     defineTool({
+      name: 'show_objects',
+      description:
+        'Show tasks or lists as live, interactive cards below your reply, e.g. when the user asks to see their shopping list. Objects you create or change are shown automatically.',
+      input: { ids: z.array(z.string()).min(1).max(10) },
+      run: ({ ids }, context) => {
+        for (const id of ids) {
+          if (!store.get(id)) throw new Error(`Object not found: ${id}`);
+          context.attach(id);
+        }
+        return 'Shown';
+      },
+    }),
+    defineTool({
+      name: 'offer_choices',
+      description: `Offer up to ${String(MAX_CHOICES)} short answers the user can tap below your reply, e.g. options to pick from or yes/no. Tapping one sends it as the user's next message.`,
+      input: { choices: z.array(z.string().min(1).max(200)).min(2).max(MAX_CHOICES) },
+      run: ({ choices }, context) => {
+        context.offerChoices(choices);
+        return 'Choices shown';
+      },
+    }),
+    defineTool({
       name: 'create_task',
       description:
         'Create a task in the Jarv-OS task list. Use assignee "agent" for work you take on yourself.',
@@ -43,20 +66,29 @@ export function createTools({ store, knowledge, journal, notebook }: ToolContext
         title: z.string().describe('Short, actionable title'),
         due: z.string().optional().describe('Due date as YYYY-MM-DD'),
         assignee: z.enum(['user', 'agent']).optional(),
+        notes: z.string().optional().describe('Details, links or steps'),
       },
-      run: (data) => `Created task ${dispatch({ type: 'object.create', kind: 'task', data })}`,
+      run: (data, context) => {
+        const id = dispatch({ type: 'object.create', kind: 'task', data });
+        context.attach(id);
+        return `Created task ${id}`;
+      },
     }),
     defineTool({
       name: 'update_task',
-      description: 'Change a task: rename it, mark it done or undone, or change its due date.',
+      description:
+        'Change a task: rename it, mark it done or undone, change its due date, assignee or notes.',
       input: {
         id: z.string(),
         title: z.string().optional(),
         done: z.boolean().optional(),
         due: z.string().nullable().optional().describe('YYYY-MM-DD or null to remove'),
+        assignee: z.enum(['user', 'agent']).optional(),
+        notes: z.string().optional(),
       },
-      run: ({ id, ...changes }) => {
+      run: ({ id, ...changes }, context) => {
         dispatch({ type: 'object.update', id, changes });
+        context.attach(id);
         return 'Task updated';
       },
     }),
@@ -64,18 +96,30 @@ export function createTools({ store, knowledge, journal, notebook }: ToolContext
       name: 'create_list',
       description: 'Create a list such as a shopping list, optionally with initial items.',
       input: { title: z.string(), items: z.array(z.string()).optional() },
-      run: ({ title, items = [] }) => {
+      run: ({ title, items = [] }, context) => {
         const listId = dispatch({ type: 'object.create', kind: 'list', data: { title } });
         for (const text of items) dispatch({ type: 'list.item.add', listId, text });
+        context.attach(listId);
         return `Created list ${listId}`;
+      },
+    }),
+    defineTool({
+      name: 'rename_list',
+      description: 'Rename a list.',
+      input: { listId: z.string(), title: z.string() },
+      run: ({ listId, title }, context) => {
+        dispatch({ type: 'object.update', id: listId, changes: { title } });
+        context.attach(listId);
+        return 'List renamed';
       },
     }),
     defineTool({
       name: 'add_list_items',
       description: 'Add items to an existing list.',
       input: { listId: z.string(), items: z.array(z.string()).min(1) },
-      run: ({ listId, items }) => {
+      run: ({ listId, items }, context) => {
         for (const text of items) dispatch({ type: 'list.item.add', listId, text });
+        context.attach(listId);
         return `Added ${String(items.length)} item(s)`;
       },
     }),
@@ -88,18 +132,25 @@ export function createTools({ store, knowledge, journal, notebook }: ToolContext
         done: z.boolean().optional(),
         text: z.string().optional(),
       },
-      run: ({ listId, itemId, ...changes }) => {
+      run: ({ listId, itemId, ...changes }, context) => {
         dispatch({ type: 'list.item.update', listId, itemId, changes });
+        context.attach(listId);
         return 'Item updated';
       },
     }),
     defineTool({
-      name: 'remove_list_item',
-      description: 'Remove an item from a list.',
-      input: { listId: z.string(), itemId: z.string() },
-      run: ({ listId, itemId }) => {
-        dispatch({ type: 'list.item.remove', listId, itemId });
-        return 'Item removed';
+      name: 'remove_list_items',
+      description: 'Remove items from a list, or all checked-off items at once.',
+      input: {
+        listId: z.string(),
+        itemIds: z.array(z.string()).optional(),
+        checkedOff: z.boolean().optional().describe('true removes all checked-off items'),
+      },
+      run: ({ listId, itemIds = [], checkedOff }, context) => {
+        if (checkedOff) dispatch({ type: 'list.item.removeDone', listId });
+        for (const itemId of itemIds) dispatch({ type: 'list.item.remove', listId, itemId });
+        context.attach(listId);
+        return 'Items removed';
       },
     }),
     defineTool({
@@ -107,6 +158,10 @@ export function createTools({ store, knowledge, journal, notebook }: ToolContext
       description: 'Delete a task or a whole list. Only when the user clearly wants it gone.',
       input: { id: z.string() },
       run: ({ id }) => {
+        const object = store.get(id);
+        if (object?.kind !== 'task' && object?.kind !== 'list') {
+          throw new Error(`No task or list with id ${id}`);
+        }
         dispatch({ type: 'object.delete', id });
         return 'Deleted';
       },

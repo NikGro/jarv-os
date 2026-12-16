@@ -1,6 +1,6 @@
 import { createServer, type Server } from 'node:http';
 import { defaultCreatureColor } from '@jarvos/theme';
-import { attachGateway } from './gateway.js';
+import { attachGateway, type GatewayOptions } from './gateway.js';
 import type { Store } from './store.js';
 
 /** Legt beim ersten Start das Wesen an, damit die Oberfläche nie ohne Akzentfarbe ist. */
@@ -19,7 +19,7 @@ export function ensureCreature(store: Store): void {
 }
 
 /** HTTP-Server mit Gesundheitsprüfung und WebSocket-Sync. */
-export function createCoreServer(store: Store): Server {
+export function createCoreServer(store: Store, options: GatewayOptions = {}): Server {
   const server = createServer((request, response) => {
     if (request.url === '/health') {
       response.writeHead(200, { 'content-type': 'application/json' });
@@ -28,7 +28,7 @@ export function createCoreServer(store: Store): Server {
     }
     response.writeHead(404).end();
   });
-  const wss = attachGateway(server, store);
+  const wss = attachGateway(server, store, options);
   server.on('close', () => {
     wss.close();
   });

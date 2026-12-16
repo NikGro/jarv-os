@@ -1,82 +1,243 @@
-import type { JarvObject, MessageError } from '@jarvos/schema';
-import { objectsOfKind } from '@jarvos/sdk';
-import { useEffect, useRef, useState, type SubmitEvent } from 'react';
-import { Card, ErrorNote } from '../components.js';
+import type { MessageKey } from '@jarvos/i18n';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+  messagesOf,
+  newConversationAction,
+  sendAction,
+  summarizeConversations,
+} from '../chat/conversations.js';
+import { Composer } from '../chat/Composer.js';
+import { ConversationList } from '../chat/ConversationList.js';
+import { MessageView } from '../chat/MessageView.js';
+import { ConnectionBadge, ErrorNote, IconButton, Orb } from '../components.js';
+import { formatDay, groupByDay } from '../format.js';
 import { useI18n } from '../i18n.js';
+import { Icon } from '../icons.js';
 import { useJarvState } from '../jarv.js';
+import { navigate } from '../router.js';
 import { useAction } from '../useAction.js';
 
-const errorKeys = {
-  not_connected: 'chat.error.not_connected',
-  failed: 'chat.error.failed',
-} as const satisfies Record<MessageError, string>;
+const suggestions: MessageKey[] = [
+  'chat.suggestion.plan',
+  'chat.suggestion.shopping',
+  'chat.suggestion.remember',
+  'chat.suggestion.notebook',
+];
 
-function Message({ message, name }: { message: JarvObject<'message'>; name: string }) {
-  const { t } = useI18n();
-  const { role, text, status, error } = message.data;
-  return (
-    <li className={`message ${role} ${status}`}>
-      {text && <p>{text}</p>}
-      {status === 'streaming' && !text && <p className="muted">{t('chat.thinking', { name })}</p>}
-      {error && <p className="error">{t(errorKeys[error])}</p>}
-    </li>
-  );
-}
+/** Ab diesem Abstand vom Ende gilt der Verlauf als „hochgescrollt“. */
+const BOTTOM_THRESHOLD = 120;
 
-export function Chat({ creatureName }: { creatureName: string }) {
-  const { t } = useI18n();
-  const { objects } = useJarvState();
-  const { run, error } = useAction();
-  const [text, setText] = useState('');
-  const endRef = useRef<HTMLLIElement>(null);
-  const conversation = objectsOfKind(objects, 'conversation')[0];
-  const messages = objectsOfKind(objects, 'message').filter(
-    (m) => m.data.conversationId === conversation?.id,
-  );
-  const lastText = messages.at(-1)?.data.text;
+export function Chat({ creatureName, param }: { creatureName: string; param: string | null }) {
+  const { t, locale } = useI18n();
+  const { objects, status } = useJarvState();
+  const { run, attempt, error, client } = useAction();
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const scroller = useRef<HTMLDivElement>(null);
+  // Ob der Verlauf unten steht, gilt immer für ein bestimmtes Gespräch.
+  const [scrollState, setScrollState] = useState({ conversationId: '', atBottom: true });
 
+  const summaries = summarizeConversations(objects);
+  const conversation =
+    (param ? summaries.find((s) => s.conversation.id === param) : summaries[0])?.conversation ??
+    null;
+  const messages = conversation ? messagesOf(objects, conversation.id) : [];
+  const atBottom = scrollState.conversationId !== conversation?.id || scrollState.atBottom;
+  const setAtBottom = (value: boolean) => {
+    setScrollState({ conversationId: conversation?.id ?? '', atBottom: value });
+  };
+  const busy = messages.some((m) => m.data.status === 'streaming');
+  const last = messages.at(-1);
+  /** Folgt der Verlauf neuem Inhalt? Ein Ref, weil es bei jedem Scroll-Ereignis wechselt. */
+  const follow = useRef(true);
+  const content = useRef<HTMLDivElement>(null);
+
+  // Verweist der Link auf ein gelöschtes Gespräch, zurück zum neuesten.
   useEffect(() => {
-    endRef.current?.scrollIntoView({ block: 'end', behavior: 'smooth' });
-  }, [messages.length, lastText]);
+    if (param && status === 'online' && !objects[param]) navigate('chat');
+  }, [param, status, objects]);
 
-  const submit = (event: SubmitEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const value = text.trim();
-    if (!value || !conversation) return;
-    setText('');
-    void run({
-      type: 'object.create',
-      kind: 'message',
-      data: { conversationId: conversation.id, role: 'user', text: value },
+  const scrollToBottom = useCallback((behavior: ScrollBehavior) => {
+    const element = scroller.current;
+    element?.scrollTo({ top: element.scrollHeight, behavior });
+  }, []);
+
+  // Beim Gesprächswechsel ans Ende springen und wieder mitlaufen.
+  useLayoutEffect(() => {
+    follow.current = true;
+    scrollToBottom('auto');
+  }, [conversation?.id, scrollToBottom]);
+
+  // Wächst der Inhalt (Text, Widgets, Bilder), folgt der Verlauf, solange er unten stand.
+  useEffect(() => {
+    const element = content.current;
+    if (!element) return;
+    const observer = new ResizeObserver(() => {
+      if (follow.current) scrollToBottom('auto');
     });
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+    };
+  }, [scrollToBottom]);
+
+  // Escape schließt die Gesprächsliste.
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setDrawerOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [drawerOpen]);
+
+  const send = async (text: string) => {
+    const id = conversation?.id ?? (await run(newConversationAction));
+    if (!id) return;
+    if (!conversation) navigate('chat', id);
+    follow.current = true;
+    setAtBottom(true);
+    await run(sendAction(id, text));
   };
 
   return (
-    <Card className="chat">
-      {messages.length === 0 ? (
-        <p className="muted empty">{t('chat.empty')}</p>
-      ) : (
-        <ul className="messages" aria-live="polite">
-          {messages.map((message) => (
-            <Message key={message.id} message={message} name={creatureName} />
-          ))}
-          <li ref={endRef} aria-hidden="true" />
-        </ul>
-      )}
-      <form className="add-form" onSubmit={submit}>
-        <input
-          value={text}
-          placeholder={t('chat.placeholder', { name: creatureName })}
-          aria-label={t('chat.placeholder', { name: creatureName })}
-          onChange={(e) => {
-            setText(e.target.value);
+    <div className="chat-view">
+      <header className="view-header chat-header">
+        <IconButton
+          icon="menu"
+          label={t('chat.conversations')}
+          className="mobile-only"
+          onClick={() => {
+            setDrawerOpen(true);
           }}
         />
-        <button type="submit" className="button-accent" aria-label={t('chat.send')}>
-          ↑
-        </button>
-      </form>
-      <ErrorNote error={error} />
-    </Card>
+        <h1 className="chat-title">{conversation?.data.title || t('chat.untitled')}</h1>
+        <span className="mobile-only">
+          <ConnectionBadge />
+        </span>
+      </header>
+
+      {drawerOpen && (
+        <div
+          className="drawer-backdrop"
+          role="presentation"
+          onClick={() => {
+            setDrawerOpen(false);
+          }}
+        >
+          <aside
+            className="drawer"
+            aria-label={t('chat.conversations')}
+            onClick={(e) => {
+              e.stopPropagation();
+            }}
+          >
+            <header className="drawer-header">
+              <h2>{t('chat.conversations')}</h2>
+              <IconButton
+                icon="close"
+                label={t('common.close')}
+                onClick={() => {
+                  setDrawerOpen(false);
+                }}
+              />
+            </header>
+            <ConversationList
+              activeId={conversation?.id ?? null}
+              onNavigate={() => {
+                setDrawerOpen(false);
+              }}
+            />
+          </aside>
+        </div>
+      )}
+
+      <div
+        className="chat-scroll"
+        ref={scroller}
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          const bottom = el.scrollHeight - el.scrollTop - el.clientHeight < BOTTOM_THRESHOLD;
+          follow.current = bottom;
+          if (bottom !== atBottom) setAtBottom(bottom);
+        }}
+      >
+        <div ref={content} className="chat-content">
+          {messages.length === 0 ? (
+            <div className="chat-empty">
+              <Orb size={72} />
+              <h2>{t('greeting', { name: creatureName })}</h2>
+              <p className="muted">{t('chat.empty')}</p>
+              <div className="suggestions">
+                {suggestions.map((key) => (
+                  <button
+                    key={key}
+                    type="button"
+                    className="suggestion"
+                    disabled={status !== 'online'}
+                    onClick={() => void send(t(key))}
+                  >
+                    {t(key)}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <ol className="messages" aria-live="polite">
+              {groupByDay(messages, (m) => m.createdAt).map(([day, group]) => (
+                <Fragment key={day}>
+                  <li className="day-separator" aria-hidden="true">
+                    <span>{formatDay(group[0]?.createdAt ?? day, locale)}</span>
+                  </li>
+                  {group.map((message) => (
+                    <MessageView
+                      key={message.id}
+                      message={message}
+                      creatureName={creatureName}
+                      isLast={message.id === last?.id}
+                      onChoice={(text) => void send(text)}
+                      onRetry={() =>
+                        void attempt(() => client.request('chat.retry', { messageId: message.id }))
+                      }
+                    />
+                  ))}
+                </Fragment>
+              ))}
+            </ol>
+          )}
+        </div>
+      </div>
+
+      <div className="composer-dock">
+        {!atBottom && (
+          <button
+            type="button"
+            className="jump-button"
+            onClick={() => {
+              follow.current = true;
+              scrollToBottom('smooth');
+            }}
+          >
+            <Icon name="down" size={16} />
+            {t('chat.jump')}
+          </button>
+        )}
+        <ErrorNote error={error} />
+        <Composer
+          placeholder={t('chat.placeholder', { name: creatureName })}
+          busy={busy}
+          disabled={status !== 'online'}
+          focusKey={conversation?.id ?? null}
+          onSend={(text) => void send(text)}
+          onStop={() => {
+            if (conversation) {
+              void attempt(() => client.request('chat.stop', { conversationId: conversation.id }));
+            }
+          }}
+        />
+        <p className="composer-hint muted">{t('chat.hint')}</p>
+      </div>
+    </div>
   );
 }

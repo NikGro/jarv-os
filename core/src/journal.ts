@@ -1,15 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
-import type { Channel } from '@jarvos/schema';
-
-export interface JournalEntry {
-  id: number;
-  at: string;
-  channel: Channel;
-  /** Worum der Nutzer gebeten hat, gekürzt. */
-  request: string;
-  /** Was der Agent geantwortet hat, gekürzt. */
-  response: string;
-}
+import type { Channel, JournalEntry } from '@jarvos/schema';
+import { Emitter } from './emitter.js';
 
 export type NewJournalEntry = Omit<JournalEntry, 'id' | 'at'>;
 
@@ -59,6 +50,8 @@ function toFtsQuery(query: string): string {
 export class Journal {
   readonly #db: DatabaseSync;
   readonly #now: () => Date;
+  /** Meldet jeden neuen Eintrag. */
+  readonly changes = new Emitter();
 
   constructor(path: string, now: () => Date = () => new Date()) {
     this.#db = new DatabaseSync(path);
@@ -73,15 +66,21 @@ export class Journal {
     const { lastInsertRowid } = this.#db
       .prepare('INSERT INTO journal (at, channel, request, response) VALUES (?, ?, ?, ?)')
       .run(at, entry.channel, request, response);
+    this.changes.emit();
     return { id: Number(lastInsertRowid), at, channel: entry.channel, request, response };
   }
 
   /** Die jüngsten Einträge, älteste zuerst. */
   recent(limit: number): JournalEntry[] {
+    return this.list({ limit }).reverse();
+  }
+
+  /** Einträge, neueste zuerst; mit `before` die nächste ältere Seite. */
+  list({ limit, before }: { limit: number; before?: number | undefined }): JournalEntry[] {
     const rows = this.#db
-      .prepare('SELECT rowid, * FROM journal ORDER BY rowid DESC LIMIT ?')
-      .all(limit) as unknown as JournalRow[];
-    return rows.reverse().map(toEntry);
+      .prepare('SELECT rowid, * FROM journal WHERE rowid < ? ORDER BY rowid DESC LIMIT ?')
+      .all(before ?? Number.MAX_SAFE_INTEGER, limit) as unknown as JournalRow[];
+    return rows.map(toEntry);
   }
 
   /** Volltextsuche, beste Treffer zuerst. */

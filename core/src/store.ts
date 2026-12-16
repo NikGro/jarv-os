@@ -177,11 +177,33 @@ export class Store {
         const items = list.data.items.filter((item) => item.id !== action.itemId);
         return this.#update(list, { ...list.data, items }, at, actor);
       }
+      case 'list.item.removeDone': {
+        const list = this.#requireList(action.listId);
+        const items = list.data.items.filter((item) => !item.done);
+        return this.#update(list, { ...list.data, items }, at, actor);
+      }
       case 'object.delete': {
-        this.#require(action.id);
-        this.#db.prepare('DELETE FROM objects WHERE id = ?').run(action.id);
-        const event = this.#log({ at, actor, type: 'object.deleted', id: action.id });
-        return { event, id: action.id, ops: [{ op: 'remove', path: pointer(action.id) }] };
+        const object = this.#require(action.id);
+        // Ein Gespräch nimmt seine Nachrichten mit; das eine Event steht für beides.
+        const dependents =
+          object.kind === 'conversation'
+            ? (
+                this.#db
+                  .prepare(
+                    "SELECT id FROM objects WHERE kind = 'message' AND json_extract(data, '$.conversationId') = ?",
+                  )
+                  .all(object.id) as { id: string }[]
+              ).map((row) => row.id)
+            : [];
+        const ids = [...dependents, object.id];
+        const remove = this.#db.prepare('DELETE FROM objects WHERE id = ?');
+        for (const id of ids) remove.run(id);
+        const event = this.#log({ at, actor, type: 'object.deleted', id: object.id });
+        return {
+          event,
+          id: object.id,
+          ops: ids.map((id) => ({ op: 'remove' as const, path: pointer(id) })),
+        };
       }
     }
   }

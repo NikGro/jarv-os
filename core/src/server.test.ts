@@ -1,9 +1,17 @@
+import { mkdtempSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { JarvClient, objectsOfKind, type ClientState } from '@jarvos/sdk';
+import { ChatService } from './agent/chat.js';
+import { SYNC_PATH } from './gateway.js';
+import { Journal } from './journal.js';
+import { Knowledge } from './knowledge.js';
+import { Notebook } from './notebook.js';
+import { createRpcHandler } from './rpc.js';
 import { createCoreServer, ensureCreature } from './server.js';
 import { Store } from './store.js';
-import { SYNC_PATH } from './gateway.js';
 
 const cleanups: (() => Promise<void> | void)[] = [];
 afterEach(async () => {
@@ -13,7 +21,27 @@ afterEach(async () => {
 async function startCore(): Promise<string> {
   const store = new Store(':memory:');
   ensureCreature(store);
-  const server = createCoreServer(store);
+  const dir = mkdtempSync(join(tmpdir(), 'jarvos-'));
+  const context = {
+    store,
+    knowledge: new Knowledge(join(dir, 'wissen')),
+    journal: new Journal(':memory:'),
+    notebook: new Notebook(join(dir, 'notizbuch')),
+  };
+  const chat = new ChatService({
+    ...context,
+    tools: [],
+    provider: {
+      // eslint-disable-next-line require-yield -- dieser Anbieter antwortet nie
+      async *run() {
+        await Promise.resolve();
+      },
+    },
+  });
+  const server = createCoreServer(store, {
+    rpc: createRpcHandler({ ...context, chat }),
+    topics: { memory: context.knowledge.changes, notebook: context.notebook.changes },
+  });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   cleanups.push(
     () =>
@@ -23,6 +51,8 @@ async function startCore(): Promise<string> {
         }),
       ),
     () => {
+      chat.close();
+      context.journal.close();
       store.close();
     },
   );
@@ -88,5 +118,38 @@ describe('Sync zwischen Core und Clients', () => {
     await expect(
       client.dispatch({ type: 'object.update', id: 'gibt-es-nicht', changes: {} }),
     ).rejects.toThrow('Objekt nicht gefunden');
+  });
+
+  it('beantwortet Anfragen und meldet Änderungen am Notizbuch an alle Clients', async () => {
+    const url = await startCore();
+    const a = connect(url);
+    const b = connect(url);
+    await Promise.all([a, b].map((c) => waitFor(c, (s) => s.status === 'online')));
+
+    const notified = new Promise<string>((resolve) => {
+      b.onNotify(resolve);
+    });
+    await a.request('notebook.write', { path: 'projekte/umzug.md', content: '# Umzug' });
+    expect(await notified).toBe('notebook');
+    expect(await b.request('notebook.read', { path: 'projekte/umzug.md' })).toBe('# Umzug\n');
+    expect(await b.request('notebook.list', {})).toContainEqual({
+      path: 'projekte/umzug.md',
+      type: 'file',
+    });
+  });
+
+  it('gibt verständliche Fehler bei ungültigen Anfragen', async () => {
+    const client = connect(await startCore());
+    await waitFor(client, (s) => s.status === 'online');
+    await expect(client.request('notebook.read', { path: '../geheim.md' })).rejects.toThrow(
+      'außerhalb',
+    );
+    await expect(
+      client.request('memory.write', { pillar: 'user', content: 'x'.repeat(5000) }),
+    ).rejects.toThrow('Zu lang');
+    expect(await client.request('memory.read', { pillar: 'user' })).toEqual({
+      content: '',
+      limit: 3000,
+    });
   });
 });

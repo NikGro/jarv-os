@@ -23,6 +23,7 @@ type JObject = {
 - **Jede Änderung** ist ein **Event** im Event-Log (`object.created`, `object.patched`, `object.deleted`) mit Urheber.
 - Der **Agent ändert Objekte über dieselben Tools**, die auch die GUI nutzt. Es gibt keine Hintertür.
 - **Clients abonnieren** Objekte und Abfragen und bekommen **Patches** (JSON-Patch) in Echtzeit über WebSocket.
+- **Anfragen neben den Aktionen:** Was keine Objekte sind (Charakter, Nutzer, Journal, Notizbuch) und Steuerbefehle wie „Antwort stoppen“ laufen als Anfrage mit Antwort über dieselbe Verbindung (`request`/`response`, Methoden und Parameter als zod-Schemas in `@jarvos/schema`). Ändert sich etwas davon, schickt der Core eine kurze Benachrichtigung (`notify` mit Thema `memory`, `journal` oder `notebook`), und offene Ansichten laden neu.
 - **Konflikte:** optimistisch mit `rev`, Merge auf Feldebene. Für gemeinsam bearbeitete Listen und Texte später ggf. CRDT (Yjs).
 - **Offline** in den Apps: lokaler Cache + Event-Replay ab der letzten bekannten Revision
 
@@ -139,9 +140,10 @@ Die Richtung (nach den Vorlagen des Nutzers): **warm, weich, mit einem lebendige
 
 | Element | Gestaltung |
 |---------|------------|
-| **Grundfläche** | Dunkel: fast schwarz; Hell: warmes Off-White. Jeweils mit weichen Farbverläufen im Hintergrund, die aus der Akzentfarbe abgeleitet sind |
+| **Grundfläche** | Dunkel: fast schwarz; Hell: warmes Off-White. Jeweils mit einem dezenten Farbverlauf im Hintergrund, abgeleitet aus der Akzentfarbe. Leuchten wird sparsam eingesetzt |
 | **Akzent** | **Folgt der Farbe des Wesens** (siehe unten). Wird für Hauptaktionen, aktive Zustände und das Glühen im Gesprächsmodus genutzt. Ohne gestaltetes Wesen ist der Standard ein leuchtendes Orange |
 | **Karten** | große Radien, leicht durchscheinend mit Glas-Effekt (Hintergrund-Unschärfe), feine helle Kanten statt harter Rahmen |
+| **Chat** | Vollbild ohne umgebende Karte: Verlauf in einer ruhigen Lesespalte, Eingabefeld unten angedockt. Nachrichten des Nutzers als Sprechblase, Antworten des Agenten frei mit kleinem Orb |
 | **Chips** | Pill-förmige Vorschläge unter dem Eingabefeld („Ideen sammeln“, „Zusammenfassen“), wischbar |
 | **Typografie** | große, ruhige Begrüßung („Woran arbeiten wir heute?“), sonst klare, gut lesbare Grotesk-Schrift |
 | **Navigation (Apps)** | schwebende **Pill-Leiste unten** mit wenigen Zielen; daneben ein runder **Mikrofon-Knopf** bzw. „+“ als Hauptaktion |
@@ -268,6 +270,15 @@ Arbeitet der Agent im Hintergrund, zeigt das Wesen den Zustand `arbeitet`, mit k
 
 ### Web-GUI
 Hauptoberfläche unter `http://jarv-os.local` und über Fernzugriff; als **PWA** installierbar.
+
+**Umgesetzt** (Phase 0):
+
+- **Aufbau:** Seitenleiste mit Navigation und Gesprächsliste am Desktop; auf dem Handy Kopfzeile, untere Navigation und die Gespräche in einer Schublade. Adressen per Hash (`#chat/<id>`, `#memory/notebook/<pfad>`), damit Zurück und Lesezeichen funktionieren.
+- **Chat:** mehrere Gespräche (neu, umbenennen, löschen; Titel automatisch aus der ersten Nachricht). Antworten werden live gestreamt und als Markdown dargestellt (Tabellen, Code mit Kopieren-Knopf, Checklisten, Links). Während der Arbeit zeigt die Antwort, welche Werkzeuge der Agent benutzt. Objekte, die er anlegt oder ändert, erscheinen als **lebende Widgets** (Aufgabe, Liste) direkt unter der Antwort und lassen sich dort bedienen. Bietet er Antwortmöglichkeiten an, erscheinen sie als Knöpfe. Stoppen, Wiederholen, Kopieren, Tagestrenner, Vorschläge im leeren Gespräch, „Nach unten“-Knopf. Enter sendet, Umschalt+Enter macht eine neue Zeile.
+- **Aufgaben:** gruppiert nach Überfällig, Heute, Diese Woche, Später, Ohne Datum; Details mit Notizen, Fälligkeit, Zuständigkeit (ich oder der Agent); Erledigte einklappbar und aufräumbar.
+- **Listen:** Kacheln mit Fortschritt, Einträge abhaken, bearbeiten, entfernen, Erledigte aufräumen, Liste umbenennen.
+- **Gedächtnis:** Charakter und Nutzer bearbeiten (Zeichenzähler, Speichern mit Strg+S), Journal mit Suche und Nachladen älterer Einträge, Notizbuch als Ordnerbaum mit Suche, Lesen, Bearbeiten, Anlegen und Löschen.
+- **Einstellungen:** Name und Farbe des Wesens, Verbindungsstatus zu Claude mit Anleitung, Darstellung und Sprache.
 
 ### iOS- und Android-Apps
 Gemeinsame Codebasis (React Native/Expo) mit **denselben Widget-Komponenten** wie im Web. Native Extras:

@@ -8,6 +8,7 @@ describe('parseObjectData', () => {
       done: false,
       due: null,
       assignee: 'user',
+      notes: '',
     });
   });
 

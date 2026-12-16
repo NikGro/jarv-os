@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { Action } from './actions.js';
 import type { ObjectMap } from './objects.js';
+import { RpcMethodSchema, type Topic } from './rpc.js';
 
 /** Eine JSON-Patch-Operation (RFC 6902) auf die ObjectMap. */
 export type PatchOperation =
@@ -9,6 +10,12 @@ export type PatchOperation =
 /** Nachrichten vom Client an den Core. */
 export const ClientMessage = z.discriminatedUnion('type', [
   z.object({ type: z.literal('action'), requestId: z.string().min(1), action: Action }),
+  z.object({
+    type: z.literal('request'),
+    requestId: z.string().min(1),
+    method: RpcMethodSchema,
+    params: z.unknown(),
+  }),
 ]);
 export type ClientMessage = z.infer<typeof ClientMessage>;
 
@@ -17,7 +24,10 @@ export type ServerMessage =
   | { type: 'snapshot'; seq: number; objects: ObjectMap }
   | { type: 'patch'; seq: number; ops: PatchOperation[] }
   | { type: 'result'; requestId: string; ok: true; id: string }
-  | { type: 'result'; requestId: string; ok: false; error: string };
+  | { type: 'result'; requestId: string; ok: false; error: string }
+  | { type: 'response'; requestId: string; ok: true; result: unknown }
+  | { type: 'response'; requestId: string; ok: false; error: string }
+  | { type: 'notify'; topic: Topic };
 
 /** Pfad im JSON-Patch nach RFC 6901 (escapet `~` und `/`). */
 export function pointer(...segments: (string | number)[]): string {

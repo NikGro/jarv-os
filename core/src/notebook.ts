@@ -8,20 +8,11 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
+import type { NotebookEntry, NotebookMatch } from '@jarvos/schema';
+import { Emitter } from './emitter.js';
 
 /** Fehler durch einen ungültigen Pfad oder eine fehlende Datei. */
 export class NotebookError extends Error {}
-
-export interface NotebookEntry {
-  path: string;
-  type: 'file' | 'folder';
-}
-
-export interface NotebookMatch {
-  path: string;
-  line: number;
-  text: string;
-}
 
 /** Inhaltsverzeichnis eines Ordners, das der Agent pflegt. */
 export const INDEX_FILE = 'index.md';
@@ -32,6 +23,8 @@ export const INDEX_FILE = 'index.md';
  */
 export class Notebook {
   readonly #root: string;
+  /** Meldet jede Änderung an Dateien oder Ordnern. */
+  readonly changes = new Emitter();
 
   constructor(root: string) {
     this.#root = resolve(root);
@@ -67,6 +60,7 @@ export class Notebook {
     const file = this.#resolveFile(path);
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, content.endsWith('\n') ? content : `${content}\n`);
+    this.changes.emit();
   }
 
   /** Löscht eine Datei oder einen ganzen Ordner. */
@@ -76,6 +70,7 @@ export class Notebook {
       throw new NotebookError('Das Notizbuch selbst kann nicht gelöscht werden');
     if (!existsSync(target)) throw new NotebookError(`Nicht gefunden: ${path}`);
     rmSync(target, { recursive: true });
+    this.changes.emit();
   }
 
   /** Sucht ohne Beachtung der Groß- und Kleinschreibung in allen Dateien. */

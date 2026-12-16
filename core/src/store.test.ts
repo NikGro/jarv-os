@@ -85,4 +85,36 @@ describe('Store', () => {
       store.dispatch({ type: 'list.item.remove', listId, itemId: 'fehlt' }, 'user'),
     ).toThrow(ActionError);
   });
+
+  it('räumt erledigte Listeneinträge auf einmal ab', () => {
+    const store = createStore();
+    const { id: listId } = store.dispatch(
+      { type: 'object.create', kind: 'list', data: { title: 'Einkauf' } },
+      'user',
+    );
+    store.dispatch({ type: 'list.item.add', listId, text: 'Milch' }, 'user');
+    store.dispatch({ type: 'list.item.add', listId, text: 'Brot' }, 'user');
+    const [milk] = (store.get(listId)?.data as { items: { id: string }[] }).items;
+    store.dispatch(
+      { type: 'list.item.update', listId, itemId: milk?.id ?? '', changes: { done: true } },
+      'user',
+    );
+    store.dispatch({ type: 'list.item.removeDone', listId }, 'user');
+    expect(store.get(listId)?.data).toMatchObject({ items: [{ text: 'Brot' }] });
+  });
+
+  it('löscht mit einem Gespräch auch dessen Nachrichten, und nur diese', () => {
+    const store = createStore();
+    const create = (kind: 'conversation' | 'message', data: unknown) =>
+      store.dispatch({ type: 'object.create', kind, data }, 'user').id;
+    const first = create('conversation', {});
+    const second = create('conversation', {});
+    const gone = create('message', { conversationId: first, role: 'user', text: 'a' });
+    const kept = create('message', { conversationId: second, role: 'user', text: 'b' });
+    let objects: ObjectMap = store.objects;
+    const { ops } = store.dispatch({ type: 'object.delete', id: first }, 'user');
+    objects = applyPatch(objects, ops);
+    expect(Object.keys(objects).sort()).toEqual([second, kept].sort());
+    expect(store.get(gone)).toBeUndefined();
+  });
 });

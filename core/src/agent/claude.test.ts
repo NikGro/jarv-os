@@ -19,6 +19,23 @@ describe('mapSdkMessage', () => {
     ).toBeNull();
   });
 
+  it('meldet Werkzeuge ohne Präfix, sobald der Agent sie aufruft', () => {
+    const start = (name: string) =>
+      mapSdkMessage(
+        as({
+          type: 'stream_event',
+          parent_tool_use_id: null,
+          event: {
+            type: 'content_block_start',
+            index: 1,
+            content_block: { type: 'tool_use', name },
+          },
+        }),
+      );
+    expect(start('mcp__jarvos__create_task')).toEqual({ type: 'tool', name: 'create_task' });
+    expect(start('other')).toEqual({ type: 'tool', name: 'other' });
+  });
+
   it('erkennt fehlenden Zugang', () => {
     expect(mapSdkMessage(as({ type: 'assistant', error: 'authentication_failed' }))).toMatchObject({
       type: 'error',

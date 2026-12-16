@@ -1,8 +1,15 @@
 import { createSdkMcpServer, query, tool, type SDKMessage } from '@anthropic-ai/claude-agent-sdk';
 import { models } from './models.js';
-import type { AgentOutput, AgentProvider, AgentRunInput, AgentTool } from './provider.js';
+import type {
+  AgentOutput,
+  AgentProvider,
+  AgentRunInput,
+  AgentTool,
+  RunContext,
+} from './provider.js';
 
 const SERVER_NAME = 'jarvos';
+const TOOL_PREFIX = `mcp__${SERVER_NAME}__`;
 
 /** Fehlercodes des SDK, die bedeuten: Es gibt keinen gültigen Zugang zu Claude. */
 const authErrors = new Set(['authentication_failed', 'oauth_org_not_allowed', 'billing_error']);
@@ -12,12 +19,16 @@ export function mapSdkMessage(message: SDKMessage): AgentOutput | null {
   switch (message.type) {
     case 'stream_event': {
       const { event } = message;
-      if (
-        message.parent_tool_use_id === null &&
-        event.type === 'content_block_delta' &&
-        event.delta.type === 'text_delta'
-      ) {
+      if (message.parent_tool_use_id !== null) return null;
+      if (event.type === 'content_block_delta' && event.delta.type === 'text_delta') {
         return { type: 'text', delta: event.delta.text };
+      }
+      if (event.type === 'content_block_start' && event.content_block.type === 'tool_use') {
+        const { name } = event.content_block;
+        return {
+          type: 'tool',
+          name: name.startsWith(TOOL_PREFIX) ? name.slice(TOOL_PREFIX.length) : name,
+        };
       }
       return null;
     }
@@ -40,10 +51,10 @@ export function mapSdkMessage(message: SDKMessage): AgentOutput | null {
   }
 }
 
-function toSdkTool(agentTool: AgentTool) {
+function toSdkTool(agentTool: AgentTool, context: RunContext) {
   return tool(agentTool.name, agentTool.description, agentTool.input, async (args) => {
     try {
-      const text = await agentTool.run(args);
+      const text = await agentTool.run(args, context);
       return { content: [{ type: 'text' as const, text }] };
     } catch (error) {
       const text = error instanceof Error ? error.message : String(error);
@@ -70,7 +81,7 @@ export class ClaudeProvider implements AgentProvider {
   async *run(input: AgentRunInput): AsyncIterable<AgentOutput> {
     const server = createSdkMcpServer({
       name: SERVER_NAME,
-      tools: input.tools.map(toSdkTool),
+      tools: input.tools.map((t) => toSdkTool(t, input.context)),
     });
     const abortController = new AbortController();
     input.signal?.addEventListener('abort', () => {
@@ -84,7 +95,7 @@ export class ClaudeProvider implements AgentProvider {
         systemPrompt: input.systemPrompt,
         tools: [],
         mcpServers: { [SERVER_NAME]: server },
-        allowedTools: input.tools.map((t) => `mcp__${SERVER_NAME}__${t.name}`),
+        allowedTools: input.tools.map((t) => `${TOOL_PREFIX}${t.name}`),
         permissionMode: 'dontAsk',
         settingSources: [],
         includePartialMessages: true,

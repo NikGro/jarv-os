@@ -1,0 +1,67 @@
+import { rpcMethods, type RpcMethod, type RpcResults } from '@jarvos/schema';
+import type { z } from 'zod';
+import type { ChatService } from './agent/chat.js';
+import type { Journal } from './journal.js';
+import { pillars, type Knowledge } from './knowledge.js';
+import type { Notebook } from './notebook.js';
+
+/** Fehler, die auf eine ungültige Anfrage zurückgehen und dem Client gezeigt werden dürfen. */
+export class RpcError extends Error {}
+
+export interface RpcContext {
+  knowledge: Knowledge;
+  journal: Journal;
+  notebook: Notebook;
+  chat: ChatService;
+}
+
+type Handlers = {
+  [M in RpcMethod]: (params: z.output<(typeof rpcMethods)[M]>) => RpcResults[M];
+};
+
+function createHandlers({ knowledge, journal, notebook, chat }: RpcContext): Handlers {
+  return {
+    'memory.read': ({ pillar }) => ({
+      content: knowledge.read(pillar),
+      limit: pillars[pillar].limit,
+    }),
+    'memory.write': ({ pillar, content }) => {
+      knowledge.write(pillar, content);
+      return null;
+    },
+    'journal.list': ({ before, limit }) => journal.list({ before, limit }),
+    'journal.search': ({ query }) => journal.search(query, 50),
+    'notebook.list': () => notebook.list('', true),
+    'notebook.read': ({ path }) => notebook.read(path),
+    'notebook.write': ({ path, content }) => {
+      notebook.write(path, content);
+      return null;
+    },
+    'notebook.delete': ({ path }) => {
+      notebook.delete(path);
+      return null;
+    },
+    'notebook.search': ({ query }) => notebook.search(query, 100),
+    'chat.stop': ({ conversationId }) => {
+      chat.stop(conversationId);
+      return null;
+    },
+    'chat.retry': ({ messageId }) => {
+      chat.retry(messageId);
+      return null;
+    },
+  };
+}
+
+/** Prüft die Parameter einer Anfrage und führt sie aus. */
+export function createRpcHandler(context: RpcContext) {
+  const handlers = createHandlers(context);
+  return <M extends RpcMethod>(method: M, params: unknown): RpcResults[M] => {
+    const parsed = rpcMethods[method].safeParse(params ?? {});
+    if (!parsed.success) throw new RpcError(parsed.error.issues[0]?.message ?? 'Ungültig');
+    const handler = handlers[method] as (p: unknown) => RpcResults[M];
+    return handler(parsed.data);
+  };
+}
+
+export type RpcHandler = ReturnType<typeof createRpcHandler>;

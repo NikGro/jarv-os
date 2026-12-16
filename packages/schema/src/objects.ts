@@ -10,6 +10,7 @@ export const TaskData = z.object({
   done: z.boolean().default(false),
   due: z.iso.date().nullable().default(null),
   assignee: z.enum(['user', 'agent']).default('user'),
+  notes: z.string().max(5000).default(''),
 });
 
 /** Ein Eintrag einer Liste. */
@@ -46,13 +47,23 @@ export const ConversationData = z.object({
 export const MessageError = z.enum(['not_connected', 'failed']);
 export type MessageError = z.infer<typeof MessageError>;
 
-/** Eine Nachricht in einem Gespräch. Antworten des Agenten werden live fortgeschrieben. */
+/** Höchstzahl an Auswahlknöpfen unter einer Antwort. */
+export const MAX_CHOICES = 6;
+
+/**
+ * Eine Nachricht in einem Gespräch. Antworten des Agenten werden live fortgeschrieben.
+ * `tools` nennt die benutzten Werkzeuge, `attachments` verweist auf Objekte, die als
+ * Live-Widget unter der Antwort erscheinen, `choices` sind Antworten zum Antippen.
+ */
 export const MessageData = z.object({
   conversationId: ObjectId,
   role: z.enum(['user', 'agent']),
   text: z.string().max(100_000),
-  status: z.enum(['streaming', 'done', 'error']).default('done'),
+  status: z.enum(['streaming', 'done', 'stopped', 'error']).default('done'),
   error: MessageError.nullable().default(null),
+  tools: z.array(z.string().max(100)).default([]),
+  attachments: z.array(ObjectId).default([]),
+  choices: z.array(z.string().trim().min(1).max(200)).max(MAX_CHOICES).default([]),
 });
 
 /** Alle Objektarten mit ihrem Inhalt. Neue Arten werden nur hier ergänzt. */

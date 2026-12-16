@@ -5,7 +5,11 @@ import {
   type JarvObject,
   type ObjectKind,
   type ObjectMap,
+  type RpcMethod,
+  type RpcParams,
+  type RpcResults,
   type ServerMessage,
+  type Topic,
 } from '@jarvos/schema';
 
 export type ConnectionStatus = 'connecting' | 'online' | 'offline';
@@ -23,7 +27,7 @@ export interface ClientOptions {
 }
 
 interface Pending {
-  resolve: (id: string) => void;
+  resolve: (value: unknown) => void;
   reject: (error: Error) => void;
 }
 
@@ -34,6 +38,7 @@ interface Pending {
 export class JarvClient {
   #state: ClientState = { status: 'connecting', seq: 0, objects: {} };
   readonly #listeners = new Set<(state: ClientState) => void>();
+  readonly #topicListeners = new Set<(topic: Topic) => void>();
   readonly #pending = new Map<string, Pending>();
   #socket: WebSocket | undefined;
   #closed = false;
@@ -60,17 +65,33 @@ export class JarvClient {
     return () => this.#listeners.delete(listener);
   }
 
+  /** Meldet, wenn sich ein Bereich außerhalb der Objekte geändert hat (z. B. das Notizbuch). */
+  onNotify(listener: (topic: Topic) => void): () => void {
+    this.#topicListeners.add(listener);
+    return () => this.#topicListeners.delete(listener);
+  }
+
   /** Schickt eine Aktion und liefert die Kennung des betroffenen Objekts. */
   dispatch(action: Action): Promise<string> {
+    return this.#send((requestId) => ({ type: 'action', requestId, action })) as Promise<string>;
+  }
+
+  /** Stellt eine Anfrage, die keine Objekte verändert, z. B. das Notizbuch lesen. */
+  request<M extends RpcMethod>(method: M, params: RpcParams<M>): Promise<RpcResults[M]> {
+    return this.#send((requestId) => ({ type: 'request', requestId, method, params })) as Promise<
+      RpcResults[M]
+    >;
+  }
+
+  #send(build: (requestId: string) => ClientMessage): Promise<unknown> {
     const socket = this.#socket;
     if (!socket || socket.readyState !== WebSocket.OPEN) {
       return Promise.reject(new Error('Keine Verbindung zum Core'));
     }
     const requestId = `r${String(++this.#requestCounter)}`;
-    const message: ClientMessage = { type: 'action', requestId, action };
     return new Promise((resolve, reject) => {
       this.#pending.set(requestId, { resolve, reject });
-      socket.send(JSON.stringify(message));
+      socket.send(JSON.stringify(build(requestId)));
     });
   }
 
@@ -112,13 +133,17 @@ export class JarvClient {
           objects: applyPatch(this.#state.objects, message.ops),
         });
         break;
-      case 'result': {
+      case 'result':
+      case 'response': {
         const pending = this.#pending.get(message.requestId);
         this.#pending.delete(message.requestId);
-        if (message.ok) pending?.resolve(message.id);
-        else pending?.reject(new Error(message.error));
+        if (!message.ok) pending?.reject(new Error(message.error));
+        else pending?.resolve(message.type === 'result' ? message.id : message.result);
         break;
       }
+      case 'notify':
+        for (const listener of this.#topicListeners) listener(message.topic);
+        break;
     }
   }
 

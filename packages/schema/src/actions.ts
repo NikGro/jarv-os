@@ -16,6 +16,7 @@ export const Action = z.discriminatedUnion('type', [
     /** Optional: erwartete Revision, um Konflikte zu erkennen. */
     rev: z.number().int().nonnegative().optional(),
   }),
+  /** Löscht ein Objekt; ein Gespräch nimmt seine Nachrichten mit. */
   z.object({
     type: z.literal('object.delete'),
     id: ObjectId,
@@ -36,6 +37,10 @@ export const Action = z.discriminatedUnion('type', [
     type: z.literal('list.item.remove'),
     listId: ObjectId,
     itemId: ObjectId,
+  }),
+  z.object({
+    type: z.literal('list.item.removeDone'),
+    listId: ObjectId,
   }),
 ]);
 export type Action = z.infer<typeof Action>;
