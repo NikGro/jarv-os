@@ -95,7 +95,7 @@ Ein Container, in dem der Agent „denkt“. Er enthält:
 - **Agent-Runtime:** auf Basis des Claude Agent SDK; Hauptagent und Subagenten, Kontextverwaltung, Tool-Routing, Modellrollen (Opus/Sonnet/Haiku 5.5)
 - **Objekt-Store & Event-Log:** die eine Wahrheit (Aufgaben, Listen, Trigger, Läufe, Widgets …)
 - **Wissen:** Charakter, Nutzer, Journal, Notizbuch, Skills (siehe [Kapitel 3](03-agent-und-wissen.md))
-- **Event-Bus, Trigger-Engine & System-Proaktivität:** alles, was den Agenten weckt (siehe [Kapitel 4](04-proaktivitaet.md))
+- **Event-Bus, Auslöser, Anliegen & Momente:** alles, was den Agenten proaktiv macht (siehe [Kapitel 4](04-proaktivitaet.md))
 - **Sprachdienst:** lokale Spracherkennung und Sprachausgabe (siehe [Kapitel 5](05-oberflaeche-und-sync.md#sprache-zuhören-und-vorlesen)); kann als eigener Container laufen
 
 Der Core hat **keinen** direkten Zugriff auf Incus/Podman, den Host oder das Claude-Token. Er spricht mit dem Supervisor über eine schmale, typisierte API, etwa `workspace.exec`, `workspace.snapshot`, `workspace.create_bench` oder `vault.get(name)`.
@@ -190,54 +190,75 @@ setup_flow: ./setup.json   # grafischer Einrichtungsassistent, kein YAML für Nu
 
 Wie Home Assistant Geräte findet, findet Jarv-OS **Dienste im Heimnetz** (Home Assistant, NAS, Drucker, Nextcloud, Jellyfin …) und schlägt passende Integrationen als Karte vor: *„Ich habe Home Assistant gefunden. Verbinden?“* Ein Klick, OAuth, fertig.
 
-## Native-first: sanft lenken
+## Saubere Wege, ohne Zwang
 
-Prinzip P3 („nativ vor selbstgebaut“) ist **keine harte Grenze**. Der Nutzer darf arbeiten, wie er will. Aber:
+**Das Ziel:** Der Nutzer darf alles so machen, wie er will. Aber er soll sich die sauberen Wege von Jarv-OS **nicht aus Versehen** kaputt machen oder umgehen.
 
-- **Von sich aus** nutzt der Agent **immer** die vorgesehenen Werkzeuge.
-- **Will der Nutzer ausdrücklich** einen Umweg (crontab, eigener Browser, eine `todo.md`), macht der Agent das. Er weist **einmal kurz** auf die native Alternative und ihren Vorteil hin und respektiert danach die Entscheidung (sie wird unter *Nutzer* gemerkt).
-- Das System macht Umwege **sichtbar**, statt sie zu verbieten.
+Die Beobachtung dahinter: Fast niemand *will* einen Umweg. Wer „mach mir einen Cronjob“ sagt, will, dass etwas jeden Morgen passiert. Wer ein Passwort in den Chat tippt, will, dass der Agent sich einloggen kann. Umwege entstehen, weil Menschen vertraute Begriffe benutzen, nicht weil sie das Ergebnis anders haben wollen.
 
-### 1. Fähigkeiten-Register
+Deshalb setzt Jarv-OS weder auf Sperren noch auf Hinweise, sondern darauf, dass **jeder Weg im sauberen Weg ankommt**. Vier Ebenen:
 
-Jede Fähigkeit hat einen **vorgesehenen Weg**:
+### 1. Absicht statt Wortlaut
 
-| Fähigkeit | Vorgesehen | Typische Umwege |
-|-----------|-----------|-----------------|
-| Zeitplanung | `trigger.*` (Automationen) | `crontab`, `at`, `systemd`-Timer, Sleep-Schleifen |
-| Web-Browsing | `browser` (Chromium im Zuhause) | per pip/npm nachinstallierte Headless-Browser |
-| Aufgaben & Listen | `aufgaben.*`, `listen.*` | `todo.md` & Co. |
-| Benachrichtigungen | `notify` | eigene Bots, SMTP-Skripte |
-| Ablage | `~/Dokumente`, Notizbuch | verstreute Dateien |
-| Smart Home | Home-Assistant-Integration | direkte MQTT- oder REST-Bastellösungen |
+Der Agent setzt um, **was gemeint ist**, mit den vorgesehenen Mitteln, ohne nachzufragen und ohne zu belehren:
 
-Im System-Prompt und in den Tool-Beschreibungen ist das klar formuliert. Die **Eval-Suite** prüft, dass der Agent ohne ausdrücklichen Wunsch nie einen Umweg nimmt.
+> **Nutzer:** „Mach mir einen Cronjob, der jeden Morgen um 7 den Wetterbericht schickt.“
+> **Agent:** „Erledigt, ab morgen um 7. Du findest es unter [⏰ Wetter am Morgen].“
 
-### 2. Hinweis-Wrapper statt Sperren
+Intern ist das eine native Automation, sichtbar in der GUI. Hat der Nutzer einen echten Grund für den technischen Weg („Nein, das muss wirklich in die crontab, weil ein anderes Programm sie liest“), macht der Agent es genau so. Diese Unterscheidung zu treffen ist Teil des Charakters und wird mit Evals geprüft.
 
-Bekannte Umweg-Befehle im Zuhause sind **Wrapper**, die einen Hinweis ausgeben und **danach normal funktionieren**:
+### 2. Vertraute Wege münden in Jarv-OS
 
-```
-$ crontab -e
-ℹ️  Jarv-OS-Hinweis: Zeitpläne über `trigger.create` erscheinen in der GUI unter „Automationen“
-   und können dort pausiert und überwacht werden. Fahre mit crontab fort …
-```
+Im Zuhause des Agenten sind bekannte Linux-Werkzeuge **echte Eingänge** in die nativen Systeme. Sie funktionieren wie gewohnt, aber das Ergebnis ist sauber:
 
-Der Hinweis erreicht den Agenten (der dann entscheidet, ob ein Wunsch des Nutzers dahintersteht) und das Journal. Gleiches gilt für `pip install playwright`, `apt install chromium` usw.
+| Vertrauter Weg | Was tatsächlich passiert |
+|----------------|--------------------------|
+| `crontab -e` | Einträge werden zu **Automationen** (Art „Befehl ausführen“), sichtbar und pausierbar in der GUI. `crontab -l` zeigt sie wie gewohnt an. |
+| `notify-send`, `mail` / `sendmail` an den Nutzer | landen als **Nachricht** beim Nutzer, im bevorzugten Kanal |
+| `chromium`, `google-chrome`, Playwright/Puppeteer „launch“ | verbinden sich mit dem **gemeinsamen Browser** des Zuhauses (gleiches Profil, gleiche Logins, live anschaubar) |
+| Passwort im Chat | landet im **Tresor** (siehe [Kapitel 6](06-sicherheit-und-vertrauen.md#passwörter-tippen-wie-man-will-sauber-gespeichert)) |
+| Datei in `~/Dokumente` ablegen | erscheint in der Dateien-Ansicht der GUI |
 
-### 3. „Fremde Automationen“ sichtbar machen
+Dafür muss das Native **mindestens so mächtig** sein wie der Umweg. Automationen können zum Beispiel beliebige Befehle ausführen. Sonst hätten Power-User einen echten Grund für Umwege, und dann ist es kein Versehen mehr.
 
-Jarv-OS erkennt Selbstgebautes im Zuhause (crontab-Einträge, eigene systemd-Timer, laufende Hintergrundskripte) und zeigt es in „Automationen“ als eigene Gruppe **„Außerhalb von Jarv-OS“**, mit dem Knopf **„In Jarv-OS übernehmen“**. Der Agent kann sie auf Wunsch in native Auslöser umwandeln. So bleibt alles sichtbar, auch wenn es anders gebaut wurde.
+### 3. Was Jarv-OS-Wege brechen würde, wird vorher erklärt
 
-### 4. Tool-Reihenfolge
+Es gibt zwei Arten von Abweichungen:
 
-Die Runtime bietet Tools in dieser Reihenfolge an: **nativ > Integration > MCP > Skill-Skript > Ad-hoc-Code**. Bei Überschneidungen wird das native Tool als „bevorzugt“ markiert, die anderen bleiben verfügbar.
+- **Umweg:** etwas läuft neben Jarv-OS her (z. B. ein eigenes Python-Skript als Dienst). Das ist harmlos. Es wird gemacht, und Jarv-OS zeigt es unter „Automationen“ an, damit nichts unsichtbar bleibt.
+- **Bruch:** etwas würde einen Jarv-OS-Weg kaputt machen (Browser-Profil löschen, verwaltete Konfiguration überschreiben, den Benachrichtigungsweg abklemmen). Hier fragt der Agent **einmal**, und zwar mit der **Folge**, nicht mit einer Belehrung: *„Wenn ich das Browser-Profil lösche, sind alle gespeicherten Logins weg und ich muss dich bei jeder Seite neu fragen. Trotzdem machen?“*
+
+Verwaltete Teile des Zuhauses (Browser-Profil, Jarv-OS-Werkzeuge, Konfiguration) sind dafür im Dateisystem gekennzeichnet. Nur beim Bruch gibt es eine Rückfrage, nie bei Umwegen.
+
+### 4. Reparieren statt verhindern
+
+Falls doch etwas kaputtgeht, gibt es wie bei Home Assistant eine Ansicht **„Reparaturen“**:
+
+- Ein regelmäßiger **Gesundheitscheck** prüft die Jarv-OS-Wege (Browser erreichbar? Automationen laufen? Benachrichtigungen kommen an?).
+- Gefundene Probleme erscheinen mit Erklärung und dem Knopf **„Reparieren“**, notfalls über einen Snapshot des Zuhauses.
+- Das Wesen schaut besorgt, solange etwas Wichtiges kaputt ist.
+
+### Fähigkeiten-Register
+
+Hinter all dem steht ein Register, welcher Weg für welche Fähigkeit vorgesehen ist:
+
+| Fähigkeit | Vorgesehener Weg |
+|-----------|------------------|
+| Zeitplanung | Automationen (`trigger.*`) |
+| Web-Browsing | gemeinsamer Chromium im Zuhause |
+| Aufgaben & Listen | `aufgaben.*`, `listen.*` |
+| Nachrichten an den Nutzer | `notify` |
+| Passwörter & Zugangsdaten | Tresor |
+| Ablage | `~/Dokumente`, Notizbuch |
+| Smart Home | Home-Assistant-Integration |
+
+Der Agent nutzt diese Wege **von sich aus immer**. Die Runtime bietet Tools in der Reihenfolge **nativ > Integration > MCP > Skill-Skript > Ad-hoc-Code** an.
 
 ## Datenflüsse in Kürze
 
 1. **Nachricht kommt rein** (App, Web, Telegram) → Gateway → Kanal-Normalisierung → Event `message.received` → Runtime
-2. **Runtime** baut Kontext (Charakter + Nutzer + Lagebild inkl. Kanalprofil + passende Skills + Gesprächsverlauf dieses Kanals) → Modell-Aufruf
+2. **Runtime** baut Kontext (Charakter + Nutzer + Lagebild (inkl. Kanalprofil und aktueller Anliegen) + passende Skills + Gesprächsverlauf dieses Kanals) → Modell-Aufruf
 3. **Tool-Aufrufe** → Berechtigungsprüfung → nativ / MCP / Arbeitsplatz (über Supervisor)
 4. **Ergebnisse** ändern Objekte im Store → Event-Log → **alle** Clients bekommen Patches
 5. **Antwort** geht in den Kanal, aus dem die Frage kam: in Web/App mit Widgets und Inline-Elementen, in Telegram als Text, im Sprachmodus gesprochen
-6. **Nachbereitung** durch das System: Journal-Eintrag, Zusagen-Extraktion, Lern-Reflexion
+6. **Nachbereitung** durch das System: Journal-Eintrag, neue Anliegen (Zusagen, Erwähntes), Lern-Reflexion

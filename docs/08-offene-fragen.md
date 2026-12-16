@@ -18,9 +18,9 @@ Haushalte wollen einen gemeinsamen Agenten, aber getrennte Privatsphäre.
 Zu viele Freigaben nerven, zu wenige sind gefährlich.
 *Einschätzung:* Konservativ starten. Nach wiederholten Freigaben schlägt der Agent selbst eine „Immer erlauben“-Regel vor.
 
-### 5. Wie streng ist die System-Proaktivität?
-Takt und Rituale sind Pflicht für den Agenten. Offen ist, ob der Nutzer sie komplett abschalten kann oder nur abschwächen.
-*Einschätzung:* Abschwächen und verschieben ja, komplett abschalten nur im Expertenmodus. Der Zusagen-Wächter bleibt immer an.
+### 5. Momente erkennen ohne Überwachungsgefühl
+Momente wie „kommt nach Hause“ oder „Sofa, TV an“ brauchen Signale (Standort, Home Assistant, Handy-Nutzung). Das kann sich schnell nach Überwachung anfühlen.
+*Einschätzung:* Jede Signalquelle einzeln und verständlich freigeben („Darf Nova merken, wenn du nach Hause kommst?“), alles lokal auswerten. Ohne Signale funktioniert es trotzdem, dann sind die Momente gröber (App geöffnet, Tageszeit).
 
 ### 6. Skills teilen
 Sollen gelernte Skills mit der Community geteilt werden können?

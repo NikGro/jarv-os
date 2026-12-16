@@ -12,7 +12,7 @@ Ein Agent mit Shell, Browser, E-Mail und Smart-Home-Zugriff ist mächtig und dam
 | **Ausbruch aus dem Arbeitsplatz** | Exploit im Container | Unprivilegierte Incus-Container, seccomp/AppArmor, kein Incus-Socket, optional Werkbänke als VM |
 | **Fremde Absender** | Jemand schreibt dem Telegram-Bot | Kanal-Identitätsbindung, Quarantäne |
 | **Kompromittierte Erweiterung** | Bösartiger MCP-Server | Container-Isolation, Netz-Allowlist, Manifest-Berechtigungen, Katalog-Review |
-| **Kontingent leer** | Endlosschleife eines Beobachters | Reserve für Gespräche, Limits pro Auslöser, Schleifen-Erkennung, Wachhund |
+| **Kontingent leer** | Endlosschleife eines Beobachters | Reserve für Gespräche, Limits pro Auslöser, Schleifen-Erkennung, Hinweis über „Reparaturen“ |
 
 ## Berechtigungsmodell
 
@@ -40,29 +40,39 @@ Die gefährliche Kombination ist bekannt: **Zugriff auf private Daten + Kontakt 
 
 Das ersetzt nicht die Robustheit der Modelle, begrenzt aber den Schaden deutlich.
 
-## Passwörter & Zugangsdaten: der Nutzer entscheidet
+## Passwörter: tippen, wie man will, sauber gespeichert
 
-**Grundsatz:** Jarv-OS zwingt niemanden zu seinem Glück. Wer dem Agenten ein Passwort einfach in den Chat schreibt, darf das, und der Agent kann damit arbeiten.
+**Grundsatz:** Der Nutzer gibt Passwörter so, wie es für ihn natürlich ist, meistens einfach im Chat. Jarv-OS fragt nicht nach, schlägt nichts vor und belehrt nicht. Es sorgt **im Hintergrund** dafür, dass das Passwort am richtigen Ort landet und nicht dort, wo es schaden kann.
 
 ### Was passiert, wenn ein Passwort im Chat steht?
 
-1. Der Agent **nutzt es**, wofür es gedacht ist.
-2. Jarv-OS erkennt es (Muster + Haiku-Einschätzung) und bietet dezent einen Chip an: **[🔐 Im Tresor merken]**. Ein Tipp genügt, ignorieren ist auch völlig in Ordnung.
-3. In der **Anzeige** (Web/App) wird der Wert nach dem Senden maskiert (`••••••`, mit Auge zum Aufdecken). Das ist reine Schulterblick-Höflichkeit, keine Bevormundung, und lässt sich abschalten.
-4. Sagt der Nutzer „Merk dir das“, landet es im Tresor (nicht als Klartext im Notizbuch oder in einem Skill). Will der Nutzer es ausdrücklich anders, macht der Agent es anders.
+> **Nutzer:** „Login für die Stadtwerke ist max@mail.de, Passwort Sonnenblume42!“
+> **Agent:** „Danke, bin drin. 🔐 *Stadtwerke* hab ich mir gemerkt.“
+
+Dahinter:
+
+1. Jarv-OS erkennt Zugangsdaten in der Nachricht (Muster + kurze Einschätzung durch Haiku) und legt sie **automatisch im Tresor** ab, benannt nach dem Zweck („Stadtwerke“).
+2. Im **Gesprächsverlauf, im Journal und im Kontext des Modells** steht danach nur noch der Verweis `🔐 Stadtwerke`, nicht der Klartext. So landet das Passwort nicht in Zusammenfassungen, Skills oder Notizen, und es wird nicht bei jeder weiteren Anfrage erneut an das Modell geschickt.
+3. Der Agent nutzt das Passwort über den Verweis, z. B. füllt der Browser das Login-Feld direkt aus dem Tresor.
+4. In der Anzeige ist der Wert maskiert (`••••••`), mit Auge zum Aufdecken.
+
+Das ist kein Zwang, sondern einfach die Art, wie Jarv-OS Passwörter behandelt, so selbstverständlich wie ein Messenger, der Links als Vorschau zeigt. Wer es anders will, kann es anders haben:
+
+- *„Das brauchst du nicht zu speichern“* → wird nach Gebrauch verworfen
+- *„Schreib mir das Passwort in die Notiz für den Babysitter“* → steht dann genau dort, weil der Nutzer es ausdrücklich so will
+- In den Einstellungen lässt sich das automatische Ablegen ganz abschalten
 
 ### Der Tresor
 
 - Liegt im **Supervisor**, verschlüsselt (Geräteschlüssel, optional TPM)
-- Der Agent kann Einträge **lesen und verwenden**, wenn er sie braucht (`vault.get`). Jeder Zugriff steht im Journal.
-- Komfort-Funktionen statt Pflicht: Der Browser kann Logins aus dem Tresor automatisch ausfüllen; Integrationen bekommen ihre Tokens direkt vom Tresor.
-- In der GUI: eine schlichte Passwort-Liste mit „Wer hat wann zugegriffen“
-- **Ausnahme: das Claude-Konto.** Der Abo-Token wird ausschließlich vom Supervisor-Proxy verwendet und ist für den Agenten nie lesbar. Das schützt das Konto des Nutzers vor Missbrauch durch Prompt-Injection und ist keine Einschränkung im Alltag.
+- Der Agent kann Einträge **lesen und verwenden**, wenn er sie braucht. Jeder Zugriff steht im Journal.
+- In der GUI: eine schlichte Passwort-Liste mit „wer hat wann zugegriffen“. Man kann dort auch selbst Einträge anlegen, muss es aber nie.
+- **Ausnahme: das Claude-Konto.** Der Abo-Token wird ausschließlich vom Supervisor verwendet und ist für den Agenten nie lesbar. Das schützt das Konto des Nutzers vor Missbrauch durch Prompt-Injection und stört im Alltag nicht.
 
-### Leitplanken, die nicht stören
+### Schutz vor Angriffen, nicht vor dem Nutzer
 
-- **Keine Zugangsdaten in Skills:** Beim Speichern eines Skills ersetzt Jarv-OS gefundene Passwörter durch einen Tresor-Verweis (`{{tresor:stadtwerk}}`) und sagt das kurz.
-- **Kein Versand nach außen** von Tresor-Inhalten in Läufen, die nicht vertrauenswürdige Inhalte gelesen haben, ohne Freigabe (siehe Taint-Tracking). Das betrifft Angriffe, nicht den Nutzer.
+- **Skills und Notizen** bekommen Passwörter nur als Verweis (`{{tresor:stadtwerke}}`), es sei denn, der Nutzer verlangt ausdrücklich den Klartext.
+- **Kein Versand nach außen** von Tresor-Inhalten in Läufen, die nicht vertrauenswürdige Inhalte gelesen haben, ohne Freigabe (siehe Taint-Tracking). Das betrifft manipulierte Webseiten und Mails, nicht den Nutzer.
 
 ## Isolation
 
@@ -87,4 +97,4 @@ Das ersetzt nicht die Robustheit der Modelle, begrenzt aber den Schaden deutlich
 
 - Alles bleibt lokal **außer** den Modell-Aufrufen an Claude (Anthropic). Sprache wird lokal verarbeitet. Das wird im Onboarding ehrlich gesagt.
 - Optional: **Privat-Markierungen** für Bereiche (z. B. Gesundheit), die nur mit ausdrücklicher Zustimmung in Prompts gelangen
-- Telemetrie standardmäßig aus; wenn an, nur anonymisierte Qualitätsmetriken (z. B. Native-first-Verstöße, Widget-Fehler)
+- Telemetrie standardmäßig aus; wenn an, nur anonymisierte Qualitätsmetriken (z. B. Umwege trotz vorhandenem Jarv-OS-Weg, Widget-Fehler)

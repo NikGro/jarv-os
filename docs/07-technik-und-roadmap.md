@@ -38,7 +38,7 @@ jarv-os/
 │   ├── triggers/
 │   ├── knowledge/
 │   ├── tools/              # native Tools (tasks, lists, browser, files, notify, …)
-│   ├── proactivity/        # Takt, Rituale, Zusagen-Wächter, Wachhunde
+│   ├── proactivity/        # Anliegen, Momente, Bemerken (Auslöser), Muße
 │   ├── channels/           # Kanalprofile, Telegram usw.
 │   └── provider/           # Claude-Anbindung (Abo, später API-Key), Modellrollen
 ├── voice/                  # Sprachdienst (STT/TTS/VAD)
@@ -50,7 +50,7 @@ jarv-os/
 ├── web/                    # Web-GUI / PWA / Telegram Mini App
 ├── apps/mobile/            # Expo (iOS + Android)
 ├── workspaces/
-│   ├── home-image/         # Incus-Image für das Zuhause (inkl. Hinweis-Wrapper)
+│   ├── home-image/         # Incus-Image für das Zuhause (inkl. Eingänge: crontab, notify-send, chromium … → native Wege)
 │   └── bench-images/
 ├── extensions/             # offizielle Integrationen, Kanäle, MCP-Pakete
 ├── skills/builtin/         # mitgelieferte Skills
@@ -76,18 +76,18 @@ Die Reihenfolge folgt einem Grundsatz: **erst das Erlebnis beweisen, dann das OS
 ### Phase 1 · Der Agent wird nützlich (MVP)
 *Ziel: Early Adopters nutzen es täglich.*
 
-- Eval-Suite v1 (Widgets, Native-first, Zusagen, Lernen, Sicherheit)
+- Eval-Suite v1 (Widgets, Absicht-statt-Wortlaut, Anliegen & Ton der Proaktivität, Lernen, Sicherheit)
 - Chromium im Zuhause + Live-Ansicht + Übernahme
 - Subagenten + Aktivitäts-Ansicht
-- System-Proaktivität: Takt, Rituale, Zusagen-Wächter, Wachhunde
-- Agenten-Auslöser: Zeitplan, Webhook; Zustellstufen; Kontingent-Steuerung
+- Proaktivität: Anliegen mit Gewicht, Momente (App geöffnet, Tagesbeginn, Termin), Sprechblase am Wesen, Kennenlernphase
+- Bemerken: Zeitplan, Webhook; Kontingent-Steuerung
 - Fähigkeiten-Bereich: Skills (Agent-Skills-Format) + Lernschleife, Werkzeuge (nativ + MCP)
 - Telegram-Kanal (eigene Gespräche, gemeinsames Gedächtnis, Sprachnachrichten)
 - Inline-Elemente (Chips) im Web-Chat
 - Gesprächsmodus (Sprache) im Web
 - PWA + Web-Push
 - Das Wesen (Web) mit Grund-Zuständen
-- Native-first: Fähigkeiten-Register, Hinweis-Wrapper, „Außerhalb von Jarv-OS“-Erkennung
+- Saubere Wege: Fähigkeiten-Register, Eingänge (crontab → Automationen, notify-send, Browser), Passwörter automatisch in den Tresor, Reparaturen-Ansicht
 - Installation als **„Jarv-OS Supervised“** (Debian + Installer-Skript)
 
 ### Phase 2 · Das OS
@@ -134,8 +134,8 @@ Diese Entscheidungen sind später teuer zu ändern:
 |------|-----------|
 | Zero-Tinkering | Onboarding bis erste nützliche Antwort < 10 min; 0 Dateien manuell editiert |
 | Synchronität | Änderung → sichtbar auf allen Clients < 300 ms (lokal) |
-| Native-first | < 1 % der Läufe mit Neuerfindungs-Treffer |
-| Proaktivität | ≥ 70 % der proaktiven Karten ohne 👎; 100 % der Zusagen werden fristgerecht aufgegriffen; Gesprächsreserve des Kontingents nie unterschritten |
+| Saubere Wege | < 1 % der Läufe mit Umweg ohne ausdrücklichen Nutzerwunsch; 0 Klartext-Passwörter in Journal/Notizbuch/Skills (außer gewollt) |
+| Proaktivität | Proaktive Nachrichten werden überwiegend beantwortet oder positiv aufgenommen statt ignoriert; 100 % der Zusagen werden fristgerecht aufgegriffen; Gesprächsreserve des Kontingents nie unterschritten |
 | Lernen | ≥ 60 % der Lernvorschläge angenommen; gelernte Skills ≥ 85 % Erfolgsquote |
 | Vertrauen | 100 % der 🟠-Aktionen mit Freigabe; 0 Abflüsse von Zugangsdaten in Injection-Evals |
 | Sprache | Ende des Sprechens → erster gesprochener Satz < 2 s (Mini-PC) |

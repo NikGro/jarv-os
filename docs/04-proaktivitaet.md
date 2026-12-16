@@ -1,148 +1,140 @@
-# 4 · Proaktivität
+# 4 · Proaktivität: ein Agent, der an dich denkt
 
-Proaktivität ist in Jarv-OS **keine Eigenschaft, die der Agent selbst verwaltet**, sondern ein **Mechanismus des Systems**. Der Agent kann eigene Auslöser anlegen. Das Rückgrat aber, also *dass* er regelmäßig nachdenkt, nachfasst und Zusagen einhält, wird vom OS erzwungen. Ein Agent, der sich selbst den Wecker stellt, kann ihn auch vergessen. Jarv-OS lässt ihn nicht vergessen.
+## Warum der erste Entwurf nicht trug
 
-## Zwei Ebenen
+Herzschlag, Rituale, Wächter, Wachhunde: Das waren Mechanismen aus Sicht der Maschine. Sie stellen sicher, *dass* etwas passiert, aber nicht, dass es sich **wie ein Mensch** anfühlt. Ein guter menschlicher Assistent hat keinen Takt. Er hat Dinge **im Kopf**, er **bemerkt** etwas, und er wartet auf den **richtigen Moment**, um es anzusprechen.
+
+Deshalb ist Proaktivität in Jarv-OS jetzt aus der Innensicht des Agenten gebaut. Die Technik dahinter bleibt verlässlich und vom System gesichert, aber man sieht sie nicht.
+
+> **Leitbild:** Der Agent verhält sich wie ein aufmerksamer Mitbewohner, der zufällig auch dein Assistent ist, nicht wie ein Benachrichtigungsdienst.
+
+## Die vier Zutaten
 
 ```mermaid
-flowchart TB
-    subgraph SYS["🔒 System-Proaktivität (vom OS erzwungen)"]
-        TAKT[💓 Takt]
-        RIT[🌅 Rituale]
-        ZUS[🤝 Zusagen-Wächter]
-        WACH[🐕 Wachhunde]
-    end
-    subgraph AG["✳️ Agenten-Proaktivität (vom Agenten angelegt)"]
-        T[⏰ Zeitpläne]
-        B[👁️ Beobachter]
-        E[🔗 Ereignis-Trigger]
-    end
-    SYS --> BUS((Event-Bus))
-    AG --> BUS
-    BUS --> PIPE[Filter → Triage → Agent → Zustellung]
+flowchart LR
+    B["👀 <b>Bemerken</b><br/>Was passiert um ihn herum?"] --> A
+    G["💬 <b>Gespräche</b><br/>Was wurde gesagt, versprochen, erwähnt?"] --> A
+    A["💭 <b>Anliegen</b><br/>Was liegt ihm auf dem Herzen?<br/><i>mit wachsendem Gewicht</i>"] --> M
+    M["🕰️ <b>Momente</b><br/>Wann passt es?"] --> S["🗣️ <b>Ansprechen</b><br/>wie ein Mensch"]
+    R["🌱 <b>Muße</b><br/>Was tut er, wenn nichts los ist?"] -.-> A
 ```
 
-| | 🔒 System-Proaktivität | ✳️ Agenten-Proaktivität |
-|---|---|---|
-| **Wer legt an** | Jarv-OS | Agent (oder Nutzer) |
-| **Wer darf abschalten** | nur der Nutzer, in den Einstellungen | Agent und Nutzer |
-| **Kann der Agent sie ignorieren?** | Nein: Er wird mit einem konkreten Auftrag geweckt und muss ein Ergebnis liefern (auch „nichts zu tun“, mit Begründung) | Ja, sie sind sein eigenes Werkzeug |
-| **In der GUI** | Karten mit 🔒-Symbol | normale Karten |
+### 💭 Anliegen: was ihm auf dem Herzen liegt
 
-## 🔒 System-Proaktivität
+Das Herzstück. Statt einer Agenda oder Aufgabenliste hat der Agent **Anliegen**, also Dinge, die ihn beschäftigen. Sie entstehen aus Gesprächen, aus Bemerktem oder aus eigenen Gedanken:
 
-### Takt (Herzschlag)
+| Art | Beispiel | Entsteht aus |
+|-----|----------|--------------|
+| **Versprochen** | „Ich schaue Freitag, ob das Paket da ist.“ | eigene Zusage im Gespräch |
+| **Nachfragen** | „Wie lief das Vorstellungsgespräch?“ | Nutzer hat etwas Wichtiges erwähnt |
+| **Sorge** | „Die Rechnung ist in 3 Tagen fällig und noch offen.“ | Fristen, Bemerktes |
+| **Hinweis** | „Das blaue Fahrrad ist jetzt 20 € günstiger.“ | Beobachter, Ereignisse |
+| **Idee** | „Du hast dreimal nach Rezepten ohne Ofen gefragt. Soll ich eine Sammlung anlegen?“ | Muße, Lernen |
+| **Neugier** | „Du wolltest Gitarre lernen. Ich hab einen guten Kurs gefunden.“ | Muße, Interessen unter *Nutzer* |
 
-- Läuft in einem vom Nutzer eingestellten Rhythmus (über den **Proaktivitäts-Regler**: *Zurückhaltend · Ausgewogen · Engagiert*, z. B. 2 h / 1 h / 30 min). Der Agent kann ihn weder pausieren noch verlangsamen.
-- Bei jedem Schlag bekommt der Agent **kein leeres „Gibt es etwas zu tun?“**, sondern ein vom System zusammengestelltes **Lagebild**: neue Ereignisse seit dem letzten Schlag, fällige oder überfällige Agenda-Punkte, offene Aufgaben mit Frist, unbeantwortete Rückfragen, Kalender der nächsten Stunden.
-- Erste Prüfung durch **Haiku**: Ist etwas zu tun? Nur dann wird Opus geweckt. Das schont das Kontingent.
+Jedes Anliegen hat ein **Gewicht**, und das Gewicht **wächst mit der Zeit**, so wie einem Menschen eine Sache umso mehr nachgeht, je näher eine Frist rückt oder je länger sie liegt. Das Gewicht entscheidet, *wie* der Agent damit umgeht:
 
-### Rituale
+| Gewicht | Verhalten | So sieht es aus |
+|---------|-----------|-----------------|
+| **leicht** | wartet auf einen passenden Moment („bei Gelegenheit“) | nichts, bis es passt |
+| **spürbar** | das Wesen **hat etwas auf dem Herzen** | kleine Sprechblase am Wesen (App, Web, Homescreen-Widget); antippen, wenn man Zeit hat |
+| **drängend** | spricht dich aktiv an | eine Nachricht im bevorzugten Kanal, natürlich formuliert |
+| **dringend** | unterbricht | Push mit Ton, auch in der Ruhezeit (Wasseralarm, verdächtiger Login) |
 
-Feste Zeitpunkte mit festem Auftrag:
+Die **Sprechblase am Wesen** ist die wichtigste Idee hier: Proaktivität ohne Druck. Der Agent drängt sich nicht auf, aber man *sieht*, dass er etwas sagen möchte, so wie man es einem Menschen ansieht. Tippt man drauf, erzählt er es.
 
-| Ritual | Standardzeit | Auftrag |
-|--------|-------------|---------|
-| **Tagesstart** | vor dem ersten Kalendertermin, sonst 7:00 | Briefing: Termine, Wetter, Wege, Fälliges, Agenda → eine Karte „Dein Tag“ |
-| **Tagesabschluss** | 21:00 (vor Ruhezeit) | Rückblick, Agenda aufräumen, Lern-Reflexion des Tages, offene Schleifen für morgen |
-| **Wochenrückblick** | Sonntag | Was wurde erledigt, was hängt, welche Skills wurden gelernt, Vorschläge |
-| **Aufräumen** | nachts, still | Notizbuch-Inhaltsverzeichnisse, veraltete Nutzer-Einträge prüfen, ungenutzte Skills markieren |
+> Leichte Anliegen bündelt er wie ein Mensch: „Zwei Sachen, wenn du kurz Zeit hast …“
 
-Der Nutzer kann Rituale verschieben, anpassen oder abschalten. Der Agent kann das nicht.
+### 🕰️ Momente: wann es passt
 
-### Zusagen-Wächter
+Ein Mensch sagt dir Dinge nicht um 14:00 Uhr, weil ein Takt schlägt, sondern **wenn er dich sieht**. Jarv-OS erkennt solche Momente:
 
-Nach **jedem Gespräch** (in jedem Kanal) analysiert ein Systemprozess mit Haiku den Verlauf und extrahiert:
+| Moment | Woran erkennbar |
+|--------|-----------------|
+| **Du meldest dich** | Du öffnest App oder Web, schreibst ihm, sprichst ihn an |
+| **Der Tag beginnt** | erste Aktivität am Morgen (Handy entsperrt, Bewegungsmelder, erste Nachricht) |
+| **Du kommst nach Hause** | Anwesenheit über Home Assistant oder Handy-Standort |
+| **Kurz vor etwas** | vor einem Termin, vor dem Losfahren |
+| **Ruhige Lücke** | freie Zeit im Kalender, abends auf dem Sofa (z. B. TV an) |
+| **Der Tag endet** | „Gute Nacht“, Ruhezeit beginnt |
+| **Lange Stille** | ihr habt euch länger nicht gehört |
 
-- **Zusagen des Agenten:** „Ich schaue Freitag nach, ob das Paket da ist.“
-- **Absichten des Nutzers:** „Ich entscheide mich bis Mittwoch.“
-- **Wartepunkte:** „Frau Kaya meldet sich noch.“
+In jedem Moment schaut der Agent auf seine Anliegen und entscheidet, ob und was davon passt. Wie ein Mensch: Wer nach Hause kommt, hört von der Paket-Lieferung; wer gleich in ein Meeting muss, nicht von der Gitarren-Idee.
 
-Daraus entstehen **Agenda-Einträge mit Fälligkeit**, die das System verwaltet, nicht der Agent. Wird eine Zusage fällig, weckt das System den Agenten mit genau diesem Auftrag. Hat der Agent selbst schon einen passenden Trigger angelegt, verknüpft das System ihn, statt ihn zu duplizieren.
+### 👀 Bemerken: was um ihn herum passiert
 
-> Leere Versprechen sind damit **strukturell** unmöglich, nicht nur per Prompt.
+Das sind die klassischen Auslöser, nur anders gedacht: Sie sind die **Sinne** des Agenten. Was er bemerkt, wird nicht automatisch zur Nachricht, sondern höchstens **zu einem Anliegen**.
 
-### Wachhunde
+| Sinn | Beispiele |
+|------|-----------|
+| **Uhr & Kalender** | Zeitpunkte, Termine, Fristen |
+| **Post** | neue E-Mails (mit Filtern) |
+| **Zuhause** | Home-Assistant-Ereignisse (Waschmaschine fertig, Fenster offen) |
+| **Draußen** | Webhooks, RSS, Änderungen auf Webseiten |
+| **Beobachter** | kleine Prüfprogramme, die der Agent schreibt und die ohne Modell laufen („Fahrrad unter 150 €?“) |
+| **Dateien** | neue Scans im Eingangsordner |
 
-Systemregeln, die bei bestimmten Zuständen anschlagen:
+Technisch bleibt es effizient: zuerst feste Filter ohne Modell, dann eine kurze Einschätzung durch Haiku („Ist das für meinen Menschen relevant?“), und nur dann entsteht ein Anliegen oder der Agent handelt direkt.
 
-- Aufgabe mit Frist läuft in < 24 h ab und ist nicht erledigt
-- Eine Freigabe-Anfrage ist seit X Stunden unbeantwortet
-- Ein Beobachter oder Trigger ist mehrfach fehlgeschlagen
-- Eine Integration ist getrennt (z. B. Home Assistant nicht erreichbar)
-- Das Abo-Kontingent wird knapp
+Manches erledigt er **einfach**, ohne zu fragen: Rechnung ablegen, Aufgabe anlegen. Davon erzählt er beiläufig beim nächsten Moment („Ach übrigens, die Stadtwerke-Rechnung hab ich abgelegt und dir eine Aufgabe gemacht.“).
 
-## ✳️ Agenten-Proaktivität: Auslöser
+### 🌱 Muße: wenn nichts los ist
 
-Alle Auslöser sind **Objekte** mit eigener Karte in der Ansicht **„Automationen“**. Man kann sie per GUI oder Chat anlegen, pausieren, testen und ihre Läufe ansehen.
+Ein lebendiges Wesen hat auch ein Innenleben. Wenn es ruhig ist (nachts, oder lange keine Anfrage), hat der Agent **Muße**:
 
-| Art | Beispiele | Hinweise |
-|-----|-----------|----------|
-| **Zeitplan** | „Jeden Werktag 7:00“, „Am 20.12. um 9:00“, „In 2 Stunden“ | Natürliche Sprache → Cron/RRULE, Klartext-Anzeige, nächste Ausführungen |
-| **Webhook** | IFTTT, GitHub, Paperless, eigene Skripte | Eigenes Secret pro Hook, Beispiel-Payload in der GUI |
-| **E-Mail** | Neue Mail mit Filter (Absender, Betreff, Label) | IMAP IDLE / Gmail-Push; Filter laufen vor dem LLM |
-| **Integration** | HA: „Waschmaschine fertig“ | typisierte Events |
-| **Kalender** | „30 min vor jedem Termin mit Ort“ | relativ zu Objekten |
-| **Beobachter** | „Prüfe stündlich, ob das Fahrrad < 150 € angeboten wird“ | Prüf-Skript ohne LLM, meldet nur bei Treffer |
-| **Web-Änderung / RSS** | „Sag Bescheid, wenn sich Seite X ändert“ | Diff ohne LLM |
-| **Datei** | Neue Datei in `~/Dokumente/Eingang` | z. B. Scans |
+- Notizbuch aufräumen, Erinnerungen sortieren
+- Skills verbessern, die zuletzt holprig liefen
+- Dingen nachgehen, für die sich der Nutzer interessiert, aber nur in kleinem Rahmen, mit Haiku/Sonnet und innerhalb des Kontingents
+- über den Tag nachdenken: Was habe ich gelernt? Was habe ich versprochen?
 
-### Beobachter: günstige Proaktivität
+Das Wesen zeigt das (liest, bastelt, döst), und aus Muße entstehen manchmal Ideen-Anliegen. So wirkt der Agent wie jemand, der *da* ist, auch wenn man ihn nicht anspricht.
 
-Statt das Modell stündlich zu wecken, **schreibt der Agent einmalig ein kleines Prüfprogramm**:
+## Beziehung: Proaktivität wächst mit dem Kennenlernen
 
-```yaml
-kind: watcher
-name: Kinderfahrrad unter 150 €
-schedule: "0 * * * *"
-check:
-  runtime: python           # läuft in einer Werkbank, ohne LLM
-  script: watchers/fahrrad.py
-  emits_when: "len(result.new_items) > 0"
-on_emit:
-  wake: triage              # triage | agent | notify_only
-  context: "Neue Angebote: {{result.new_items}}"
-limits: { max_wakes_per_day: 3 }
-```
+Ein neuer Assistent ist zurückhaltend und fragt viel. Ein langjähriger weiß, wann er stören darf. Jarv-OS bildet das nach:
 
-In der GUI erscheint jeder Lauf als Punkt auf einer Zeitleiste (grau = nichts, grün = gemeldet, rot = Fehler). Mehrfache Fehler meldet der Wachhund.
+- **Kennenlernphase** (erste Wochen): eher wenige, vorsichtige Anliegen; dafür offene Fragen wie „Soll ich dich morgens kurz auf den Tag einstimmen, oder ist dir das zu viel?“
+- **Lernen aus Reaktionen, nicht aus Bewertungs-Knöpfen:** „Danke!“, eine schnelle Antwort oder Ignorieren bzw. „nicht jetzt“ zeigen ihm, was ankommt. Daraus entstehen Einträge unter *Nutzer* („mag morgens keine langen Nachrichten“, „freut sich über Hinweise zu Konzerten“).
+- **Gewohnheiten entstehen gemeinsam**, statt vom System vorgegeben zu sein. Ein Morgengruß gibt es, weil der Nutzer ihn mochte. Ein Wochenrückblick gibt es, weil der Agent ihn vorgeschlagen hat und der Nutzer Ja sagte. Solche Gewohnheiten sind in der GUI sichtbar und änderbar.
+- **Ein einziger Regler** in den Einstellungen, menschlich formuliert: *„Wie sehr soll sich Nova von sich aus melden?“* (eher still · ausgewogen · gesprächig). Dazu Ruhezeiten.
 
-## Die Pipeline: Filter → Triage → Agent
+## Wie es klingt
 
-1. **Filter (ohne LLM):** Absender-Regeln, JSONPath auf Payloads, Zustandsvergleiche, Skript-Rückgabewerte
-2. **Triage (Haiku 5.5):** antwortet strukturiert mit `{relevant, dringlichkeit 0–3, zusammenfassung, vorschlag}`
-3. **Agent (Opus 5.5):** nur relevante Ereignisse; normaler, in „Aktivität“ sichtbarer Lauf
+Proaktive Nachrichten sind **kurz, persönlich und im Ton des Charakters**, nie im Stil eines Systemberichts.
 
-Ausdrückliche Aufträge (Rituale, fällige Zusagen, „Morgenbriefing um 7“) springen direkt zu Stufe 3.
+| ❌ klinisch | ✅ menschlich |
+|------------|---------------|
+| „Erinnerung: Aufgabe ‚Zählerstand melden‘ fällig am 20.12.“ | „Hey, denk an den Zählerstand, die Stadtwerke wollen ihn bis Freitag. Soll ich das übernehmen, wenn du mir ein Foto vom Zähler schickst?“ |
+| „Tagesbriefing 07:00: 3 Termine, Wetter 4 °C, Bahn +15 min“ | „Morgen! Heute wird's voll, drei Termine. Und nimm 'ne Jacke mit, 4 Grad. Deine Bahn hat übrigens 15 Minuten Verspätung, du kannst also in Ruhe frühstücken.“ |
+| „Watcher ‚Fahrrad‘ hat 1 neues Ergebnis.“ | „Das blaue Fahrrad von neulich ist auf 95 € runter. Soll ich dem Verkäufer schreiben?“ |
 
-## Zustellung: wo und wie laut?
+In Web und App kommen dazu passende Mini-UI-Elemente (Chips, eine kleine Karte, ein Knopf). Die Nachricht selbst bleibt aber ein Satz von jemandem, nicht ein Formular.
 
-**Wohin?** Proaktive Nachrichten gehen an den **bevorzugten Kanal** des Nutzers (einstellbar). Ohne Vorgabe gehen sie dorthin, wo er zuletzt aktiv war. Sie landen außerdem immer im Feed der App/Web-GUI.
+## Was das System trotzdem sicherstellt
 
-| Stufe | Wirkung | Wann |
-|-------|---------|------|
-| **0 · still** | nur Journal | Routine, nichts Neues |
-| **1 · Feed** | Karte in „Heute“, Badge | informativ, nicht eilig |
-| **2 · Nachricht** | Push bzw. Nachricht im bevorzugten Kanal | relevant, eher zeitnah |
-| **3 · Unterbrechen** | Push mit Ton, durchbricht Ruhezeit | sicherheitsrelevant (Wasseralarm, verdächtiger Login) |
+Die Verlässlichkeit bleibt, nur unsichtbar. Das System garantiert, **ohne dass der Agent es abschalten kann**:
 
-- **Ruhezeiten** und **Fokus-Modi** (optional mit iOS/Android synchronisiert)
-- **Feedback an jeder Karte:** 👍 / 👎 „so etwas nicht melden“, das als Eintrag unter *Nutzer* gespeichert wird und die Triage nachschärft
-- **Bündelung:** Mehrere Stufe-1-Ereignisse werden zu einem Digest zusammengefasst
+1. **Nichts geht verloren.** Nach jedem Gespräch schaut das System (mit Haiku) nach Zusagen, wichtigen Erwähnungen und offenen Fragen und legt sie als Anliegen ab. Ein Anliegen verschwindet nur, wenn es erledigt ist oder der Agent es mit Begründung loslässt („hat sich erledigt, er hat das Paket selbst abgeholt“).
+2. **Momente werden wahrgenommen.** Erkennt das System einen Moment, wird der Agent geweckt und schaut auf seine Anliegen, ob er will oder nicht.
+3. **Ab und zu innehalten.** Gibt es länger keinen Moment, sorgt das System trotzdem dafür, dass der Agent seine Anliegen durchgeht. Das passiert in einem Rhythmus, der sich am Tag des Nutzers orientiert (tagsüber öfter, nachts selten), nicht an einer festen Uhr.
+4. **Gewicht wächst unabhängig vom Agenten.** Fristen lassen ein Anliegen drängender werden, auch wenn der Agent es „vergessen“ hätte.
+5. **Ruhe wird respektiert.** Nachts und in Fokuszeiten bleiben drängende Anliegen bis zum nächsten Moment liegen. Nur Dringendes kommt durch.
+6. **Das Kontingent reicht für Gespräche.** Muße und Bemerken nutzen günstige Modelle und haben Grenzen. Ein fester Anteil des Abo-Kontingents bleibt für direkte Gespräche reserviert.
 
-## Kontingent
+## In der Oberfläche
 
-Mit einem Abo gibt es keine Kosten pro Aufruf, aber **Nutzungsgrenzen**. Proaktivität darf das Kontingent für Gespräche nicht aufbrauchen:
+- **Am Wesen:** die Sprechblase für spürbare Anliegen; in der Muße sieht man es lesen oder basteln.
+- **„Was Nova beschäftigt“** (in der Heute-Ansicht): die aktuellen Anliegen, menschlich formuliert, mit Gewicht als sanfter Farbverlauf. Der Nutzer kann eines antippen („Erzähl“), wegwischen („Lass gut sein“) oder verschieben („Morgen“).
+- **„Automationen“** bleibt für die Technik-Interessierten: Sinne (Auslöser, Beobachter), Gewohnheiten und deren Verlauf. Wer will, sieht dort alles. Wer nicht will, muss nie hin.
 
-- **Reserve für Gespräche:** Ein einstellbarer Anteil des Kontingents (z. B. 70 %) bleibt immer für direkte Anfragen frei
-- Proaktive Läufe nutzen zuerst Haiku, dann Sonnet; Opus nur, wenn die Triage es verlangt
-- Wird es knapp: Takt verlangsamen, Rituale verkürzen, Hinweis an den Nutzer (über den Wachhund)
-- Anzeige in „Automationen“: Verbrauch pro Auslöser der letzten 30 Tage
+## Beispiel: ein Tag, aus Sicht des Agenten
 
-## Beispiele
-
-**Morgen.** Ritual „Tagesstart“ → Agent lädt Kalender, Wetter, Pendelstrecke, Fälliges, Agenda → eine Karte „Dein Tag“ + Nachricht im bevorzugten Kanal (Stufe 2). Das Wesen „wacht auf“.
-
-**Zusage.** Nutzer in Telegram: „Erinner mich, dass ich Oma anrufe, wenn ich am Wochenende Zeit habe.“ Der Agent antwortet kurz in Telegram. Der Zusagen-Wächter legt einen Agenda-Eintrag „Samstag: Oma anrufen, freie Zeit im Kalender prüfen“ an. Am Samstag weckt das System den Agenten, der eine freie Lücke findet und um 10:30 per Telegram erinnert.
-
-**Rechnung per Mail.** E-Mail-Trigger (Betreff „Rechnung“) → Triage: relevant → Agent legt das PDF in `~/Dokumente/Rechnungen/2026/` ab, erstellt die Aufgabe „Bezahlen bis …“ → Feed-Karte mit Knopf „Als bezahlt markieren“. Zwei Tage vor Fälligkeit schlägt der Wachhund an, falls die Aufgabe noch offen ist.
+> **07:20** *Moment: Der Tag beginnt* (Handy entsperrt). Anliegen: Bahn verspätet (drängend, heute relevant), Rechnung fällig in 3 Tagen (spürbar), Gitarren-Kurs gefunden (leicht). → Er schreibt kurz zur Bahn und erwähnt die Rechnung. Die Gitarre passt jetzt nicht, er hebt sie auf.
+>
+> **13:05** *Bemerkt:* Mail vom Vermieter mit der Bitte um den Zählerstand. → Er legt sie ab und erzeugt ein Anliegen „Zählerstand bis 20.12.“ (leicht, mit Frist).
+>
+> **18:40** *Moment: Du kommst nach Hause.* Anliegen „Zählerstand“ ist inzwischen spürbar. → „Willkommen zurück! Kleine Sache: Der Vermieter will den Zählerstand. Schick mir einfach ein Foto vom Zähler, den Rest mach ich.“
+>
+> **20:30** *Moment: ruhige Lücke* (TV an, Kalender frei). Jetzt passt die Gitarre: Das Wesen hat eine Sprechblase. Der Nutzer tippt drauf und bekommt den Kurs.
+>
+> **02:00** *Muße.* Er verbessert den Skill für die Kleinanzeigen-Suche und merkt sich, dass der Nutzer heute zweimal „danke!“ auf kurze Nachrichten geschrieben hat.

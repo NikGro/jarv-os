@@ -37,7 +37,7 @@ Jeder Knoten lässt sich aufklappen (Tool-Aufrufe, Screenshots, Verbrauch), anha
 ```
 Ereignis → Kontext bauen → Modell → [Tool-Aufrufe → Berechtigung → Ausführen]* → Antwort (kanalgerecht)
                                                 ↘ Subagent starten (eigener Loop, eigenes Kontingent)
-→ Nachbereitung durch das System: Journal · Zusagen extrahieren · Lern-Reflexion (asynchron, Haiku)
+→ Nachbereitung durch das System: Journal · neue Anliegen (Zusagen, Erwähntes) · Lern-Reflexion (asynchron, Haiku)
 ```
 
 **Runtime-Empfehlung:** Weil Jarv-OS zum Start ausschließlich **Claude über ein Abo** nutzt (siehe [Modelle](#modelle-nur-claude-fest-vorgegeben)), bauen wir auf dem **Claude Agent SDK** (TypeScript) auf. Es bringt Subagenten, MCP, Skills, Hooks und Kontext-Kompaktierung bereits mit. Jarv-OS ergänzt darüber, was spezifisch ist: Objekte, Widgets, Kanäle, Proaktivität und Rechte. Die Anbindung kapseln wir hinter einer eigenen Schnittstelle (`provider`), damit später API-Keys oder weitere Anbieter möglich sind.
@@ -159,7 +159,7 @@ flowchart LR
 
 ## Kontext-Management
 
-- **Fester Kopf:** Charakter + Nutzer-Zusammenfassung + **Lagebild** (Datum, Uhrzeit, aktueller Kanal und dessen Möglichkeiten, Ruhezeit ja/nein, offene Agenda-Punkte, die letzten Ereignisse aus anderen Kanälen)
+- **Fester Kopf:** Charakter + Nutzer-Zusammenfassung + **Lagebild** (Datum, Uhrzeit, aktueller Kanal und dessen Möglichkeiten, Ruhezeit ja/nein, aktuelle Anliegen, die letzten Ereignisse aus anderen Kanälen)
 - **Dynamisch:** passende Skills (Name/Beschreibung), Notizbuch-Inhaltsverzeichnis, Suchtreffer aus Nutzer, Notizbuch und Journal
 - **Gesprächsverlauf** mit Kompaktierung (vom SDK); Objekte werden per Referenz statt Volltext eingebunden
 - **Prompt-Caching:** stabile Teile vorne. Das schont auch das Abo-Kontingent.
@@ -172,7 +172,7 @@ flowchart LR
 |-------|--------|------------|
 | `haupt` | **Claude Opus 5.5** | Hauptagent: Gespräche, Planung, schwierige Subagenten-Aufträge |
 | `arbeiter` | **Claude Sonnet 5.5** | Standard-Subagenten, Browser-Steuerung, Code, Recherche |
-| `schnell` | **Claude Haiku 5.5** | Trigger-Triage, Reflexion & Lernen, Zusagen-Extraktion, Zusammenfassungen, Titel, Kanal-Formatierung |
+| `schnell` | **Claude Haiku 5.5** | Einschätzung von Bemerktem, Reflexion & Lernen, Anliegen aus Gesprächen erkennen, Muße, Zusammenfassungen, Titel, Kanal-Formatierung |
 
 - Die Zuordnung ist ein **Jarv-OS-Release-Bestandteil** und wird mit der Eval-Suite getestet. Neue Modellversionen kommen per Update.
 - **Kontingent statt Euro:** Abos haben Nutzungsgrenzen statt Kosten pro Token. Jarv-OS zeigt die Auslastung des Abo-Kontingents an und plant danach: Proaktives läuft möglichst mit Haiku, und wenn das Kontingent knapp wird, stuft Jarv-OS automatisch herab (z. B. Hauptagent zeitweise auf Sonnet, weniger Herzschläge) und sagt das dem Nutzer.
