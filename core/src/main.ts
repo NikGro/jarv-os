@@ -4,7 +4,9 @@ import { ChatService } from './agent/chat.js';
 import { ClaudeProvider } from './agent/claude.js';
 import { createTools } from './agent/tools.js';
 import { loadConfig } from './config.js';
+import { Journal } from './journal.js';
 import { Knowledge } from './knowledge.js';
+import { Notebook } from './notebook.js';
 import { createCoreServer, ensureCreature } from './server.js';
 import { Store } from './store.js';
 
@@ -15,15 +17,20 @@ const dir = (name: string) => {
   return path;
 };
 
-const store = new Store(join(dir('.'), 'jarvos.db'));
+const database = join(dir('.'), 'jarvos.db');
+const store = new Store(database);
 ensureCreature(store);
 
-const knowledge = new Knowledge(dir('wissen'));
-const chat = new ChatService({
+const context = {
   store,
-  knowledge,
+  knowledge: new Knowledge(dir('wissen')),
+  journal: new Journal(database),
+  notebook: new Notebook(dir('wissen/notizbuch')),
+};
+const chat = new ChatService({
+  ...context,
   provider: new ClaudeProvider({ workDir: dir('zuhause'), configDir: dir('claude') }),
-  tools: createTools(store, knowledge),
+  tools: createTools(context),
 });
 chat.ensureConversation();
 
@@ -35,6 +42,7 @@ server.listen(config.port, config.host, () => {
 const shutdown = (): void => {
   chat.close();
   server.close(() => {
+    context.journal.close();
     store.close();
     process.exit(0);
   });

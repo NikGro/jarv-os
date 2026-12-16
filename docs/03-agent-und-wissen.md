@@ -46,6 +46,7 @@ Ereignis → Kontext bauen → Modell → [Tool-Aufrufe → Berechtigung → Aus
 - **Werkzeuge:** Der Agent bekommt die Jarv-OS-Werkzeuge als MCP-Server im selben Prozess. Jedes Werkzeug ändert Objekte nur über Aktionen, also steht jede Änderung im Event-Log und erscheint sofort auf allen Geräten.
 - **Eingebaute Werkzeuge von Claude Code** (Shell, Dateien, Web) sind abgeschaltet, bis die abgeschotteten Arbeitsplätze da sind. Der Agent soll nie direkt auf dem Host arbeiten.
 - **Sprache intern:** System-Prompt und Werkzeugbeschreibungen sind englisch und gelten für alle Sprachen. Der Agent antwortet in der Sprache des Nutzers.
+- **Wissen im Prompt:** Charakter, Nutzer, die letzten zehn Journal-Einträge als Lagebild und das Inhaltsverzeichnis des Notizbuchs (`index.md`, sonst die oberste Ebene). Für alles Weitere hat der Agent Werkzeuge: Journal durchsuchen sowie Notizbuch auflisten, lesen, schreiben, löschen und durchsuchen. Das Notizbuch nimmt nur Markdown an und lässt keine Pfade außerhalb zu.
 - **Sitzungen:** Jedes Gespräch merkt sich die Sitzung von Claude Code und setzt sie fort. Die Daten von Claude Code liegen im Datenverzeichnis von Jarv-OS, nicht im Home-Verzeichnis.
 
 ## Wissen: drei feste Säulen, darunter Freiheit
@@ -93,11 +94,12 @@ Vorerst ganz einfach: **Eine Nutzer-Datei pro Person** (`nutzer/anna.md`, `nutze
 /data/agent/
   charakter.md               # fest, max. 2.000 Zeichen, immer geladen
   nutzer.md                  # fest, max. 3.000 Zeichen, immer geladen
-  journal/                   # fest; nur das System schreibt
   notizbuch/                 # frei; der Agent organisiert selbst
   faehigkeiten/
     skills/{mitgeliefert,installiert,gelernt,eigene}/
 ```
+
+Das **Journal** liegt in der Datenbank, mit Volltextsuche (FTS5). Nach jedem abgeschlossenen Lauf schreibt das System einen Eintrag mit Zeit, Kanal, Anfrage und Antwort, beides gekürzt auf 300 Zeichen.
 
 Alles ist **menschenlesbar und versioniert**. In der GUI („🧠 Gedächtnis“) sind Charakter, Nutzer und Journal eigene Seiten, das Notizbuch ein Datei-Browser mit Markdown-Vorschau und Suche.
 

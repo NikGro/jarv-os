@@ -3,7 +3,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { JarvObject } from '@jarvos/schema';
 import { describe, expect, it } from 'vitest';
+import { Journal } from '../journal.js';
 import { Knowledge } from '../knowledge.js';
+import { Notebook } from '../notebook.js';
 import { Store } from '../store.js';
 import { ChatService } from './chat.js';
 import type { AgentOutput, AgentProvider, AgentRunInput } from './provider.js';
@@ -24,14 +26,19 @@ class ScriptedProvider implements AgentProvider {
 }
 
 function setup(script: (input: AgentRunInput) => AgentOutput[]) {
-  const store = new Store(':memory:');
-  const knowledge = new Knowledge(join(mkdtempSync(join(tmpdir(), 'jarvos-')), 'wissen'));
+  const dir = join(mkdtempSync(join(tmpdir(), 'jarvos-')), 'wissen');
+  const context = {
+    store: new Store(':memory:'),
+    knowledge: new Knowledge(dir),
+    journal: new Journal(':memory:'),
+    notebook: new Notebook(join(dir, 'notizbuch')),
+  };
+  const { store, knowledge, journal } = context;
   const provider = new ScriptedProvider(script);
   const chat = new ChatService({
-    store,
-    knowledge,
+    ...context,
     provider,
-    tools: createTools(store, knowledge),
+    tools: createTools(context),
     flushIntervalMs: 0,
   });
   const conversationId = chat.ensureConversation();
@@ -47,7 +54,7 @@ function setup(script: (input: AgentRunInput) => AgentOutput[]) {
       .filter((o): o is JarvObject<'message'> => o.kind === 'message')
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
       .map((m) => m.data);
-  return { store, knowledge, provider, chat, conversationId, send, messages };
+  return { store, knowledge, journal, provider, chat, conversationId, send, messages };
 }
 
 describe('ChatService', () => {
@@ -80,6 +87,25 @@ describe('ChatService', () => {
     const task = Object.values(store.objects).find((o) => o.kind === 'task');
     expect(task?.data).toMatchObject({ title: 'Zählerstand melden', assignee: 'agent' });
     expect(knowledge.read('user')).toBe('Wohnt zur Miete.');
+  });
+
+  it('schreibt abgeschlossene Läufe ins Journal und zeigt sie im nächsten Prompt', async () => {
+    const { send, journal, provider } = setup(() => [
+      { type: 'text', delta: 'Erledigt.' },
+      { type: 'done', sessionId: 's' },
+    ]);
+    await send('Setz Milch auf die Einkaufsliste');
+    expect(journal.recent(5)).toMatchObject([
+      { channel: 'web', request: 'Setz Milch auf die Einkaufsliste', response: 'Erledigt.' },
+    ]);
+    await send('Danke');
+    expect(provider.runs[1]?.systemPrompt).toContain('Setz Milch auf die Einkaufsliste');
+  });
+
+  it('schreibt fehlgeschlagene Läufe nicht ins Journal', async () => {
+    const { send, journal } = setup(() => [{ type: 'error', reason: 'failed', detail: 'x' }]);
+    await send('Hallo?');
+    expect(journal.recent(5)).toEqual([]);
   });
 
   it('meldet fehlenden Zugang als eigenen Fehler', async () => {

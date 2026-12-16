@@ -1,5 +1,7 @@
 import type { JarvObject } from '@jarvos/schema';
+import type { Journal } from '../journal.js';
 import type { Knowledge } from '../knowledge.js';
+import type { Notebook } from '../notebook.js';
 import type { Store } from '../store.js';
 import { buildSystemPrompt } from './prompt.js';
 import type { AgentProvider, AgentTool } from './provider.js';
@@ -7,6 +9,8 @@ import type { AgentProvider, AgentTool } from './provider.js';
 export interface ChatServiceOptions {
   store: Store;
   knowledge: Knowledge;
+  journal: Journal;
+  notebook: Notebook;
   provider: AgentProvider;
   tools: readonly AgentTool[];
   /** Wie oft eine wachsende Antwort höchstens gespeichert und verteilt wird. */
@@ -18,6 +22,7 @@ export interface ChatServiceOptions {
  * Verbindet Gespräche mit dem Agenten: Jede neue Nachricht des Nutzers startet einen Lauf.
  * Die Antwort entsteht als eigenes Objekt und wird live fortgeschrieben.
  * Pro Gespräch läuft immer nur ein Lauf; weitere Nachrichten warten in einer Schlange.
+ * Jeder abgeschlossene Lauf landet als Eintrag im Journal.
  */
 export class ChatService {
   readonly #options: Required<ChatServiceOptions>;
@@ -63,7 +68,8 @@ export class ChatService {
   }
 
   async #respond(message: JarvObject<'message'>): Promise<void> {
-    const { store, knowledge, provider, tools, flushIntervalMs, now } = this.#options;
+    const { store, knowledge, journal, notebook, provider, tools, flushIntervalMs, now } =
+      this.#options;
     const { conversationId } = message.data;
     const conversation = store.get(conversationId) as JarvObject<'conversation'> | undefined;
     if (!conversation) return;
@@ -95,7 +101,7 @@ export class ChatService {
     try {
       for await (const output of provider.run({
         prompt: message.data.text,
-        systemPrompt: buildSystemPrompt({ agentName, knowledge, now: now() }),
+        systemPrompt: buildSystemPrompt({ agentName, knowledge, journal, notebook, now: now() }),
         sessionId: conversation.data.sessionId,
         tools,
         signal: this.#abort.signal,
@@ -107,6 +113,11 @@ export class ChatService {
             break;
           case 'done':
             flush({ status: 'done' });
+            journal.add({
+              channel: conversation.data.channel,
+              request: message.data.text,
+              response: text,
+            });
             if (store.get(conversationId)) {
               store.dispatch(
                 {

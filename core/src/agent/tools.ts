@@ -1,14 +1,24 @@
 import { z } from 'zod';
-import type { Store } from '../store.js';
+import type { Journal } from '../journal.js';
 import type { Knowledge } from '../knowledge.js';
+import type { Notebook } from '../notebook.js';
+import type { Store } from '../store.js';
 import { defineTool, type AgentTool } from './provider.js';
+
+/** Alles, worauf die Werkzeuge zugreifen. */
+export interface ToolContext {
+  store: Store;
+  knowledge: Knowledge;
+  journal: Journal;
+  notebook: Notebook;
+}
 
 /**
  * Die nativen Jarv-OS-Werkzeuge. Sie verändern Objekte nur über Aktionen,
  * damit jede Änderung im Event-Log steht und sofort auf allen Geräten erscheint.
  * Beschreibungen sind englisch, weil sie sich an das Modell richten.
  */
-export function createTools(store: Store, knowledge: Knowledge): AgentTool[] {
+export function createTools({ store, knowledge, journal, notebook }: ToolContext): AgentTool[] {
   const dispatch = (action: Parameters<Store['dispatch']>[0]): string =>
     store.dispatch(action, 'agent').id;
 
@@ -110,6 +120,54 @@ export function createTools(store: Store, knowledge: Knowledge): AgentTool[] {
         knowledge.write('user', content);
         return 'User memory saved';
       },
+    }),
+    defineTool({
+      name: 'search_journal',
+      description:
+        'Full-text search in the journal, the chronicle of past conversations across all channels. Use it when the user refers to something earlier that is not in your context.',
+      input: { query: z.string().min(1).describe('Words that must all appear') },
+      run: ({ query }) => JSON.stringify(journal.search(query)),
+    }),
+    defineTool({
+      name: 'notebook_list',
+      description:
+        'List folders and Markdown files in your notebook, the free-form store for everything that is not about you or the user: research, projects, how things work at home.',
+      input: {
+        path: z.string().optional().describe('Folder relative to the notebook root'),
+        recursive: z.boolean().optional(),
+      },
+      run: ({ path, recursive }) => JSON.stringify(notebook.list(path, recursive)),
+    }),
+    defineTool({
+      name: 'notebook_read',
+      description: 'Read a Markdown file from your notebook.',
+      input: { path: z.string().describe('For example "projects/move/index.md"') },
+      run: ({ path }) => notebook.read(path),
+    }),
+    defineTool({
+      name: 'notebook_write',
+      description:
+        'Create or overwrite a Markdown file in your notebook; missing folders are created. Keep an index.md in every main folder up to date.',
+      input: { path: z.string().describe('Ends with .md'), content: z.string() },
+      run: ({ path, content }) => {
+        notebook.write(path, content);
+        return `Saved ${path}`;
+      },
+    }),
+    defineTool({
+      name: 'notebook_delete',
+      description: 'Delete a file or a whole folder from your notebook.',
+      input: { path: z.string() },
+      run: ({ path }) => {
+        notebook.delete(path);
+        return `Deleted ${path}`;
+      },
+    }),
+    defineTool({
+      name: 'notebook_search',
+      description: 'Search all notebook files for a word or phrase (case-insensitive).',
+      input: { query: z.string().min(1) },
+      run: ({ query }) => JSON.stringify(notebook.search(query)),
     }),
   ];
 }

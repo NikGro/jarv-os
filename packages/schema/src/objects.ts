@@ -31,10 +31,14 @@ export const CreatureData = z.object({
   color: z.string().regex(/^#[0-9a-f]{6}$/i),
 });
 
+/** Über welchen Kanal ein Gespräch läuft. */
+export const Channel = z.enum(['web']);
+export type Channel = z.infer<typeof Channel>;
+
 /** Ein Gespräch. `sessionId` verbindet es mit der Sitzung des Agenten. */
 export const ConversationData = z.object({
   title: z.string().max(200).default(''),
-  channel: z.enum(['web']).default('web'),
+  channel: Channel.default('web'),
   sessionId: z.string().nullable().default(null),
 });
 

@@ -76,9 +76,10 @@ Stand: ✅ erledigt · ⬜ offen
 - ✅ Agent im Core: Claude Code im Hintergrund über das Claude Agent SDK, Modellrollen Opus/Sonnet/Haiku 5.5, Jarv-OS-Werkzeuge für Aufgaben, Listen und Gedächtnis
 - ✅ Chat in der Web-GUI, Antworten werden live gestreamt
 - ✅ Charakter und Nutzer als Dateien mit Zeichenlimits
+- ✅ Journal (Volltextsuche) und Notizbuch (Markdown-Ordner), mit Werkzeugen für den Agenten und Lagebild im Prompt
 - ⬜ Anmeldung mit dem Claude-Konto im Onboarding (bis dahin per Umgebungsvariable)
+- ⬜ Seite „Gedächtnis“ in der Web-GUI: Charakter, Nutzer, Journal, Notizbuch
 - ⬜ Widgets im Chat (Markdown, Liste, Checkliste, Tabelle, Kacheln, Knöpfe, Freigabe, Callout)
-- ⬜ Journal und Notizbuch
 - ⬜ Ein Arbeitsplatz (Incus-System-Container) mit Shell & Dateien
 - ⬜ Läuft per `docker compose up` auf jedem Linux
 - ⬜ Spracheingabe (Diktat) und Vorlesen im Web
