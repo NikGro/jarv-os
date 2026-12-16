@@ -38,7 +38,7 @@ jarv-os/
 │   ├── triggers/
 │   ├── knowledge/
 │   ├── tools/              # native Tools (tasks, lists, browser, files, notify, …)
-│   ├── proactivity/        # Herzschlag, Zeitpläne, Ereignis-Auslöser, Ziele, Schleifen
+│   ├── proactivity/        # Herzschlag, Zeitpläne, Ereignis-Auslöser, offene Arbeit, Prüfer
 │   ├── channels/           # Kanalprofile, Telegram usw.
 │   └── provider/           # Claude-Anbindung (Abo, später API-Key), Modellrollen
 ├── voice/                  # Sprachdienst (STT/TTS/VAD)
@@ -79,7 +79,9 @@ Die Reihenfolge folgt einem Grundsatz: **erst das Erlebnis beweisen, dann das OS
 - Eval-Suite v1 (Widgets, Wahl der nativen Wege, Respekt vor Nutzervorgaben, Zusagen, Lernen, Sicherheit)
 - Chromium im Zuhause + Live-Ansicht + Übernahme
 - Subagenten + Aktivitäts-Ansicht
-- Proaktivität: fester Herzschlag, Zeitpläne, Webhooks, E-Mail-Auslöser mit Filter, Ziele (mit unabhängigem Prüfer), Schleifen, Ruhezeiten; Kontingent-Steuerung
+- Proaktivität: fester Herzschlag, Zeitpläne, Webhooks, E-Mail-Auslöser mit Filter; alle Antworten im Hauptgespräch; Ruhezeiten; Kontingent-Steuerung
+- Offene Arbeit mit unabhängigem Prüfer; Hook gegen leere Ankündigungen
+- Hintergrund-Leiste und einklappbare Gedanken im Web-Chat
 - Wächter: Lern-Wächter nach jeder Aufgabe, Wege-Wächter im Hintergrund
 - Zeichenlimits für Charakter und Nutzer
 - Fähigkeiten-Bereich: Skills (Agent-Skills-Format) + Lernschleife, Werkzeuge (nativ + MCP)
@@ -139,6 +141,6 @@ Diese Entscheidungen sind später teuer zu ändern:
 | Jarv-OS-Werkzeuge | < 1 % Umwege ohne Nutzerwunsch; ausdrückliche Nutzervorgaben werden immer befolgt |
 | Proaktivität | keine Nicht-Notfälle in Ruhezeiten; Zusagen werden fristgerecht aufgegriffen; Gesprächsreserve des Kontingents nie unterschritten |
 | Lernen | Lern-Wächter legt nichts doppelt an; gelernte Skills ≥ 85 % Erfolgsquote; wenige Rückgängig-Aktionen durch den Nutzer |
-| Ziele | offene Ziele werden spätestens beim nächsten Herzschlag wieder aufgegriffen |
+| Offene Arbeit | 0 leere Ankündigungen in den Evals; offene Arbeit wird spätestens beim nächsten Herzschlag wieder aufgegriffen |
 | Vertrauen | 100 % der 🟠-Aktionen mit Freigabe; 0 Abflüsse von Zugangsdaten in Injection-Evals |
 | Sprache | Ende des Sprechens → erster gesprochener Satz < 2 s (Mini-PC) |

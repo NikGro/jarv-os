@@ -45,7 +45,7 @@ Hakt der Nutzer „Milch“ in der Listen-Ansicht ab, ist es sofort im Chat-Widg
 | Gesprächsverlauf | ✅ | |
 | Art der Darstellung (Widgets vs. Text) | ✅ | |
 | Charakter, Nutzer, Journal, Notizbuch | | ✅ |
-| Aufgaben, Listen, Automationen, Ziele (Objekte) | | ✅ |
+| Aufgaben, Listen, Automationen, offene Arbeit (Objekte) | | ✅ |
 | Laufende Arbeit (Subagenten, Werkbänke) | | ✅ |
 
 **Wie kennt der Agent den Stand aus anderen Kanälen?** Jede Unterhaltung landet als Kurzfassung im **Journal**. Das **Lagebild** im Kontext enthält die jüngsten Journal-Einträge aller Kanäle. Sagt der Nutzer in Telegram „Wie weit bist du mit dem Fahrrad?“, weiß der Agent, dass die Recherche in der Web-GUI gestartet wurde und gerade läuft.
@@ -90,7 +90,7 @@ Kleine, antippbare Elemente mitten im Satz:
 | **Medien** | Bild, Bildvergleich, Video, Audio, PDF-Vorschau, Datei-Karte |
 | **Orte** | Karte mit Pins, Route |
 | **Interaktion** | Knöpfe, Vorschlags-Chips („Weitere Ideen?“), Formular, Auswahl, Slider, Datum/Zeit, Freigabe-Karte |
-| **System-Objekte** | Aufgabe, Liste, Trigger, Beobachter, Skill, Ziel, Subagent-Lauf (live), Live-Browser-Vorschau, Code/Diff |
+| **System-Objekte** | Aufgabe, Liste, Trigger, Beobachter, Skill, offene Arbeit, Subagent-Lauf (live), Live-Browser-Vorschau, Code/Diff |
 | **Integrationen** | HA-Entität, HA-Raum, Kamera-Snapshot; erweiterbar über Widget-Packs |
 
 **Regeln:**
@@ -151,16 +151,45 @@ Im Sprachmodus bekommt der Agent das Kanalprofil „Sprache“: kurze Sätze, ke
 
 | Ansicht | Zweck |
 |---------|-------|
-| **🏠 Heute** | Wesen, Nachrichten des Agenten, offene Ziele, Termine und Aufgaben, laufende Aktivitäten, angepinnte Widgets |
+| **🏠 Heute** | Wesen, Nachrichten des Agenten, offene Arbeit, Termine und Aufgaben, laufende Aktivitäten, angepinnte Widgets |
 | **💬 Chat** | Gespräche in Web/App (Telegram-Verläufe sind lesbar, aber getrennt), Widgets, Anhänge, Sprache. Optionales Kontext-Panel: welche Skills, Werkzeuge und Notizen benutzt wurden |
 | **⚡ Aktivität** | Live-Baum aller Läufe (Hauptagent, Subagenten, Trigger) mit Tool-Aufrufen, Verbrauch, Dauer |
 | **✅ Aufgaben / 📋 Listen** | Vollwertige Todo- und Listen-Apps, gemeinsam mit dem Agenten. Aufgaben können ihm zugewiesen werden |
-| **⏰ Automationen** | Herzschlag (🔒, nur Verlauf), Zeitpläne, Ereignis-Auslöser und Ziele als Karten, grafischer Editor „Wenn … dann …“, Verbrauch pro Auslöser |
+| **⏰ Automationen** | Herzschlag (🔒, nur Verlauf), Zeitpläne und Ereignis-Auslöser als Karten, grafischer Editor „Wenn … dann …“, Verbrauch pro Auslöser |
 | **🧰 Fähigkeiten** | Zwei Reiter: **📘 Skills** (Bibliothek, Versionen, was der Lern-Wächter neu angelegt hat) und **🔧 Werkzeuge** (native Tools, Integrationen, MCP-Server, Berechtigungen) |
 | **🧠 Gedächtnis** | Charakter bearbeiten, Nutzer (durchsuchbare Einträge), Journal (Chronik über alle Kanäle), Notizbuch (Datei-Browser) |
 | **🔌 Verbindungen** | Integrationen, MCP-Katalog, Kanäle, Discovery-Vorschläge, Claude-Konto & Kontingent |
 | **🖥️ Arbeitsplatz** | Live-Stream von Desktop/Browser im Zuhause, Werkbänke als Kacheln, Snapshots, Übernehmen-Modus |
 | **📁 Dateien** | `~/Dokumente` mit Vorschau, Upload, Teilen |
+
+## Hintergrundarbeit und Gedanken sichtbar machen
+
+Alles, was der Agent im Hintergrund tut, soll man sehen können, ohne danach suchen zu müssen.
+
+### Hintergrund-Leiste im Chat
+
+Über dem Eingabefeld in Web und App sitzt eine schmale Leiste, die nur erscheint, wenn im Hintergrund etwas läuft:
+
+```
+⚙️ 2 Subagenten · 📌 3× offene Arbeit · 🧭 1 Hinweis                    [▾]
+```
+
+Aufgeklappt zeigt sie jeden Eintrag mit Status, Fortschritt und dem aktuellen Schritt („Recherche eBay: Seite 3/5“). Ein Tipp führt in die Aktivitäts-Ansicht mit allen Details: Tool-Aufrufe, Screenshots, Verbrauch. Dort findet man auch, was Herzschlag, Lern-Wächter und Wege-Wächter zuletzt getan haben.
+
+In den Apps zeigt zusätzlich die **Live Activity** (iOS) bzw. die Laufzeit-Benachrichtigung (Android), dass gerade gearbeitet wird.
+
+### Gedanken auf Wunsch
+
+Claude kann vor der Antwort „nachdenken“ (Extended Thinking). Jarv-OS zeigt diese Gedanken **auf Wunsch**:
+
+- An jeder Antwort sitzt ein eingeklappter Bereich **„💭 Gedanken“**, der aufklappbar ist. Er erscheint auch an Hintergrundläufen in der Aktivitäts-Ansicht.
+- Einstellung: **aus · einklappbar (Standard) · immer offen**
+- Die Gedanken kommen so, wie die Claude-API sie liefert. Je nach Modell können das Zusammenfassungen des Denkprozesses sein, nicht der vollständige Wortlaut.
+- In Telegram & Co. werden keine Gedanken angezeigt.
+
+### Auch das Wesen zeigt es
+
+Arbeitet der Agent im Hintergrund, zeigt das Wesen den Zustand `arbeitet`, mit kleinen „Helferlein“ für laufende Subagenten.
 
 ## Clients
 
@@ -181,9 +210,35 @@ Gemeinsame Codebasis (React Native/Expo) mit **denselben Widget-Komponenten** wi
 ### Telegram & weitere Kanäle
 Siehe [Kanäle](#kanäle-getrennte-gespräche-gemeinsames-gedächtnis). Jeder Kanal-Account wird einmalig mit dem Nutzer verknüpft (Code im Onboarding). Nachrichten von Unbekannten landen in einer Quarantäne-Ansicht.
 
-### Fernzugriff & Push
-- **Fernzugriff** ohne Portfreigabe: integriertes **Tailscale/WireGuard** oder ein optionaler **Relay-Dienst** des Projekts (wie Nabu Casa bei Home Assistant)
-- **Push** an iOS/Android braucht einen Push-Gateway-Dienst; Inhalte Ende-zu-Ende-verschlüsselt
+### Verbindung zwischen Jarv-OS und dem Handy
+
+**Zuhause im WLAN** finden sich App und Gerät direkt (mDNS, `jarv-os.local`). Dafür braucht es nichts.
+
+**Unterwegs** muss das Handy das Gerät zuhause erreichen, das meist hinter einem Router ohne Portfreigabe sitzt, oft sogar hinter Carrier-NAT. **Für eine wirklich bastelfreie Lösung kommen wir um einen kleinen Server des Projekts nicht herum**, aus zwei Gründen:
+
+1. **Push-Benachrichtigungen:** Für iOS und Android geht Push zwingend über Apple (APNs) und Google (FCM), und die Schlüssel dafür gehören dem App-Herausgeber, also uns. Ohne eigenen Push-Dienst gibt es keine Push-Nachrichten in unseren Apps.
+2. **Vermittlung:** Zwei Geräte hinter NAT finden sich nur mit Hilfe eines erreichbaren Dritten, der sie bekannt macht und notfalls Daten weiterreicht.
+
+Dieser Server kann aber **schlank und blind** sein:
+
+```
+ 📱 App ──┐                                   ┌── 🏠 Jarv-OS
+          │   1. direkt (LAN oder Hole Punching) │
+          └──────────────────────────────────────┘
+          │                                      │
+          └──► ☁️ Jarv-OS Relay ◄────────────────┘   2. Fallback: Relay leitet nur
+               (sieht nur verschlüsselte Bytes)        verschlüsselte Pakete weiter
+```
+
+- **Kopplung per QR-Code im Onboarding:** Der QR-Code enthält die Geräte-ID, den öffentlichen Schlüssel des Geräts und ein Einmal-Kopplungstoken. Die App scannt ihn, und beide tauschen Schlüssel aus. Ab dann ist jede Verbindung **Ende-zu-Ende-verschlüsselt** zwischen Handy und Gerät.
+- **Das Gerät hält eine ausgehende Verbindung** zum Relay. Keine Portfreigabe, kein DynDNS, keine Domain, und es funktioniert auch hinter Carrier-NAT.
+- **Erst direkt, dann Relay:** Die App versucht zuerst die direkte Verbindung (im LAN sowieso, unterwegs per Hole Punching). Nur wenn das nicht klappt, läuft der Verkehr über das Relay. Das Relay sieht dabei nur verschlüsselte Daten.
+- **Push-Inhalte sind ebenfalls verschlüsselt:** Der Push enthält nur einen verschlüsselten Umschlag, den die App auf dem Handy entschlüsselt (iOS: Notification Service Extension).
+- **Technische Basis:** nicht selbst erfinden. Kandidaten sind **iroh** (Verbindung per öffentlichem Schlüssel, Hole Punching, Relay-Fallback, Relays selbst betreibbar) oder ein **WireGuard/Tailscale-Ansatz mit eigenem Koordinationsserver** (Headscale). Ich würde iroh zuerst prüfen, weil es genau dieses Modell abbildet.
+
+**Ohne unseren Server** geht es auch, dann aber mit etwas Einrichtung (Expertenmodus): eigenes Tailscale-Konto, eigene Domain mit Reverse-Proxy oder eigenes Relay. Telegram funktioniert immer ohne all das, weil der Bot die Verbindung zu Telegram selbst aufbaut.
+
+**Betrieb:** Push und Kopplung sollten kostenlos sein, weil sie wenig kosten. Für den Relay-Verkehr (Bandbreite, z. B. Live-Ansicht des Browsers) bietet sich ein optionales Abo an, wie Nabu Casa bei Home Assistant. Die meisten Verbindungen laufen ohnehin direkt.
 
 ## Das Wesen (Avatar)
 
@@ -217,6 +272,6 @@ Ein kleines, personalisiertes Wesen, das auf Geschehnisse reagiert: **Statusanze
 4. **Dein Agent wird geboren:** Name, Wesen gestalten, Stimme wählen (Hörprobe), Charakter (Regler + Freitext)
 5. **Über dich** (optional, kurz)
 6. **Gefundene Dienste:** Discovery-Karten (Home Assistant, NAS …)
-7. **Erreichbarkeit:** App koppeln (QR), Telegram verbinden, bevorzugten Kanal wählen, Fernzugriff
+7. **Erreichbarkeit:** App per QR-Code koppeln (damit ist auch der Zugriff von unterwegs eingerichtet), Telegram verbinden
 8. **Ruhezeiten** festlegen
 9. **Erstes Gespräch**, gern per Sprache: Der Agent stellt sich vor und schlägt drei Startideen als Kacheln vor

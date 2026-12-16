@@ -27,7 +27,7 @@ Soll Jarv-OS auf einem Wand-Tablet/Display laufen (Wesen + Heute-Ansicht + Sprac
 *Einschätzung:* Kiosk-Modus der Web-GUI ist günstig und passt gut zum Home-Assistant-Publikum, besonders zusammen mit Sprache.
 
 ### 7. Finanzierung & Betrieb
-Push-Gateway und Relay kosten Geld; App-Store-Konten brauchen eine juristische Person.
+Push-Dienst und Relay (siehe [Kapitel 5](05-oberflaeche-und-sync.md#verbindung-zwischen-jarv-os-und-dem-handy)) kosten Geld; App-Store-Konten brauchen eine juristische Person.
 *Einschätzung:* Modell wie Nabu Casa: OS und Apps Open Source, optionales Abo für Fernzugriff, Push-Relay und Cloud-Backups.
 
 ### 8. Lizenz
@@ -35,3 +35,7 @@ Push-Gateway und Relay kosten Geld; App-Store-Konten brauchen eine juristische P
 
 ### 9. Verhältnis zu bestehenden Projekten
 *Einschätzung:* Kompatibel bleiben (Agent-Skills-Format, MCP), damit Skills und Werkzeuge zwischen den Ökosystemen wandern können. Lizenzen von OpenClaw/Hermes prüfen, bevor Teile (z. B. Kanal-Adapter) übernommen werden.
+
+### 10. Technik für die Verbindung zum Handy
+iroh oder WireGuard/Headscale als Basis für Kopplung, Hole Punching und Relay?
+*Einschätzung:* iroh zuerst prüfen (Verbindung per Schlüssel, Relay-Fallback, Relays selbst betreibbar). Früh einen Prototyp bauen, denn das ist ein Kernstück der Bastelfreiheit.

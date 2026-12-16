@@ -83,7 +83,7 @@ Aufgaben:
 | **Updates** | OS (A/B), Core, Erweiterungen; mit Rückfall |
 | **Backups** | Verschlüsselt, vollständig oder partiell, lokal, NAS oder Cloud |
 | **Hardware & Discovery** | mDNS/SSDP-Scan im Heimnetz, USB-Geräte, Speicher |
-| **Fernzugriff** | Tailscale/WireGuard oder optionales Relay |
+| **Fernzugriff** | Ende-zu-Ende-verschlüsselte Verbindung zur App, direkt oder über das Jarv-OS-Relay; Kopplung per QR-Code (siehe [Kapitel 5](05-oberflaeche-und-sync.md#verbindung-zwischen-jarv-os-und-dem-handy)) |
 
 **Sprache:** Rust oder Go. Der Supervisor ist klein, stabil und gut auditierbar.
 
@@ -95,7 +95,7 @@ Ein Container, in dem der Agent „denkt“. Er enthält:
 - **Agent-Runtime:** auf Basis des Claude Agent SDK; Hauptagent und Subagenten, Kontextverwaltung, Tool-Routing, Modellrollen (Opus/Sonnet/Haiku 5.5)
 - **Objekt-Store & Event-Log:** die eine Wahrheit (Aufgaben, Listen, Trigger, Läufe, Widgets …)
 - **Wissen:** Charakter, Nutzer, Journal, Notizbuch, Skills (siehe [Kapitel 3](03-agent-und-wissen.md))
-- **Event-Bus, Herzschlag, Zeitpläne, Ereignis-Auslöser, Ziele & Schleifen:** alles, was den Agenten proaktiv macht
+- **Event-Bus, Herzschlag, Zeitpläne, Ereignis-Auslöser & offene Arbeit:** alles, was den Agenten proaktiv macht; Antworten entstehen im Hauptgespräch
 - **Wächter:** Lern-Wächter und Wege-Wächter als unabhängige Hintergrundprüfer (siehe [Kapitel 4](04-proaktivitaet.md))
 - **Sprachdienst:** lokale Spracherkennung und Sprachausgabe (siehe [Kapitel 5](05-oberflaeche-und-sync.md#sprache-zuhören-und-vorlesen)); kann als eigener Container laufen
 
@@ -204,7 +204,7 @@ Ein unabhängiger **Wege-Wächter** beobachtet im Hintergrund, ob Aufgaben auf d
 ## Datenflüsse in Kürze
 
 1. **Nachricht kommt rein** (App, Web, Telegram) → Gateway → Kanal-Normalisierung → Event `message.received` → Runtime
-2. **Runtime** baut Kontext (Charakter + Nutzer + Lagebild (inkl. Kanalprofil und offenen Zielen) + passende Skills + Gesprächsverlauf dieses Kanals) → Modell-Aufruf
+2. **Runtime** baut Kontext (Charakter + Nutzer + Lagebild (inkl. Kanalprofil und offener Arbeit) + passende Skills + Gesprächsverlauf dieses Kanals) → Modell-Aufruf
 3. **Tool-Aufrufe** → Berechtigungsprüfung → nativ / MCP / Arbeitsplatz (über Supervisor)
 4. **Ergebnisse** ändern Objekte im Store → Event-Log → **alle** Clients bekommen Patches
 5. **Antwort** geht in den Kanal, aus dem die Frage kam: in Web/App mit Widgets und Inline-Elementen, in Telegram als Text, im Sprachmodus gesprochen

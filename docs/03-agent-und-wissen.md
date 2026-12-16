@@ -182,7 +182,7 @@ Der Wege-Wächter blockiert nie etwas, er gibt nur Hinweise. Seine Hinweise steh
 
 ## Kontext-Management
 
-- **Fester Kopf:** Charakter + Nutzer (beide mit Zeichenlimit) + **Lagebild** (Datum, Uhrzeit, aktueller Kanal und dessen Möglichkeiten, Kalender, offene Ziele, die letzten Ereignisse aus anderen Kanälen)
+- **Fester Kopf:** Charakter + Nutzer (beide mit Zeichenlimit) + **Lagebild** (Datum, Uhrzeit, aktueller Kanal und dessen Möglichkeiten, Kalender, offene Arbeit, die letzten Ereignisse aus anderen Kanälen)
 - **Dynamisch:** passende Skills (Name/Beschreibung), Notizbuch-Inhaltsverzeichnis, Suchtreffer aus Notizbuch und Journal
 - **Gesprächsverlauf** mit Kompaktierung (vom SDK); Objekte werden per Referenz statt Volltext eingebunden
 - **Prompt-Caching:** stabile Teile vorne. Das schont auch das Abo-Kontingent.
@@ -195,7 +195,7 @@ Der Wege-Wächter blockiert nie etwas, er gibt nur Hinweise. Seine Hinweise steh
 |-------|--------|------------|
 | `haupt` | **Claude Opus 5.5** | Hauptagent: Gespräche, Planung, schwierige Subagenten-Aufträge |
 | `arbeiter` | **Claude Sonnet 5.5** | Standard-Subagenten, Browser-Steuerung, Code, Recherche |
-| `schnell` | **Claude Haiku 5.5** | erster Blick beim Herzschlag, Einschätzung von Ereignissen, Lern-Wächter, Wege-Wächter, Prüfung bei Zielen, Zusammenfassungen, Titel, Kanal-Formatierung |
+| `schnell` | **Claude Haiku 5.5** | erster Blick beim Herzschlag, Einschätzung von Ereignissen, Lern-Wächter, Wege-Wächter, Prüfer für offene Arbeit und Ankündigungen, Zusammenfassungen, Titel, Kanal-Formatierung |
 
 - Die Zuordnung ist ein **Jarv-OS-Release-Bestandteil** und wird mit der Eval-Suite getestet. Neue Modellversionen kommen per Update.
 - **Kontingent statt Euro:** Abos haben Nutzungsgrenzen statt Kosten pro Token. Jarv-OS zeigt die Auslastung des Abo-Kontingents an und plant danach: Proaktives läuft möglichst mit Haiku, und wenn das Kontingent knapp wird, stuft Jarv-OS automatisch herab (z. B. Hauptagent zeitweise auf Sonnet, weniger Herzschläge) und sagt das dem Nutzer.
