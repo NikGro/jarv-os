@@ -112,11 +112,15 @@ Spracheingabe und Vorlesen sind **fester Teil des OS**, kein Add-on.
 
 | Baustein | Standard | Alternative |
 |----------|----------|-------------|
-| **Spracherkennung (STT)** | **lokal auf dem Gerät** mit Whisper (`faster-whisper` bzw. `whisper.cpp`), Modellgröße je nach Hardware | in den Apps optional die Spracherkennung des Telefons (schneller, Streaming) |
-| **Sprachausgabe (TTS)** | **lokal** mit Piper (gute deutsche Stimmen, läuft flott auch auf dem Pi 5) | später hochwertigere neuronale Stimmen, lokal oder als Cloud-Option |
+| **Spracherkennung (STT)** | Whisper (`faster-whisper` bzw. `whisper.cpp`) auf dem Jarv-OS-Gerät, Modellgröße je nach Hardware | Sprach-Schnittstelle von Anthropic, sobald es eine gibt |
+| **Sprachausgabe (TTS)** | Piper auf dem Gerät (gute deutsche Stimmen) | Sprach-Schnittstelle von Anthropic, sobald es eine gibt |
 | **Sprachaktivität** | VAD (z. B. Silero) für automatisches Satzende | Push-to-Talk |
 
-Lokal als Standard bedeutet: kein zusätzliches Konto, keine Kosten, keine Bastelei, und Audio verlässt das Haus nicht. Die Stimme gehört zum **Charakter** und wird im Onboarding mit ausgewählt.
+**Eine Pipeline für alles:** Web, Apps, Telegram-Sprachnachrichten und später Satelliten schicken ihr Audio an **dieselbe** Pipeline auf dem Gerät. Die Apps nutzen bewusst *nicht* die Spracherkennung des Handys. So klingt und versteht der Agent überall gleich, und es gibt nur eine Stelle zum Verbessern.
+
+**Warum nicht die Pipeline des KI-Anbieters?** Das wäre die erste Wahl. Anthropic bietet aber nach aktuellem Stand keine öffentliche Schnittstelle für Spracherkennung oder Sprachausgabe an; der Sprachmodus gibt es nur in den Claude-Apps selbst. Die Pipeline ist deshalb austauschbar gebaut (`speech-provider`): Sobald Anthropic so etwas anbietet, wechseln wir dorthin, für alle Kanäle auf einmal.
+
+Auf dem Gerät heißt außerdem: kein zusätzliches Konto, keine Kosten, und Audio verlässt das Haus nicht. Auf einem Raspberry Pi 5 läuft ein kleineres Whisper-Modell; ein Mini-PC ist für Sprache die bessere Wahl. Die Stimme gehört zum **Charakter** und wird im Onboarding mit ausgewählt.
 
 ### Wo Sprache auftaucht
 
@@ -128,6 +132,24 @@ Lokal als Standard bedeutet: kein zusätzliches Konto, keine Kosten, keine Baste
 ### Gesprochene Antworten
 
 Im Sprachmodus bekommt der Agent das Kanalprofil „Sprache“: kurze Sätze, keine Listen mit 10 Punkten, Zahlen ausgeschrieben. Widgets erscheinen parallel auf dem Bildschirm, vorgelesen wird nur die Sprachfassung („Ich hab dir drei Fahrräder rausgesucht, das günstigste kostet 95 Euro.“).
+
+## Gestaltung der Oberfläche
+
+Die Richtung (nach den Vorlagen des Nutzers): **dunkel, warm, weich, mit einem lebendigen Wesen mittendrin.**
+
+| Element | Gestaltung |
+|---------|------------|
+| **Grundfläche** | fast schwarz, mit weichen, warmen Farbverläufen (Bernstein, Orange, gedämpftes Violett) im Hintergrund |
+| **Akzent** | **leuchtendes Orange** für Hauptaktionen, aktive Zustände und das Glühen um den Gesprächsmodus. Die Akzentfarbe kann der Farbe des Wesens folgen |
+| **Karten** | große Radien, leicht durchscheinend mit Glas-Effekt (Hintergrund-Unschärfe), feine helle Kanten statt harter Rahmen |
+| **Chips** | Pill-förmige Vorschläge unter dem Eingabefeld („Ideen sammeln“, „Zusammenfassen“), wischbar |
+| **Typografie** | große, ruhige Begrüßung („Woran arbeiten wir heute?“), sonst klare, gut lesbare Grotesk-Schrift |
+| **Navigation (Apps)** | schwebende **Pill-Leiste unten** mit wenigen Zielen; daneben ein runder **Mikrofon-Knopf** bzw. „+“ als Hauptaktion |
+| **Gesprächsmodus** | Vollbild: das Wesen (oder ein glühender Orb in der schlichten Variante) in der Mitte, gesprochener Text groß darunter, Mikrofon unten |
+| **Das Wesen in der Oberfläche** | Es sitzt nicht nur in einem Kasten, sondern **lebt in der UI**: lugt über den Rand einer Karte, liegt neben der Aufgabenliste, winkt auf dem Startbildschirm, schläft in Ruhezeiten in der Ecke. Immer zurückhaltend, nie im Weg |
+| **Hell-Modus** | gibt es auch, Standard ist dunkel |
+
+Die Gestaltung wird als Design-Tokens im Paket `@jarvos/widgets` festgelegt und gilt gleich für Web, Apps und Widgets.
 
 ## Ansichten der Web-GUI (und Apps)
 
@@ -230,31 +252,25 @@ Siehe [Kanäle](#kanäle-getrennte-gespräche-gemeinsames-gedächtnis). Jeder Ka
 
 **Zuhause im WLAN** finden sich App und Gerät direkt (mDNS, `jarv-os.local`). Dafür braucht es nichts.
 
-**Unterwegs** muss das Handy das Gerät zuhause erreichen, das meist hinter einem Router ohne Portfreigabe sitzt, oft sogar hinter Carrier-NAT. **Für eine wirklich bastelfreie Lösung kommen wir um einen kleinen Server des Projekts nicht herum**, aus zwei Gründen:
-
-1. **Push-Benachrichtigungen:** Für iOS und Android geht Push zwingend über Apple (APNs) und Google (FCM), und die Schlüssel dafür gehören dem App-Herausgeber, also uns. Ohne eigenen Push-Dienst gibt es keine Push-Nachrichten in unseren Apps.
-2. **Vermittlung:** Zwei Geräte hinter NAT finden sich nur mit Hilfe eines erreichbaren Dritten, der sie bekannt macht und notfalls Daten weiterreicht.
-
-Dieser Server kann aber **schlank und blind** sein:
+**Unterwegs** muss das Handy das Gerät zuhause erreichen, das meist hinter einem Router ohne Portfreigabe sitzt, oft sogar hinter Carrier-NAT. Dafür gibt es **einen kleinen Server des Projekts**, und zwar **ohne Tunnel**:
 
 ```
- 📱 App ──┐                                   ┌── 🏠 Jarv-OS
-          │   1. direkt (LAN oder Hole Punching) │
-          └──────────────────────────────────────┘
-          │                                      │
-          └──► ☁️ Jarv-OS Relay ◄────────────────┘   2. Fallback: Relay leitet nur
-               (sieht nur verschlüsselte Bytes)        verschlüsselte Pakete weiter
+ 📱 App ──── verschlüsselt ───► ☁️ Jarv-OS-Server ◄─── ausgehende Verbindung ─── 🏠 Jarv-OS
+                                (reicht nur weiter,
+                                 kann nichts lesen)
 ```
 
-- **Kopplung per QR-Code im Onboarding:** Der QR-Code enthält die Geräte-ID, den öffentlichen Schlüssel des Geräts und ein Einmal-Kopplungstoken. Die App scannt ihn, und beide tauschen Schlüssel aus. Ab dann ist jede Verbindung **Ende-zu-Ende-verschlüsselt** zwischen Handy und Gerät.
-- **Das Gerät hält eine ausgehende Verbindung** zum Relay. Keine Portfreigabe, kein DynDNS, keine Domain, und es funktioniert auch hinter Carrier-NAT.
-- **Erst direkt, dann Relay:** Die App versucht zuerst die direkte Verbindung (im LAN sowieso, unterwegs per Hole Punching). Nur wenn das nicht klappt, läuft der Verkehr über das Relay. Das Relay sieht dabei nur verschlüsselte Daten.
-- **Push-Inhalte sind ebenfalls verschlüsselt:** Der Push enthält nur einen verschlüsselten Umschlag, den die App auf dem Handy entschlüsselt (iOS: Notification Service Extension).
-- **Technische Basis:** nicht selbst erfinden. Kandidaten sind **iroh** (Verbindung per öffentlichem Schlüssel, Hole Punching, Relay-Fallback, Relays selbst betreibbar) oder ein **WireGuard/Tailscale-Ansatz mit eigenem Koordinationsserver** (Headscale). Ich würde iroh zuerst prüfen, weil es genau dieses Modell abbildet.
+- **Das Gerät hält eine ausgehende Verbindung** (WebSocket) zum Projekt-Server. Keine Portfreigabe, kein DynDNS, keine Domain, funktioniert auch hinter Carrier-NAT.
+- **Die App spricht unterwegs mit dem Server**, der die Nachrichten an das Gerät weiterreicht. Zuhause im WLAN redet die App direkt mit dem Gerät.
+- **Kopplung per QR-Code im Onboarding:** Der QR-Code enthält die Geräte-ID, den öffentlichen Schlüssel des Geräts und ein Einmal-Kopplungstoken. Ab dann ist alles **Ende-zu-Ende-verschlüsselt** zwischen Handy und Gerät. Der Server sieht nur verschlüsselte Nachrichten.
+- **Push:** Braucht das Gerät die Aufmerksamkeit des Nutzers, schickt es eine verschlüsselte Push-Nachricht über den Server an Apple bzw. Google. Die App entschlüsselt sie auf dem Handy (iOS: Notification Service Extension).
+- **Derselbe Server** beherbergt auch den [Katalog](03-agent-und-wissen.md#skills-teilen-der-katalog).
 
-**Ohne unseren Server** geht es auch, dann aber mit etwas Einrichtung (Expertenmodus): eigenes Tailscale-Konto, eigene Domain mit Reverse-Proxy oder eigenes Relay. Telegram funktioniert immer ohne all das, weil der Bot die Verbindung zu Telegram selbst aufbaut.
+**Warum kein Tunnel?** Ein Tunnel (direkte Verbindung per Hole Punching, z. B. iroh) hätte nur Bandbreite gespart. Die ist bei Chat-Nachrichten, Objekt-Änderungen und Sprache aber gering. Ein einfacher Weiterleitungs-Server ist deutlich leichter zu bauen und zu betreiben. Nur große Datenströme (Live-Ansicht des Browsers, große Dateien) fallen dabei ins Gewicht; die Live-Ansicht wird unterwegs deshalb mit niedrigerer Bildrate übertragen.
 
-**Betrieb:** Push und Kopplung sollten kostenlos sein, weil sie wenig kosten. Für den Relay-Verkehr (Bandbreite, z. B. Live-Ansicht des Browsers) bietet sich ein optionales Abo an, wie Nabu Casa bei Home Assistant. Die meisten Verbindungen laufen ohnehin direkt.
+**Was das kostet:** Push-Nachrichten selbst sind **kostenlos**: Apple (APNs) und Google (FCM) verlangen nichts pro Nachricht. Es fallen nur an: Apple-Entwicklerkonto (99 $/Jahr), Google-Play-Konto (einmalig 25 $) und ein kleiner Server (einige Euro im Monat, wächst langsam mit der Nutzerzahl). Das trägt das Projekt; ein Abo ist dafür nicht nötig.
+
+**Ohne unseren Server:** Den Server-Teil kann man selbst betreiben (Open Source, ein Container). Telegram funktioniert immer, weil der Bot die Verbindung zu Telegram selbst aufbaut.
 
 ## Das Wesen (Avatar)
 
@@ -292,18 +308,22 @@ Das LLM kann Stimmungs-Hinweise setzen (`verspielt | ernst`), die Animationsvari
 
 - **Format:** ein glTF-2.0-Modell je Grundform mit Skelett-Animationen je Zustand und Blendshapes für Gesicht und Mund. Texturen und Materialien sind austauschbar (PBR-Materialien).
 - **Fell:** Echtzeit-Fell mit **Shell-Texturing** (mehrere Schichten über dem Körper). Das sieht auf aktuellen Handys und im Browser gut aus und ist bezahlbar, und die Detailstufe passt sich der Leistung des Geräts an.
-- **Rendering im Web:** three.js bzw. React Three Fiber (WebGL/WebGPU)
-- **Rendering in den Apps:** dieselbe Szene im nativen 3D-Renderer (z. B. Filament auf Android, RealityKit/SceneKit auf iOS) oder als eingebettete Web-Ansicht. Das ist vor dem Bau der Apps zu entscheiden (siehe offene Fragen).
+- **Ein Renderer überall: Filament.** Googles physikalisch basierter Echtzeit-Renderer läuft nativ auf iOS (Metal) und Android (Vulkan/OpenGL) und im Web (WebAssembly + WebGL 2). Für die Apps gibt es `react-native-filament`. So sieht das Wesen auf allen Geräten gleich aus (gleiche Materialien, gleiches Licht), und die Apps rendern nativ statt in einer Web-Ansicht. Das ist schneller, sparsamer und flüssiger.
+- **Leistung:** Detailstufen (LOD) für Modell und Fell, 60 fps als Ziel, 30 fps im Stromsparmodus, und wenn das Wesen nicht sichtbar ist, pausiert das Rendering.
 - **Wo kein Echtzeit-3D möglich ist** (Homescreen-Widgets, Live Activities, Benachrichtigungen, Telegram-Sticker): **vorgerenderte Bilder und kurze Clips** des persönlichen Wesens je Zustand. Sie werden nach jeder Änderung am Aussehen einmal auf dem Jarv-OS-Gerät neu gerendert.
 - **Schwache Geräte:** automatischer Wechsel auf vorgerenderte Clips
 - **Barrierefreiheit:** Text-Label je Zustand, reduzierte Bewegung wird respektiert
-- **Aufwand ehrlich eingeschätzt:** Die Modelle, Animationen und Fell-Shader brauchen echte 3D-Artists. Das ist ein eigenes Arbeitspaket, kein Nebenbei-Feature.
+- **Aufwand ehrlich eingeschätzt:** Die Modelle, Animationen und Fell-Shader brauchen echte 3D-Artists. Das ist ein eigenes Arbeitspaket, kein Nebenbei-Feature. Die Wesen sind **eigene Figuren** von Jarv-OS, keine Nachbildungen bekannter Charaktere.
+
+## Bildschirm am Gerät
+
+Einen Kiosk-Modus gibt es vorerst nicht. Wird an das Jarv-OS-Gerät ein Bildschirm angeschlossen, zeigt er nur einen ruhigen Startbildschirm: **QR-Code und Adresse der Web-GUI** (`http://jarv-os.local` bzw. die IP-Adresse), dazu den Status (läuft / Update / Fehler). Vor dem Onboarding führt der QR-Code direkt zur Einrichtung.
 
 ## Onboarding (Ziel: unter 10 Minuten)
 
 1. Image flashen / VM starten → `jarv-os.local` öffnen
 2. Sprache, Zeitzone, Admin-Konto (Passkey bevorzugt)
-3. **Mit Claude verbinden:** Login mit dem Claude-Konto, Live-Test, Hinweis zum Kontingent
+3. **Mit Claude verbinden:** Anmeldung mit dem eigenen Claude-Konto bei Claude Code im Hintergrund, Live-Test, Hinweis zum Kontingent
 4. **Dein Agent wird geboren:** Name, Wesen gestalten, Stimme wählen (Hörprobe), Charakter (Regler + Freitext)
 5. **Über dich** (optional, kurz)
 6. **Gefundene Dienste:** Discovery-Karten (Home Assistant, NAS …)

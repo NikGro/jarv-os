@@ -13,13 +13,13 @@
 | **Sync-Protokoll** | WebSocket, JSON-Patch, Revisions; später optional CRDT (Yjs) für Listen/Text | Einfach anzufangen, erweiterbar |
 | **Web-GUI** | React + Vite, Design-System mit eigenen Tokens; Widgets als Paket `@jarvos/widgets` | Wiederverwendbar in PWA, Telegram Mini App, React Native (über geteilte Logik + plattformspezifische Renderer) |
 | **Apps** | Expo / React Native, mit nativen Modulen für Live Activities, Widgets, Share-Extension | Ein Team, zwei Plattformen, geteilte Widget-Logik |
-| **Avatar** | 3D: glTF 2.0 mit Skelett-Animationen, PBR-Materialien, Fell per Shell-Texturing; Web: three.js / React Three Fiber; Apps: nativer Renderer oder Web-Ansicht | Echtes 3D-Wesen mit wählbaren Texturen; vorgerenderte Clips für Widgets & Co. |
+| **Avatar** | 3D: glTF 2.0 mit Skelett-Animationen, PBR-Materialien, Fell per Shell-Texturing; Renderer überall **Filament** (nativ in den Apps, WebAssembly im Web) | Gleiches Aussehen überall, native Leistung in den Apps; vorgerenderte Clips für Widgets & Co. |
 | **Browser im Arbeitsplatz** | Chromium + CDP; Steuerung über eigene Tools (Snapshot/Accessibility-Tree + Screenshot); Stream via WebRTC (z. B. Neko/KasmVNC-artig) oder noVNC | Nativ, beobachtbar, übernehmbar |
 | **Tools** | MCP als internes und externes Protokoll | Ein Werkzeugmodell für alles |
-| **Sprache** | STT: `faster-whisper`/`whisper.cpp`; TTS: Piper; VAD: Silero; optional Wyoming-Protokoll | Lokal, ohne Konto, läuft auf Mini-PC und Pi 5 |
-| **Modelle** | Claude Opus 5.5 / Sonnet 5.5 / Haiku 5.5 über das Abo des Nutzers | Vorgegeben, je nach Rolle (siehe [Kapitel 3](03-agent-und-wissen.md#modelle-nur-claude-fest-vorgegeben)) |
+| **Sprache** | Eine Pipeline auf dem Gerät für alle Kanäle: STT `faster-whisper`/`whisper.cpp`, TTS Piper, VAD Silero; austauschbar gegen Anthropic-Sprachdienste, sobald es sie gibt | Überall gleich, ohne Konto, Audio bleibt zuhause |
+| **Modelle** | Claude Opus 5.5 / Sonnet 5.5 / Haiku 5.5 über das Abo des Nutzers; Claude Code läuft im Hintergrund, gesteuert vom Agent SDK | Vorgegeben, je nach Rolle (siehe [Kapitel 3](03-agent-und-wissen.md#modelle-nur-claude-fest-vorgegeben)) |
 | **Kanäle** | Telegram zuerst (Bot API, Inline-Knöpfe, Sprachnachrichten), dann Matrix/Signal, E-Mail | Telegram hat die beste Bot-UX |
-| **Fernzugriff** | Tailscale-Integration; später eigenes Relay | Schnell nutzbar |
+| **Fernzugriff & Katalog** | Kleiner Projekt-Server: Weiterleitung Ende-zu-Ende-verschlüsselter Nachrichten (WebSocket), Push über APNs/FCM, Katalog. Selbst betreibbar | Kein Tunnel, keine Bastelei, geringe Kosten |
 
 ### Warum TypeScript und das Claude Agent SDK?
 
@@ -107,19 +107,28 @@ Die Reihenfolge folgt einem Grundsatz: **erst das Erlebnis beweisen, dann das OS
 *Ziel: Das Handy ist die Hauptfernbedienung.*
 
 - iOS- und Android-Apps: Push mit Aktionen, Homescreen-Widgets, Live Activities, Share-Extension, Sprache
-- Fernzugriff (Tailscale-Integration, Relay-Beta)
+- Fernzugriff über den Projekt-Server (Kopplung per QR-Code, Push)
 - Weitere Ereignis-Konnektoren (Home Assistant, Kalender, RSS) und Skript-Auslöser
 - Beobachter (Skript-Trigger), Web-Änderung, Datei-Trigger
-- Erweiterungs-Katalog (Integrationen, MCP-Server, Skill-Packs, Widget-Packs)
+- Katalog auf dem Projekt-Server (Skills teilen, Integrationen, MCP-Server, Widget-Packs)
 - MCP-Apps-Unterstützung für Dritt-UI
 
 ### Phase 4 · Reife
 - **API-Key-Anbindung** als Alternative zum Abo
 - Weitere Kanäle (Matrix, Signal, E-Mail als Kanal)
-- Mehrbenutzer-Haushalt (siehe offene Fragen)
+- Mehrere Personen mit echter Rechtetrennung (vorher: eine Nutzer-Datei pro Person)
 - Sprach-Satelliten im Haus (Wyoming / HA-Voice-Hardware), Wake-Word
 - CRDT-Kollaboration, erweiterte Dashboards
 - Optional: Hardware-Edition
+
+## Lizenz
+
+**Apache-2.0 für alles**: OS-Bausteine, Core, Supervisor, Apps, SDK, Widgets und den Projekt-Server.
+- Einfach und bekannt; Home Assistant nutzt dieselbe Lizenz.
+- Firmen und Entwickler können Erweiterungen bauen, ohne sich um Lizenzpflichten zu sorgen. Das hilft dem Katalog.
+- Apache-2.0 enthält eine Patentklausel, die Nutzer und Beitragende schützt.
+- Code aus MIT-lizenzierten Projekten (z. B. Kanal-Adapter von OpenClaw oder Hermes) kann mit Hinweis auf die Herkunft übernommen werden.
+- Den Namen „Jarv-OS“ und das Aussehen der Wesen schützen wir separat über eine Marken- und Asset-Richtlinie, nicht über die Code-Lizenz.
 
 ## Was man früh richtig machen muss
 

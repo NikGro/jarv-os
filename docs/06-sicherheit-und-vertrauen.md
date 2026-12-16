@@ -20,11 +20,12 @@ Jedes Tool (nativ, Integration, MCP) hat eine **Risikoklasse** und eine **Standa
 
 | Stufe | Bedeutung | Typische Beispiele |
 |-------|-----------|-------------------|
-| 🟢 **Frei** | ohne Nachfrage | lesen, suchen, Listen bearbeiten, im Zuhause arbeiten, Browser lesend |
-| 🟡 **Ankündigen** | wird ausgeführt, aber sichtbar gemeldet; Undo-Fenster | Licht schalten, Dateien in `~/Dokumente` überschreiben, Termin eintragen |
-| 🟠 **Nachfragen** | Freigabe-Karte (Chat/Push/Telegram) | E-Mail senden, etwas kaufen, Formular abschicken, Türschloss, neue Netzwerkziele, Skript aus gelerntem Skill erstmals ausführen |
+| 🟢 **Frei** | ohne Nachfrage | lesen, suchen, Listen bearbeiten, im Zuhause arbeiten, Browser bedienen, neue Netzwerkziele, gelernte Skripte ausführen |
+| 🟡 **Ankündigen** | wird ausgeführt, aber sichtbar gemeldet; Undo-Fenster | Licht und Geräte schalten, Dateien überschreiben, Termine eintragen, Nachrichten an bekannte Kontakte, Formulare ohne Kosten |
+| 🟠 **Nachfragen** | Freigabe-Karte (Chat/Push/Telegram) | Geld ausgeben, Unumkehrbares (endgültig löschen, Verträge, Kündigungen), Nachrichten an neue Empfänger, Türschloss/Alarmanlage |
 | 🔴 **Verboten** | nie | Supervisor-Funktionen, Claude-Token, Löschen von Backups |
 
+- **Proaktiv als Standard:** Jarv-OS startet großzügig. Der Agent erledigt das meiste selbst und fragt nur, wenn etwas Geld kostet, nicht rückgängig zu machen ist oder Fremde erreicht. Wer es vorsichtiger mag, stellt einzelne Kategorien strenger.
 - **Freigaben sind Widgets** mit klarer Zusammenfassung (*was*, *womit*, *an wen*) und optional „Immer erlauben für …“ (wird zur Regel, in der GUI sichtbar und widerrufbar).
 - **Kontext erhöht die Stufe:** Ist der aktuelle Lauf durch nicht vertrauenswürdige Inhalte „befleckt“ (siehe unten), werden 🟡-Aktionen mit Außenwirkung zu 🟠.
 

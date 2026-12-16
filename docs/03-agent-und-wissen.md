@@ -78,6 +78,10 @@ flowchart TB
 - **Zeichenlimits** (wie bei Hermes) halten Charakter und Nutzer kurz und scharf. Sie werden in jedem Gespräch komplett mitgeladen, also müssen sie klein bleiben. Ist das Limit erreicht, schlägt ein Schreibversuch fehl, und der Agent muss zusammenfassen, streichen oder Details ins Notizbuch auslagern. Es wird nie still etwas abgeschnitten. Die Anzeige im Prompt zeigt die Auslastung („Nutzer: 2.410 / 3.000 Zeichen“). Journal und Notizbuch haben kein Limit, weil sie nur per Suche geladen werden.
 - Ein paar **Leitplanken per Skill** (mitgeliefert, nicht erzwungen) helfen: „Halte für jeden Hauptordner eine `index.md` aktuell“, „Fakten über den Nutzer gehören nach *Nutzer*, nicht ins Notizbuch“.
 
+### Mehrere Personen
+
+Vorerst ganz einfach: **Eine Nutzer-Datei pro Person** (`nutzer/anna.md`, `nutzer/ben.md`), jede mit eigenem Zeichenlimit. Wer gerade spricht, ergibt sich aus der Kanal-Identität (App-Konto, Telegram-Konto). Geladen wird die Datei dieser Person. Alles Weitere regelt das Prompting: „Du sprichst gerade mit Ben. Persönliches von Anna gibst du nicht an Ben weiter.“ Notizbuch und Listen sind gemeinsam. Eine echte Rechtetrennung kann später kommen.
+
 ### Speicherort
 
 ```
@@ -157,6 +161,14 @@ flowchart LR
 2. **Messbar.** Erfolgsquote und letzte Nutzung. Lange ungenutzte gelernte Skills werden archiviert (nie gelöscht).
 3. **Skills mit Skripten** laufen beim ersten Mal in einer Werkbank.
 
+### Skills teilen: der Katalog
+
+Weil es ohnehin einen Projekt-Server gibt (siehe [Kapitel 5](05-oberflaeche-und-sync.md#verbindung-zwischen-jarv-os-und-dem-handy)), gibt es dort von Anfang an einen **Katalog** für Skills, Werkzeuge (MCP-Server, Integrationen) und Widget-Pakete.
+- **Teilen:** Im Bereich Fähigkeiten hat jeder Skill einen Knopf „Im Katalog teilen“. Vor dem Hochladen entfernt Jarv-OS persönliche Daten (Namen, Adressen, Zugangsdaten). Der Nutzer sieht die bereinigte Fassung und bestätigt sie.
+- **Prüfung:** Eingereichte Skills werden automatisch geprüft (Schadcode, Prompt-Injection, Datenabfluss) und erst dann sichtbar. Skripte in Skills laufen wie immer nur im Arbeitsplatz.
+- **Finden:** Der Agent darf im Katalog selbst nach passenden Skills suchen und sie vorschlagen. Installiert wird erst nach Bestätigung.
+- **Kompatibel:** Das Format ist das offene Agent-Skills-Format, also funktionieren Skills auch mit Claude Code, Hermes oder OpenClaw.
+
 ## Wächter: unabhängige Prüfer im Hintergrund
 
 Jarv-OS hat zwei **Wächter**. Beide sind bewusst **losgelöst vom Hauptagenten**: kein Charakter, kein Gesprächston, keine Rücksicht auf das, was der Hauptagent gern hören würde. Sie bekommen nur ihren Prüfauftrag und die nötigen Daten und laufen mit eigenem, nüchternem Prompt (Haiku 5.5 bzw. Sonnet 5.5). So prüfen sie unvoreingenommen.
@@ -201,4 +213,4 @@ Der Wege-Wächter blockiert nie etwas, er gibt nur Hinweise. Seine Hinweise steh
 - **Kontingent statt Euro:** Abos haben Nutzungsgrenzen statt Kosten pro Token. Jarv-OS zeigt die Auslastung des Abo-Kontingents an und plant danach: Proaktives läuft möglichst mit Haiku, und wenn das Kontingent knapp wird, stuft Jarv-OS automatisch herab (z. B. Hauptagent zeitweise auf Sonnet, weniger Herzschläge) und sagt das dem Nutzer.
 - **Anmeldung:** Der Nutzer meldet sich im Onboarding mit seinem Claude-Konto an (OAuth-Ablauf im Browser). Der Token liegt im Supervisor-Tresor und ist für den Agenten selbst nicht lesbar.
 
-> ⚠️ **Rechtliches Risiko, vor dem Release klären:** Nach unserem Kenntnisstand untersagt Anthropic Drittanbietern, ohne vorherige Genehmigung einen claude.ai-Login bzw. Abo-Kontingente in eigenen Produkten anzubieten. Die Bedingungen können sich ändern. Deshalb: (1) die aktuellen Bedingungen vor dem Release prüfen, (2) frühzeitig eine Genehmigung bei Anthropic anfragen, (3) die API-Key-Anbindung technisch von Anfang an mitbauen, damit ein Wechsel nur eine Einstellung ist.
+**Wie die Anbindung funktioniert (wie bei Hermes):** Auf dem Gerät läuft **Claude Code** im Hintergrund. Das Claude Agent SDK steuert es, und Jarv-OS zapft es an. Der Nutzer meldet sich im Onboarding **selbst** mit seinem eigenen Claude-Konto bei Claude Code an. Jarv-OS bietet also kein eigenes Claude-Konto an und teilt keine Konten. Die API-Key-Anbindung bauen wir trotzdem hinter derselben `provider`-Schnittstelle mit, damit ein späterer Wechsel nur eine Einstellung ist.

@@ -27,7 +27,7 @@ Home Assistant hat für die Hausautomatisierung gezeigt, wie die Lösung aussieh
 
 1. **Primär: der „Home-Assistant-Mensch“.** Technikaffin, will Kontrolle und Self-Hosting, aber keine Wochenenden mit Konfiguration verbringen.
 2. **Sekundär: Power-User und Entwickler.** Sie wollen erweitern (Skills, MCP-Server, Widgets) und bekommen dafür saubere Schnittstellen, ohne das System aufbrechen zu müssen.
-3. **Später: Haushalte.** Mehrere Menschen, ein Agent (siehe [offene Fragen](08-offene-fragen.md)).
+3. **Haushalte.** Mehrere Menschen, ein Agent: vorerst eine Nutzer-Datei pro Person (siehe [Kapitel 3](03-agent-und-wissen.md#mehrere-personen)).
 
 ## Leitprinzipien
 
