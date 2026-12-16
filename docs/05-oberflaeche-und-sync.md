@@ -45,7 +45,7 @@ Hakt der Nutzer „Milch“ in der Listen-Ansicht ab, ist es sofort im Chat-Widg
 | Gesprächsverlauf | ✅ | |
 | Art der Darstellung (Widgets vs. Text) | ✅ | |
 | Charakter, Nutzer, Journal, Notizbuch | | ✅ |
-| Aufgaben, Listen, Automationen, Vormerkungen, Lage (Objekte) | | ✅ |
+| Aufgaben, Listen, Automationen, Erinnerungen (Objekte) | | ✅ |
 | Laufende Arbeit (Subagenten, Werkbänke) | | ✅ |
 
 **Wie kennt der Agent den Stand aus anderen Kanälen?** Jede Unterhaltung landet als Kurzfassung im **Journal**. Das **Lagebild** im Kontext enthält die jüngsten Journal-Einträge aller Kanäle. Sagt der Nutzer in Telegram „Wie weit bist du mit dem Fahrrad?“, weiß der Agent, dass die Recherche in der Web-GUI gestartet wurde und gerade läuft.
@@ -151,12 +151,11 @@ Im Sprachmodus bekommt der Agent das Kanalprofil „Sprache“: kurze Sätze, ke
 
 | Ansicht | Zweck |
 |---------|-------|
-| **🏠 Heute** | Wesen, Lage-Anzeige, „Gesammelt“ (noch nicht zugestellte Infos), Vormerkungen, Termine und Aufgaben, laufende Aktivitäten, angepinnte Widgets |
+| **🏠 Heute** | Wesen, Nachrichten des Agenten, Erinnerungen, Termine und Aufgaben, laufende Aktivitäten, angepinnte Widgets |
 | **💬 Chat** | Gespräche in Web/App (Telegram-Verläufe sind lesbar, aber getrennt), Widgets, Anhänge, Sprache. Optionales Kontext-Panel: welche Skills, Werkzeuge und Notizen benutzt wurden |
 | **⚡ Aktivität** | Live-Baum aller Läufe (Hauptagent, Subagenten, Trigger) mit Tool-Aufrufen, Verbrauch, Dauer |
 | **✅ Aufgaben / 📋 Listen** | Vollwertige Todo- und Listen-Apps, gemeinsam mit dem Agenten. Aufgaben können ihm zugewiesen werden |
-| **⏰ Automationen** | Für Technik-Interessierte: Auslöser (Zeit, Lagewechsel, Ereignisse, Beobachter), Vormerkungen, grafischer Editor „Wenn … dann …“, Verbrauch pro Auslöser; auch crontab-Einträge, systemd-Timer und eigene Hintergrunddienste erscheinen hier |
-| **🩺 Systemzustand** | Gesundheitscheck der Jarv-OS-Funktionen mit „Reparieren“-Knopf (siehe [Kapitel 2](02-architektur.md#4-systemzustand)); nur sichtbar, wenn es etwas gibt |
+| **⏰ Automationen** | Herzschlag-Einstellung, Auslöser (Zeitplan, Ereignisse, Beobachter) und Erinnerungen als Karten, grafischer Editor „Wenn … dann …“, Verbrauch pro Auslöser |
 | **🧰 Fähigkeiten** | Zwei Reiter: **📘 Skills** (Bibliothek, Versionen, Lernvorschläge) und **🔧 Werkzeuge** (native Tools, Integrationen, MCP-Server, Berechtigungen) |
 | **🧠 Gedächtnis** | Charakter bearbeiten, Nutzer (durchsuchbare Einträge), Journal (Chronik über alle Kanäle), Notizbuch (Datei-Browser) |
 | **🔌 Verbindungen** | Integrationen, MCP-Katalog, Kanäle, Discovery-Vorschläge, Claude-Konto & Kontingent |
@@ -202,7 +201,7 @@ Ein kleines, personalisiertes Wesen, das auf Geschehnisse reagiert: **Statusanze
 | `arbeitet` | Tools/Subagenten aktiv | Accessoire je nach Werkzeug (🔎 Browser, 🔧 Shell, 🏠 HA); Subagenten als kleine „Helferlein“ |
 | `wartet` | Freigabe/Rückfrage offen | schaut den Nutzer an, sanftes Pulsieren |
 | `freut_sich` | Erfolg, Lob | Hüpfer, Funkeln |
-| `besorgt` | Fehler, Systemzustand-Problem, Kontingent knapp, Warnung | zerknirscht, Farbe nach Schwere |
+| `besorgt` | Fehler, Kontingent knapp, Warnung | zerknirscht, Farbe nach Schwere |
 | `lernt` | neuer Skill / Nutzer-Eintrag | Glühbirne, „Aha“-Moment |
 
 - Das LLM kann **Stimmungs-Hinweise** setzen (`verspielt | ernst`), die Animationsvarianten wählen. Die Grundzustände bleiben deterministisch.
@@ -219,5 +218,5 @@ Ein kleines, personalisiertes Wesen, das auf Geschehnisse reagiert: **Statusanze
 5. **Über dich** (optional, kurz)
 6. **Gefundene Dienste:** Discovery-Karten (Home Assistant, NAS …)
 7. **Erreichbarkeit:** App koppeln (QR), Telegram verbinden, bevorzugten Kanal wählen, Fernzugriff
-8. **Proaktivität:** Signalquellen einzeln freigeben (Standort, Kalender, Home Assistant), Ruhezeiten, Regler *eher still · ausgewogen · eher gesprächig*
+8. **Proaktivität:** Herzschlag-Häufigkeit, Ruhezeiten, optional Signale (Kalender, Anwesenheit)
 9. **Erstes Gespräch**, gern per Sprache: Der Agent stellt sich vor und schlägt drei Startideen als Kacheln vor

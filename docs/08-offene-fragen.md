@@ -18,28 +18,20 @@ Haushalte wollen einen gemeinsamen Agenten, aber getrennte Privatsphäre.
 Zu viele Freigaben nerven, zu wenige sind gefährlich.
 *Einschätzung:* Konservativ starten. Nach wiederholten Freigaben schlägt der Agent selbst eine „Immer erlauben“-Regel vor.
 
-### 5. Lage-Signale ohne Überwachungsgefühl
-Die Lage braucht Signale (Standort, Home Assistant, Handy-Nutzung). Das kann sich schnell nach Überwachung anfühlen.
-*Einschätzung:* Jede Quelle einzeln freigeben, alles lokal auswerten, nur kurzen Verlauf speichern, und jederzeit in der Lage-Anzeige sehen und korrigieren können. Offen: Welche Signale liefert die App auf iOS zuverlässig im Hintergrund (Akku, Systemgrenzen)?
-
-### 5b. Löschen von Passwort-Nachrichten je Kanal
-Ob und wie lange ein Bot Nutzernachrichten löschen darf, unterscheidet sich je Plattform und kann sich ändern.
-*Einschätzung:* Pro Kanal-Adapter prüfen und im Kanalprofil festhalten; Standard ist „löschen, wo möglich“.
-
-### 6. Skills teilen
+### 5. Skills teilen
 Sollen gelernte Skills mit der Community geteilt werden können?
 *Einschätzung:* Erst nur manueller Export/Import, später ein kuratierter Katalog mit Review.
 
-### 7. Kiosk-Modus
+### 6. Kiosk-Modus
 Soll Jarv-OS auf einem Wand-Tablet/Display laufen (Wesen + Heute-Ansicht + Sprache)?
 *Einschätzung:* Kiosk-Modus der Web-GUI ist günstig und passt gut zum Home-Assistant-Publikum, besonders zusammen mit Sprache.
 
-### 8. Finanzierung & Betrieb
+### 7. Finanzierung & Betrieb
 Push-Gateway und Relay kosten Geld; App-Store-Konten brauchen eine juristische Person.
 *Einschätzung:* Modell wie Nabu Casa: OS und Apps Open Source, optionales Abo für Fernzugriff, Push-Relay und Cloud-Backups.
 
-### 9. Lizenz
+### 8. Lizenz
 *Einschätzung:* Apache-2.0 für SDK, Schema und Widgets; für Core/Supervisor Apache-2.0 oder AGPL-3.0 abwägen.
 
-### 10. Verhältnis zu bestehenden Projekten
+### 9. Verhältnis zu bestehenden Projekten
 *Einschätzung:* Kompatibel bleiben (Agent-Skills-Format, MCP), damit Skills und Werkzeuge zwischen den Ökosystemen wandern können. Lizenzen von OpenClaw/Hermes prüfen, bevor Teile (z. B. Kanal-Adapter) übernommen werden.

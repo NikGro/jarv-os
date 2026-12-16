@@ -38,7 +38,7 @@ jarv-os/
 │   ├── triggers/
 │   ├── knowledge/
 │   ├── tools/              # native Tools (tasks, lists, browser, files, notify, …)
-│   ├── proactivity/        # Lage (Signale), Auslöser, Vormerkungen, Zustellregeln
+│   ├── proactivity/        # Herzschlag, Auslöser, Erinnerungen, Signale
 │   ├── channels/           # Kanalprofile, Telegram usw.
 │   └── provider/           # Claude-Anbindung (Abo, später API-Key), Modellrollen
 ├── voice/                  # Sprachdienst (STT/TTS/VAD)
@@ -50,7 +50,7 @@ jarv-os/
 ├── web/                    # Web-GUI / PWA / Telegram Mini App
 ├── apps/mobile/            # Expo (iOS + Android)
 ├── workspaces/
-│   ├── home-image/         # Incus-Image für das Zuhause (schreibgeschützte Jarv-OS-Basis + persönliche Schicht)
+│   ├── home-image/         # Incus-Image für das Zuhause
 │   └── bench-images/
 ├── extensions/             # offizielle Integrationen, Kanäle, MCP-Pakete
 ├── skills/builtin/         # mitgelieferte Skills
@@ -79,17 +79,14 @@ Die Reihenfolge folgt einem Grundsatz: **erst das Erlebnis beweisen, dann das OS
 - Eval-Suite v1 (Widgets, Wahl der nativen Wege, Respekt vor Nutzervorgaben, Zusagen, Lernen, Sicherheit)
 - Chromium im Zuhause + Live-Ansicht + Übernahme
 - Subagenten + Aktivitäts-Ansicht
-- Proaktivität: Lage aus Kalender, Web-Aktivität und Ruhezeiten; Vormerkungen (inkl. Zusagen-Erkennung); Zustellregeln mit „Gesammelt“
-- Bemerken: Zeitplan, Webhook; Kontingent-Steuerung
+- Proaktivität: Herzschlag, Auslöser (Zeitplan, Webhook, E-Mail), Erinnerungen, Ruhezeiten, Kalender als Signal; Kontingent-Steuerung
 - Fähigkeiten-Bereich: Skills (Agent-Skills-Format) + Lernschleife, Werkzeuge (nativ + MCP)
 - Telegram-Kanal (eigene Gespräche, gemeinsames Gedächtnis, Sprachnachrichten)
 - Inline-Elemente (Chips) im Web-Chat
 - Gesprächsmodus (Sprache) im Web
 - PWA + Web-Push
 - Das Wesen (Web) mit Grund-Zuständen
-- Zuhause mit geschützter Basis; crontab/systemd-Timer in der GUI abbilden
-- Tresor-Werkzeuge, Erkennung von Zugangsdaten im Chat, sicheres Eingabe-Widget
-- Systemzustand-Ansicht
+- Tresor als Werkzeug des Agenten
 - Installation als **„Jarv-OS Supervised“** (Debian + Installer-Skript)
 
 ### Phase 2 · Das OS
@@ -107,7 +104,7 @@ Die Reihenfolge folgt einem Grundsatz: **erst das Erlebnis beweisen, dann das OS
 
 - iOS- und Android-Apps: Push mit Aktionen, Homescreen-Widgets, Live Activities, Share-Extension, Sprache
 - Fernzugriff (Tailscale-Integration, Relay-Beta)
-- Lage-Signale aus der App (Geofence, Bewegung, Fokus, Ladekabel) und Home Assistant
+- Anwesenheit als Signal (App oder Home Assistant)
 - Beobachter (Skript-Trigger), Web-Änderung, Datei-Trigger
 - Erweiterungs-Katalog (Integrationen, MCP-Server, Skill-Packs, Widget-Packs)
 - MCP-Apps-Unterstützung für Dritt-UI
@@ -137,8 +134,8 @@ Diese Entscheidungen sind später teuer zu ändern:
 |------|-----------|
 | Zero-Tinkering | Onboarding bis erste nützliche Antwort < 10 min; 0 Dateien manuell editiert |
 | Synchronität | Änderung → sichtbar auf allen Clients < 300 ms (lokal) |
-| Freiheit ohne Bruch | < 1 % Umwege ohne Nutzerwunsch; 0 % Abweichungen von ausdrücklichen Vorgaben; 100 % der crontab/Timer-Einträge in der GUI sichtbar; 0 Klartext-Passwörter in Jarv-OS-Speichern (außer gewollt) |
-| Proaktivität | 0 Zustellungen gegen die Zustellregeln; 100 % der Zusagen werden fristgerecht aufgegriffen; Gesprächsreserve des Kontingents nie unterschritten |
+| Jarv-OS-Werkzeuge | < 1 % Umwege ohne Nutzerwunsch; ausdrückliche Nutzervorgaben werden immer befolgt |
+| Proaktivität | keine Nicht-Notfälle in Ruhezeiten; Zusagen werden fristgerecht aufgegriffen; Gesprächsreserve des Kontingents nie unterschritten |
 | Lernen | ≥ 60 % der Lernvorschläge angenommen; gelernte Skills ≥ 85 % Erfolgsquote |
 | Vertrauen | 100 % der 🟠-Aktionen mit Freigabe; 0 Abflüsse von Zugangsdaten in Injection-Evals |
 | Sprache | Ende des Sprechens → erster gesprochener Satz < 2 s (Mini-PC) |

@@ -95,7 +95,7 @@ Ein Container, in dem der Agent „denkt“. Er enthält:
 - **Agent-Runtime:** auf Basis des Claude Agent SDK; Hauptagent und Subagenten, Kontextverwaltung, Tool-Routing, Modellrollen (Opus/Sonnet/Haiku 5.5)
 - **Objekt-Store & Event-Log:** die eine Wahrheit (Aufgaben, Listen, Trigger, Läufe, Widgets …)
 - **Wissen:** Charakter, Nutzer, Journal, Notizbuch, Skills (siehe [Kapitel 3](03-agent-und-wissen.md))
-- **Event-Bus, Lage, Auslöser, Vormerkungen & Zustellung:** alles, was den Agenten proaktiv macht (siehe [Kapitel 4](04-proaktivitaet.md))
+- **Event-Bus, Herzschlag, Auslöser & Erinnerungen:** alles, was den Agenten proaktiv macht (siehe [Kapitel 4](04-proaktivitaet.md))
 - **Sprachdienst:** lokale Spracherkennung und Sprachausgabe (siehe [Kapitel 5](05-oberflaeche-und-sync.md#sprache-zuhören-und-vorlesen)); kann als eigener Container laufen
 
 Der Core hat **keinen** direkten Zugriff auf Incus/Podman, den Host oder das Claude-Token. Er spricht mit dem Supervisor über eine schmale, typisierte API, etwa `workspace.exec`, `workspace.snapshot`, `workspace.create_bench` oder `vault.get(name)`.
@@ -190,72 +190,19 @@ setup_flow: ./setup.json   # grafischer Einrichtungsassistent, kein YAML für Nu
 
 Wie Home Assistant Geräte findet, findet Jarv-OS **Dienste im Heimnetz** (Home Assistant, NAS, Drucker, Nextcloud, Jellyfin …) und schlägt passende Integrationen als Karte vor: *„Ich habe Home Assistant gefunden. Verbinden?“* Ein Klick, OAuth, fertig.
 
-## Freiheit im Zuhause, ohne dass etwas kaputtgeht
+## Jarv-OS-Werkzeuge zuerst
 
-**Ziel:** Nutzer und Agent dürfen im Zuhause alles tun, wie sie wollen, ohne Umleitungen, ohne Belehrungen und ohne heimliches Umdeuten von Wünschen. Trotzdem soll man sich die Jarv-OS-Funktionen nicht aus Versehen zerstören.
+Einfache Regel: **Der Agent nutzt von sich aus die Werkzeuge von Jarv-OS**, also Automationen statt crontab, den eingebauten Browser statt eines selbst installierten, Aufgaben und Listen statt `todo.md`, den Tresor für Passwörter. Das steht in seinen Anweisungen und Tool-Beschreibungen und wird mit Evals geprüft.
 
-Der Gedanke dahinter: „Aus Versehen kaputt machen“ hat zwei Ursachen. Entweder wird etwas überschrieben, das Jarv-OS braucht, oder etwas läuft unsichtbar an Jarv-OS vorbei. Beides lässt sich lösen, ohne jemandem etwas vorzuschreiben.
+**Will der Nutzer es ausdrücklich anders, macht der Agent es so.** Es gibt keine Sperren, keine Umleitungen und keine Belehrungen.
 
-### 1. Geschützte Basis: Jarv-OS-Teile sind nicht überschreibbar
-
-Das Zuhause besteht aus **zwei Schichten**, ähnlich wie das Host-OS selbst:
-
-```
-┌──────────────────────────────────────────────┐
-│ Persönliche Schicht  (beschreibbar)          │  ← alles, was Agent und Nutzer
-│   installierte Pakete, eigene Skripte,       │    tun, installieren, einrichten
-│   crontab, Dateien, Konfiguration            │
-├──────────────────────────────────────────────┤
-│ Jarv-OS-Basis  (schreibgeschützt, eigenes    │  ← Browser, Jarv-OS-Werkzeuge,
-│   Verzeichnis, mit Updates ausgeliefert)     │    Anbindung an den Core
-└──────────────────────────────────────────────┘
-```
-
-- **Der native Browser, die Jarv-OS-Werkzeuge und die Anbindung an den Core** liegen in der Basis. Installiert der Agent auf Wunsch einen zweiten Chromium oder Playwright, ist das völlig in Ordnung, denn der Jarv-OS-Browser bleibt unberührt daneben bestehen.
-- Browser-Profil, Logins und Jarv-OS-Daten liegen in einem **eigenen, verwalteten Bereich**, der nicht versehentlich mit `rm -rf ~/.config` verschwindet.
-- **Bewusstes Ändern bleibt möglich:** Wer wirklich an die Basis will, kann sie im Expertenmodus entsperren. Das passiert aber nie nebenbei.
-- **Zurücksetzen** geht getrennt: „Persönliche Schicht zurücksetzen“ oder „Jarv-OS-Basis reparieren“, ohne das jeweils andere zu verlieren. Snapshots gibt es zusätzlich.
-
-### 2. Abbilden statt umleiten
-
-Jarv-OS **zeigt in der GUI, was im Zuhause wirklich existiert**, egal auf welchem Weg es entstanden ist:
-
-| Im Zuhause | In der GUI |
-|------------|------------|
-| crontab-Einträge, systemd-Timer | unter „Automationen“, gekennzeichnet als *crontab* bzw. *systemd*, mit Status und letztem Lauf |
-| dauerhaft laufende eigene Dienste/Skripte | unter „Automationen → Hintergrunddienste“ |
-| Dateien in `~/Dokumente` | in „Dateien“ |
-| installierte Zusatzpakete | im Arbeitsplatz-Bereich, mit „Was hat der Agent installiert?“ |
-
-Wer „Mach mir einen Cronjob“ sagt, bekommt **einen echten Cronjob**. Er taucht trotzdem in der GUI auf, weil Jarv-OS die crontab liest. Nichts wird heimlich umgedeutet, und nichts wird unsichtbar. Das ist der eigentliche Kern von „Frontend und Backend synchron“: Die GUI spiegelt die Wirklichkeit, auch die selbstgebaute.
-
-Wo es sinnvoll ist, kann man direkt aus der GUI heraus bearbeiten (z. B. crontab-Zeile pausieren). Wo nicht, zeigt sie zumindest an, was läuft.
-
-### 3. Der Agent wählt von sich aus die Jarv-OS-Werkzeuge
-
-Ohne Vorgabe des Nutzers nimmt der Agent den vorgesehenen Weg:
-
-| Fähigkeit | Vorgesehener Weg |
-|-----------|------------------|
-| Zeitplanung | Automationen (`trigger.*`) |
-| Web-Browsing | Jarv-OS-Browser im Zuhause |
-| Aufgaben & Listen | `aufgaben.*`, `listen.*` |
-| Nachrichten an den Nutzer | `notify` |
-| Passwörter & Schlüssel | Tresor |
-| Ablage | `~/Dokumente`, Notizbuch |
-| Smart Home | Home-Assistant-Integration |
-
-Nennt der Nutzer einen bestimmten Weg, nimmt der Agent genau diesen, ohne Kommentar. Die Runtime bietet Tools in der Reihenfolge **nativ > Integration > MCP > Skill-Skript > Ad-hoc-Code** an. Die Eval-Suite prüft beides: Ohne Vorgabe wählt der Agent den nativen Weg, und mit Vorgabe respektiert er sie.
-
-### 4. Systemzustand
-
-Ein Gesundheitscheck prüft die Jarv-OS-Funktionen (Browser erreichbar? Automationen laufen? Benachrichtigungen kommen an? Integrationen verbunden?). Probleme erscheinen in einer Ansicht **„Systemzustand“** mit einem Knopf „Reparieren“. Dank der geschützten Basis ist das selten nötig.
+**Kaputtmachen kann man dabei nichts Wichtiges:** Die Jarv-OS-Dienste (Core, Browser-Dienst, Tresor, Automationen) laufen außerhalb des Arbeitsplatzes. Was im Zuhause passiert, betrifft nur das Zuhause, und dafür gibt es Snapshots.
 
 ## Datenflüsse in Kürze
 
 1. **Nachricht kommt rein** (App, Web, Telegram) → Gateway → Kanal-Normalisierung → Event `message.received` → Runtime
-2. **Runtime** baut Kontext (Charakter + Nutzer + Lagebild (inkl. Kanalprofil, aktueller `lage` und fälliger Vormerkungen) + passende Skills + Gesprächsverlauf dieses Kanals) → Modell-Aufruf
+2. **Runtime** baut Kontext (Charakter + Nutzer + Lagebild (inkl. Kanalprofil und Signalen) + passende Skills + Gesprächsverlauf dieses Kanals) → Modell-Aufruf
 3. **Tool-Aufrufe** → Berechtigungsprüfung → nativ / MCP / Arbeitsplatz (über Supervisor)
 4. **Ergebnisse** ändern Objekte im Store → Event-Log → **alle** Clients bekommen Patches
 5. **Antwort** geht in den Kanal, aus dem die Frage kam: in Web/App mit Widgets und Inline-Elementen, in Telegram als Text, im Sprachmodus gesprochen
-6. **Nachbereitung** durch das System: Journal-Eintrag, Vormerkungen aus Zusagen, Lern-Reflexion
+6. **Nachbereitung** durch das System: Journal-Eintrag, Lern-Reflexion

@@ -40,56 +40,17 @@ Die gefährliche Kombination ist bekannt: **Zugriff auf private Daten + Kontakt 
 
 Das ersetzt nicht die Robustheit der Modelle, begrenzt aber den Schaden deutlich.
 
-## Tresor: Passwörter, Schlüssel und Logins
+## Tresor
 
-Der Tresor ist ein **Werkzeug des Agenten**. Er kann darin jederzeit Passwörter, API-Keys, Logins und Tokens ablegen und wieder abrufen, ohne dass der Nutzer dafür den Chat verlassen muss.
+Der Tresor ist ein **Werkzeug des Agenten**: Er kann Passwörter, Keys und Logins darin ablegen und jederzeit wieder nutzen.
 
-### Werkzeuge
+- Schreibt der Nutzer ein Passwort in den Chat, legt der Agent es im Tresor ab und nutzt es später von dort. Der Nutzer muss den Chat dafür nicht verlassen.
+- Der Agent kann auch selbst Dinge ablegen, z. B. einen API-Key, den er auf einer Website erzeugt hat.
+- In der GUI gibt es eine einfache Liste zum Ansehen, Ändern und Löschen.
+- Verschlüsselt im Supervisor gespeichert.
+- **Ausnahme:** Das Claude-Konto (Abo-Token) nutzt nur der Supervisor. Der Agent kann es nicht lesen.
 
-| Werkzeug | Zweck |
-|----------|-------|
-| `tresor.ablegen(name, felder)` | z. B. `Stadtwerke` mit Benutzer + Passwort, oder einen API-Key, den der Agent selbst auf einer Website erzeugt hat |
-| `tresor.liste()` | Was ist gespeichert (nur Namen und Felder, keine Werte) |
-| `tresor.verwenden(name, ziel)` | Wert direkt einsetzen, ohne dass er durchs Modell läuft: Login-Felder im Browser ausfüllen, Header einer Anfrage, Umgebungsvariable für einen Befehl |
-| `tresor.lesen(name)` | Klartext holen, wenn es nicht anders geht (z. B. um ihn dem Nutzer zu nennen). Wird im Journal vermerkt |
-| `tresor.zugangsdaten_anfragen(name, felder)` | Den Nutzer um Zugangsdaten bitten, über ein sicheres Eingabefeld (siehe unten) |
-
-`verwenden` ist der Normalfall: Der Agent braucht den Wert selten selbst zu sehen.
-
-### Wie Zugangsdaten in den Tresor kommen
-
-**1. Der Nutzer schreibt sie einfach in den Chat.** Das bleibt erlaubt.
-- Das Gateway erkennt Zugangsdaten **bevor** die Nachricht ans Modell geht (Muster + kurze Prüfung) und legt sie im Tresor ab. Das Modell sieht nur `🔐 Stadtwerke (Benutzer max@…, Passwort im Tresor)`.
-- In Jarv-OS' eigenem Verlauf, im Journal und in Zusammenfassungen steht nur der Verweis.
-- Der Agent bestätigt kurz: „Danke, bin drin. 🔐 *Stadtwerke* ist gespeichert.“
-
-**2. Der Agent fragt danach, mit einem sicheren Eingabefeld.** Braucht der Agent Zugangsdaten, nutzt er von sich aus `zugangsdaten_anfragen`:
-- **Web & App:** ein Eingabe-Widget direkt im Chat (maskierte Felder). Die Werte gehen direkt in den Tresor und erscheinen nie als Nachricht.
-- **Telegram & andere Kanäle:** ein kurzlebiger Link zu demselben Eingabefeld (in Telegram als Mini App, sonst über den Fernzugriff). Ein Tipp, eintippen, fertig, und der Chat bleibt sauber.
-
-Der Nutzer muss das Feld nicht nutzen. Antwortet er einfach mit dem Passwort im Chat, greift Weg 1.
-
-### Die Grenze: Verläufe auf fremden Plattformen
-
-Jarv-OS kontrolliert nur seine **eigenen** Speicher. Was der Nutzer in Telegram, Signal oder per E-Mail schickt, liegt auch auf deren Servern und im Verlauf seiner Geräte. Was möglich ist, unterscheidet sich je Kanal:
-
-| Kanal | Eigene Kopie (Jarv-OS) | Kopie auf der Plattform |
-|-------|------------------------|-------------------------|
-| **Web & App** | nur Verweis | – (gehört Jarv-OS) |
-| **Telegram** | nur Verweis | Bots dürfen eingehende Nachrichten in privaten Chats löschen (innerhalb von 48 h). Jarv-OS löscht die Nachricht und ersetzt sie durch die Bestätigung. Abschaltbar. |
-| **Signal, WhatsApp, E-Mail u. a.** | nur Verweis | kann nicht gelöscht werden. Die Bestätigung enthält einmalig den sachlichen Satz „Die Nachricht mit dem Passwort steht noch in deinem Verlauf, dort kann ich sie nicht löschen.“ |
-
-Das ist kein Nudging, sondern eine Information, die man als Nutzer haben möchte. Wer es weiß und egal findet, hört es nicht wieder (wird unter *Nutzer* vermerkt).
-
-> Die genauen Löschmöglichkeiten der Plattformen müssen je Kanal-Adapter geprüft und aktuell gehalten werden. Der Adapter meldet im Kanalprofil, ob er löschen kann.
-
-### Der Tresor im System
-
-- Liegt im **Supervisor**, verschlüsselt (Geräteschlüssel, optional TPM)
-- In der GUI: eine schlichte Liste mit „wer hat wann zugegriffen“; Einträge lassen sich ansehen, ändern, löschen und auch manuell anlegen
-- In Skills und Notizen speichert der Agent Verweise (`{{tresor:stadtwerke}}`) statt Klartext, es sei denn, der Nutzer will es ausdrücklich anders.
-- **Ausnahme: das Claude-Konto.** Der Abo-Token wird nur vom Supervisor verwendet und ist für den Agenten nie lesbar.
-- **Schutz vor Angriffen:** Läufe, die nicht vertrauenswürdige Inhalte gelesen haben, dürfen Tresor-Inhalte nicht ohne Freigabe nach außen schicken (siehe Taint-Tracking). Das richtet sich gegen manipulierte Webseiten und Mails, nicht gegen den Nutzer.
+Was der Nutzer in Telegram & Co. schreibt, bleibt im Verlauf der jeweiligen Plattform. Das liegt außerhalb von Jarv-OS und ist die Entscheidung des Nutzers.
 
 ## Isolation
 
@@ -114,4 +75,4 @@ Das ist kein Nudging, sondern eine Information, die man als Nutzer haben möchte
 
 - Alles bleibt lokal **außer** den Modell-Aufrufen an Claude (Anthropic). Sprache wird lokal verarbeitet. Das wird im Onboarding ehrlich gesagt.
 - Optional: **Privat-Markierungen** für Bereiche (z. B. Gesundheit), die nur mit ausdrücklicher Zustimmung in Prompts gelangen
-- Telemetrie standardmäßig aus; wenn an, nur anonymisierte Qualitätsmetriken (z. B. Widget-Fehler, Systemzustand-Probleme)
+- Telemetrie standardmäßig aus; wenn an, nur anonymisierte Qualitätsmetriken (z. B. Widget-Fehler)
