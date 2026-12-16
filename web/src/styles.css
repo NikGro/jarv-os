@@ -920,6 +920,38 @@ input[type='checkbox'] {
   background: var(--accent-soft);
 }
 
+.button.with-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.chip-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chip-option {
+  padding: 7px 14px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--surface-border);
+  background: var(--surface);
+  font-size: 0.9rem;
+}
+
+.chip-option:hover {
+  background: var(--accent-soft);
+}
+
+.chip-option[aria-checked='true'],
+.chip-option[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
 .link-button {
   padding: 4px 2px;
   border: none;

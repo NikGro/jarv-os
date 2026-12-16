@@ -57,6 +57,9 @@ const fragmentShader = /* glsl */ `
   uniform vec3 uLightDir;
   uniform vec3 uSky;
   uniform vec3 uGround;
+  uniform float uSkinShade;
+  uniform float uGrain;
+  uniform float uGloss;
   varying vec3 vRoot;
   varying vec3 vObjNormal;
   varying vec3 vNormal;
@@ -83,14 +86,15 @@ const fragmentShader = /* glsl */ `
 
     // Farbe: Bauch- und Schnauzenfleck, zur Spitze heller, an der Wurzel dunkler
     float patchMask = smoothstep(uPatchSize, uPatchSize + 0.22, dot(vObjNormal, uPatchDir));
-    vec3 base = mix(mix(uRoot, uTip, vH), uPatch, patchMask) * (0.92 + 0.16 * r);
-    float occlusion = mix(0.78, 1.0, vH);
+    vec3 base = mix(mix(uRoot, uTip, vH), uPatch, patchMask) * (1.0 - uGrain * 0.5 + uGrain * r);
+    float occlusion = mix(uSkinShade, 1.0, vH);
 
     vec3 n = normalize(vNormal);
     float wrap = max((dot(n, uLightDir) + 0.35) / 1.35, 0.0);
     vec3 ambient = mix(uGround, uSky, n.y * 0.5 + 0.5);
     float rim = pow(1.0 - max(dot(n, vViewDir), 0.0), 2.5) * 0.25 * vH;
-    vec3 color = base * (wrap * 0.72 + ambient * 0.4) * occlusion + rim * uTip;
+    float gloss = pow(max(dot(n, normalize(uLightDir + vViewDir)), 0.0), 36.0) * uGloss;
+    vec3 color = base * (wrap * 0.72 + ambient * 0.4) * occlusion + rim * uTip + gloss;
 
     gl_FragColor = vec4(color, alpha);
     #include <colorspace_fragment>
@@ -98,6 +102,7 @@ const fragmentShader = /* glsl */ `
 `;
 
 export interface FurOptions {
+  /** Länge der Haare; 0 heißt glatte Oberfläche ohne Schalen. */
   length: number;
   density: number;
   /** Richtung (Objektraum) und Größe des hellen Flecks; ohne Fleck `size` > 1. */
@@ -159,6 +164,12 @@ export function createFur(source: BufferGeometry, options: FurOptions) {
     uLightDir: { value: new Vector3(0.4, 0.75, 0.55).normalize() },
     uSky: { value: new Color('#fff1e2') },
     uGround: { value: new Color('#b89a8a') },
+    /** Abdunklung der Haut unter dem Fell (1 = keine). */
+    uSkinShade: { value: options.length > 0 ? 0.78 : 1 },
+    /** Helligkeitsstreuung je Haar (0 = keine). */
+    uGrain: { value: options.length > 0 ? 0.16 : 0 },
+    /** Glanzlicht für glatte Oberflächen. */
+    uGloss: { value: options.length > 0 ? 0 : 0.28 },
   };
   const skin = new ShaderMaterial({ vertexShader, fragmentShader, uniforms });
   const shells = new ShaderMaterial({

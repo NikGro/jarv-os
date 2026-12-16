@@ -277,8 +277,9 @@ export function updatePose(
   rig.body.scale.set(1 + squash * 0.6, 1 - squash, 1 + squash * 0.6);
   rig.body.position.y = -squash * 0.9;
 
-  rig.earLeft.rotation.z = 0.32 + values.earLeft + (motion ? Math.sin(t * 2.1) * 0.03 : 0);
-  rig.earRight.rotation.z = -0.32 + values.earRight - (motion ? Math.sin(t * 2.1 + 1) * 0.03 : 0);
+  rig.earLeft.rotation.z = rig.earTilt + values.earLeft + (motion ? Math.sin(t * 2.1) * 0.03 : 0);
+  rig.earRight.rotation.z =
+    -rig.earTilt + values.earRight - (motion ? Math.sin(t * 2.1 + 1) * 0.03 : 0);
 
   for (const eye of rig.eyes) {
     const open = values.eyeOpen * blink;

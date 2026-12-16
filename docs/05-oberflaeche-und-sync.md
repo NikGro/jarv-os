@@ -325,14 +325,20 @@ Ein **echtes, 3D-gerendertes Wesen**, das auf Geschehnisse reagiert. Es ist die 
 
 ### Gestaltung
 
-| Was | Auswahl (Beispiele) |
-|-----|---------------------|
-| **Grundform** | einige Spezies/Körperformen (rundlich-knuffig, schlank, vierbeinig, schwebend …) |
-| **Oberfläche / Textur** | **Fell** (kurz, lang, flauschig), Plüsch, Samt, Federn, Schuppen, glatt/gummiartig, Stein, leicht leuchtend |
-| **Farben & Muster** | Grundfarbe, Zweitfarbe, Muster (Flecken, Streifen, Verlauf) |
-| **Gesicht** | Augenform und -farbe, Ohren/Antennen/Hörner |
-| **Accessoires** | Kleinigkeiten, die mit der Zeit dazukommen, z. B. für gelernte Skill-Kategorien |
-| **Stimme** | passend zum Charakter, siehe Sprache |
+Das Aussehen wird in den Einstellungen zusammengestellt und gehört zum Objekt `creature`. Jede Änderung erscheint sofort an allen Stellen und auf allen Geräten. „Überrasch mich“ würfelt ein stimmiges Aussehen.
+
+| Was | Auswahl | im Schema |
+|-----|---------|-----------|
+| **Farbe** | Grundfarbe aus der Palette oder frei gewählt; daraus entsteht die Akzentfarbe der Oberfläche. Iris und Stoffe (Mütze, Schal) nehmen die Gegenfarbe | `color` |
+| **Form** | kugelig, schlank, knuddelig | `shape` |
+| **Ohren** | spitz, rund, lang, keine | `ears` |
+| **Augen** | glänzend, Knopfaugen, funkelnd mit farbiger Iris | `eyes` |
+| **Brille** | keine, rund, eckig, Sonnenbrille | `glasses` |
+| **Oberfläche** | flauschiges Fell, kurzer Plüsch, glatt mit leichtem Glanz | `texture` |
+| **Accessoires** | je eines am Kopf (Mütze, Krone), am Ohr (Schleife, Blume) und am Hals (Schal, Fliege) | `accessories` |
+| **Stimme** | passend zum Charakter, siehe Sprache | – |
+
+Später kommen weitere Bausteine dazu: Muster (Flecken, Streifen), Zweitfarbe, Antennen und Hörner, Federn oder Schuppen, und Accessoires, die mit der Zeit dazukommen, etwa für gelernte Skill-Kategorien.
 
 ### Zustände (deterministisch, vom Event-Bus gesteuert)
 
@@ -393,7 +399,8 @@ Bei „reduzierter Bewegung“ steht das Wesen still in der Haltung seiner Stimm
 - **Apps:** Die Apps nutzen dieselbe Szene über `expo-gl`, auf dem three.js läuft. So sieht das Wesen überall gleich aus.
 - **Wo kein Echtzeit-3D möglich ist** (Homescreen-Widgets, Live Activities, Benachrichtigungen, Telegram-Sticker): **vorgerenderte Bilder und kurze Clips** des persönlichen Wesens je Zustand. Sie werden nach jeder Änderung am Aussehen einmal auf dem Jarv-OS-Gerät neu gerendert.
 - **Barrierefreiheit:** Text-Label je Zustand („Jarv · denkt“), reduzierte Bewegung wird respektiert.
-- **Weitere Grundformen und Texturen** (Plüsch, Schuppen, glatt …) kommen als weitere prozedurale Bausteine dazu. Die Wesen sind **eigene Figuren** von Jarv-OS, keine Nachbildungen bekannter Charaktere.
+- **Baukasten:** Körperform, Ohren, Augen, Brille, Oberfläche und Accessoires sind prozedurale Bausteine. Ändert sich das Aussehen, baut der gemeinsame Renderer das Modell einmal neu und gibt das alte frei. Ein Aussehen, das er nicht darstellen kann, lässt das bisherige Wesen stehen. Fällt der 3D-Teil ganz aus, übernimmt die 2D-Figur. Die 2D-Figur zeigt nur Farbe, Stimmungen und Gesten, nicht den Baukasten.
+- Die Wesen sind **eigene Figuren** von Jarv-OS, keine Nachbildungen bekannter Charaktere.
 
 ## Bildschirm am Gerät
 

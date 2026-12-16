@@ -26,11 +26,69 @@ export const ListData = z.object({
   items: z.array(ListItem).default([]),
 });
 
-/** Das Wesen: Name des Agenten und Grundfarbe, aus der die Akzentfarbe entsteht. */
+/** Körperform des Wesens: kugelig, schlank oder knuddelig breit. */
+export const CreatureShape = z.enum(['round', 'tall', 'wide']);
+export type CreatureShape = z.infer<typeof CreatureShape>;
+
+/** Ohren: spitz, rund, lang (wie ein Hase) oder keine. */
+export const CreatureEars = z.enum(['pointed', 'round', 'long', 'none']);
+export type CreatureEars = z.infer<typeof CreatureEars>;
+
+/** Augen: groß und glänzend, kleine Knopfaugen oder funkelnd mit farbiger Iris. */
+export const CreatureEyes = z.enum(['shiny', 'buttons', 'sparkle']);
+export type CreatureEyes = z.infer<typeof CreatureEyes>;
+
+/** Brille: keine, rund, eckig oder Sonnenbrille. */
+export const CreatureGlasses = z.enum(['none', 'round', 'square', 'sun']);
+export type CreatureGlasses = z.infer<typeof CreatureGlasses>;
+
+/** Oberfläche: langes, flauschiges Fell, kurzer Plüsch oder glatt. */
+export const CreatureTexture = z.enum(['fluffy', 'plush', 'smooth']);
+export type CreatureTexture = z.infer<typeof CreatureTexture>;
+
+/** Accessoires. Jedes sitzt an einer Stelle; pro Stelle passt eines. */
+export const Accessory = z.enum(['beanie', 'crown', 'bow', 'flower', 'scarf', 'bowtie']);
+export type Accessory = z.infer<typeof Accessory>;
+
+export const accessorySlots = {
+  beanie: 'head',
+  crown: 'head',
+  bow: 'ear',
+  flower: 'ear',
+  scarf: 'neck',
+  bowtie: 'neck',
+} as const satisfies Record<Accessory, string>;
+export type AccessorySlot = (typeof accessorySlots)[Accessory];
+
+/** Legt ein Accessoire an oder ab. Ein neues ersetzt, was an derselben Stelle sitzt. */
+export function toggleAccessory(list: readonly Accessory[], item: Accessory): Accessory[] {
+  if (list.includes(item)) return list.filter((other) => other !== item);
+  return [...list.filter((other) => accessorySlots[other] !== accessorySlots[item]), item];
+}
+
+/**
+ * Das Wesen: Name des Agenten, Grundfarbe (daraus entsteht die Akzentfarbe) und Aussehen.
+ */
 export const CreatureData = z.object({
   name: z.string().trim().min(1).max(60),
   color: z.string().regex(/^#[0-9a-f]{6}$/i),
+  shape: CreatureShape.default('round'),
+  ears: CreatureEars.default('pointed'),
+  eyes: CreatureEyes.default('shiny'),
+  glasses: CreatureGlasses.default('none'),
+  texture: CreatureTexture.default('fluffy'),
+  accessories: z
+    .array(Accessory)
+    .max(3)
+    .default([])
+    .refine(
+      (list) => new Set(list.map((item) => accessorySlots[item])).size === list.length,
+      'Pro Stelle passt nur ein Accessoire',
+    ),
 });
+
+/** Wie das Wesen aussieht, ohne Name. */
+export type CreatureLook = Omit<z.output<typeof CreatureData>, 'name'>;
 
 /** Über welchen Kanal ein Gespräch läuft. */
 export const Channel = z.enum(['web']);

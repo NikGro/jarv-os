@@ -10,6 +10,7 @@ import type { GestureCue } from '../gesture.js';
 import type { Mood } from '../mood.js';
 import { createPoseState, updatePose, type PoseState } from './animate.js';
 import { MAX_SHELLS } from './fur.js';
+import { defaultLook, type RigLook } from './look.js';
 import { createRig, type Rig } from './rig.js';
 
 /** Was eine Stelle in der Oberfläche vom Wesen zeigen will. */
@@ -50,7 +51,8 @@ class Stage {
   readonly #renderer: WebGLRenderer;
   readonly #scene = new Scene();
   readonly #camera = new PerspectiveCamera(30, 1, 0.1, 50);
-  readonly #rig: Rig;
+  #rig: Rig;
+  #look = JSON.stringify(defaultLook);
   readonly #entries = new Map<HTMLCanvasElement, Entry>();
   readonly #observer: IntersectionObserver;
   readonly #motion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -124,6 +126,28 @@ class Stage {
   remove(canvas: HTMLCanvasElement): void {
     this.#entries.delete(canvas);
     this.#observer.unobserve(canvas);
+  }
+
+  /** Baut das Wesen neu, wenn sich sein Aussehen geändert hat. */
+  setLook(look: RigLook): void {
+    const key = JSON.stringify(look);
+    if (key === this.#look) return;
+    this.#look = key;
+    let rig: Rig;
+    try {
+      rig = createRig(look);
+    } catch (error) {
+      // Ein unbekanntes Aussehen (z. B. von einem neueren Core) lässt das bisherige Wesen stehen
+      console.warn('Aussehen nicht darstellbar', error);
+      return;
+    }
+    this.#scene.remove(this.#rig.root);
+    this.#rig.dispose();
+    this.#rig = rig;
+    if (this.#color) this.#rig.setColor(this.#color);
+    this.#scene.add(this.#rig.root);
+    for (const entry of this.#entries.values()) entry.dirty = true;
+    this.#schedule();
   }
 
   setColor(color: string): void {

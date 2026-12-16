@@ -1,3 +1,7 @@
+import { mkdtempSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { applyPatch, type ObjectMap } from '@jarvos/schema';
 import { ActionError, Store } from './store.js';
@@ -7,6 +11,26 @@ function createStore(): Store {
 }
 
 describe('Store', () => {
+  it('ergänzt beim Laden Standardwerte neuer Felder in älteren Objekten', () => {
+    const path = join(mkdtempSync(join(tmpdir(), 'jarvos-')), 'jarvos.db');
+    new Store(path).dispatch(
+      { type: 'object.create', kind: 'task', data: { title: 'Alt' } },
+      'user',
+    );
+    // So hätte eine ältere Version den Datensatz geschrieben: ohne die späteren Felder
+    const db = new DatabaseSync(path);
+    db.exec(`UPDATE objects SET data = '{"title":"Alt"}'`);
+    db.close();
+    const [task] = Object.values(new Store(path).objects);
+    expect(task?.data).toEqual({
+      title: 'Alt',
+      done: false,
+      due: null,
+      assignee: 'user',
+      notes: '',
+    });
+  });
+
   it('legt Objekte an, schreibt das Event-Log und liefert einen passenden Patch', () => {
     const store = createStore();
     const { id, ops, event } = store.dispatch(

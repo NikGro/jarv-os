@@ -1,10 +1,11 @@
 import { objectsOfKind } from '@jarvos/sdk';
 import { defaultCreatureColor } from '@jarvos/theme';
-import { useEffect, useRef, useState } from 'react';
+import { Component, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useJarvState } from '../jarv.js';
 import { Creature2D } from './Creature2D.js';
 import type { GestureCue } from './gesture.js';
 import type { Mood } from './mood.js';
+import { defaultLook, type RigLook } from './three/look.js';
 import type { Stage } from './three/stage.js';
 
 /** Ab dieser Größe folgen die Augen dem Zeiger. */
@@ -39,11 +40,31 @@ function useStage(): Stage | null | undefined {
   return stage;
 }
 
+/** Fällt der 3D-Teil aus, zeigt die Oberfläche die 2D-Figur, statt mit ihm unterzugehen. */
+class Fallback extends Component<
+  { children: ReactNode; fallback: ReactNode },
+  { failed: boolean }
+> {
+  override state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  override componentDidCatch(error: unknown) {
+    console.warn('Das Wesen wird in 2D gezeigt', error);
+  }
+
+  override render() {
+    return this.state.failed ? this.props.fallback : this.props.children;
+  }
+}
+
 /**
  * Das Wesen: in 3D mit Fell, wo WebGL verfügbar ist, sonst als 2D-Figur.
  * Die Stimmung bestimmt Haltung, Gesicht und Begleitzeichen; Gesten legen sich kurz darüber.
  */
-export function Creature({
+function Creature3D({
   mood = 'awake',
   size = 36,
   label,
@@ -61,7 +82,21 @@ export function Creature({
 }) {
   const stage = useStage();
   const { objects } = useJarvState();
-  const color = objectsOfKind(objects, 'creature')[0]?.data.color ?? defaultCreatureColor;
+  const data = objectsOfKind(objects, 'creature')[0]?.data;
+  const color = data?.color ?? defaultCreatureColor;
+  // Als Text, damit ein neuer Sync-Stand mit gleichem Aussehen nichts neu baut
+  const look = JSON.stringify(
+    data
+      ? {
+          shape: data.shape,
+          ears: data.ears,
+          eyes: data.eyes,
+          glasses: data.glasses,
+          texture: data.texture,
+          accessories: data.accessories,
+        }
+      : defaultLook,
+  );
   const canvas = useRef<HTMLCanvasElement>(null);
   const follow = size >= FOLLOW_SIZE;
 
@@ -82,8 +117,9 @@ export function Creature({
   }, [stage, mood, still, follow, cue]);
 
   useEffect(() => {
+    stage?.setLook(JSON.parse(look) as RigLook);
     stage?.setColor(color);
-  }, [stage, color]);
+  }, [stage, look, color]);
 
   if (!stage)
     return (
@@ -103,5 +139,25 @@ export function Creature({
       style={{ width: size, height: size }}
       {...(label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true })}
     />
+  );
+}
+
+/** Das Wesen, wo immer es in der Oberfläche auftaucht. */
+export function Creature(props: Parameters<typeof Creature3D>[0]) {
+  const { mood, size, still, cue, label } = props;
+  return (
+    <Fallback
+      fallback={
+        <Creature2D
+          mood={mood ?? 'awake'}
+          size={size ?? 36}
+          still={still ?? false}
+          gesture={cue?.gesture ?? null}
+          {...(label ? { label } : {})}
+        />
+      }
+    >
+      <Creature3D {...props} />
+    </Fallback>
   );
 }

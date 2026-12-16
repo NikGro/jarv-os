@@ -51,14 +51,26 @@ interface ObjectRow {
   data: string;
 }
 
+/**
+ * Liest ein Objekt aus der Datenbank. Die Daten laufen dabei durch das Schema, so bekommen
+ * Objekte aus älteren Versionen die Standardwerte neuer Felder. Passt ein Datensatz nicht
+ * mehr zum Schema, bleibt er unverändert, statt verloren zu gehen.
+ */
 function toObject(row: ObjectRow): JarvObject {
+  const raw = JSON.parse(row.data) as JarvObject['data'];
+  let data = raw;
+  try {
+    data = parseObjectData(row.kind, raw);
+  } catch {
+    // unverändert lassen
+  }
   return {
     id: row.id,
     kind: row.kind,
     rev: row.rev,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
-    data: JSON.parse(row.data) as JarvObject['data'],
+    data,
   };
 }
 

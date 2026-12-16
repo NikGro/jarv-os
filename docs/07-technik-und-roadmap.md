@@ -74,6 +74,7 @@ Stand: ✅ erledigt · ⬜ offen
 - ✅ Web-GUI: Aufgaben- und Listen-Ansicht, live synchron zwischen allen Clients
 - ✅ Gestaltung: Akzentfarbe aus der Farbe des Wesens, Dunkel-/Hell-Modus umschaltbar
 - ✅ Das Wesen in der Web-GUI als 3D-Figur mit Fell: wacht oben über den Chat, neun Stimmungen nach dem Geschehen (nachdenken, arbeiten, schreiben …) und Gesten des Modells an Wendepunkten (2D-Figur ohne WebGL)
+- ✅ Aussehen des Wesens im Baukasten: Farbe, Form, Ohren, Augen, Brille, Oberfläche, Accessoires
 - ✅ Mehrsprachigkeit: alle Texte über Übersetzungsschlüssel, Deutsch und Englisch
 - ✅ Agent im Core: Claude Code im Hintergrund über das Claude Agent SDK, Modellrollen Opus/Sonnet/Haiku 5.5, Jarv-OS-Werkzeuge für Aufgaben, Listen und Gedächtnis
 - ✅ Chat in der Web-GUI als Vollbild mit mehreren Gesprächen: Live-Streaming, Markdown, Stoppen und Wiederholen
@@ -103,7 +104,7 @@ Stand: ✅ erledigt · ⬜ offen
 - Inline-Elemente (Chips) im Web-Chat
 - Gesprächsmodus (Sprache) im Web
 - PWA + Web-Push
-- Das Wesen: weitere Grundformen und Texturen (Plüsch, glatt), Gestaltung im Onboarding
+- Das Wesen: Muster, Zweitfarbe, weitere Bausteine; Gestaltung im Onboarding
 - Tresor mit maskiertem Eingabefeld (Web) und Link (Telegram)
 - Installation als **„Jarv-OS Supervised“** (Debian + Installer-Skript)
 
