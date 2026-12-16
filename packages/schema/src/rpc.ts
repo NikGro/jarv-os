@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import type { SessionInfo } from './access.js';
+import type { WorkspaceEntry, WorkspaceFile, WorkspaceStatus } from './workspace.js';
+import { WORKSPACE_TEXT_LIMIT } from './workspace.js';
 import { Channel, ObjectId } from './objects.js';
 
 /** Die festen Wissensbereiche, die in jedem Gespräch mitgeladen werden. */
@@ -78,6 +80,15 @@ export const rpcMethods = {
     current: z.string().min(1).max(200),
     next: z.string().min(1).max(200),
   }),
+  'workspace.status': z.object({}),
+  'workspace.list': z.object({ path: z.string().max(1000).default('') }),
+  'workspace.read': z.object({ path: z.string().min(1).max(1000) }),
+  'workspace.write': z.object({
+    path: z.string().min(1).max(1000),
+    content: z.string().max(WORKSPACE_TEXT_LIMIT),
+  }),
+  'workspace.mkdir': z.object({ path: z.string().min(1).max(1000) }),
+  'workspace.delete': z.object({ path: z.string().min(1).max(1000) }),
 } as const;
 
 export type RpcMethod = keyof typeof rpcMethods;
@@ -102,10 +113,16 @@ export interface RpcResults {
   'access.sessions': SessionInfo[];
   'access.revoke': null;
   'access.changePassword': null;
+  'workspace.status': WorkspaceStatus;
+  'workspace.list': WorkspaceEntry[];
+  'workspace.read': WorkspaceFile;
+  'workspace.write': null;
+  'workspace.mkdir': null;
+  'workspace.delete': null;
 }
 
 export const RpcMethodSchema = z.enum(Object.keys(rpcMethods) as [RpcMethod, ...RpcMethod[]]);
 
 /** Bereiche außerhalb der Objekte, deren Änderung der Core allen Clients meldet. */
-export const Topic = z.enum(['memory', 'journal', 'notebook', 'account', 'access']);
+export const Topic = z.enum(['memory', 'journal', 'notebook', 'account', 'access', 'workspace']);
 export type Topic = z.infer<typeof Topic>;

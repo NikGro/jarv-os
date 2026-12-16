@@ -218,7 +218,7 @@ Die Grundfarbe, die man dem Wesen im Onboarding oder später gibt, wird zur **Ak
 | **🧰 Fähigkeiten** | Zwei Reiter: **📘 Skills** (Bibliothek, Versionen, was der Lern-Wächter neu angelegt hat) und **🔧 Werkzeuge** (native Tools, Integrationen, MCP-Server, Berechtigungen) |
 | **🧠 Gedächtnis** | Charakter bearbeiten, Nutzer (durchsuchbare Einträge), Journal (Chronik über alle Kanäle), Notizbuch (Datei-Browser) |
 | **🔌 Verbindungen** | Integrationen, MCP-Katalog, Kanäle, Discovery-Vorschläge, Claude-Konto & Kontingent |
-| **🖥️ Arbeitsplatz** | Live-Stream von Desktop/Browser im Zuhause, Werkbänke als Kacheln, Snapshots, Übernehmen-Modus |
+| **🖥️ Arbeitsplatz** | Dateien im Zuhause (ansehen, bearbeiten, anlegen, löschen) und ein Terminal mit Zusatztasten für Touch-Geräte; später Live-Stream von Desktop/Browser, Werkbänke als Kacheln, Snapshots, Übernehmen-Modus |
 | **📁 Dateien** | `~/Dokumente` mit Vorschau, Upload, Teilen |
 
 ## Hintergrundarbeit und Gedanken sichtbar machen

@@ -5,3 +5,4 @@ export * from './sync.js';
 export * from './rpc.js';
 export * from './patch.js';
 export * from './access.js';
+export * from './workspace.js';

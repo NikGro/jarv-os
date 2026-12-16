@@ -36,14 +36,15 @@ Angetrieben von **Claude** (Opus, Sonnet und Haiku 5.5, je nach Aufgabe) über d
 ```
 jarv-os/
 ├── core/                   # Core (TypeScript): Event-Log in SQLite, Live-Sync, Wissen, Agent
-├── web/                    # Web-GUI (React + Vite): Chat, Aufgaben, Listen, Automationen, Gedächtnis, Einstellungen
+├── web/                    # Web-GUI (React + Vite): Chat, Aufgaben, Listen, Automationen, Arbeitsplatz, Gedächtnis, Einstellungen
+├── workspace/              # Arbeitsplatz-Dienst: Shell, Dateien und Terminal im Zuhause des Agenten
 ├── packages/
 │   ├── schema/             # gemeinsame Typen: Objekte, Aktionen, Events, Sync, JSON-Patch
 │   ├── sdk/                # Client, der den Zustand des Cores live spiegelt
 │   ├── i18n/               # Übersetzungen (Deutsch, Englisch)
 │   └── theme/              # Design-Tokens: Akzent aus der Farbe des Wesens, Dunkel/Hell
 ├── docs/                   # Konzept (Kapitel 0–8)
-├── Dockerfile, compose.yaml # Start per docker compose auf jedem Linux
+├── Dockerfile, compose.yaml # Start per docker compose auf jedem Linux (Core mit Web-GUI, Arbeitsplatz)
 ├── scripts/check_docs.py   # prüft Links und Anker der Dokumentation
 ├── .github/workflows/      # CI: führt alle Prüfungen bei jedem Push aus
 ├── CONTRIBUTING.md         # Arbeitsregeln, Best Practices, Glossar
@@ -61,7 +62,7 @@ Auf jedem Linux mit Docker:
 docker compose up -d
 ```
 
-Danach `http://<rechner>:8040` öffnen und als Erstes ein Passwort festlegen; damit melden sich danach alle Geräte an. Im ersten Gespräch zeigt Jarv-OS, wie man das eigene Claude-Abo verbindet: auf einem Rechner mit Claude Code `claude setup-token` ausführen und das Token einfügen. Alle Daten liegen im Volume `jarvos-data`.
+Danach `http://<rechner>:8040` öffnen und als Erstes ein Passwort festlegen; damit melden sich danach alle Geräte an. Im ersten Gespräch zeigt Jarv-OS, wie man das eigene Claude-Abo verbindet: auf einem Rechner mit Claude Code `claude setup-token` ausführen und das Token einfügen. Compose startet zwei Container: den Core mit der Web-GUI und den Arbeitsplatz, einen eigenen Debian-Rechner für den Agenten (Shell, Dateien, Terminal in der Web-GUI). Die Daten des Cores liegen im Volume `jarvos-data`, das Zuhause des Agenten in `jarvos-home`.
 
 ## Entwickeln
 
@@ -76,6 +77,8 @@ pnpm build    # baut die Web-GUI; der Core liefert sie danach selbst auf Port 80
 
 Der Core speichert seine Daten in `core/data/` (änderbar mit `JARVOS_DATA_DIR`): Datenbank mit Objekten, Event-Log und Journal (`jarvos.db`), Wissen mit Charakter, Nutzer und Notizbuch (`wissen/`), Sitzungen von Claude Code (`claude/`) sowie Zugang und Claude-Token (`geheim/`, nur für den Core lesbar: Hash des Passworts, Hashes der Sitzungen, Token des Claude-Kontos).
 
+**Arbeitsplatz in der Entwicklung:** `pnpm dev:workspace` startet den Arbeitsplatz-Dienst auf `127.0.0.1:7070` mit dem Zuhause `workspace/data/zuhause`; danach den Core mit `JARVOS_WORKSPACE_URL=http://127.0.0.1:7070 pnpm dev` starten. Achtung: Ohne Container laufen die Befehle des Agenten als dein eigener Nutzer. Für echtes Arbeiten ist `docker compose` gedacht.
+
 **Zugang zu Claude:** in der Web-GUI verbinden (leeres Gespräch oder Einstellungen). Alternativ liest der Core das Token aus `CLAUDE_CODE_OAUTH_TOKEN`; ein in der Web-GUI eingegebenes Token hat Vorrang.
 
 ## Mitarbeiten
@@ -84,7 +87,7 @@ Jede Änderung wird direkt sauber umgesetzt, nie gestapelt, und nach jedem Schri
 
 ## Status
 
-Phase 0 (Fundament) läuft. Fertig sind Objektmodell, Event-Log und Live-Sync, der Agent (Claude Code über das Agent SDK) mit Werkzeugen für Aufgaben, Listen und Gedächtnis, Journal und Notizbuch sowie die Web-GUI: Vollbild-Chat mit mehreren Gesprächen, Markdown, lebenden Widgets und Antwortknöpfen, Aufgaben nach Fälligkeit, Listen, die Seite „Gedächtnis“ (Charakter, Nutzer, Journal, Notizbuch), das Wesen als 3D-Figur mit Fell, die oben über den Chat wacht, mitdenkt, arbeitet, bei Ideen aufleuchtet und den Kopf schüttelt, wenn etwas nicht klappt, gestaltet im Baukasten mit Bild-Kacheln (zwölf Formen, Augen, Brille, Oberfläche, Extras), Dunkel-/Hell-Modus und Deutsch/Englisch. Jarv-OS meldet sich auch von selbst: per Herzschlag, mit Zeitplänen und über Webhooks, immer im zuletzt aktiven Gespräch, und in der Ansicht „Automationen“ sieht und steuert man alles. Die Web-GUI ist durch ein Passwort geschützt, das man beim ersten Öffnen festlegt, das Claude-Konto wird direkt in der Web-GUI verbunden, und alles läuft per `docker compose up`. Als Nächstes kommen der erste Arbeitsplatz und Sprache. Den genauen Stand zeigt die [Roadmap](docs/07-technik-und-roadmap.md#phase-0--fundament-prototyp), die Grundsatzentscheidungen stehen in [Kapitel 0](docs/00-entscheidungen.md), offene Fragen in [Kapitel 8](docs/08-offene-fragen.md).
+Phase 0 (Fundament) läuft. Fertig sind Objektmodell, Event-Log und Live-Sync, der Agent (Claude Code über das Agent SDK) mit Werkzeugen für Aufgaben, Listen und Gedächtnis, Journal und Notizbuch sowie die Web-GUI: Vollbild-Chat mit mehreren Gesprächen, Markdown, lebenden Widgets und Antwortknöpfen, Aufgaben nach Fälligkeit, Listen, die Seite „Gedächtnis“ (Charakter, Nutzer, Journal, Notizbuch), das Wesen als 3D-Figur mit Fell, die oben über den Chat wacht, mitdenkt, arbeitet, bei Ideen aufleuchtet und den Kopf schüttelt, wenn etwas nicht klappt, gestaltet im Baukasten mit Bild-Kacheln (zwölf Formen, Augen, Brille, Oberfläche, Extras), Dunkel-/Hell-Modus und Deutsch/Englisch. Jarv-OS meldet sich auch von selbst: per Herzschlag, mit Zeitplänen und über Webhooks, immer im zuletzt aktiven Gespräch, und in der Ansicht „Automationen“ sieht und steuert man alles. Die Web-GUI ist durch ein Passwort geschützt, das man beim ersten Öffnen festlegt, das Claude-Konto wird direkt in der Web-GUI verbunden, und alles läuft per `docker compose up`. Der Agent hat einen eigenen Arbeitsplatz: einen Debian-Container mit Shell und Dateien, den man in der Web-GUI als Dateibrowser und Terminal sieht. Als Nächstes kommen Sprache, Benachrichtigungen, der Projekt-Server und die iOS-App. Den genauen Stand zeigt die [Roadmap](docs/07-technik-und-roadmap.md#phase-0--fundament-prototyp), die Grundsatzentscheidungen stehen in [Kapitel 0](docs/00-entscheidungen.md), offene Fragen in [Kapitel 8](docs/08-offene-fragen.md).
 
 ## Lizenz
 

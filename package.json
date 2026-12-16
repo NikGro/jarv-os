@@ -8,6 +8,7 @@
   },
   "scripts": {
     "dev": "pnpm --parallel --filter @jarvos/core --filter @jarvos/web dev",
+    "dev:workspace": "pnpm --filter @jarvos/workspace dev",
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
     "lint": "eslint .",

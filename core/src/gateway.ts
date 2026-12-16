@@ -1,4 +1,3 @@
-import type { Server } from 'node:http';
 import {
   ClientMessage,
   SYNC_PROTOCOL,
@@ -15,8 +14,14 @@ import { LimitError } from './knowledge.js';
 import { NotebookError } from './notebook.js';
 import { RpcError, type RpcHandler } from './rpc.js';
 import { ActionError, type Store } from './store.js';
+import { WorkspaceError } from './workspace.js';
 
 export const SYNC_PATH = '/sync';
+
+/** Nimmt das Sync-Protokoll an; der Anmelde-Token kann als zweites Protokoll mitkommen. */
+export function syncProtocol(protocols: Set<string>): string | false {
+  return protocols.has(SYNC_PROTOCOL) ? SYNC_PROTOCOL : false;
+}
 
 export interface GatewayOptions {
   /** Beantwortet Anfragen, die keine Objekte verändern. */
@@ -26,7 +31,15 @@ export interface GatewayOptions {
 }
 
 /** Fehler, deren Text der Client sehen darf. Alles andere wird als „Interner Fehler“ gemeldet. */
-const userErrors = [ActionError, RpcError, LimitError, NotebookError, AccountError, AccessError];
+const userErrors = [
+  ActionError,
+  RpcError,
+  LimitError,
+  NotebookError,
+  AccountError,
+  AccessError,
+  WorkspaceError,
+];
 
 function errorMessage(error: unknown): string {
   if (userErrors.some((type) => error instanceof type)) return (error as Error).message;
@@ -38,19 +51,15 @@ function errorMessage(error: unknown): string {
  * WebSocket-Sync: Jeder angemeldete Client bekommt beim Verbinden einen Snapshot, danach
  * nur noch JSON-Patches. Änderungen kommen ausschließlich als Aktionen an. Ohne gültige
  * Sitzung schließt der Core die Verbindung mit `UNAUTHORIZED_CLOSE_CODE`, damit der Client
- * zur Anmeldung wechselt, statt es endlos erneut zu versuchen.
+ * zur Anmeldung wechselt, statt es endlos erneut zu versuchen. Der HTTP-Server reicht
+ * Verbindungen auf `SYNC_PATH` per `handleUpgrade` weiter.
  */
-export function attachGateway(
-  server: Server,
+export function createGateway(
   store: Store,
   access: Access,
   { rpc, topics = {} }: GatewayOptions = {},
 ): WebSocketServer {
-  const wss = new WebSocketServer({
-    server,
-    path: SYNC_PATH,
-    handleProtocols: (protocols) => (protocols.has(SYNC_PROTOCOL) ? SYNC_PROTOCOL : false),
-  });
+  const wss = new WebSocketServer({ noServer: true, handleProtocols: syncProtocol });
   const sessions = new WeakMap<WebSocket, string>();
 
   const send = (socket: WebSocket, message: ServerMessage): void => {

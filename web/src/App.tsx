@@ -17,12 +17,14 @@ import { Lists } from './views/Lists.js';
 import { Memory } from './views/Memory.js';
 import { Settings } from './views/Settings.js';
 import { Tasks } from './views/Tasks.js';
+import { Workspace } from './views/Workspace.js';
 
 const nav: Record<View, { key: MessageKey; icon: IconName }> = {
   chat: { key: 'nav.chat', icon: 'chat' },
   tasks: { key: 'nav.tasks', icon: 'tasks' },
   lists: { key: 'nav.lists', icon: 'lists' },
   automations: { key: 'nav.automations', icon: 'clock' },
+  workspace: { key: 'nav.workspace', icon: 'terminal' },
   memory: { key: 'nav.memory', icon: 'memory' },
   settings: { key: 'nav.settings', icon: 'settings' },
 };
@@ -102,6 +104,7 @@ export function App() {
         {route.view === 'tasks' && <Tasks creatureName={name} />}
         {route.view === 'lists' && <Lists />}
         {route.view === 'automations' && <Automations creatureName={name} />}
+        {route.view === 'workspace' && <Workspace param={route.param} creatureName={name} />}
         {route.view === 'memory' && <Memory param={route.param} />}
         {route.view === 'settings' && <Settings creature={creature} />}
       </main>

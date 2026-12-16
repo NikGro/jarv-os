@@ -16,6 +16,8 @@ export default defineConfig({
             { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
             // three.js lädt erst mit dem ersten 3D-Wesen
             { name: 'three', test: /node_modules[\\/]three[\\/]/ },
+            // xterm.js lädt erst mit dem ersten Terminal
+            { name: 'xterm', test: /node_modules[\\/]@xterm[\\/]/ },
             { name: 'vendor', test: /node_modules[\\/]/ },
           ],
         },
@@ -26,6 +28,7 @@ export default defineConfig({
     proxy: {
       '/sync': { target: core, ws: true },
       '/auth': { target: core },
+      '/terminal': { target: core, ws: true },
     },
   },
 });

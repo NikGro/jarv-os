@@ -6,6 +6,7 @@ import type { ChatService } from './agent/chat.js';
 import type { Journal } from './journal.js';
 import { pillars, type Knowledge } from './knowledge.js';
 import type { Notebook } from './notebook.js';
+import type { Workspace } from './workspace.js';
 
 /** Fehler, die auf eine ungültige Anfrage zurückgehen und dem Client gezeigt werden dürfen. */
 export class RpcError extends Error {}
@@ -17,6 +18,8 @@ export interface RpcContext {
   chat: ChatService;
   account: ClaudeAccount;
   access: Access;
+  /** Fehlt, wenn kein Arbeitsplatz eingerichtet ist. */
+  workspace?: Workspace | undefined;
 }
 
 /** Wer fragt: die Sitzung der Verbindung, über die die Anfrage kam. */
@@ -38,7 +41,12 @@ function createHandlers({
   chat,
   account,
   access,
+  workspace,
 }: RpcContext): Handlers {
+  const requireWorkspace = (): Workspace => {
+    if (!workspace) throw new RpcError('Es ist kein Arbeitsplatz eingerichtet.');
+    return workspace;
+  };
   return {
     'memory.read': ({ pillar }) => ({
       content: knowledge.read(pillar),
@@ -80,6 +88,21 @@ function createHandlers({
     },
     'access.changePassword': async ({ current, next }, { sessionId }) => {
       await access.changePassword(current, next, sessionId);
+      return null;
+    },
+    'workspace.status': () => workspace?.status() ?? { state: 'missing', home: null },
+    'workspace.list': ({ path }) => requireWorkspace().list(path),
+    'workspace.read': ({ path }) => requireWorkspace().read(path),
+    'workspace.write': async ({ path, content }) => {
+      await requireWorkspace().write(path, content);
+      return null;
+    },
+    'workspace.mkdir': async ({ path }) => {
+      await requireWorkspace().mkdir(path);
+      return null;
+    },
+    'workspace.delete': async ({ path }) => {
+      await requireWorkspace().remove(path);
       return null;
     },
   };

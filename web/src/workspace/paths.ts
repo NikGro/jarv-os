@@ -1,0 +1,39 @@
+/** Pfade und Anzeige für den Arbeitsplatz, ohne Abhängigkeit von der Oberfläche. */
+
+export type WorkspaceTab = 'files' | 'terminal';
+
+/** Unterpfade: `terminal`, `files/<ordner>` oder `file/<datei>`. */
+export function parseWorkspaceParam(param: string | null): {
+  tab: WorkspaceTab;
+  folder: string;
+  file: string | null;
+} {
+  const [first = '', ...rest] = (param ?? '').split('/');
+  const path = rest.join('/');
+  if (first === 'terminal') return { tab: 'terminal', folder: '', file: null };
+  if (first === 'file' && path) return { tab: 'files', folder: '', file: path };
+  return { tab: 'files', folder: first === 'files' ? path : '', file: null };
+}
+
+/** Der Ordner, in dem eine Datei liegt; `''` ist das Zuhause. */
+export function parentOf(path: string): string {
+  return path.split('/').slice(0, -1).join('/');
+}
+
+/** Verbindet Ordner und Name zu einem Pfad relativ zum Zuhause. */
+export function joinPath(folder: string, name: string): string {
+  return [folder, name.trim().replace(/^\/+|\/+$/g, '')].filter(Boolean).join('/');
+}
+
+/** Dateigröße für Menschen, z. B. „12 KB“. */
+export function formatSize(bytes: number, locale: string): string {
+  const units = ['B', 'KB', 'MB', 'GB'];
+  let value = bytes;
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit++;
+  }
+  const digits = unit === 0 || value >= 10 ? 0 : 1;
+  return `${value.toLocaleString(locale, { maximumFractionDigits: digits })} ${units[unit] ?? ''}`;
+}

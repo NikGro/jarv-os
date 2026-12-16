@@ -1,11 +1,14 @@
 import { createServer, type Server } from 'node:http';
+import { TERMINAL_PATH } from '@jarvos/schema';
 import { defaultCreatureColor } from '@jarvos/theme';
 import type { Access } from './access.js';
 import { handleAuth } from './auth.js';
-import { attachGateway, type GatewayOptions } from './gateway.js';
+import { createGateway, SYNC_PATH, type GatewayOptions } from './gateway.js';
 import { handleHooks, type WebhookHandler } from './hooks.js';
 import { serveStatic } from './static.js';
 import type { Store } from './store.js';
+import { createTerminalBridge } from './terminal.js';
+import type { Workspace } from './workspace.js';
 
 /** Legt beim ersten Start das Wesen an, damit die Oberfläche nie ohne Akzentfarbe ist. */
 export function ensureCreature(store: Store): void {
@@ -27,6 +30,8 @@ export interface CoreServerOptions extends GatewayOptions {
   webDir?: string | undefined;
   /** Nimmt Aufrufe von Webhooks an. */
   webhook?: WebhookHandler;
+  /** Arbeitsplatz, dessen Terminal unter `TERMINAL_PATH` erreichbar ist. */
+  workspace?: Workspace | undefined;
 }
 
 /**
@@ -50,9 +55,23 @@ export function createCoreServer(
     if (options.webDir && serveStatic(options.webDir, request, response)) return;
     response.writeHead(404).end();
   });
-  const wss = attachGateway(server, store, access, options);
+  const gateway = createGateway(store, access, options);
+  const terminals = options.workspace && createTerminalBridge(access, options.workspace);
+  server.on('upgrade', (request, socket, head) => {
+    const { pathname } = new URL(request.url ?? '/', 'http://core');
+    if (pathname === SYNC_PATH) {
+      gateway.handleUpgrade(request, socket, head, (client) => {
+        gateway.emit('connection', client, request);
+      });
+    } else if (pathname === TERMINAL_PATH && terminals) {
+      terminals.handleUpgrade(request, socket, head);
+    } else {
+      socket.end('HTTP/1.1 404 Not Found\r\n\r\n');
+    }
+  });
   server.on('close', () => {
-    wss.close();
+    gateway.close();
+    terminals?.close();
   });
   return server;
 }

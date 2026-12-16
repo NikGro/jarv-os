@@ -6,9 +6,28 @@ services:
     restart: unless-stopped
     ports:
       - '8040:8040'
+    environment:
+      JARVOS_WORKSPACE_URL: http://workspace:7070
+      JARVOS_WORKSPACE_KEY_FILE: /run/jarvos/arbeitsplatz-schluessel
     volumes:
       - jarvos-data:/data
+      - jarvos-schluessel:/run/jarvos
     stop_grace_period: 20s
+
+  # Der Arbeitsplatz des Agenten. Er ist nur im internen Netz erreichbar und kennt
+  # weder die Daten noch die Zugangsdaten des Cores, nur den gemeinsamen Schlüssel.
+  workspace:
+    build:
+      context: .
+      target: workspace
+    image: jarv-os-workspace:latest
+    restart: unless-stopped
+    volumes:
+      - jarvos-home:/home/jarv
+      - jarvos-schluessel:/run/jarvos:ro
+    stop_grace_period: 5s
 
 volumes:
   jarvos-data:
+  jarvos-home:
+  jarvos-schluessel:

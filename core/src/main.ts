@@ -5,6 +5,7 @@ import { Access } from './access.js';
 import { ClaudeAccount } from './account.js';
 import { ClaudeProvider, verifyClaudeToken } from './agent/claude.js';
 import { createTools } from './agent/tools.js';
+import { createWorkspaceTools } from './agent/workspace-tools.js';
 import { loadConfig } from './config.js';
 import { Journal } from './journal.js';
 import { Knowledge } from './knowledge.js';
@@ -13,6 +14,7 @@ import { ensureSettings, Proactive } from './proactive.js';
 import { createRpcHandler } from './rpc.js';
 import { createCoreServer, ensureCreature } from './server.js';
 import { Store } from './store.js';
+import { ensureWorkspaceKey, Workspace } from './workspace.js';
 
 const config = loadConfig();
 const dir = (name: string) => {
@@ -32,6 +34,10 @@ const context = {
   journal: new Journal(database),
   notebook: new Notebook(dir('wissen/notizbuch')),
 };
+const workspace =
+  config.workspaceUrl === undefined
+    ? undefined
+    : new Workspace(config.workspaceUrl, ensureWorkspaceKey(config.workspaceKeyFile));
 const claude = { workDir: dir('zuhause'), configDir: dir('claude') };
 const access = new Access(join(config.dataDir, 'geheim'));
 const account = new ClaudeAccount(join(config.dataDir, 'geheim'), (token) =>
@@ -45,14 +51,15 @@ const chat = new ChatService({
   ...context,
   timeZone: () => proactive.timeZone(),
   provider: new ClaudeProvider({ ...claude, credentials: account }),
-  tools: createTools(context),
+  tools: [...createTools(context), ...(workspace ? createWorkspaceTools(workspace) : [])],
 });
 chat.ensureConversation();
 proactive.start();
 
 const server = createCoreServer(store, access, {
   webDir: config.webDir,
-  rpc: createRpcHandler({ ...context, chat, account, access }),
+  workspace,
+  rpc: createRpcHandler({ ...context, chat, account, access, workspace }),
   webhook: (id, key, payload) => proactive.webhook(id, key, payload),
   topics: {
     memory: context.knowledge.changes,
@@ -60,6 +67,7 @@ const server = createCoreServer(store, access, {
     notebook: context.notebook.changes,
     account: account.changes,
     access: access.changes,
+    ...(workspace && { workspace: workspace.changes }),
   },
 });
 server.listen(config.port, config.host, () => {

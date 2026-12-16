@@ -35,21 +35,44 @@ jobs:
           buildkitd-config-inline: |
             [registry."docker.io"]
               mirrors = ["mirror.gcr.io"]
-      - name: Image bauen
+      - name: Core-Image bauen
         uses: docker/build-push-action@v6
         with:
           context: .
           load: true
-          tags: jarv-os:ci
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
-      - name: Container startet und liefert die Web-GUI aus
+          tags: jarv-os:latest
+          cache-from: type=gha,scope=core
+          cache-to: type=gha,mode=max,scope=core
+      - name: Arbeitsplatz-Image bauen
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: workspace
+          load: true
+          tags: jarv-os-workspace:latest
+          cache-from: |
+            type=gha,scope=workspace
+            type=gha,scope=core
+          cache-to: type=gha,mode=max,scope=workspace
+      - name: Compose startet Core, Web-GUI und Arbeitsplatz
         run: |
-          docker run -d --name jarvos -p 8040:8040 jarv-os:ci
+          docker compose up -d --no-build
           for i in $(seq 1 30); do
             curl -fs http://localhost:8040/health && break
             sleep 1
           done
           curl -fs http://localhost:8040/ | grep -q '<div id="root">'
           curl -fs http://localhost:8040/auth/status | grep -q '"configured":false'
-          docker logs jarvos
+          # Der Core legt den gemeinsamen Schlüssel an; mit ihm führt der Arbeitsplatz Befehle
+          # als Nutzer jarv aus, ohne ihn lehnt er ab.
+          docker compose exec -T workspace node -e "
+            const key = require('fs').readFileSync('/run/jarvos/arbeitsplatz-schluessel', 'utf8');
+            const run = (auth) => fetch('http://127.0.0.1:7070/exec', { method: 'POST',
+              headers: { authorization: auth, 'content-type': 'application/json' },
+              body: JSON.stringify({ command: 'whoami && test -w ~' }) });
+            Promise.all([run('Bearer ' + key), run('Bearer falsch')]).then(async ([ok, bad]) => {
+              const { result } = await ok.json();
+              console.log(result.stdout, bad.status);
+              process.exit(result.stdout.trim() === 'jarv' && bad.status === 401 ? 0 : 1);
+            });"
+          docker compose logs

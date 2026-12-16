@@ -48,9 +48,7 @@ jarv-os/
 │   └── avatar/             # Zustandsmaschine, prozedurale 3D-Figur, Fell-Shader, Render-Pipeline für Clips
 ├── web/                    # Web-GUI / PWA / Telegram Mini App
 ├── apps/mobile/            # Expo (iOS + Android)
-├── workspaces/
-│   ├── home-image/         # Incus-Image für das Zuhause
-│   └── bench-images/
+├── workspace/              # Arbeitsplatz-Dienst (Shell, Dateien, Terminal); später Images für Zuhause und Werkbänke
 ├── extensions/             # offizielle Integrationen, Kanäle, MCP-Pakete
 ├── skills/builtin/         # mitgelieferte Skills
 ├── evals/                  # Eval-Suite pro Anbieter/Modellrolle
@@ -83,11 +81,11 @@ Stand: ✅ erledigt · ⬜ offen
 - ✅ Claude-Konto in der Web-GUI verbinden: Token einfügen, sofort prüfen, sicher speichern, Zustand live
 - ✅ Proaktivität: Herzschlag alle 30 Minuten (Vorprüfung ohne Modell), Zeitpläne (einmal, täglich, im Abstand) und Webhooks als Objekte, Antworten im Hauptgespräch mit Ereigniskarte, stilles „Nichts zu melden“, Zeitzone und Ruhezeiten; Ansicht „Automationen“
 - ✅ Anmeldung: Passwort beim ersten Öffnen, Sitzungen pro Gerät (Cookie im Browser, Token für Apps), Geräte abmelden, Passwort ändern
-- ✅ Läuft per `docker compose up` auf jedem Linux: ein Container mit Core und Web-GUI, Daten in einem Volume
+- ✅ Läuft per `docker compose up` auf jedem Linux: Core mit Web-GUI und Arbeitsplatz als zwei Container, Daten und Zuhause in Volumes
 - ✅ Charakter und Nutzer als Dateien mit Zeichenlimits
 - ✅ Journal (Volltextsuche) und Notizbuch (Markdown-Ordner), mit Werkzeugen für den Agenten und Lagebild im Prompt
+- ✅ Ein Arbeitsplatz mit Shell und Dateien: eigener Debian-Container ohne Root-Rechte, Werkzeuge `run_command`, `list_files`, `read_file`, `write_file`; Ansicht „Arbeitsplatz“ mit Dateibrowser, Editor und Terminal (xterm.js über den Core). Im OS-Image tritt Incus an die Stelle des Containers.
 - ⬜ Weitere Widgets im Chat (Tabelle, Kacheln, Freigabe, Callout) als eigener Katalog in `@jarvos/widgets`
-- ⬜ Ein Arbeitsplatz (Incus-System-Container) mit Shell & Dateien
 - ⬜ Spracheingabe (Diktat) und Vorlesen im Web
 
 ### Phase 1 · Der Agent wird nützlich (MVP)

@@ -1,0 +1,71 @@
+import type { CommandResult } from '@jarvos/schema';
+import { z } from 'zod';
+import type { Workspace } from '../workspace.js';
+import { defineTool, type AgentTool } from './provider.js';
+
+/** Fasst das Ergebnis eines Befehls so zusammen, wie das Modell es lesen soll. */
+export function formatCommandResult(result: CommandResult): string {
+  const parts = [
+    result.timedOut
+      ? `Timed out after ${String(result.durationMs)} ms.`
+      : `Exit code ${String(result.exitCode)}.`,
+  ];
+  if (result.stdout) parts.push(`stdout:\n${result.stdout}`);
+  if (result.stderr) parts.push(`stderr:\n${result.stderr}`);
+  if (result.truncated) parts.push('(Output was truncated.)');
+  return parts.join('\n');
+}
+
+/**
+ * Werkzeuge für den Arbeitsplatz: Shell und Dateien in einem eigenen Linux-Container.
+ * Was dort passiert, betrifft nur den Arbeitsplatz, nie den Core.
+ */
+export function createWorkspaceTools(workspace: Workspace): AgentTool[] {
+  return [
+    defineTool({
+      name: 'run_command',
+      description:
+        'Run a shell command (bash) in your workspace, your own Debian Linux computer with your home folder. Use it for scripts, downloads, data processing, git and anything a terminal is good for. Commands run non-interactively; install what you need with pip or npm into your home. Output is limited to 64 KB per stream.',
+      input: {
+        command: z.string().min(1),
+        cwd: z.string().optional().describe('Folder relative to your home'),
+        timeoutSeconds: z.number().int().min(1).max(1800).optional().describe('Default 120'),
+      },
+      run: async ({ command, cwd, timeoutSeconds }) =>
+        formatCommandResult(
+          await workspace.exec(command, {
+            ...(cwd ? { cwd } : {}),
+            ...(timeoutSeconds ? { timeoutMs: timeoutSeconds * 1000 } : {}),
+          }),
+        ),
+    }),
+    defineTool({
+      name: 'list_files',
+      description: 'List files and folders in your workspace home (not your notebook).',
+      input: { path: z.string().optional().describe('Folder relative to your home') },
+      run: async ({ path }) => JSON.stringify(await workspace.list(path ?? '')),
+    }),
+    defineTool({
+      name: 'read_file',
+      description: 'Read a text file from your workspace home (up to 1 MB).',
+      input: { path: z.string().describe('Relative to your home') },
+      run: async ({ path }) => {
+        const file = await workspace.read(path);
+        if (file.binary) return `${path} is a binary file (${String(file.size)} bytes).`;
+        if (file.tooLarge)
+          return `${path} is too large (${String(file.size)} bytes); use run_command.`;
+        return file.content ?? '';
+      },
+    }),
+    defineTool({
+      name: 'write_file',
+      description:
+        'Create or overwrite a text file in your workspace home; missing folders are created. The user sees these files in the Workspace view.',
+      input: { path: z.string().describe('Relative to your home'), content: z.string() },
+      run: async ({ path, content }) => {
+        await workspace.write(path, content);
+        return `Saved ${path}`;
+      },
+    }),
+  ];
+}

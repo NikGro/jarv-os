@@ -20,6 +20,7 @@
   },
   "devDependencies": {
     "@jarvos/sdk": "workspace:*",
+    "@jarvos/workspace": "workspace:*",
     "@types/ws": "8.18.2"
   }
 }

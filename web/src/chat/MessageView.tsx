@@ -67,6 +67,10 @@ const toolKeys: Record<string, MessageKey | null> = {
   notebook_search: 'chat.tool.notebook_read',
   notebook_write: 'chat.tool.notebook_write',
   notebook_delete: 'chat.tool.notebook_write',
+  run_command: 'chat.tool.run_command',
+  list_files: 'chat.tool.workspace_read',
+  read_file: 'chat.tool.workspace_read',
+  write_file: 'chat.tool.workspace_write',
 };
 
 /** Fasst gleiche Beschriftungen zusammen, in der Reihenfolge des ersten Auftretens. */

@@ -124,6 +124,17 @@ Warum Incus:
 
 Die Grenze zum Kern ist trotzdem hart: unprivilegierte Container (User-Namespaces), kein Zugriff auf den Incus-Socket, eigenes Netzwerk mit Regeln. Wer mehr Isolation möchte, stellt in den Einstellungen „Werkbänke als VM“ ein.
 
+### Der Arbeitsplatz heute: ein Container im Compose-Betrieb
+
+Solange es kein OS-Image gibt, läuft das Zuhause als **eigener Docker-Container** neben dem Core (`docker compose up`). Darin arbeitet der **Arbeitsplatz-Dienst** (`workspace/`, Paket `@jarvos/workspace`):
+
+- **Debian mit Shell und Werkzeugen** (bash, git, curl, Python, Node, jq, ripgrep …). Der Dienst läuft als Nutzer `jarv` ohne Root-Rechte. Programme installiert der Agent mit pip oder npm in sein Zuhause, das in einem eigenen Volume liegt.
+- **Eine kleine HTTP-API** im internen Compose-Netz: Befehle ausführen (mit Zeitlimit; bei Ablauf wird die ganze Prozessgruppe beendet), Dateien auflisten, lesen, schreiben, anlegen und löschen, außerdem ein Terminal per WebSocket (echtes PTY). Alle Pfade bleiben im Zuhause.
+- **Ein gemeinsamer Schlüssel:** Der Core legt ihn beim Start in einem Volume an, das nur Core und Arbeitsplatz einbinden. Ohne ihn lehnt der Dienst jede Anfrage ab. Der Arbeitsplatz sieht weder die Daten noch die Zugangsdaten des Cores.
+- **Der Core als einziger Weg hinein:** Der Agent bekommt die Werkzeuge `run_command`, `list_files`, `read_file` und `write_file`. Die Web-GUI zeigt Dateien und Terminal und reicht beides über den Core durch, nach Prüfung der Sitzung.
+
+Im OS-Image tritt ein Incus-System-Container an die Stelle des Docker-Containers. Die API bleibt dieselbe, nur der Supervisor übernimmt das Starten, die Snapshots und die Werkbänke.
+
 ### Das Zuhause (Hauptumgebung)
 
 Es gibt **immer genau ein Zuhause**. Es ist unverwechselbar, persistent und der Default-Ort für alle Arbeit.
