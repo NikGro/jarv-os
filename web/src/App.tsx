@@ -1,7 +1,6 @@
 import type { MessageKey } from '@jarvos/i18n';
-import { objectsOfKind } from '@jarvos/sdk';
+import { objectsOfKind, summarizeConversations } from '@jarvos/sdk';
 import { ConversationList } from './chat/ConversationList.js';
-import { summarizeConversations } from './chat/conversations.js';
 import { ConnectionBadge, IconButton } from './components.js';
 import { Creature } from './creature/Creature.js';
 import { useMood } from './creature/useMood.js';

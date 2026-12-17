@@ -3,7 +3,7 @@ import { useI18n } from '../i18n.js';
 import { useClient, useJarvState } from '../jarv.js';
 import { navigate } from '../router.js';
 import { browserNotificationsActive } from './browser.js';
-import { isUnread, notificationsOf, shouldAnnounce, type Notification } from './notifications.js';
+import { isUnread, notificationsOf, shouldAnnounce, type JarvNotification } from '@jarvos/sdk';
 
 /** Ob der Tab gerade zu sehen ist. */
 function useVisible(): boolean {
@@ -21,13 +21,13 @@ function useVisible(): boolean {
 }
 
 /** Überschrift einer Benachrichtigung; ohne eigenen Titel nennt sie ihre Quelle. */
-export function useNotificationTitle(): (notification: Notification) => string {
+export function useNotificationTitle(): (notification: JarvNotification) => string {
   const { t } = useI18n();
   return (n) => n.data.title || t(`notifications.source.${n.data.source}`);
 }
 
 /** Markiert Benachrichtigungen als gelesen und öffnet ihr Gespräch. */
-export function useOpenNotification(): (notification: Notification) => void {
+export function useOpenNotification(): (notification: JarvNotification) => void {
   const jarv = useClient();
   return (n) => {
     if (isUnread(n)) void jarv.request('notifications.markRead', { ids: [n.id] });

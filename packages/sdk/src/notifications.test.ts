@@ -1,8 +1,8 @@
 import type { ObjectMap } from '@jarvos/schema';
 import { describe, expect, it } from 'vitest';
-import { notificationsOf, shouldAnnounce, type Notification } from './notifications.js';
+import { notificationsOf, shouldAnnounce, type JarvNotification } from './notifications.js';
 
-function notification(id: string, createdAt: string, data: Partial<Notification['data']> = {}) {
+function notification(id: string, createdAt: string, data: Partial<JarvNotification['data']> = {}) {
   return {
     id,
     kind: 'notification',
@@ -19,7 +19,7 @@ function notification(id: string, createdAt: string, data: Partial<Notification[
       readAt: null,
       ...data,
     },
-  } satisfies Notification;
+  } satisfies JarvNotification;
 }
 
 describe('Benachrichtigungen im Web', () => {

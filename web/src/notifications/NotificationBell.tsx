@@ -3,7 +3,7 @@ import { formatDay, formatTime } from '../format.js';
 import { useI18n } from '../i18n.js';
 import { Icon } from '../icons.js';
 import { useClient, useJarvState } from '../jarv.js';
-import { isUnread, notificationsOf } from './notifications.js';
+import { isUnread, notificationsOf } from '@jarvos/sdk';
 import { useNotificationTitle, useOpenNotification } from './useNotifications.js';
 
 /** So viele Benachrichtigungen zeigt die Liste. */

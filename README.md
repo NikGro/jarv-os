@@ -41,7 +41,7 @@ jarv-os/
 ├── relay/                  # Projekt-Server für die App unterwegs: reicht nur verschlüsselte Nachrichten weiter
 ├── packages/
 │   ├── schema/             # gemeinsame Typen: Objekte, Aktionen, Events, Sync, JSON-Patch
-│   ├── sdk/                # Client, der den Zustand des Cores live spiegelt
+│   ├── sdk/                # Client, der den Zustand des Cores live spiegelt, dazu Helfer für Gespräche und Benachrichtigungen
 │   ├── tunnel/             # Geräteschlüssel, Ende-zu-Ende-Verschlüsselung, Protokoll des Projekt-Servers
 │   ├── i18n/               # Übersetzungen (Deutsch, Englisch)
 │   └── theme/              # Design-Tokens: Akzent aus der Farbe des Wesens, Dunkel/Hell

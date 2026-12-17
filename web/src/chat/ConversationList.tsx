@@ -5,7 +5,7 @@ import { Icon } from '../icons.js';
 import { useJarvState } from '../jarv.js';
 import { navigate, routeHref } from '../router.js';
 import { useAction } from '../useAction.js';
-import { newConversationAction, summarizeConversations } from './conversations.js';
+import { newConversationAction, summarizeConversations } from '@jarvos/sdk';
 
 /** Liste aller Gespräche mit „Neues Gespräch“, Umbenennen und Löschen. */
 export function ConversationList({

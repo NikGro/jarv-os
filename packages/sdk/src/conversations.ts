@@ -1,5 +1,5 @@
 import type { Action, JarvObject, ObjectMap } from '@jarvos/schema';
-import { objectsOfKind } from '@jarvos/sdk';
+import { objectsOfKind } from './client.js';
 
 export type Conversation = JarvObject<'conversation'>;
 export type Message = JarvObject<'message'>;

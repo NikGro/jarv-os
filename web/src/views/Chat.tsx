@@ -8,12 +8,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
-import {
-  messagesOf,
-  newConversationAction,
-  sendAction,
-  summarizeConversations,
-} from '../chat/conversations.js';
+import { messagesOf, newConversationAction, sendAction, summarizeConversations } from '@jarvos/sdk';
 import { ConnectForm, needsConnection, useAccount } from '../account.js';
 import { Composer } from '../chat/Composer.js';
 import { ConversationList } from '../chat/ConversationList.js';

@@ -9,7 +9,7 @@ import { Markdown } from '../markdown.js';
 import { ListCard } from '../widgets/ListCard.js';
 import { TaskItem } from '../widgets/TaskItem.js';
 import { ReadAloudButton } from '../speech/ReadAloud.js';
-import type { Message } from './conversations.js';
+import type { Message } from '@jarvos/sdk';
 
 const errorKeys = {
   not_connected: 'chat.error.not_connected',

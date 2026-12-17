@@ -1,16 +1,16 @@
 import type { JarvObject, ObjectMap } from '@jarvos/schema';
-import { objectsOfKind } from '@jarvos/sdk';
+import { objectsOfKind } from './client.js';
 
-export type Notification = JarvObject<'notification'>;
+export type JarvNotification = JarvObject<'notification'>;
 
 /** Alle Benachrichtigungen, die neuesten zuerst. */
-export function notificationsOf(objects: ObjectMap): Notification[] {
+export function notificationsOf(objects: ObjectMap): JarvNotification[] {
   return objectsOfKind(objects, 'notification').sort((a, b) =>
     b.createdAt.localeCompare(a.createdAt),
   );
 }
 
-export function isUnread(notification: Notification): boolean {
+export function isUnread(notification: JarvNotification): boolean {
   return notification.data.readAt === null;
 }
 
@@ -21,7 +21,7 @@ const FRESH_MS = 2 * 60_000;
  * Ob ein Gerät eine Benachrichtigung von sich aus melden soll: ungelesen, nicht in den
  * Ruhezeiten entstanden und frisch. So meldet ein Gerät nach dem Verbinden keine alten.
  */
-export function shouldAnnounce(notification: Notification, now: Date): boolean {
+export function shouldAnnounce(notification: JarvNotification, now: Date): boolean {
   return (
     isUnread(notification) &&
     !notification.data.quiet &&
