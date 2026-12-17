@@ -258,7 +258,7 @@ export function Chat({ creatureName, param }: { creatureName: string; param: str
               )}
             </div>
           ) : (
-            <ol className="grid gap-6" aria-live="polite">
+            <ol className="grid grid-cols-[minmax(0,1fr)] gap-6" aria-live="polite">
               {groupByDay(messages, (m) => m.createdAt).map(([day, group]) => (
                 <Fragment key={day}>
                   <li

@@ -67,7 +67,7 @@ export function HatchingChat({ name }: { name: string }) {
       <ol
         ref={log}
         aria-live="polite"
-        className="grid h-[max(16rem,calc(100dvh-28rem))] content-start gap-5 overflow-y-auto rounded-3xl border bg-background/60 p-4"
+        className="grid h-[max(16rem,calc(100dvh-28rem))] grid-cols-[minmax(0,1fr)] content-start gap-5 overflow-y-auto rounded-3xl border bg-background/60 p-4"
         onScroll={(e) => {
           const el = e.currentTarget;
           follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48;

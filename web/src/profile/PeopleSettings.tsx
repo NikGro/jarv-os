@@ -23,11 +23,11 @@ function PersonRow({ person, removable }: { person: Person; removable: boolean }
         aria-hidden="true"
         className="grid size-10 shrink-0 place-items-center rounded-full bg-primary/15 font-semibold text-primary uppercase"
       >
-        {name.slice(0, 1)}
+        {/\p{L}/u.exec(name)?.[0] ?? name.slice(0, 1)}
       </span>
       <div className="grid min-w-0 flex-1 gap-0.5">
-        <span className="flex items-center gap-2">
-          <strong className="truncate font-medium">
+        <span className="flex min-w-0 items-center gap-2">
+          <strong className="min-w-0 truncate font-medium">
             {[person.profile.firstName, person.profile.lastName].filter(Boolean).join(' ') ||
               person.username}
           </strong>

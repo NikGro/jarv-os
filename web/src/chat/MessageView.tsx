@@ -217,7 +217,7 @@ export function MessageView({
   const working = streaming && !text;
 
   return (
-    <li className="group grid min-w-0 content-start gap-2.5">
+    <li className="group grid grid-cols-[minmax(0,1fr)] content-start gap-2.5">
       {chips.length > 0 && (
         <ul className="flex flex-wrap gap-1.5" aria-label={t('chat.tools')}>
           {chips.map(([label, count], index) => (
