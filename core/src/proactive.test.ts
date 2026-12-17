@@ -214,3 +214,35 @@ describe('Proaktivität', () => {
     expect(proactive.webhook(id, key, '')).toBe('disabled');
   });
 });
+
+describe('Beobachter-Treffer', () => {
+  it('wecken den Agenten im Hauptchat des Besitzers mit den Zeilen als Daten', () => {
+    const { store, proactive, main, events } = setup();
+    const id = store.dispatch(
+      {
+        type: 'object.create',
+        kind: 'watcher',
+        data: {
+          title: 'Container',
+          instruction: 'Prüf, was los ist.',
+          command: 'docker events',
+          pattern: 'die',
+          owner: 'ben',
+        },
+      },
+      'user',
+    ).id;
+    proactive.watched(id, ['web die', 'db die'], 2);
+    expect(events()[0]?.data).toMatchObject({
+      conversationId: main('ben'),
+      text: 'Prüf, was los ist.',
+      event: { source: 'watcher', title: 'Container', sourceId: id },
+    });
+    expect(events()[0]?.data.event?.payload).toBe('web die\ndb die\n… 2 more matching lines');
+    expect((store.get(id) as JarvObject<'watcher'>).data.lastMatchAt).not.toBeNull();
+
+    store.dispatch({ type: 'object.update', id, changes: { enabled: false } }, 'user');
+    proactive.watched(id, ['noch eins']);
+    expect(events()).toHaveLength(1);
+  });
+});

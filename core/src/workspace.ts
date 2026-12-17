@@ -3,13 +3,17 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import {
   TERMINAL_PATH,
+  WATCH_PATH,
+  WatchOutput,
   type CommandResult,
+  type WatchStart,
   type WorkspaceEntry,
   type WorkspaceFile,
   type WorkspaceStatus,
 } from '@jarvos/schema';
 import WebSocket from 'ws';
 import { Emitter } from './emitter.js';
+import type { WatchHandlers } from './watchers.js';
 
 /** Fehler des Arbeitsplatzes, deren Text der Nutzer sehen darf. */
 export class WorkspaceError extends Error {}
@@ -118,5 +122,45 @@ export class Workspace {
     url.searchParams.set('cols', String(cols));
     url.searchParams.set('rows', String(rows));
     return new WebSocket(url, { headers: { authorization: `Bearer ${this.key}` } });
+  }
+
+  /**
+   * Startet einen Beobachter im Arbeitsplatz. Bricht die Verbindung ab, meldet er das als
+   * Ende mit Fehler. Gibt zurück, wie man ihn beendet.
+   */
+  watch(start: WatchStart, on: WatchHandlers): () => void {
+    const url = new URL(WATCH_PATH, this.url);
+    url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+    const socket = new WebSocket(url, { headers: { authorization: `Bearer ${this.key}` } });
+    let ended = false;
+    const end = (code: number | null, error: string) => {
+      if (ended) return;
+      ended = true;
+      on.exit(code, error);
+    };
+    socket.on('open', () => {
+      socket.send(JSON.stringify(start));
+    });
+    socket.on('message', (raw, isBinary) => {
+      if (isBinary || !Buffer.isBuffer(raw)) return;
+      let output: WatchOutput;
+      try {
+        output = WatchOutput.parse(JSON.parse(raw.toString('utf8')));
+      } catch {
+        return;
+      }
+      if (output.type === 'line') on.line(output.text);
+      else end(output.code, output.error);
+    });
+    socket.on('error', () => {
+      end(null, 'Der Arbeitsplatz antwortet nicht.');
+    });
+    socket.on('close', () => {
+      end(null, 'Die Verbindung zum Arbeitsplatz ist abgebrochen.');
+    });
+    return () => {
+      ended = true;
+      socket.close();
+    };
   }
 }

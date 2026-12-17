@@ -199,7 +199,7 @@ Jarv-OS hat zwei **Wächter**. Beide sind bewusst **losgelöst vom Hauptagenten*
 
 Er liest die Tool-Aufrufe und Befehle des Hauptagenten und seiner Subagenten mit und vergleicht sie mit dem Register der vorgesehenen Wege (siehe [Kapitel 2](02-architektur.md#jarv-os-werkzeuge-zuerst)). Bei einer Abweichung schickt er dem Hauptagenten eine kurze, sachliche Notiz:
 
-> 🧭 *Abweichung:* `crontab -e` für einen täglichen Bericht. Vorgesehen: Automation (`trigger.create`). Folge: Der Zeitplan ist nicht in der GUI sichtbar.
+> 🧭 *Abweichung:* `crontab -e` für einen täglichen Bericht. Vorgesehen: ein Zeitplan (`create_schedule`). Folge: Der Zeitplan ist nicht in der GUI sichtbar.
 
 **Der Hauptagent entscheidet**, was er damit macht:
 

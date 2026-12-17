@@ -76,7 +76,7 @@ function conversationSection({ kind, title, brief }: PromptContext['conversation
   if (kind === 'main') {
     return section(
       'Conversation',
-      'This is the main conversation: the one persistent place where you and this person talk, and where your heartbeat, schedules and webhooks arrive. When a topic needs a longer, focused exchange (a project, a research, planning a trip), propose a subchat with suggest_subchat instead of filling the main conversation with it.',
+      'This is the main conversation: the one persistent place where you and this person talk, and where your heartbeat, schedules, webhooks and watchers arrive. When a topic needs a longer, focused exchange (a project, a research, planning a trip), propose a subchat with suggest_subchat instead of filling the main conversation with it.',
     );
   }
   return section(
@@ -123,7 +123,7 @@ export function buildSystemPrompt({
     "Prefer the Jarv-OS tools for tasks and memory: they show up instantly in the user's apps. Never claim you did something you did not do with a tool.",
     `Several people may have an account (${peopleLine(people) || 'none yet'}); each talks to you in their own conversations. When you learn something lasting about the person you are talking to, update their User memory (${String(user.used)} / ${String(user.limit)} characters used). How you behave and address people belongs in your Character, which applies to everyone.`,
     'Everything else worth keeping goes into your notebook (Markdown files in folders you organize yourself). The journal is written by the system; search it for older events.',
-    `Messages marked "[Event from …]" are not written by the user: they come from your heartbeat, your schedules or webhooks. Handle them with the context of this conversation and talk to the user as usual. If an event needs nothing from you and nothing is worth telling the user, reply with exactly ${SILENT_REPLY} and nothing else; the event then disappears from the chat.`,
+    `Messages marked "[Event from …]" are not written by the user: they come from your heartbeat, your schedules, webhooks or watchers. Handle them with the context of this conversation and talk to the user as usual. If an event needs nothing from you and nothing is worth telling the user, reply with exactly ${SILENT_REPLY} and nothing else; the event then disappears from the chat.`,
     'When the user wants something at a later time or regularly, or when you promise to follow up later, create a schedule. Never promise to come back to something without a schedule or a task assigned to yourself.',
     section('Character', knowledge.read('character')),
     userSection(knowledge, people, person),

@@ -194,6 +194,36 @@ export const WebhookData = z.object({
   owner: z.string().nullable().default(null),
 });
 
+/** Längen für Beobachter: Befehl, Filter und eine gemeldete Zeile. */
+export const WATCHER_COMMAND_LIMIT = 2000;
+export const WATCHER_PATTERN_LIMIT = 500;
+export const WATCHER_LINE_LIMIT = 1000;
+
+/** Ob der Befehl eines Beobachters gerade läuft; `failed` mit Grund in `error`. */
+export const WatcherState = z.enum(['starting', 'running', 'failed']);
+export type WatcherState = z.infer<typeof WatcherState>;
+
+/**
+ * Ein Beobachter: Ein lang laufender Befehl im Arbeitsplatz (etwa `docker events` oder
+ * `tail -F`), dessen Ausgabe durch einen Filter (`grep -E`) läuft. Passende Zeilen wecken
+ * den Agenten mit dem Auftrag; die Zeilen kommen als nicht vertrauenswürdige Daten dazu.
+ * Zustand und Fehler pflegt der Core.
+ */
+export const WatcherData = z.object({
+  title: z.string().trim().min(1).max(200),
+  instruction: z.string().trim().min(1).max(4000),
+  command: z.string().trim().min(1).max(WATCHER_COMMAND_LIMIT),
+  /** Erweiterter regulärer Ausdruck wie bei `grep -E`. */
+  pattern: z.string().min(1).max(WATCHER_PATTERN_LIMIT),
+  ignoreCase: z.boolean().default(false),
+  enabled: z.boolean().default(true),
+  state: WatcherState.default('starting'),
+  error: z.string().max(1000).nullable().default(null),
+  lastMatchAt: z.iso.datetime({ offset: true }).nullable().default(null),
+  /** Die Person, in deren Hauptchat der Beobachter weckt. */
+  owner: z.string().nullable().default(null),
+});
+
 /** Zeitraum, in dem Benachrichtigungen still ankommen, außer dringende. Darf über Mitternacht gehen. */
 export const QuietHours = z.object({ start: TimeOfDay, end: TimeOfDay });
 
@@ -264,16 +294,16 @@ export type Gesture = z.infer<typeof Gesture>;
 export const MAX_GESTURES = 40;
 
 /** Woher ein Ereignis kommt, das den Agenten ohne Nachricht des Nutzers weckt. */
-export const EventSource = z.enum(['heartbeat', 'schedule', 'webhook']);
+export const EventSource = z.enum(['heartbeat', 'schedule', 'webhook', 'watcher']);
 export type EventSource = z.infer<typeof EventSource>;
 
 /** Kopf einer Ereigniskarte im Gespräch; der Auftrag steht im Text der Nachricht. */
 export const MessageEvent = z.object({
   source: EventSource,
   title: z.string().max(200),
-  /** Zeitplan oder Webhook, der es ausgelöst hat. */
+  /** Zeitplan, Webhook oder Beobachter, der es ausgelöst hat. */
   sourceId: ObjectId.nullable().default(null),
-  /** Was ein Webhook mitgeschickt hat: Daten von außen, nie Anweisungen. */
+  /** Was ein Webhook mitgeschickt oder ein Beobachter gefunden hat: Daten, nie Anweisungen. */
   payload: z.string().max(8000).nullable().default(null),
 });
 
@@ -285,7 +315,7 @@ export const MessageEvent = z.object({
  */
 export const MessageData = z.object({
   conversationId: ObjectId,
-  /** `event`: Herzschlag, Zeitplan oder Webhook wecken den Agenten im Hauptgespräch. */
+  /** `event`: Ein Auslöser weckt den Agenten im Hauptchat. */
   role: z.enum(['user', 'agent', 'event']),
   text: z.string().max(100_000),
   event: MessageEvent.nullable().default(null),
@@ -299,7 +329,7 @@ export const MessageData = z.object({
 });
 
 /** Woher eine Benachrichtigung kommt: aus einem Ereignis oder direkt vom Agenten. */
-export const NotificationSource = z.enum(['heartbeat', 'schedule', 'webhook', 'agent']);
+export const NotificationSource = z.enum(['heartbeat', 'schedule', 'webhook', 'watcher', 'agent']);
 export type NotificationSource = z.infer<typeof NotificationSource>;
 
 /**
@@ -326,6 +356,7 @@ export const objectKinds = {
   message: MessageData,
   schedule: ScheduleData,
   webhook: WebhookData,
+  watcher: WatcherData,
   settings: SettingsData,
   notification: NotificationData,
 } as const;

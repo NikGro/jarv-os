@@ -4,6 +4,7 @@ import type { Message } from '@jarvos/sdk';
 import {
   Activity,
   ChevronRight,
+  Eye,
   Clock,
   Link,
   LoaderCircle,
@@ -34,9 +35,10 @@ const eventIcons: Record<EventSource, LucideIcon> = {
   heartbeat: Activity,
   schedule: Clock,
   webhook: Link,
+  watcher: Eye,
 };
 
-/** Ereigniskarte: Herzschlag, Zeitplan oder Webhook hat den Agenten geweckt. */
+/** Ereigniskarte: Ein Auslöser hat den Agenten geweckt. */
 function EventCard({ message }: { message: Message }) {
   const { t, locale } = useI18n();
   const { event, text } = message.data;

@@ -2,10 +2,18 @@ import { spawn } from 'node:child_process';
 import { timingSafeEqual } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { fileURLToPath } from 'node:url';
-import { TERMINAL_PATH, TerminalInput, WORKSPACE_TEXT_LIMIT } from '@jarvos/schema';
-import { WebSocketServer } from 'ws';
+import {
+  TERMINAL_PATH,
+  TerminalInput,
+  WATCH_PATH,
+  WatchStart,
+  WORKSPACE_TEXT_LIMIT,
+  type WatchOutput,
+} from '@jarvos/schema';
+import { WebSocketServer, type WebSocket } from 'ws';
 import { execute } from './exec.js';
 import { FilesError, HomeFiles } from './files.js';
+import { watch } from './watch.js';
 
 const TERMINAL_SCRIPT = fileURLToPath(new URL('./terminal.py', import.meta.url));
 const MAX_BODY = WORKSPACE_TEXT_LIMIT + 64 * 1024;
@@ -57,7 +65,7 @@ const text = (value: unknown, name: string): string => {
 };
 
 /**
- * Der Dienst im Arbeitsplatz: Befehle, Dateien und ein Terminal, nur für den Core.
+ * Der Dienst im Arbeitsplatz: Befehle, Dateien, ein Terminal und Beobachter, nur für den Core.
  * Er läuft als der Nutzer, dem der Arbeitsplatz gehört, und kann daher nicht mehr als
  * dessen Befehle.
  */
@@ -122,54 +130,95 @@ export function createWorkspaceServer({ home, key }: WorkspaceServerOptions): Se
       );
   });
 
-  const terminals = new WebSocketServer({ noServer: true });
+  /** Ein Beobachter: Die erste Nachricht sagt, was läuft; er endet mit der Verbindung. */
+  const openWatch = (ws: WebSocket) => {
+    const send = (output: WatchOutput) => {
+      if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(output));
+    };
+    let stop: (() => void) | undefined;
+    ws.once('message', (raw, isBinary) => {
+      let start: WatchStart;
+      try {
+        if (isBinary || !Buffer.isBuffer(raw)) throw new Error();
+        start = WatchStart.parse(JSON.parse(raw.toString('utf8')));
+      } catch {
+        ws.close(1008, 'Ungültiger Beobachter');
+        return;
+      }
+      stop = watch(start, home, {
+        line: (text) => {
+          send({ type: 'line', text });
+        },
+        exit: (code, error) => {
+          send({ type: 'exit', code, error });
+          ws.close(1000);
+        },
+      });
+    });
+    ws.on('close', () => {
+      stop?.();
+    });
+  };
+
+  /** Ein Terminal mit Shell im Zuhause, solange die Verbindung steht. */
+  const openTerminal = (ws: WebSocket, url: URL) => {
+    const size = (name: string, fallback: number) =>
+      String(Math.min(Math.max(Number(url.searchParams.get(name)) || fallback, 10), 500));
+    const shell = spawn('python3', ['-I', TERMINAL_SCRIPT, size('cols', 80), size('rows', 24)], {
+      cwd: home,
+      stdio: ['pipe', 'pipe', 'inherit', 'pipe'],
+      env: { ...process.env, HOME: home },
+    });
+    const [stdin, stdout, , control] = shell.stdio as unknown as [
+      NodeJS.WritableStream,
+      NodeJS.ReadableStream,
+      null,
+      NodeJS.WritableStream,
+    ];
+    stdout.on('data', (chunk: Buffer) => {
+      if (ws.readyState === ws.OPEN) ws.send(chunk);
+    });
+    shell.on('close', () => {
+      ws.close(1000, 'Shell beendet');
+    });
+    ws.on('message', (raw, isBinary) => {
+      if (isBinary || !Buffer.isBuffer(raw)) return;
+      let parsed: ReturnType<typeof TerminalInput.safeParse>;
+      try {
+        parsed = TerminalInput.safeParse(JSON.parse(raw.toString('utf8')));
+      } catch {
+        return;
+      }
+      if (!parsed.success) return;
+      const message = parsed.data;
+      if (message.type === 'input') stdin.write(message.data);
+      else control.write(`${JSON.stringify({ cols: message.cols, rows: message.rows })}\n`);
+    });
+    ws.on('close', () => {
+      stdin.end();
+      shell.kill('SIGHUP');
+    });
+  };
+
+  const channels: Partial<Record<string, (ws: WebSocket, url: URL) => void>> = {
+    [TERMINAL_PATH]: openTerminal,
+    [WATCH_PATH]: openWatch,
+  };
+
+  const sockets = new WebSocketServer({ noServer: true });
   server.on('upgrade', (request, socket, head) => {
     const url = new URL(request.url ?? '/', 'http://arbeitsplatz');
-    if (url.pathname !== TERMINAL_PATH || !authorized(request, key())) {
+    const open = channels[url.pathname];
+    if (!open || !authorized(request, key())) {
       socket.end('HTTP/1.1 401 Unauthorized\r\n\r\n');
       return;
     }
-    terminals.handleUpgrade(request, socket, head, (ws) => {
-      const size = (name: string, fallback: number) =>
-        String(Math.min(Math.max(Number(url.searchParams.get(name)) || fallback, 10), 500));
-      const shell = spawn('python3', ['-I', TERMINAL_SCRIPT, size('cols', 80), size('rows', 24)], {
-        cwd: home,
-        stdio: ['pipe', 'pipe', 'inherit', 'pipe'],
-        env: { ...process.env, HOME: home },
-      });
-      const [stdin, stdout, , control] = shell.stdio as unknown as [
-        NodeJS.WritableStream,
-        NodeJS.ReadableStream,
-        null,
-        NodeJS.WritableStream,
-      ];
-      stdout.on('data', (chunk: Buffer) => {
-        if (ws.readyState === ws.OPEN) ws.send(chunk);
-      });
-      shell.on('close', () => {
-        ws.close(1000, 'Shell beendet');
-      });
-      ws.on('message', (raw, isBinary) => {
-        if (isBinary || !Buffer.isBuffer(raw)) return;
-        let parsed: ReturnType<typeof TerminalInput.safeParse>;
-        try {
-          parsed = TerminalInput.safeParse(JSON.parse(raw.toString('utf8')));
-        } catch {
-          return;
-        }
-        if (!parsed.success) return;
-        const message = parsed.data;
-        if (message.type === 'input') stdin.write(message.data);
-        else control.write(`${JSON.stringify({ cols: message.cols, rows: message.rows })}\n`);
-      });
-      ws.on('close', () => {
-        stdin.end();
-        shell.kill('SIGHUP');
-      });
+    sockets.handleUpgrade(request, socket, head, (ws) => {
+      open(ws, url);
     });
   });
   server.on('close', () => {
-    terminals.close();
+    sockets.close();
   });
   return server;
 }

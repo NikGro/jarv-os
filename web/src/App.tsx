@@ -2,12 +2,12 @@ import type { MessageKey } from '@jarvos/i18n';
 import { objectsOfKind } from '@jarvos/sdk';
 import {
   Brain,
-  Clock,
   MessageCircle,
   Moon,
   Settings as SettingsIcon,
   Sun,
   SquareTerminal,
+  Zap,
   type LucideIcon,
 } from 'lucide-react';
 import { ConversationList } from '@/chat/ConversationList';
@@ -23,7 +23,7 @@ import { useNotificationEffects } from '@/notifications/useNotifications';
 import { routeHref, useRoute, views, type View } from '@/router';
 import { useThemePreference } from '@/theme';
 import { useAdoptTimeZone } from '@/time';
-import { Automations } from '@/views/Automations';
+import { Triggers } from '@/views/Triggers';
 import { activeConversation, Chat } from '@/views/Chat';
 import { Memory } from '@/views/Memory';
 import { Settings } from '@/views/Settings';
@@ -31,7 +31,7 @@ import { Workspace } from '@/views/Workspace';
 
 const nav: Record<View, { key: MessageKey; icon: LucideIcon }> = {
   chat: { key: 'nav.chat', icon: MessageCircle },
-  automations: { key: 'nav.automations', icon: Clock },
+  triggers: { key: 'nav.triggers', icon: Zap },
   workspace: { key: 'nav.workspace', icon: SquareTerminal },
   memory: { key: 'nav.memory', icon: Brain },
   settings: { key: 'nav.settings', icon: SettingsIcon },
@@ -122,7 +122,7 @@ export function App() {
 
         <main className={cn('min-h-0 flex-1', inChat ? 'overflow-hidden' : 'overflow-y-auto')}>
           {route.view === 'chat' && <Chat creatureName={name} param={route.param} />}
-          {route.view === 'automations' && <Automations creatureName={name} />}
+          {route.view === 'triggers' && <Triggers creatureName={name} />}
           {route.view === 'workspace' && <Workspace param={route.param} creatureName={name} />}
           {route.view === 'memory' && <Memory param={route.param} />}
           {route.view === 'settings' && <Settings creature={creature} param={route.param} />}

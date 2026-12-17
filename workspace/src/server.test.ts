@@ -1,4 +1,4 @@
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -107,5 +107,64 @@ describe('Arbeitsplatz', () => {
       });
     });
     expect(failed).toBe(true);
+  });
+
+  it('meldet von einem Beobachter nur die passenden Zeilen und das Ende', async () => {
+    const socket = new WebSocket(`ws://${origin}/watch`, {
+      headers: { authorization: `Bearer ${KEY}` },
+    });
+    const messages: unknown[] = [];
+    socket.on('message', (data: Buffer) => {
+      messages.push(JSON.parse(data.toString('utf8')));
+    });
+    await new Promise((resolve) => socket.on('open', resolve));
+    socket.send(
+      JSON.stringify({
+        command: 'echo "web läuft"; echo "db STOPPED" >&2; sleep 0.2; echo "zuletzt"; exit 4',
+        pattern: 'stopped|died',
+        ignoreCase: true,
+      }),
+    );
+    await expect.poll(() => messages.length, { timeout: 5000 }).toBe(2);
+    expect(messages).toEqual([
+      { type: 'line', text: 'db STOPPED' },
+      { type: 'exit', code: 4, error: expect.stringMatching(/STOPPED\nzuletzt$/) as unknown },
+    ]);
+  });
+
+  it('beendet einen Beobachter mit der Verbindung und meldet kaputte Filter', async () => {
+    const open = async (start: unknown) => {
+      const socket = new WebSocket(`ws://${origin}/watch`, {
+        headers: { authorization: `Bearer ${KEY}` },
+      });
+      const messages: { type: string; error?: string }[] = [];
+      socket.on('message', (data: Buffer) => {
+        messages.push(JSON.parse(data.toString('utf8')) as { type: string });
+      });
+      await new Promise((resolve) => socket.on('open', resolve));
+      socket.send(JSON.stringify(start));
+      return { socket, messages };
+    };
+    const broken = await open({ command: 'echo a', pattern: '(' });
+    await expect.poll(() => broken.messages.at(-1)?.error ?? '', { timeout: 5000 }).toMatch(/\(/);
+
+    const marker = join(home, 'beobachter.pid');
+    const { socket } = await open({ command: `echo $$ > ${marker}; sleep 60`, pattern: 'x' });
+    await expect.poll(() => existsSync(marker), { timeout: 5000 }).toBe(true);
+    const pid = Number(readFileSync(marker, 'utf8'));
+    socket.close();
+    await expect
+      .poll(
+        () => {
+          try {
+            process.kill(pid, 0);
+            return true;
+          } catch {
+            return false;
+          }
+        },
+        { timeout: 5000 },
+      )
+      .toBe(false);
   });
 });

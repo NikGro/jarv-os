@@ -81,7 +81,7 @@ Stand: ✅ erledigt · ⬜ offen
 - ✅ Widgets im Chat: angelegte und geänderte Objekte erscheinen als bedienbare Karten, Antwortmöglichkeiten als Knöpfe, benutzte Werkzeuge als Hinweise
 - ✅ Seite „Gedächtnis“ in der Web-GUI: Charakter, Nutzer, Journal, Notizbuch
 - ✅ Claude-Konto in der Web-GUI verbinden: per Knopf (Core führt `claude setup-token` im Hintergrund aus, Person fügt nur den Code von Claude ein) oder mit eigenem Token; sofort prüfen, sicher speichern, Zustand live
-- ✅ Proaktivität: Herzschlag alle 30 Minuten (Vorprüfung ohne Modell), Zeitpläne (einmal, täglich, im Abstand) und Webhooks als Objekte, Antworten im Hauptchat der Person mit Ereigniskarte, Herzschlag je Person und auch nachts, stilles „Nichts zu melden“, Zeitzone; Ansicht „Automationen“
+- ✅ Proaktivität: Herzschlag alle 30 Minuten (Vorprüfung ohne Modell), Zeitpläne (einmal, täglich, im Abstand), Webhooks und Beobachter (lang laufender Befehl im Arbeitsplatz mit `grep`-Filter, auch vom Agenten angelegt) als Objekte, Antworten im Hauptchat der Person mit Ereigniskarte, Herzschlag je Person und auch nachts, stilles „Nichts zu melden“, Zeitzone; Ansicht „Auslöser“
 - ✅ Anmeldung mit gleichberechtigten Konten (Benutzername und Passwort): erstes Konto beim ersten Öffnen, weitere unter „Personen“; Sitzungen pro Gerät (Cookie im Browser, Token für Apps), Geräte abmelden, Passwort ändern
 - ✅ Profil je Person (Name, Geburtstag, Wohnort mit OpenStreetMap-Karte); Gespräche, Aufgaben, Zeitpläne, Webhooks, Journal und Nutzerwissen je Person, Charakter für alle
 - ✅ Onboarding in der Web-GUI für jede neue Person: Profil, Claude verbinden, Wesen gestalten, Charakter im Chat erfragen, Zeit; das Wesen folgt dabei dem Mauszeiger

@@ -4,7 +4,7 @@ import { parseHash, routeHref } from '@/router';
 describe('Router', () => {
   it('liest Ansicht und Unterpfad aus dem Hash', () => {
     expect(parseHash('')).toEqual({ view: 'chat', param: null });
-    expect(parseHash('#automations')).toEqual({ view: 'automations', param: null });
+    expect(parseHash('#triggers')).toEqual({ view: 'triggers', param: null });
     expect(parseHash('#chat/abc')).toEqual({ view: 'chat', param: 'abc' });
     expect(parseHash('#unbekannt/x')).toEqual({ view: 'chat', param: null });
   });

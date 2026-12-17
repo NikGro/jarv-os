@@ -204,13 +204,13 @@ Wie Home Assistant Geräte findet, findet Jarv-OS **Dienste im Heimnetz** (Home 
 
 ## Jarv-OS-Werkzeuge zuerst
 
-Einfache Regel: **Der Agent nutzt von sich aus die Werkzeuge von Jarv-OS**, also Automationen statt crontab, den eingebauten Browser statt eines selbst installierten, Aufgaben statt `todo.md`, den Tresor für Passwörter. Das steht in seinen Anweisungen und Tool-Beschreibungen und wird mit Evals geprüft.
+Einfache Regel: **Der Agent nutzt von sich aus die Werkzeuge von Jarv-OS**, also Auslöser statt crontab, den eingebauten Browser statt eines selbst installierten, Aufgaben statt `todo.md`, den Tresor für Passwörter. Das steht in seinen Anweisungen und Tool-Beschreibungen und wird mit Evals geprüft.
 
 **Will der Nutzer es ausdrücklich anders, macht der Agent es so.** Es gibt keine Sperren, keine Umleitungen und keine Belehrungen.
 
 Ein unabhängiger **Wege-Wächter** beobachtet im Hintergrund, ob Aufgaben auf dem vorgesehenen Weg gelöst werden, und weist den Hauptagenten auf Abweichungen hin. Der Hauptagent entscheidet, ob er korrigiert, den Nutzer informiert oder es verwirft, weil der Nutzer schon ein generelles Okay gegeben hat (siehe [Kapitel 3](03-agent-und-wissen.md#der-wege-wächter)).
 
-**Kaputtmachen kann man dabei nichts Wichtiges:** Die Jarv-OS-Dienste (Core, Browser-Dienst, Tresor, Automationen) laufen außerhalb des Arbeitsplatzes. Was im Zuhause passiert, betrifft nur das Zuhause, und dafür gibt es Snapshots.
+**Kaputtmachen kann man dabei nichts Wichtiges:** Die Jarv-OS-Dienste (Core, Browser-Dienst, Tresor, Auslöser) laufen außerhalb des Arbeitsplatzes. Was im Zuhause passiert, betrifft nur das Zuhause, und dafür gibt es Snapshots.
 
 ## Datenflüsse in Kürze
 

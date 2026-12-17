@@ -9,16 +9,16 @@ import {
 import { ActionError, type Store } from './store.js';
 
 /** Objektarten, die einer Person gehören können. */
-const ownable = new Set<ObjectKind>(['conversation', 'task', 'schedule', 'webhook']);
+const ownable = new Set<ObjectKind>(['conversation', 'task', 'schedule', 'webhook', 'watcher']);
 
-type Owned = JarvObject<'conversation' | 'task' | 'schedule' | 'webhook'>;
+type Owned = JarvObject<'conversation' | 'task' | 'schedule' | 'webhook' | 'watcher'>;
 
 function isOwned(object: JarvObject): object is Owned {
   return ownable.has(object.kind);
 }
 
 /**
- * Wer was sieht: Gespräche, Aufgaben, Zeitpläne und Webhooks gehören einer Person;
+ * Wer was sieht: Gespräche, Aufgaben und Auslöser (Zeitpläne, Webhooks, Beobachter) gehören einer Person;
  * Nachrichten und Benachrichtigungen folgen ihrem Gespräch. Was niemandem gehört,
  * sehen alle, ebenso Wesen und Einstellungen.
  */
@@ -49,7 +49,7 @@ function conversationVisible(store: Store, id: string, accountId: string): boole
 }
 
 /** Was nur der Core an einem Objekt festlegt, nie eine Person über eine Aktion. */
-const systemFields = ['owner', 'kind'];
+const systemFields = ['owner', 'kind', 'state', 'error'];
 
 /**
  * Prüft eine Aktion einer Person: Fremdes bleibt unberührt, Neues gehört immer der Person,

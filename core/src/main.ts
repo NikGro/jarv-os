@@ -21,6 +21,7 @@ import { createCoreServer, ensureCreature } from './server.js';
 import { Speech } from './speech.js';
 import { Store } from './store.js';
 import { claimUnowned } from './visibility.js';
+import { Watchers } from './watchers.js';
 import { ensureWorkspaceKey, Workspace } from './workspace.js';
 
 const config = loadConfig();
@@ -112,6 +113,14 @@ const settlePeople = (): void => {
 settlePeople();
 access.changes.subscribe(settlePeople);
 proactive.start();
+const watchers = new Watchers({
+  store,
+  open: workspace ? (start, on) => workspace.watch(start, on) : null,
+  wake: (id, lines, skipped) => {
+    proactive.watched(id, lines, skipped);
+  },
+});
+watchers.start();
 
 const server = createCoreServer(store, access, {
   webDir: config.webDir,
@@ -146,6 +155,7 @@ server.listen(config.port, config.host, () => {
 
 const shutdown = (): void => {
   proactive.stop();
+  watchers.stop();
   remote.close();
   chat.close();
   login.cancel();

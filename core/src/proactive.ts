@@ -11,8 +11,8 @@ const TICK_MS = 20_000;
 const CATCH_UP_MS = 60 * 60_000;
 /** Mindestabstand zwischen zwei Aufrufen desselben Webhooks. */
 const WEBHOOK_COOLDOWN_MS = 10_000;
-/** So viel vom Inhalt eines Webhooks bekommt der Agent zu sehen. */
-export const WEBHOOK_PAYLOAD_LIMIT = 4000;
+/** So viel vom Inhalt eines Webhooks oder Beobachters bekommt der Agent zu sehen. */
+export const PAYLOAD_LIMIT = 4000;
 
 type Schedule = JarvObject<'schedule'>;
 type Settings = JarvObject<'settings'>;
@@ -39,7 +39,7 @@ export function ensureSettings(store: Store): void {
 }
 
 /**
- * Proaktivität: Herzschlag, Zeitpläne und Webhooks wecken den Agenten im Hauptchat der
+ * Proaktivität: Herzschlag, Zeitpläne, Webhooks und Beobachter wecken den Agenten im Hauptchat der
  * Person, der sie gehören. Dafür legt der Core dort eine Ereignis-Nachricht an; der
  * Chat-Dienst beantwortet sie wie eine Nachricht der Person, mit dem aktuellen Kontext.
  */
@@ -117,7 +117,7 @@ export class Proactive {
     if (now.getTime() - (this.#lastWebhook.get(id) ?? 0) < WEBHOOK_COOLDOWN_MS) return 'too_soon';
     this.#lastWebhook.set(id, now.getTime());
 
-    const body = payload.trim().slice(0, WEBHOOK_PAYLOAD_LIMIT);
+    const body = payload.trim().slice(0, PAYLOAD_LIMIT);
     this.#emit(
       hook.data.owner,
       'webhook',
@@ -128,6 +128,23 @@ export class Proactive {
     );
     this.#update(id, { lastCalledAt: now.toISOString() });
     return 'ok';
+  }
+
+  /** Ein Beobachter hat passende Zeilen gefunden. */
+  watched(id: string, lines: readonly string[], skipped = 0): void {
+    const watcher = this.#store.get(id) as JarvObject<'watcher'> | undefined;
+    if (watcher?.kind !== 'watcher' || !watcher.data.enabled || lines.length === 0) return;
+    const more = skipped > 0 ? `\n… ${String(skipped)} more matching lines` : '';
+    const payload = (lines.join('\n').slice(0, PAYLOAD_LIMIT) + more).trim();
+    this.#emit(
+      watcher.data.owner,
+      'watcher',
+      watcher.data.title,
+      watcher.data.instruction,
+      id,
+      payload,
+    );
+    this.#update(id, { lastMatchAt: this.#now().toISOString() });
   }
 
   #schedules(): Schedule[] {

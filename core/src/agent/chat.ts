@@ -40,7 +40,12 @@ export interface EventReply {
 /** Wie lang ein automatisch vergebener Gesprächstitel höchstens wird. */
 export const TITLE_LENGTH = 60;
 
-const eventLabels = { heartbeat: 'Heartbeat', schedule: 'Schedule', webhook: 'Webhook' } as const;
+const eventLabels = {
+  heartbeat: 'Heartbeat',
+  schedule: 'Schedule',
+  webhook: 'Webhook',
+  watcher: 'Watcher',
+} as const;
 
 /** Was der Agent zu einer Nachricht zu lesen bekommt. Ereignisse tragen ihre Herkunft. */
 function promptFor(message: Message): string {

@@ -43,7 +43,7 @@ Es gibt genau einen Zustand im Backend. Web-GUI, Apps und der Agent selbst sind 
 In Web-GUI und Apps sind Antworten **reich an kleinen UI-Elementen**: Chips, Karten, Listen, Knöpfe. In Telegram & Co. schreibt der Agent so, wie man dort eben schreibt. Sprache ist überall ein vollwertiger Weg hinein und hinaus.
 
 ### P3 · Jarv-OS-Werkzeuge zuerst, ohne Zwang
-Der Agent nutzt **von sich aus** die Werkzeuge von Jarv-OS (Automationen, Browser, Tresor, Aufgaben …). Will der Nutzer es anders, macht er es anders, ohne Sperren und ohne Belehrung (siehe [Kapitel 2](02-architektur.md#jarv-os-werkzeuge-zuerst)).
+Der Agent nutzt **von sich aus** die Werkzeuge von Jarv-OS (Auslöser, Browser, Tresor, Aufgaben …). Will der Nutzer es anders, macht er es anders, ohne Sperren und ohne Belehrung (siehe [Kapitel 2](02-architektur.md#jarv-os-werkzeuge-zuerst)).
 
 ### P4 · Ein Agent, eine Identität
 Es gibt genau einen Hauptagenten mit Namen (vom Nutzer vergeben), Charakter und Gedächtnis. Subagenten sind seine **Hände**, keine eigenen Persönlichkeiten. Wechselt der Agent den Arbeitsplatz, bleibt er derselbe.

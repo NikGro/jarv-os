@@ -46,7 +46,7 @@ Hakt der Nutzer eine Aufgabe im Plan ab, ist sie sofort im Chat-Widget, auf dem 
 | Gesprächsverlauf | ✅ | |
 | Art der Darstellung (Widgets vs. Text) | ✅ | |
 | Charakter, Nutzer, Journal, Notizbuch | | ✅ |
-| Aufgaben, Automationen, offene Arbeit (Objekte) | | ✅ |
+| Aufgaben, Auslöser, offene Arbeit (Objekte) | | ✅ |
 | Laufende Arbeit (Subagenten, Werkbänke) | | ✅ |
 
 **Wie kennt der Agent den Stand aus anderen Kanälen?** Jede Unterhaltung landet als Kurzfassung im **Journal**. Das **Lagebild** im Kontext enthält die jüngsten Journal-Einträge aller Kanäle. Sagt der Nutzer in Telegram „Wie weit bist du mit dem Fahrrad?“, weiß der Agent, dass die Recherche in der Web-GUI gestartet wurde und gerade läuft.
@@ -226,7 +226,7 @@ Die Grundfarbe, die man dem Wesen im Onboarding oder später gibt, wird zur **Ak
 │ 🏠 Heute       │                                                     │
 │ 💬 Chat        │   Hauptbereich                                      │
 │ ⚙️ Hintergrund │                                                     │
-│ ⏰ Automationen│                                                     │
+│ ⚡ Auslöser    │                                                     │
 │ 🧰 Fähigkeiten │   (Skills · Werkzeuge)                              │
 │ 🧠 Gedächtnis  │   (Charakter · Nutzer · Journal · Notizbuch)        │
 │ 🔌 Verbindungen│                                                     │
@@ -240,7 +240,7 @@ Die Grundfarbe, die man dem Wesen im Onboarding oder später gibt, wird zur **Ak
 | **🏠 Heute** | Wesen, Nachrichten des Agenten, offene Arbeit, Termine und Aufgaben, angepinnte Widgets |
 | **💬 Chat** | Hauptchat und Unterchats in Web/App (Telegram-Verläufe sind lesbar, aber getrennt), Widgets, Anhänge, Sprache, der [Plan](#der-plan-aufgaben-im-chat). Optionales Kontext-Panel: welche Skills, Werkzeuge und Notizen benutzt wurden |
 | **⚙️ Hintergrund** | Eigenes Fenster für alles, was im Hintergrund läuft (siehe unten) |
-| **⏰ Automationen** | Herzschlag (🔒, nur Verlauf), Zeitpläne und Ereignis-Auslöser als Karten, grafischer Editor „Wenn … dann …“, Verbrauch pro Auslöser |
+| **⚡ Auslöser** | Herzschlag (🔒, nur Verlauf), Zeitpläne, Beobachter, Webhooks und weitere Ereignis-Auslöser als Karten, grafischer Editor „Wenn … dann …“, Verbrauch pro Auslöser |
 | **🧰 Fähigkeiten** | Zwei Reiter: **📘 Skills** (Bibliothek, Versionen, was der Lern-Wächter neu angelegt hat) und **🔧 Werkzeuge** (native Tools, Integrationen, MCP-Server, Berechtigungen) |
 | **🧠 Gedächtnis** | Charakter bearbeiten, Nutzer (durchsuchbare Einträge), Journal (Chronik über alle Kanäle), Notizbuch (Datei-Browser) |
 | **🔌 Verbindungen** | Integrationen, MCP-Katalog, Kanäle, Discovery-Vorschläge, Claude-Konto & Kontingent |
@@ -305,7 +305,7 @@ Hauptoberfläche unter `http://jarv-os.local` und über Fernzugriff; als **PWA**
 - **Gedächtnis:** Charakter (gemeinsam) und „Über dich“ (das Nutzerwissen der angemeldeten Person) bearbeiten (Zeichenzähler, Speichern mit Strg+S), eigenes Journal mit Suche und Nachladen älterer Einträge, Notizbuch als Ordnerbaum mit Suche, Lesen, Bearbeiten, Anlegen und Löschen.
 - **Claude verbinden:** Ohne funktionierenden Zugang zeigt das leere Gespräch statt der Vorschläge eine Karte zum Verbinden: „Mit Claude anmelden“ holt einen Anmelde-Link, danach führen zwei nummerierte Schritte durch die Anmeldung (Claude öffnen oder Link kopieren, Code einfügen); darunter der Weg, ein Token von einem anderen Rechner einzufügen. In den Einstellungen: Zustand (verbunden, nicht geprüft, abgelehnt), letzte erfolgreiche Anfrage, erneut prüfen, neu anmelden, trennen.
 - **Anmeldung:** Beim ersten Öffnen legt man das erste Konto an (Benutzername und Passwort), danach meldet sich jedes Gerät mit einem Konto an (siehe [Zugang zur Oberfläche](06-sicherheit-und-vertrauen.md#zugang-zur-oberfläche)). Wird ein Gerät abgemeldet, wechselt es sofort zur Anmeldung.
-- **Automationen:** Zeitpläne (anlegen mit Name, Auftrag und einmal, täglich an Wochentagen oder im Abstand; nächster Lauf, pausieren, löschen), Webhooks (Adresse mit Schlüssel zum Kopieren, letzter Aufruf, pausieren, löschen) und der Herzschlag mit letztem Schlag; die Ruhezeiten machen nur Benachrichtigungen still. Weckt ein Ereignis den Agenten, steht im Chat eine kleine, aufklappbare Ereigniskarte über seiner Antwort.
+- **Auslöser:** Zeitpläne (anlegen mit Name, Auftrag und einmal, täglich an Wochentagen oder im Abstand; nächster Lauf, pausieren, löschen), Beobachter (Befehl und Filter, Zustand mit Fehlergrund, letzter Treffer, pausieren, löschen), Webhooks (Adresse mit Schlüssel zum Kopieren, letzter Aufruf, pausieren, löschen) und der Herzschlag mit letztem Schlag; die Ruhezeiten machen nur Benachrichtigungen still. Weckt ein Ereignis den Agenten, steht im Chat eine kleine, aufklappbare Ereigniskarte über seiner Antwort.
 - **Einstellungen** mit Untermenü, jeder Bereich hat eine eigene Seite: Über dich (Vorname, Nachname, Geburtstag mit Countdown, Wohnort per Adresssuche oder Tipp auf die Karte; Karte und Suche von OpenStreetMap laden erst nach Zustimmung, nachts mit abgedunkelten Kacheln), Wesen (Name, Farbe, Baukasten), Darstellung und Sprache, Claude-Konto, Personen (alle Konten, Person hinzufügen, entfernen), Zugang (angemeldete Geräte des eigenen Kontos, Passwort ändern), Apps koppeln (QR-Code, Zustand des Projekt-Servers), Benachrichtigungen auf diesem Gerät, Diktat und Vorlesen, Zeit und Ruhezeiten. Am Desktop steht das Menü links neben dem Bereich, auf dem Handy ist es eine eigene Liste mit Zurück-Knopf in jedem Bereich.
 
 ### iOS- und Android-Apps

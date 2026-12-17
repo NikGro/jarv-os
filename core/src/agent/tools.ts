@@ -1,4 +1,12 @@
-import { Gesture, MAX_CHOICES, Repeat, type JarvObject, type ObjectKind } from '@jarvos/schema';
+import {
+  Gesture,
+  MAX_CHOICES,
+  Repeat,
+  WATCHER_COMMAND_LIMIT,
+  WATCHER_PATTERN_LIMIT,
+  type JarvObject,
+  type ObjectKind,
+} from '@jarvos/schema';
 import { z } from 'zod';
 import type { Journal } from '../journal.js';
 import type { Knowledge } from '../knowledge.js';
@@ -39,12 +47,15 @@ export function createTools({ store, knowledge, journal, notebook }: ToolContext
     defineTool({
       name: 'read_objects',
       description:
-        'List Jarv-OS objects (tasks and schedules) with their ids. Call this before changing existing objects.',
+        'List Jarv-OS objects (tasks, schedules and watchers) with their ids. Call this before changing existing objects.',
       input: {
-        kind: z.enum(['task', 'schedule']).optional().describe('Only objects of this kind'),
+        kind: z
+          .enum(['task', 'schedule', 'watcher'])
+          .optional()
+          .describe('Only objects of this kind'),
       },
       run: ({ kind }, context) => {
-        const readable = new Set(kind ? [kind] : ['task', 'schedule']);
+        const readable = new Set(kind ? [kind] : ['task', 'schedule', 'watcher']);
         const objects = Object.values(store.objects)
           .filter((o) => readable.has(o.kind) && visible(o, context))
           .map(({ id, kind: k, data }) => ({ id, kind: k, data }));
@@ -125,7 +136,7 @@ export function createTools({ store, knowledge, journal, notebook }: ToolContext
       description:
         'Schedule yourself: at the given time the instruction arrives as an event in the main conversation and you act on it with the context at hand. Use it for reminders, briefings, recurring checks and every follow-up you promise. Times are in the user\'s time zone; "once" takes an ISO date-time with offset.',
       input: {
-        title: z.string().describe('Short name shown in Automations, e.g. "Morning briefing"'),
+        title: z.string().describe('Short name shown under Triggers, e.g. "Morning briefing"'),
         instruction: z.string().describe('What you should do when it runs, written for yourself'),
         repeat: Repeat.describe(
           '{type:"once",at} | {type:"daily",time:"HH:MM",days:[0-6, 0=Sunday]} | {type:"interval",minutes}',
@@ -157,12 +168,60 @@ export function createTools({ store, knowledge, journal, notebook }: ToolContext
       },
     }),
     defineTool({
+      name: 'create_watcher',
+      description:
+        'Watch a long-running command in your workspace and get woken up when its output matches a filter, e.g. `docker events --filter event=die` or `tail -F /var/log/app.log` with the filter `error|fatal`. The command runs in a login shell in your home and is restarted if it ends; stdout and stderr go through `grep -E` with the pattern. Matching lines arrive as an event in the main conversation (batched, at most once per minute) together with the instruction. Test the command with run_command first, and keep the pattern specific so you are not woken up for noise.',
+      input: {
+        title: z.string().describe('Short name shown under Triggers, e.g. "Crashed containers"'),
+        instruction: z
+          .string()
+          .describe('What you should do with the matching lines, written for yourself'),
+        command: z.string().min(1).max(WATCHER_COMMAND_LIMIT),
+        pattern: z
+          .string()
+          .min(1)
+          .max(WATCHER_PATTERN_LIMIT)
+          .describe('Extended regular expression as for grep -E'),
+        ignore_case: z.boolean().optional(),
+      },
+      run: ({ ignore_case: ignoreCase = false, ...data }, context) => {
+        const id = dispatch({
+          type: 'object.create',
+          kind: 'watcher',
+          data: { ...data, ignoreCase, owner: context.person },
+        });
+        return `Created watcher ${id}. Check its state with read_objects in a moment.`;
+      },
+    }),
+    defineTool({
+      name: 'update_watcher',
+      description: 'Change, pause or resume a watcher.',
+      input: {
+        id: z.string(),
+        title: z.string().optional(),
+        instruction: z.string().optional(),
+        command: z.string().min(1).max(WATCHER_COMMAND_LIMIT).optional(),
+        pattern: z.string().min(1).max(WATCHER_PATTERN_LIMIT).optional(),
+        ignore_case: z.boolean().optional(),
+        enabled: z.boolean().optional(),
+      },
+      run: ({ id, ignore_case: ignoreCase, ...changes }, context) => {
+        find(id, ['watcher'], context);
+        dispatch({
+          type: 'object.update',
+          id,
+          changes: ignoreCase === undefined ? changes : { ...changes, ignoreCase },
+        });
+        return 'Watcher updated';
+      },
+    }),
+    defineTool({
       name: 'delete_object',
       description:
-        'Delete a task or a schedule. Only when the user clearly wants it gone or a schedule is no longer needed.',
+        'Delete a task, a schedule or a watcher. Only when the user clearly wants it gone or a schedule or watcher is no longer needed.',
       input: { id: z.string() },
       run: ({ id }, context) => {
-        find(id, ['task', 'schedule'], context);
+        find(id, ['task', 'schedule', 'watcher'], context);
         dispatch({ type: 'object.delete', id });
         return 'Deleted';
       },

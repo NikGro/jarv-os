@@ -6,13 +6,13 @@ Proaktive Nachrichten wirken oft „dumm“, wenn sie in einer frischen, leeren 
 
 > **Herzschlag, Zeitpläne und Ereignis-Auslöser lösen ihre Antwort im Hauptchat aus**, mit dem aktuellen, frischen Kontext.
 
-- **Hauptchat:** Jede Person hat genau einen, fest und dauerhaft (siehe [Haupt- und Unterchats](05-oberflaeche-und-sync.md#haupt--und-unterchats)). Zeitpläne, Webhooks und Aufgaben gehören einer Person; ihre Ereignisse kommen in deren Hauptchat. Was aus der Zeit vor den Konten niemandem gehört, gehört der ersten Person.
+- **Hauptchat:** Jede Person hat genau einen, fest und dauerhaft (siehe [Haupt- und Unterchats](05-oberflaeche-und-sync.md#haupt--und-unterchats)). Zeitpläne, Webhooks, Beobachter und Aufgaben gehören einer Person; ihre Ereignisse kommen in deren Hauptchat. Was aus der Zeit vor den Konten niemandem gehört, gehört der ersten Person.
 - Ein Auslöser erscheint dort als kleine **Ereigniskarte** (z. B. `⏰ Zeitplan: Morgenbriefing` oder `✉️ Neue Mail von Stadtwerke`), und der Agent antwortet direkt darunter, so als hätte man ihm gerade etwas gesagt.
 - **Läuft gerade ein Gespräch**, wartet das Ereignis, bis der Agent seine aktuelle Antwort fertig hat, und kommt dann dran. Dringendes (z. B. Wasseralarm) darf sofort dazwischen.
 - **Größere Arbeit** (eine lange Recherche, ein Bericht) erledigt ein **Subagent im Hintergrund**. Sein Ergebnis kommt als Ereignis zurück in den Hauptchat, und der Hauptagent formuliert die Nachricht mit dem aktuellen Kontext. Kurz gesagt: Die Arbeit läuft im Hintergrund, die Antwort kommt im Hauptchat.
 - Mit Ereignissen, die nichts Neues bringen, bleibt der Agent still: Er antwortet nur mit `NOTHING_TO_REPORT`, und Ereigniskarte und Antwort verschwinden wieder, damit das Gespräch nicht zugemüllt wird.
 
-**Umgesetzt:** Der Core legt für jedes Ereignis eine Nachricht mit der Rolle `event` im Hauptchat der Person an, der der Auslöser gehört (Herkunft, Titel, Auftrag, bei Webhooks der mitgeschickte Inhalt). Der Chat-Dienst beantwortet sie wie eine Nachricht des Nutzers, in derselben Warteschlange; im Prompt ist sie als „nicht vom Nutzer geschrieben“ markiert. In der Web-GUI erscheint sie als kleine, aufklappbare Karte über der Antwort.
+**Umgesetzt:** Der Core legt für jedes Ereignis eine Nachricht mit der Rolle `event` im Hauptchat der Person an, der der Auslöser gehört (Herkunft, Titel, Auftrag, bei Webhooks der mitgeschickte Inhalt, bei Beobachtern die passenden Zeilen). Der Chat-Dienst beantwortet sie wie eine Nachricht des Nutzers, in derselben Warteschlange; im Prompt ist sie als „nicht vom Nutzer geschrieben“ markiert. In der Web-GUI erscheint sie als kleine, aufklappbare Karte über der Antwort.
 
 ## Die Auslöser
 
@@ -26,7 +26,7 @@ Proaktive Nachrichten wirken oft „dumm“, wenn sie in einer frischen, leeren 
 
 ### Zeitpläne
 
-Einmalig oder wiederkehrend („Werktags 7:00 Morgenbriefing“, „In 2 Stunden“, „Alle 30 Minuten“). Der Agent legt sie selbst an (`create_schedule`), wenn er gebeten wird oder etwas für später zusagt; seine Anweisungen verbieten ihm, ein Wiederkommen zu versprechen, ohne einen Zeitplan oder eine eigene Aufgabe dafür anzulegen. Alle stehen in „Automationen“, wo man sie auch selbst anlegt, pausiert und löscht.
+Einmalig oder wiederkehrend („Werktags 7:00 Morgenbriefing“, „In 2 Stunden“, „Alle 30 Minuten“). Der Agent legt sie selbst an (`create_schedule`), wenn er gebeten wird oder etwas für später zusagt; seine Anweisungen verbieten ihm, ein Wiederkommen zu versprechen, ohne einen Zeitplan oder eine eigene Aufgabe dafür anzulegen. Alle stehen unter „Auslöser“, wo man sie auch selbst anlegt, pausiert und löscht.
 
 - **Arten:** einmal zu einem Zeitpunkt; täglich zu einer Uhrzeit an gewählten Wochentagen; in festem Abstand (ab 5 Minuten).
 - **Zeitzone:** Uhrzeiten gelten in der Zeitzone von Jarv-OS. Die übernimmt die Web-GUI beim ersten Öffnen aus dem Browser; ändern lässt sie sich in den Einstellungen. Die Sommerzeit wird beachtet.
@@ -42,6 +42,16 @@ Später kann ein Zeitplan auch nur ein Skript ausführen, ohne Modell, und desse
 - **Konnektoren**, die Ereignisse liefern: E-Mail (IMAP), Home Assistant, Kalender, RSS
 - **Filter ohne Modell** vor dem Wecken (Absender, `grep` auf den Betreff, Grenzwerte)
 - **Skript-Auslöser:** Ein kleines Prüfskript weckt den Agenten nur bei einem Treffer.
+
+### Beobachter: Befehl plus Filter
+
+Ein **Beobachter** (**umgesetzt**) hält einen lang laufenden Befehl im Arbeitsplatz am Laufen, etwa `tail -F ~/app/log.txt` oder `journalctl -f`, und schickt jede Zeile seiner Ausgabe (stdout und stderr) durch einen Filter wie bei `grep -E`, auf Wunsch ohne Rücksicht auf Groß- und Kleinschreibung. Nur passende Zeilen wecken den Agenten, ohne Modell davor.
+
+- **Anlegen:** in der Web-GUI unter „Auslöser“ oder durch den Agenten selbst (`create_watcher`, `update_watcher`), etwa wenn man ihn bittet, „ein Auge auf die Logs zu haben“. Er probiert den Befehl vorher mit `run_command` aus.
+- **Sammeln statt Fluten:** Treffer sammelt der Core 5 Sekunden lang und weckt höchstens **einmal pro Minute** je Beobachter, mit bis zu 50 Zeilen; was darüber hinausgeht, wird nur gezählt. Die Zeilen kommen als nicht vertrauenswürdige Daten zum Auftrag, nie als Anweisung.
+- **Neustart:** Endet der Befehl, zeigt der Beobachter den Exit-Code und die letzten Zeilen der Ausgabe als Grund und startet ihn neu, erst nach 30 Sekunden, dann mit wachsendem Abstand bis 15 Minuten. Ändert man Befehl oder Filter, startet er sofort neu.
+- **Sicher filtern:** Gefiltert wird mit `grep` im Arbeitsplatz. Dessen Ausdrücke kommen ohne Rückverfolgung aus; ein ungünstiger Filter kann also weder den Core noch den Arbeitsplatz lahmlegen. Ein ungültiger Filter beendet den Beobachter mit der Meldung von `grep`.
+- **Grenze:** Der Befehl läuft mit den Rechten des Arbeitsplatzes. Die Docker-Container des Geräts sieht er dort nicht; das Beobachten von Container-Logs („welcher Dienst ist abgestürzt?“) kommt mit dem Supervisor des OS.
 
 ```yaml
 name: Rechnungen ablegen
