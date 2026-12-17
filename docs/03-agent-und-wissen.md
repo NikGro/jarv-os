@@ -215,7 +215,7 @@ Der Wege-Wächter blockiert nie etwas, er gibt nur Hinweise. Seine Hinweise steh
 
 - **Fester Kopf:** Charakter + Nutzer (beide mit Zeichenlimit) + **Lagebild** (Datum, Uhrzeit, aktueller Kanal und dessen Möglichkeiten, Kalender, offene Arbeit, die letzten Ereignisse aus anderen Kanälen)
 - **Dynamisch:** die Skills (Name/Beschreibung), Suchtreffer aus dem Journal
-- **Gesprächsverlauf** mit Kompaktierung (vom SDK); Objekte werden per Referenz statt Volltext eingebunden
+- **Gesprächsverlauf** mit **Verdichtung:** Claude Code fasst das Gespräch zusammen, sobald es **25 % des Kontextfensters** füllt. Der Wert ist fest und nicht einstellbar; bei einem großen Fenster bleibt so viel Verlauf, und lange Gespräche bleiben schnell und schonen das Kontingent. Objekte werden per Referenz statt Volltext eingebunden
 - **Prompt-Caching:** stabile Teile vorne. Das schont auch das Abo-Kontingent.
 
 ## Modelle: nur Claude, fest vorgegeben

@@ -24,11 +24,18 @@ const authErrors = new Set([
 /** Andere Wege zu Claude als das Abo sind abgeschaltet, damit immer das Token des Nutzers gilt. */
 const foreignAuth = ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN'];
 
+/**
+ * Ab diesem Anteil des Kontextfensters verdichtet Claude Code das Gespräch. Früh verdichten
+ * hält lange Gespräche schnell und günstig; mit einem großen Fenster bleibt genug Verlauf.
+ */
+export const COMPACT_AT_PERCENT = 25;
+
 function claudeEnv(token: string, configDir: string): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = {
     ...process.env,
     CLAUDE_CONFIG_DIR: configDir,
     [TOKEN_ENV]: token,
+    CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: String(COMPACT_AT_PERCENT),
   };
   for (const name of foreignAuth) env[name] = undefined;
   return env;

@@ -11,6 +11,7 @@ Der **aktuelle Stand** aller Grundsatzentscheidungen. Ändert sich eine Entschei
 | **Modell-Anbieter** | Zum Start **nur Claude**. | [Kap. 3](03-agent-und-wissen.md#modelle-nur-claude-fest-vorgegeben) |
 | **Anbindung** | Zum Start **nur über das Claude-Abo** des Nutzers, API-Keys später. Wie bei Hermes: **Claude Code läuft im Hintergrund** und wird angezapft; der Nutzer meldet sich per Knopf in der Web-GUI an: Der Core führt `claude setup-token` im Hintergrund aus, die Person meldet sich bei Claude an und fügt den angezeigten Code ein. Ein Token von einem anderen Rechner geht weiterhin. Jarv-OS prüft das Token sofort. | [Kap. 3](03-agent-und-wissen.md#modelle-nur-claude-fest-vorgegeben) |
 | **Modelle** | Je nach Aufgabe **Opus 5.5** (Hauptagent), **Sonnet 5.5** (Subagenten), **Haiku 5.5** (Triage, Reflexion, Hilfsaufgaben). Keine Modellwahl für Nutzer. | [Kap. 3](03-agent-und-wissen.md#modelle-nur-claude-fest-vorgegeben) |
+| **Gesprächsverdichtung** | Claude Code verdichtet ein Gespräch, sobald es **25 % des Kontextfensters** füllt. Fest vorgegeben, nicht einstellbar. | [Kap. 3](03-agent-und-wissen.md#kontext-management) |
 | **Arbeitsweise** | Änderungen werden **immer direkt sauber** umgesetzt, nie gestapelt. Nach jedem Schritt wird geprüft und aufgeräumt; Repo und README sind immer aktuell. Code folgt gängigen Best Practices, erzwungen durch CI. | [CONTRIBUTING](../CONTRIBUTING.md) |
 | **Lizenz** | **Apache-2.0** für alles (OS, Core, Supervisor, Apps, SDK, Server). | [Kap. 7](07-technik-und-roadmap.md#lizenz) |
 
