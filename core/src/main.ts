@@ -20,6 +20,7 @@ import { createRpcHandler } from './rpc.js';
 import { createCoreServer, ensureCreature } from './server.js';
 import { Speech } from './speech.js';
 import { Store } from './store.js';
+import { claimUnowned } from './visibility.js';
 import { ensureWorkspaceKey, Workspace } from './workspace.js';
 
 const config = loadConfig();
@@ -52,13 +53,6 @@ const speech = new Speech({
 });
 const claude = { workDir: dir('zuhause'), configDir: dir('claude') };
 const access = new Access(join(config.dataDir, 'geheim'));
-// Was der Agent vor den Konten über den Nutzer wusste, gehört der ersten Person
-const adoptLegacyMemory = (): void => {
-  const first = access.people()[0];
-  if (first) context.knowledge.adoptLegacy(first.id);
-};
-adoptLegacyMemory();
-access.changes.subscribe(adoptLegacyMemory);
 const account = new ClaudeAccount(join(config.dataDir, 'geheim'), (token) =>
   verifyClaudeToken(token, claude),
 );
@@ -66,6 +60,10 @@ const login = new ClaudeLogin(account);
 const proactive = new Proactive({
   store,
   ready: () => ['unchecked', 'working'].includes(account.status().state),
+  mainConversation: (owner): string | null => {
+    const person = owner ?? access.people()[0]?.id;
+    return person ? chat.ensureMain(person) : null;
+  },
 });
 const remote = new RemoteLink({
   relayUrl: config.relayUrl,
@@ -98,7 +96,21 @@ const chat = new ChatService({
     ...(workspace ? createWorkspaceTools(workspace) : []),
   ],
 });
-chat.ensureConversation();
+/**
+ * Hält die Konten und ihre Daten beisammen: Was aus der Zeit vor den Konten stammt, gehört
+ * der ersten Person, und jede Person hat ihren Hauptchat.
+ */
+const settlePeople = (): void => {
+  const people = access.people();
+  const first = people[0];
+  if (first) {
+    context.knowledge.adoptLegacy(first.id);
+    claimUnowned(store, first.id);
+  }
+  for (const person of people) chat.ensureMain(person.id);
+};
+settlePeople();
+access.changes.subscribe(settlePeople);
 proactive.start();
 
 const server = createCoreServer(store, access, {

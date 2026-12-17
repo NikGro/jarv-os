@@ -1,5 +1,6 @@
 import { newConversationAction, summarizeConversations } from '@jarvos/sdk';
-import { LoaderCircle, Plus } from 'lucide-react';
+import type { ConversationSummary } from '@jarvos/sdk';
+import { House, LoaderCircle, Plus } from 'lucide-react';
 import { ConfirmButton } from '@/components/confirm-button';
 import { ErrorNote } from '@/components/error-note';
 import { InlineEdit } from '@/components/inline-edit';
@@ -11,21 +12,42 @@ import { cn } from '@/lib/utils';
 import { navigate, routeHref } from '@/router';
 import { useAction } from '@/useAction';
 
-/** Liste aller Gespräche mit „Neues Gespräch“, Umbenennen und Löschen. */
+/** Wann zuletzt etwas los war, oder ein Kreisel, solange der Agent antwortet. */
+function Activity({ summary }: { summary: ConversationSummary }) {
+  const { t, locale } = useI18n();
+  return (
+    <span className="shrink-0 text-[11px] font-normal text-muted-foreground">
+      {summary.busy ? (
+        <LoaderCircle className="size-3.5 animate-spin" aria-label={t('chat.busy')} />
+      ) : (
+        formatDay(summary.lastActivity, locale)
+      )}
+    </span>
+  );
+}
+
+/**
+ * Die Gespräche: oben fest der Hauptchat, darunter die Unterchats mit „Neuer Unterchat“,
+ * Umbenennen und Löschen.
+ */
 export function ConversationList({
   activeId,
+  creatureName,
   onNavigate,
 }: {
   activeId: string | null;
+  creatureName: string;
   onNavigate?: () => void;
 }) {
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   const { objects, status } = useJarvState();
   const { run, error } = useAction();
   const summaries = summarizeConversations(objects);
+  const main = summaries.find((s) => s.conversation.data.kind === 'main');
+  const subs = summaries.filter((s) => s !== main);
 
   const startNew = async () => {
-    const empty = summaries.find((s) => s.messageCount === 0);
+    const empty = subs.find((s) => s.messageCount === 0);
     const id = empty?.conversation.id ?? (await run(newConversationAction));
     if (id) navigate('chat', id);
     onNavigate?.();
@@ -33,21 +55,43 @@ export function ConversationList({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2.5">
-      <Button
-        variant="outline"
-        className="border-dashed hover:border-primary hover:text-primary"
-        disabled={status !== 'online'}
-        onClick={() => void startNew()}
-      >
-        <Plus />
-        {t('chat.new')}
-      </Button>
+      {main && (
+        <a
+          href={routeHref('chat', main.conversation.id)}
+          aria-current={main.conversation.id === activeId ? 'page' : undefined}
+          className="flex items-center gap-2 rounded-xl px-2.5 py-2 text-sm hover:bg-accent aria-[current=page]:bg-accent aria-[current=page]:font-semibold"
+          onClick={onNavigate}
+        >
+          <House className="size-4 shrink-0 text-primary" />
+          <span className="min-w-0 flex-1 truncate">{t('chat.main')}</span>
+          <Activity summary={main} />
+        </a>
+      )}
+      <div className="flex items-center justify-between gap-2 px-2.5">
+        <h2 className="text-xs font-medium text-muted-foreground">{t('chat.subchats')}</h2>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label={t('chat.new_sub')}
+          title={t('chat.new_sub')}
+          disabled={status !== 'online'}
+          onClick={() => void startNew()}
+        >
+          <Plus />
+        </Button>
+      </div>
       <ErrorNote error={error} />
+      {subs.length === 0 && (
+        <p className="px-2.5 text-xs text-muted-foreground">
+          {t('chat.no_subchats', { name: creatureName })}
+        </p>
+      )}
       <ul
-        aria-label={t('chat.conversations')}
+        aria-label={t('chat.subchats')}
         className="grid min-h-0 grid-cols-[minmax(0,1fr)] gap-0.5 overflow-y-auto"
       >
-        {summaries.map(({ conversation, lastActivity, busy }) => {
+        {subs.map((summary) => {
+          const { conversation } = summary;
           const active = conversation.id === activeId;
           return (
             <li
@@ -77,13 +121,7 @@ export function ConversationList({
                   {conversation.data.title || t('chat.untitled')}
                 </a>
               )}
-              <span className="shrink-0 text-[11px] font-normal text-muted-foreground">
-                {busy ? (
-                  <LoaderCircle className="size-3.5 animate-spin" aria-label={t('chat.busy')} />
-                ) : (
-                  formatDay(lastActivity, locale)
-                )}
-              </span>
+              <Activity summary={summary} />
               <ConfirmButton
                 label={t('chat.delete')}
                 className={cn(

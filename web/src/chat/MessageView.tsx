@@ -21,6 +21,8 @@ import { cn } from '@/lib/utils';
 import { Markdown } from '@/markdown';
 import { routeHref } from '@/router';
 import { ReadAloudButton } from '@/speech/ReadAloud';
+import { Timeline } from '@/plan/Plan';
+import { SubchatCard } from '@/widgets/SubchatCard';
 import { TaskItem } from '@/widgets/TaskItem';
 
 const errorKeys = {
@@ -82,6 +84,8 @@ const toolKeys: Record<string, MessageKey | null> = {
   create_schedule: 'chat.tool.schedule',
   update_schedule: 'chat.tool.schedule',
   write_user_memory: 'chat.tool.write_user_memory',
+  write_character: 'chat.tool.write_user_memory',
+  suggest_subchat: 'chat.tool.suggest_subchat',
   search_journal: 'chat.tool.search_journal',
   notebook_list: 'chat.tool.notebook_read',
   notebook_read: 'chat.tool.notebook_read',
@@ -117,7 +121,35 @@ function Attachment({ id, creatureName }: { id: string; creatureName: string }) 
       </ul>
     );
   }
+  if (object?.kind === 'conversation') {
+    return <SubchatCard conversation={object as JarvObject<'conversation'>} />;
+  }
   return <p className="text-sm text-muted-foreground">{t('chat.attachment.gone')}</p>;
+}
+
+/**
+ * Was der Agent an seine Antwort hängt. Eine einzelne Aufgabe erscheint als Karte zum
+ * Aufklappen; mehrere werden zu einer kleinen Zeitleiste wie im Plan.
+ */
+function Attachments({ ids, creatureName }: { ids: readonly string[]; creatureName: string }) {
+  const { objects } = useJarvState();
+  const tasks = ids
+    .map((id) => objects[id])
+    .filter((o): o is JarvObject<'task'> => o?.kind === 'task');
+  const grouped = tasks.length > 1;
+  const rest = grouped ? ids.filter((id) => objects[id]?.kind !== 'task') : ids;
+  return (
+    <div className="grid gap-2.5">
+      {grouped && (
+        <div className="max-w-xl rounded-2xl border bg-card px-3 py-2">
+          <Timeline tasks={tasks} />
+        </div>
+      )}
+      {rest.map((id) => (
+        <Attachment key={id} id={id} creatureName={creatureName} />
+      ))}
+    </div>
+  );
 }
 
 /** Zeit und Knöpfe unter einer Nachricht; am Desktop erst beim Darüberfahren sichtbar. */
@@ -220,13 +252,7 @@ export function MessageView({
           aria-hidden="true"
         />
       )}
-      {attachments.length > 0 && (
-        <div className="grid gap-2.5">
-          {attachments.map((id) => (
-            <Attachment key={id} id={id} creatureName={creatureName} />
-          ))}
-        </div>
-      )}
+      {attachments.length > 0 && <Attachments ids={attachments} creatureName={creatureName} />}
       {status === 'stopped' && <p className="text-sm text-muted-foreground">{t('chat.stopped')}</p>}
       {error && (
         <p className="text-sm text-destructive" role="alert">

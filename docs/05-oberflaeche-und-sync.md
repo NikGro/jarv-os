@@ -35,7 +35,7 @@ Ein Widget im Chat ist **kein eingefrorenes Bild**, sondern eine Ansicht auf Obj
 { "kind": "widget", "component": "checklist", "bind": { "object": "list:einkauf" }, "props": { "groupBy": "aisle" } }
 ```
 
-Hakt der Nutzer eine Aufgabe in der Aufgaben-Ansicht ab, ist sie sofort im Chat-Widget, auf dem Handy **und für den Agenten** erledigt. Fragt der Nutzer in Telegram „Was ist noch offen?“, liest der Agent dieselben Objekte und antwortet als Text.
+Hakt der Nutzer eine Aufgabe im Plan ab, ist sie sofort im Chat-Widget, auf dem Handy **und für den Agenten** erledigt. Fragt der Nutzer in Telegram „Was ist noch offen?“, liest der Agent dieselben Objekte und antwortet als Text.
 
 ## Kanäle: getrennte Gespräche, gemeinsames Gedächtnis
 
@@ -61,6 +61,20 @@ Hakt der Nutzer eine Aufgabe in der Aufgaben-Ansicht ab, ist sie sofort im Chat-
 | **Sprache** | nur Audio | gesprochen, kurz, ohne Aufzählungszeichen |
 
 Wenn etwas in einem schlichten Kanal schlecht darstellbar ist (eine Karte, eine große Tabelle), darf der Agent einen **Link in die App** mitschicken („Die Vergleichstabelle hab ich dir in die App gelegt“). Das ist aber ein Angebot, keine Pflicht.
+
+## Haupt- und Unterchats
+
+Jede Person hat **genau einen Hauptchat**. Er bleibt immer (löschen lässt er sich nicht), steht oben in der Gesprächsliste und ist der Ort, an dem Herzschlag, Zeitpläne und Webhooks ankommen (siehe [Kapitel 4](04-proaktivitaet.md)). Der Core legt ihn für jedes Konto an; gab es vorher schon Gespräche, wird das zuletzt benutzte zum Hauptchat.
+
+Darunter stehen die **Unterchats** für größere Themen (ein Projekt, eine Recherche, eine Reiseplanung), damit der Hauptchat übersichtlich bleibt. Die Person legt sie mit „+“ an, oder der Agent schlägt einen vor: Unter seiner Antwort erscheint eine Karte mit Titel und Auftrag und den Knöpfen „Unterchat öffnen“ und „Nein danke“. Erst wenn die Person annimmt, steht er in der Liste. Der Auftrag steht oben im leeren Unterchat und im Prompt des Agenten.
+
+## Der Plan: Aufgaben im Chat
+
+Aufgaben sind der **Plan des Agenten**, keine eigene Ansicht. Man gibt sie im Chat („Kümmer dich um den Stromwechsel“), und der Agent legt die Schritte als Aufgaben für sich an, Aufgaben für die Person nur für das, was sie selbst tun muss.
+
+- **Im Verlauf:** Legt der Agent in einer Antwort mehrere Aufgaben an, erscheinen sie als kleine **Punkt-Zeitleiste** (offen hohl, erledigt gefüllt mit Haken); eine einzelne als Karte zum Aufklappen und Bearbeiten.
+- **Im Kopf des Chats:** Der Knopf „Plan“ zeigt den Fortschritt des Agenten als Punkte. Er öffnet den ganzen Plan als Zeitleiste in zwei Spalten: „Was {Name} vorhat“ (die zuletzt erledigten Schritte, dann der nächste Schritt, hervorgehoben, und was danach kommt) und „Für dich“ (nach Fälligkeit). Jeder Punkt lässt sich abhaken oder wieder öffnen, jeder Schritt löschen.
+- Der Herzschlag schaut auf dieselben Aufgaben und weckt den Agenten, wenn es weitergehen kann.
 
 ## Generative UI in Web und Apps
 
@@ -212,7 +226,6 @@ Die Grundfarbe, die man dem Wesen im Onboarding oder später gibt, wird zur **Ak
 │ 🏠 Heute       │                                                     │
 │ 💬 Chat        │   Hauptbereich                                      │
 │ ⚙️ Hintergrund │                                                     │
-│ ✅ Aufgaben    │                                                     │
 │ ⏰ Automationen│                                                     │
 │ 🧰 Fähigkeiten │   (Skills · Werkzeuge)                              │
 │ 🧠 Gedächtnis  │   (Charakter · Nutzer · Journal · Notizbuch)        │
@@ -225,9 +238,8 @@ Die Grundfarbe, die man dem Wesen im Onboarding oder später gibt, wird zur **Ak
 | Ansicht | Zweck |
 |---------|-------|
 | **🏠 Heute** | Wesen, Nachrichten des Agenten, offene Arbeit, Termine und Aufgaben, angepinnte Widgets |
-| **💬 Chat** | Gespräche in Web/App (Telegram-Verläufe sind lesbar, aber getrennt), Widgets, Anhänge, Sprache. Optionales Kontext-Panel: welche Skills, Werkzeuge und Notizen benutzt wurden |
+| **💬 Chat** | Hauptchat und Unterchats in Web/App (Telegram-Verläufe sind lesbar, aber getrennt), Widgets, Anhänge, Sprache, der [Plan](#der-plan-aufgaben-im-chat). Optionales Kontext-Panel: welche Skills, Werkzeuge und Notizen benutzt wurden |
 | **⚙️ Hintergrund** | Eigenes Fenster für alles, was im Hintergrund läuft (siehe unten) |
-| **✅ Aufgaben** | Aufgaben, gemeinsam mit dem Agenten; sie können ihm zugewiesen werden. Einkaufs- und andere Listen verwaltet Jarv-OS bewusst nicht |
 | **⏰ Automationen** | Herzschlag (🔒, nur Verlauf), Zeitpläne und Ereignis-Auslöser als Karten, grafischer Editor „Wenn … dann …“, Verbrauch pro Auslöser |
 | **🧰 Fähigkeiten** | Zwei Reiter: **📘 Skills** (Bibliothek, Versionen, was der Lern-Wächter neu angelegt hat) und **🔧 Werkzeuge** (native Tools, Integrationen, MCP-Server, Berechtigungen) |
 | **🧠 Gedächtnis** | Charakter bearbeiten, Nutzer (durchsuchbare Einträge), Journal (Chronik über alle Kanäle), Notizbuch (Datei-Browser) |
@@ -288,12 +300,12 @@ Hauptoberfläche unter `http://jarv-os.local` und über Fernzugriff; als **PWA**
 **Umgesetzt** (Phase 0):
 
 - **Aufbau:** Seitenleiste mit Navigation und Gesprächsliste am Desktop; auf dem Handy Kopfzeile, untere Navigation und die Gespräche in einer Schublade. Adressen per Hash (`#chat/<id>`, `#memory/notebook/<pfad>`, `#settings/<bereich>`), damit Zurück und Lesezeichen funktionieren. Gebaut aus shadcn/ui-Bausteinen (Radix + Tailwind CSS); Farben und Akzent kommen aus `@jarvos/theme`.
-- **Chat:** mehrere Gespräche je Person (neu, umbenennen, löschen; Titel automatisch aus der ersten Nachricht). Antworten werden live gestreamt und als Markdown dargestellt (Tabellen, Code mit Kopieren-Knopf, Checklisten, Links). Während der Arbeit zeigt die Antwort, welche Werkzeuge der Agent benutzt. Objekte, die er anlegt oder ändert, erscheinen als **lebende Widgets** (Aufgabe) direkt unter der Antwort und lassen sich dort bedienen. Bietet er Antwortmöglichkeiten an, erscheinen sie als Knöpfe. Stoppen, Wiederholen, Kopieren, Tagestrenner, Vorschläge im leeren Gespräch, „Nach unten“-Knopf. Enter sendet, Umschalt+Enter macht eine neue Zeile.
-- **Aufgaben:** gruppiert nach Überfällig, Heute, Diese Woche, Später, Ohne Datum; Details mit Notizen, Fälligkeit, Zuständigkeit (ich oder der Agent); Erledigte einklappbar und aufräumbar.
+- **Chat:** Hauptchat und Unterchats je Person (Unterchats anlegen, umbenennen, löschen; Titel automatisch aus der ersten Nachricht; Vorschläge des Agenten als Karte zum Annehmen). Antworten werden live gestreamt und als Markdown dargestellt (Tabellen, Code mit Kopieren-Knopf, Checklisten, Links). Während der Arbeit zeigt die Antwort, welche Werkzeuge der Agent benutzt. Objekte, die er anlegt oder ändert, erscheinen als **lebende Widgets** (Aufgabe, mehrere als Zeitleiste, Unterchat-Vorschlag) direkt unter der Antwort und lassen sich dort bedienen. Bietet er Antwortmöglichkeiten an, erscheinen sie als Knöpfe. Stoppen, Wiederholen, Kopieren, Tagestrenner, Vorschläge im leeren Gespräch, „Nach unten“-Knopf. Enter sendet, Umschalt+Enter macht eine neue Zeile.
+- **Plan:** Knopf im Kopf des Chats mit Fortschrittspunkten, Panel mit der Zeitleiste der Aufgaben (siehe [Der Plan](#der-plan-aufgaben-im-chat)); eine einzelne Aufgabe im Chat klappt auf zu Notizen, Fälligkeit und Zuständigkeit.
 - **Gedächtnis:** Charakter (gemeinsam) und „Über dich“ (das Nutzerwissen der angemeldeten Person) bearbeiten (Zeichenzähler, Speichern mit Strg+S), eigenes Journal mit Suche und Nachladen älterer Einträge, Notizbuch als Ordnerbaum mit Suche, Lesen, Bearbeiten, Anlegen und Löschen.
 - **Claude verbinden:** Ohne funktionierenden Zugang zeigt das leere Gespräch statt der Vorschläge eine Karte zum Verbinden: „Mit Claude anmelden“ holt einen Anmelde-Link, danach führen zwei nummerierte Schritte durch die Anmeldung (Claude öffnen oder Link kopieren, Code einfügen); darunter der Weg, ein Token von einem anderen Rechner einzufügen. In den Einstellungen: Zustand (verbunden, nicht geprüft, abgelehnt), letzte erfolgreiche Anfrage, erneut prüfen, neu anmelden, trennen.
 - **Anmeldung:** Beim ersten Öffnen legt man das erste Konto an (Benutzername und Passwort), danach meldet sich jedes Gerät mit einem Konto an (siehe [Zugang zur Oberfläche](06-sicherheit-und-vertrauen.md#zugang-zur-oberfläche)). Wird ein Gerät abgemeldet, wechselt es sofort zur Anmeldung.
-- **Automationen:** Zeitpläne (anlegen mit Name, Auftrag und einmal, täglich an Wochentagen oder im Abstand; nächster Lauf, pausieren, löschen), Webhooks (Adresse mit Schlüssel zum Kopieren, letzter Aufruf, pausieren, löschen) und der Herzschlag mit letztem Schlag und Ruhezeiten. Weckt ein Ereignis den Agenten, steht im Chat eine kleine, aufklappbare Ereigniskarte über seiner Antwort.
+- **Automationen:** Zeitpläne (anlegen mit Name, Auftrag und einmal, täglich an Wochentagen oder im Abstand; nächster Lauf, pausieren, löschen), Webhooks (Adresse mit Schlüssel zum Kopieren, letzter Aufruf, pausieren, löschen) und der Herzschlag mit letztem Schlag; die Ruhezeiten machen nur Benachrichtigungen still. Weckt ein Ereignis den Agenten, steht im Chat eine kleine, aufklappbare Ereigniskarte über seiner Antwort.
 - **Einstellungen** mit Untermenü, jeder Bereich hat eine eigene Seite: Über dich (Vorname, Nachname, Geburtstag mit Countdown, Wohnort per Adresssuche oder Tipp auf die Karte; Karte und Suche von OpenStreetMap laden erst nach Zustimmung, nachts mit abgedunkelten Kacheln), Wesen (Name, Farbe, Baukasten), Darstellung und Sprache, Claude-Konto, Personen (alle Konten, Person hinzufügen, entfernen), Zugang (angemeldete Geräte des eigenen Kontos, Passwort ändern), Apps koppeln (QR-Code, Zustand des Projekt-Servers), Benachrichtigungen auf diesem Gerät, Diktat und Vorlesen, Zeit und Ruhezeiten. Am Desktop steht das Menü links neben dem Bereich, auf dem Handy ist es eine eigene Liste mit Zurück-Knopf in jedem Bereich.
 
 ### iOS- und Android-Apps

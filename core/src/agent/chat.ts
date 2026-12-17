@@ -54,6 +54,7 @@ function promptFor(message: Message): string {
 }
 
 type Message = JarvObject<'message'>;
+type Conversation = JarvObject<'conversation'>;
 type ReplyChanges = Partial<Pick<ObjectData<'message'>, 'status' | 'error'>>;
 
 /**
@@ -93,27 +94,33 @@ export class ChatService {
     });
   }
 
-  /** Das zuletzt angelegte Gespräch; beim ersten Start wird eines angelegt. */
-  ensureConversation(): string {
+  /**
+   * Der Hauptchat einer Person; fehlt er, wird ihr zuletzt benutztes Gespräch dazu
+   * (so bleibt der Verlauf aus der Zeit vor den Hauptchats erhalten) oder ein neuer angelegt.
+   */
+  ensureMain(person: string): string {
     const { store } = this.#options;
-    const existing = Object.values(store.objects)
-      .filter((o) => o.kind === 'conversation')
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
-    if (existing) return existing.id;
-    return store.dispatch({ type: 'object.create', kind: 'conversation', data: {} }, 'system').id;
-  }
-
-  /** Löscht die Gespräche einer Person, deren Konto entfernt wurde. */
-  forget(person: string): void {
-    const { store } = this.#options;
-    for (const conversation of Object.values(store.objects)) {
-      if (
-        conversation.kind === 'conversation' &&
-        (conversation as JarvObject<'conversation'>).data.owner === person
-      ) {
-        store.dispatch({ type: 'object.delete', id: conversation.id }, 'system');
-      }
+    const own = Object.values(store.objects).filter(
+      (o): o is Conversation =>
+        o.kind === 'conversation' && (o as Conversation).data.owner === person,
+    );
+    const main = own.find((c) => c.data.kind === 'main');
+    if (main) return main.id;
+    const latest = own
+      .filter((c) => !c.data.suggested)
+      .map((c) => ({ id: c.id, at: this.#messages(c.id).at(-1)?.createdAt ?? c.createdAt }))
+      .sort((a, b) => b.at.localeCompare(a.at))[0];
+    if (latest) {
+      store.dispatch(
+        { type: 'object.update', id: latest.id, changes: { kind: 'main', title: '' } },
+        'system',
+      );
+      return latest.id;
     }
+    return store.dispatch(
+      { type: 'object.create', kind: 'conversation', data: { kind: 'main', owner: person } },
+      'system',
+    ).id;
   }
 
   /** Bricht den laufenden Lauf eines Gesprächs ab. Die Antwort bleibt als „gestoppt“ stehen. */
@@ -157,9 +164,14 @@ export class ChatService {
   /** Ein neues Gespräch heißt wie seine erste Nachricht, bis jemand es umbenennt. */
   #nameConversation(message: Message): void {
     const { store } = this.#options;
-    const conversation = store.get(message.data.conversationId) as
-      JarvObject<'conversation'> | undefined;
-    if (conversation?.kind !== 'conversation' || conversation.data.title) return;
+    const conversation = store.get(message.data.conversationId) as Conversation | undefined;
+    if (
+      conversation?.kind !== 'conversation' ||
+      conversation.data.kind === 'main' ||
+      conversation.data.title
+    ) {
+      return;
+    }
     store.dispatch(
       {
         type: 'object.update',
@@ -194,7 +206,7 @@ export class ChatService {
       people,
     } = this.#options;
     const { conversationId } = message.data;
-    const conversation = store.get(conversationId) as JarvObject<'conversation'> | undefined;
+    const conversation = store.get(conversationId) as Conversation | undefined;
     if (!conversation || this.#closed.signal.aborted) return;
 
     const abort = new AbortController();
@@ -284,6 +296,7 @@ export class ChatService {
           timeZone: timeZone(),
           people: people(),
           person: owner,
+          conversation: conversation.data,
         }),
         sessionId: conversation.data.sessionId,
         tools,

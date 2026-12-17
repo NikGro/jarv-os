@@ -11,12 +11,15 @@ import type { Notebook } from './notebook.js';
 import type { Notifications } from './notifications.js';
 import type { RemoteLink } from './remote.js';
 import type { Speech } from './speech.js';
+import type { Store } from './store.js';
+import { isVisible, removeOwned } from './visibility.js';
 import type { Workspace } from './workspace.js';
 
 /** Fehler, die auf eine ungültige Anfrage zurückgehen und dem Client gezeigt werden dürfen. */
 export class RpcError extends Error {}
 
 export interface RpcContext {
+  store: Store;
   knowledge: Knowledge;
   journal: Journal;
   notebook: Notebook;
@@ -45,6 +48,7 @@ type Handlers = {
 };
 
 function createHandlers({
+  store,
   knowledge,
   journal,
   notebook,
@@ -57,6 +61,10 @@ function createHandlers({
   workspace,
   speech,
 }: RpcContext): Handlers {
+  const requireVisible = (id: string, accountId: string): void => {
+    const object = store.get(id);
+    if (!object || !isVisible(store, object, accountId)) throw new RpcError('Nicht gefunden.');
+  };
   const requireWorkspace = (): Workspace => {
     if (!workspace) throw new RpcError('Es ist kein Arbeitsplatz eingerichtet.');
     return workspace;
@@ -85,11 +93,13 @@ function createHandlers({
       return null;
     },
     'notebook.search': ({ query }) => notebook.search(query, 100),
-    'chat.stop': ({ conversationId }) => {
+    'chat.stop': ({ conversationId }, { accountId }) => {
+      requireVisible(conversationId, accountId);
       chat.stop(conversationId);
       return null;
     },
-    'chat.retry': ({ messageId }) => {
+    'chat.retry': ({ messageId }, { accountId }) => {
+      requireVisible(messageId, accountId);
       chat.retry(messageId);
       return null;
     },
@@ -109,7 +119,7 @@ function createHandlers({
     'people.remove': ({ id }) => {
       access.removeAccount(id);
       knowledge.forget(id);
-      chat.forget(id);
+      removeOwned(store, id);
       return null;
     },
     'profile.write': (profile, { accountId }) => access.updateProfile(accountId, profile),

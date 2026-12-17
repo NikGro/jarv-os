@@ -27,7 +27,14 @@ const ben: Person = {
   profile: { ...anna.profile, firstName: '' },
 };
 
-function prompt(person: string | null) {
+function prompt(
+  person: string | null,
+  conversation: Parameters<typeof buildSystemPrompt>[0]['conversation'] = {
+    kind: 'main',
+    title: '',
+    brief: '',
+  },
+) {
   const dir = join(mkdtempSync(join(tmpdir(), 'jarvos-')), 'wissen');
   const knowledge = new Knowledge(dir);
   knowledge.write('user', 'Trinkt keinen Kaffee.', anna.id);
@@ -40,6 +47,7 @@ function prompt(person: string | null) {
     timeZone: 'Europe/Berlin',
     people: [anna, ben],
     person,
+    conversation,
   });
 }
 
@@ -58,5 +66,12 @@ describe('buildSystemPrompt', () => {
     const text = prompt(null);
     expect(text).toContain('shared by everyone');
     expect(text).not.toContain('Trinkt keinen Kaffee.');
+  });
+
+  it('unterscheidet Hauptchat und Unterchat mit Auftrag', () => {
+    expect(prompt(anna.id)).toContain('This is the main conversation');
+    const sub = prompt(anna.id, { kind: 'sub', title: 'Umzug', brief: 'Plant den Umzug im März.' });
+    expect(sub).toContain('subchat titled "Umzug"');
+    expect(sub).toContain('Brief: Plant den Umzug im März.');
   });
 });

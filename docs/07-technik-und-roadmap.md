@@ -71,7 +71,7 @@ Stand: ✅ erledigt · ⬜ offen
 
 - ✅ Monorepo mit Format-, Lint-, Typ- und Testprüfung in der CI
 - ✅ Objektmodell + Event-Log (SQLite) + WebSocket-Sync mit JSON-Patches
-- ✅ Web-GUI: Aufgaben-Ansicht, live synchron zwischen allen Clients
+- ✅ Web-GUI: Objekte live synchron zwischen allen Clients
 - ✅ Gestaltung: Akzentfarbe aus der Farbe des Wesens, Dunkel-/Hell-Modus umschaltbar
 - ✅ Das Wesen in der Web-GUI als 3D-Figur mit Fell: wacht oben über den Chat, neun Stimmungen nach dem Geschehen (nachdenken, arbeiten, schreiben …) und Gesten des Modells an Wendepunkten (2D-Figur ohne WebGL)
 - ✅ Aussehen des Wesens im Baukasten mit Bild-Kacheln: Farbe, zwölf Formen, Augen, Brille, Oberfläche, Extras; weiches Plüschwesen ohne Mund
@@ -81,9 +81,10 @@ Stand: ✅ erledigt · ⬜ offen
 - ✅ Widgets im Chat: angelegte und geänderte Objekte erscheinen als bedienbare Karten, Antwortmöglichkeiten als Knöpfe, benutzte Werkzeuge als Hinweise
 - ✅ Seite „Gedächtnis“ in der Web-GUI: Charakter, Nutzer, Journal, Notizbuch
 - ✅ Claude-Konto in der Web-GUI verbinden: per Knopf (Core führt `claude setup-token` im Hintergrund aus, Person fügt nur den Code von Claude ein) oder mit eigenem Token; sofort prüfen, sicher speichern, Zustand live
-- ✅ Proaktivität: Herzschlag alle 30 Minuten (Vorprüfung ohne Modell), Zeitpläne (einmal, täglich, im Abstand) und Webhooks als Objekte, Antworten im Hauptgespräch mit Ereigniskarte, stilles „Nichts zu melden“, Zeitzone und Ruhezeiten; Ansicht „Automationen“
+- ✅ Proaktivität: Herzschlag alle 30 Minuten (Vorprüfung ohne Modell), Zeitpläne (einmal, täglich, im Abstand) und Webhooks als Objekte, Antworten im Hauptchat der Person mit Ereigniskarte, Herzschlag je Person und auch nachts, stilles „Nichts zu melden“, Zeitzone; Ansicht „Automationen“
 - ✅ Anmeldung mit gleichberechtigten Konten (Benutzername und Passwort): erstes Konto beim ersten Öffnen, weitere unter „Personen“; Sitzungen pro Gerät (Cookie im Browser, Token für Apps), Geräte abmelden, Passwort ändern
-- ✅ Profil je Person (Name, Geburtstag, Wohnort mit OpenStreetMap-Karte); Gespräche, Journal und Nutzerwissen je Person, Charakter für alle
+- ✅ Profil je Person (Name, Geburtstag, Wohnort mit OpenStreetMap-Karte); Gespräche, Aufgaben, Zeitpläne, Webhooks, Journal und Nutzerwissen je Person, Charakter für alle
+- ✅ Fester Hauptchat je Person und Unterchats (selbst angelegt oder vom Agenten per Karte vorgeschlagen); Aufgaben als Plan des Agenten mit Punkt-Zeitleiste im Chat statt eigener Ansicht
 - ✅ Läuft per `docker compose up` auf jedem Linux: Core mit Web-GUI und Arbeitsplatz als zwei Container, Daten und Zuhause in Volumes
 - ✅ Charakter und Nutzer (je Person) als Dateien mit Zeichenlimits
 - ✅ Journal (Volltextsuche) und Notizbuch (Markdown-Ordner), mit Werkzeugen für den Agenten und Lagebild im Prompt

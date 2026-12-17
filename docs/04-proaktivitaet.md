@@ -1,27 +1,27 @@
 # 4 · Proaktivität
 
-## Grundsatz: Alles landet im Hauptgespräch
+## Grundsatz: Alles landet im Hauptchat
 
 Proaktive Nachrichten wirken oft „dumm“, wenn sie in einer frischen, leeren Sitzung entstehen: Der Agent weiß dann nicht, worüber man gerade gesprochen hat. Deshalb gilt in Jarv-OS:
 
-> **Herzschlag, Zeitpläne und Ereignis-Auslöser lösen ihre Antwort im Hauptgespräch aus**, mit dem aktuellen, frischen Kontext.
+> **Herzschlag, Zeitpläne und Ereignis-Auslöser lösen ihre Antwort im Hauptchat aus**, mit dem aktuellen, frischen Kontext.
 
-- **Hauptgespräch** ist das Gespräch, in dem der Nutzer **zuletzt aktiv** war (Web/App oder Telegram). Ist das länger als ein paar Stunden her, ist es das Standardgespräch in Web/App.
+- **Hauptchat:** Jede Person hat genau einen, fest und dauerhaft (siehe [Haupt- und Unterchats](05-oberflaeche-und-sync.md#haupt--und-unterchats)). Zeitpläne, Webhooks und Aufgaben gehören einer Person; ihre Ereignisse kommen in deren Hauptchat. Was aus der Zeit vor den Konten niemandem gehört, gehört der ersten Person.
 - Ein Auslöser erscheint dort als kleine **Ereigniskarte** (z. B. `⏰ Zeitplan: Morgenbriefing` oder `✉️ Neue Mail von Stadtwerke`), und der Agent antwortet direkt darunter, so als hätte man ihm gerade etwas gesagt.
 - **Läuft gerade ein Gespräch**, wartet das Ereignis, bis der Agent seine aktuelle Antwort fertig hat, und kommt dann dran. Dringendes (z. B. Wasseralarm) darf sofort dazwischen.
-- **Größere Arbeit** (eine lange Recherche, ein Bericht) erledigt ein **Subagent im Hintergrund**. Sein Ergebnis kommt als Ereignis zurück ins Hauptgespräch, und der Hauptagent formuliert die Nachricht mit dem aktuellen Kontext. Kurz gesagt: Die Arbeit läuft im Hintergrund, die Antwort kommt im Hauptgespräch.
+- **Größere Arbeit** (eine lange Recherche, ein Bericht) erledigt ein **Subagent im Hintergrund**. Sein Ergebnis kommt als Ereignis zurück in den Hauptchat, und der Hauptagent formuliert die Nachricht mit dem aktuellen Kontext. Kurz gesagt: Die Arbeit läuft im Hintergrund, die Antwort kommt im Hauptchat.
 - Mit Ereignissen, die nichts Neues bringen, bleibt der Agent still: Er antwortet nur mit `NOTHING_TO_REPORT`, und Ereigniskarte und Antwort verschwinden wieder, damit das Gespräch nicht zugemüllt wird.
 
-**Umgesetzt:** Der Core legt für jedes Ereignis eine Nachricht mit der Rolle `event` im Hauptgespräch an (Herkunft, Titel, Auftrag, bei Webhooks der mitgeschickte Inhalt). Der Chat-Dienst beantwortet sie wie eine Nachricht des Nutzers, in derselben Warteschlange; im Prompt ist sie als „nicht vom Nutzer geschrieben“ markiert. In der Web-GUI erscheint sie als kleine, aufklappbare Karte über der Antwort.
+**Umgesetzt:** Der Core legt für jedes Ereignis eine Nachricht mit der Rolle `event` im Hauptchat der Person an, der der Auslöser gehört (Herkunft, Titel, Auftrag, bei Webhooks der mitgeschickte Inhalt). Der Chat-Dienst beantwortet sie wie eine Nachricht des Nutzers, in derselben Warteschlange; im Prompt ist sie als „nicht vom Nutzer geschrieben“ markiert. In der Web-GUI erscheint sie als kleine, aufklappbare Karte über der Antwort.
 
 ## Die Auslöser
 
 ### Herzschlag: fest und erzwungen
 
 - Fester Rhythmus: **alle 30 Minuten**, nicht einstellbar, nicht abschaltbar.
-- **Erster Blick ohne Modell:** Der Core stellt die offene Arbeit zusammen, also Aufgaben, die der Agent übernommen hat, sowie heute fällige und überfällige Aufgaben. Gibt es welche und haben sie sich seit dem letzten Wecken geändert, weckt er den Agenten im Hauptgespräch mit dieser Liste. Sonst kostet der Herzschlag nichts.
+- **Erster Blick ohne Modell:** Der Core stellt die offene Arbeit **je Person** zusammen, also Aufgaben, die der Agent übernommen hat, sowie heute fällige und überfällige Aufgaben. Gibt es welche und haben sie sich seit dem letzten Wecken geändert, weckt er den Agenten im Hauptchat dieser Person mit ihrer Liste. Sonst kostet der Herzschlag nichts.
 - Der Agent macht weiter, was er selbst erledigen kann, erinnert an das, was heute zählt, und bleibt still, wenn nichts ansteht.
-- In den **Ruhezeiten** wartet der Herzschlag; was dabei anstand, weckt ihn danach. Ist Claude nicht verbunden, schweigt er.
+- Er arbeitet **auch nachts**: Die Ruhezeiten machen nur Benachrichtigungen still. Ist Claude nicht verbunden, schweigt er; was dabei anstand, weckt ihn danach.
 - Sobald es [offene Arbeit](#offene-arbeit-dranbleiben-bis-es-erledigt-ist) als eigenes Objekt gibt, kommt sie in diese Zusammenstellung, und ein erster Blick mit **Haiku 5.5** entscheidet, ob es etwas zu tun gibt.
 
 ### Zeitpläne
@@ -79,9 +79,9 @@ In der GUI ist offene Arbeit eine Liste mit Fortschritt. Man kann jeden Eintrag 
 
 ## Zustellung und Ruhezeiten
 
-- Antworten auf proaktive Ereignisse erscheinen im Hauptgespräch, und jede Antwort, die etwas zu sagen hat, wird zur [Benachrichtigung](05-oberflaeche-und-sync.md#benachrichtigungen) auf allen Geräten. Mit Telegram kommt die Nachricht dorthin, wenn das zuletzt der aktive Kanal war.
-- **Ruhezeiten** (in den Einstellungen, Standard 22–7 Uhr, abschaltbar) gelten für Benachrichtigungen: Außer Dringendem meldet kein Gerät etwas von sich aus; es wartet still in der Liste. Der Herzschlag wartet in dieser Zeit.
+- Antworten auf proaktive Ereignisse erscheinen im Hauptchat, und jede Antwort, die etwas zu sagen hat, wird zur [Benachrichtigung](05-oberflaeche-und-sync.md#benachrichtigungen) auf allen Geräten. Mit Telegram kommt die Nachricht dorthin, wenn das zuletzt der aktive Kanal war.
+- **Ruhezeiten** (in den Einstellungen, Standard 22–7 Uhr, abschaltbar) gelten für Benachrichtigungen: Außer Dringendem meldet kein Gerät etwas von sich aus; es wartet still in der Liste. Der Agent arbeitet in dieser Zeit weiter.
 
 ## Kontingent
 
-Ein fester Anteil des Abo-Kontingents bleibt für direkte Gespräche reserviert. Prüfer, Herzschlag-Vorprüfung und Filter laufen mit Haiku oder ohne Modell. Weil proaktive Antworten im Hauptgespräch entstehen, wächst dessen Kontext schneller. Die Kompaktierung des SDK fasst ältere Teile zusammen, und Prompt-Caching hält die Kosten niedrig.
+Ein fester Anteil des Abo-Kontingents bleibt für direkte Gespräche reserviert. Prüfer, Herzschlag-Vorprüfung und Filter laufen mit Haiku oder ohne Modell. Weil proaktive Antworten im Hauptchat entstehen, wächst dessen Kontext schneller. Die Kompaktierung des SDK fasst ältere Teile zusammen, und Prompt-Caching hält die Kosten niedrig.

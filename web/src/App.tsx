@@ -1,8 +1,7 @@
 import type { MessageKey } from '@jarvos/i18n';
-import { objectsOfKind, summarizeConversations } from '@jarvos/sdk';
+import { objectsOfKind } from '@jarvos/sdk';
 import {
   Brain,
-  CheckSquare,
   Clock,
   MessageCircle,
   Moon,
@@ -25,15 +24,13 @@ import { routeHref, useRoute, views, type View } from '@/router';
 import { useThemePreference } from '@/theme';
 import { useAdoptTimeZone } from '@/time';
 import { Automations } from '@/views/Automations';
-import { Chat } from '@/views/Chat';
+import { activeConversation, Chat } from '@/views/Chat';
 import { Memory } from '@/views/Memory';
 import { Settings } from '@/views/Settings';
-import { Tasks } from '@/views/Tasks';
 import { Workspace } from '@/views/Workspace';
 
 const nav: Record<View, { key: MessageKey; icon: LucideIcon }> = {
   chat: { key: 'nav.chat', icon: MessageCircle },
-  tasks: { key: 'nav.tasks', icon: CheckSquare },
   automations: { key: 'nav.automations', icon: Clock },
   workspace: { key: 'nav.workspace', icon: SquareTerminal },
   memory: { key: 'nav.memory', icon: Brain },
@@ -85,10 +82,8 @@ export function App() {
   const moodLabel = t('creature.label', { name, mood: t(`creature.mood.${mood}`) });
   // Im Chat wacht das Wesen über dem Verlauf; oben in der Leiste steht es dann ruhig.
   const inChat = route.view === 'chat';
-  const activeConversation = inChat
-    ? (route.param ?? summarizeConversations(objects)[0]?.conversation.id ?? null)
-    : null;
-  useNotificationEffects(activeConversation);
+  const conversationId = inChat ? (activeConversation(objects, route.param)?.id ?? null) : null;
+  useNotificationEffects(conversationId);
 
   return (
     <div className="flex h-dvh">
@@ -109,7 +104,7 @@ export function App() {
         </nav>
         {inChat && (
           <div className="-mx-1 min-h-0 flex-1 overflow-y-auto border-t px-1 pt-3">
-            <ConversationList activeId={activeConversation} />
+            <ConversationList activeId={conversationId} creatureName={name} />
           </div>
         )}
       </aside>
@@ -127,7 +122,6 @@ export function App() {
 
         <main className={cn('min-h-0 flex-1', inChat ? 'overflow-hidden' : 'overflow-y-auto')}>
           {route.view === 'chat' && <Chat creatureName={name} param={route.param} />}
-          {route.view === 'tasks' && <Tasks creatureName={name} />}
           {route.view === 'automations' && <Automations creatureName={name} />}
           {route.view === 'workspace' && <Workspace param={route.param} creatureName={name} />}
           {route.view === 'memory' && <Memory param={route.param} />}

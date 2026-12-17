@@ -1,10 +1,11 @@
-import { Gesture, MAX_CHOICES, Repeat } from '@jarvos/schema';
+import { Gesture, MAX_CHOICES, Repeat, type JarvObject, type ObjectKind } from '@jarvos/schema';
 import { z } from 'zod';
 import type { Journal } from '../journal.js';
 import type { Knowledge } from '../knowledge.js';
 import type { Notebook } from '../notebook.js';
 import type { Store } from '../store.js';
-import { defineTool, type AgentTool } from './provider.js';
+import { isVisible } from '../visibility.js';
+import { defineTool, type AgentTool, type RunContext } from './provider.js';
 
 /** Alles, worauf die Werkzeuge zugreifen. */
 export interface ToolContext {
@@ -22,6 +23,17 @@ export interface ToolContext {
 export function createTools({ store, knowledge, journal, notebook }: ToolContext): AgentTool[] {
   const dispatch = (action: Parameters<Store['dispatch']>[0]): string =>
     store.dispatch(action, 'agent').id;
+  /** Was die Person im Gespräch sehen darf; in Gesprächen für alle ist es alles. */
+  const visible = (object: JarvObject, { person }: RunContext): boolean =>
+    person === null || isVisible(store, object, person);
+  /** Ein Objekt dieser Arten, das die Person sieht; sonst gibt es es für den Agenten nicht. */
+  const find = (id: string, kinds: readonly ObjectKind[], context: RunContext): JarvObject => {
+    const object = store.get(id);
+    if (!object || !kinds.includes(object.kind) || !visible(object, context)) {
+      throw new Error(`No ${kinds.join(' or ')} with id ${id}`);
+    }
+    return object;
+  };
 
   return [
     defineTool({
@@ -31,10 +43,10 @@ export function createTools({ store, knowledge, journal, notebook }: ToolContext
       input: {
         kind: z.enum(['task', 'schedule']).optional().describe('Only objects of this kind'),
       },
-      run: ({ kind }) => {
+      run: ({ kind }, context) => {
         const readable = new Set(kind ? [kind] : ['task', 'schedule']);
         const objects = Object.values(store.objects)
-          .filter((o) => readable.has(o.kind))
+          .filter((o) => readable.has(o.kind) && visible(o, context))
           .map(({ id, kind: k, data }) => ({ id, kind: k, data }));
         return JSON.stringify(objects);
       },
@@ -45,10 +57,7 @@ export function createTools({ store, knowledge, journal, notebook }: ToolContext
         'Show tasks as live, interactive cards below your reply, e.g. when the user asks what is open. Objects you create or change are shown automatically.',
       input: { ids: z.array(z.string()).min(1).max(10) },
       run: ({ ids }, context) => {
-        for (const id of ids) {
-          if (!store.get(id)) throw new Error(`Object not found: ${id}`);
-          context.attach(id);
-        }
+        for (const id of ids) context.attach(find(id, ['task', 'schedule'], context).id);
         return 'Shown';
       },
     }),
@@ -83,7 +92,11 @@ export function createTools({ store, knowledge, journal, notebook }: ToolContext
         notes: z.string().optional().describe('Details, links or steps'),
       },
       run: (data, context) => {
-        const id = dispatch({ type: 'object.create', kind: 'task', data });
+        const id = dispatch({
+          type: 'object.create',
+          kind: 'task',
+          data: { ...data, owner: context.person },
+        });
         context.attach(id);
         return `Created task ${id}`;
       },
@@ -101,6 +114,7 @@ export function createTools({ store, knowledge, journal, notebook }: ToolContext
         notes: z.string().optional(),
       },
       run: ({ id, ...changes }, context) => {
+        find(id, ['task'], context);
         dispatch({ type: 'object.update', id, changes });
         context.attach(id);
         return 'Task updated';
@@ -117,8 +131,12 @@ export function createTools({ store, knowledge, journal, notebook }: ToolContext
           '{type:"once",at} | {type:"daily",time:"HH:MM",days:[0-6, 0=Sunday]} | {type:"interval",minutes}',
         ),
       },
-      run: (data) => {
-        const id = dispatch({ type: 'object.create', kind: 'schedule', data });
+      run: (data, context) => {
+        const id = dispatch({
+          type: 'object.create',
+          kind: 'schedule',
+          data: { ...data, owner: context.person },
+        });
         return `Created schedule ${id}`;
       },
     }),
@@ -132,8 +150,8 @@ export function createTools({ store, knowledge, journal, notebook }: ToolContext
         repeat: Repeat.optional(),
         enabled: z.boolean().optional(),
       },
-      run: ({ id, ...changes }) => {
-        if (store.get(id)?.kind !== 'schedule') throw new Error(`No schedule with id ${id}`);
+      run: ({ id, ...changes }, context) => {
+        find(id, ['schedule'], context);
         dispatch({ type: 'object.update', id, changes });
         return 'Schedule updated';
       },
@@ -143,13 +161,29 @@ export function createTools({ store, knowledge, journal, notebook }: ToolContext
       description:
         'Delete a task or a schedule. Only when the user clearly wants it gone or a schedule is no longer needed.',
       input: { id: z.string() },
-      run: ({ id }) => {
-        const kind = store.get(id)?.kind;
-        if (kind !== 'task' && kind !== 'schedule') {
-          throw new Error(`No task or schedule with id ${id}`);
-        }
+      run: ({ id }, context) => {
+        find(id, ['task', 'schedule'], context);
         dispatch({ type: 'object.delete', id });
         return 'Deleted';
+      },
+    }),
+    defineTool({
+      name: 'suggest_subchat',
+      description:
+        'Propose a subchat: a separate conversation for one larger topic (a project, a research, planning a trip), so the main conversation stays clear. The user sees a card below your reply and decides whether to open it. Write the brief for yourself: what the subchat is for and what you already know.',
+      input: {
+        title: z.string().min(1).max(60).describe('Short topic, e.g. "Kitchen renovation"'),
+        brief: z.string().min(1).max(2000),
+      },
+      run: ({ title, brief }, context) => {
+        if (!context.person) throw new Error('Subchats belong to a person; nobody is talking.');
+        const id = dispatch({
+          type: 'object.create',
+          kind: 'conversation',
+          data: { title, brief, kind: 'sub', suggested: true, owner: context.person },
+        });
+        context.attach(id);
+        return `Suggested subchat ${id}`;
       },
     }),
     defineTool({

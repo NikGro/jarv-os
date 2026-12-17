@@ -1,5 +1,7 @@
 import type { MessageKey } from '@jarvos/i18n';
-import { messagesOf, newConversationAction, sendAction, summarizeConversations } from '@jarvos/sdk';
+import type { ObjectMap } from '@jarvos/schema';
+import type { Conversation } from '@jarvos/sdk';
+import { mainConversation, messagesOf, newConversationAction, sendAction } from '@jarvos/sdk';
 import { ArrowDown, Menu } from 'lucide-react';
 import {
   Fragment,
@@ -25,6 +27,7 @@ import { formatDay, groupByDay } from '@/format';
 import { useI18n } from '@/i18n';
 import { useJarvState } from '@/jarv';
 import { NotificationBell } from '@/notifications/NotificationBell';
+import { Plan } from '@/plan/Plan';
 import { navigate } from '@/router';
 import { useAutoRead } from '@/speech/ReadAloud';
 import { useAction } from '@/useAction';
@@ -80,6 +83,15 @@ function Watcher({ name }: { name: string }) {
   );
 }
 
+/** Das offene Gespräch: aus dem Link, sonst der Hauptchat. */
+export function activeConversation(objects: ObjectMap, param: string | null): Conversation | null {
+  if (param) {
+    const object = objects[param];
+    return object?.kind === 'conversation' ? (object as Conversation) : null;
+  }
+  return mainConversation(objects) ?? null;
+}
+
 export function Chat({ creatureName, param }: { creatureName: string; param: string | null }) {
   const { t, locale } = useI18n();
   const { objects, status } = useJarvState();
@@ -90,10 +102,7 @@ export function Chat({ creatureName, param }: { creatureName: string; param: str
   // Ob der Verlauf unten steht, gilt immer für ein bestimmtes Gespräch.
   const [scrollState, setScrollState] = useState({ conversationId: '', atBottom: true });
 
-  const summaries = summarizeConversations(objects);
-  const conversation =
-    (param ? summaries.find((s) => s.conversation.id === param) : summaries[0])?.conversation ??
-    null;
+  const conversation = activeConversation(objects, param);
   const messages = conversation ? messagesOf(objects, conversation.id) : [];
   const atBottom = scrollState.conversationId !== conversation?.id || scrollState.atBottom;
   const setAtBottom = (value: boolean) => {
@@ -107,7 +116,7 @@ export function Chat({ creatureName, param }: { creatureName: string; param: str
   const lastScrollTop = useRef(0);
   const content = useRef<HTMLDivElement>(null);
 
-  // Verweist der Link auf ein gelöschtes Gespräch, zurück zum neuesten.
+  // Verweist der Link auf ein gelöschtes Gespräch, zurück zum Hauptchat.
   useEffect(() => {
     if (param && status === 'online' && !objects[param]) navigate('chat');
   }, [param, status, objects]);
@@ -157,8 +166,11 @@ export function Chat({ creatureName, param }: { creatureName: string; param: str
           }}
         />
         <h1 className="min-w-0 flex-1 truncate text-center text-sm font-medium text-muted-foreground md:text-left">
-          {conversation?.data.title || t('chat.untitled')}
+          {conversation?.data.kind === 'main'
+            ? t('chat.main')
+            : conversation?.data.title || t('chat.untitled')}
         </h1>
+        <Plan creatureName={creatureName} />
         <div className="flex items-center gap-1 md:hidden">
           <ConnectionBadge />
           <NotificationBell />
@@ -170,6 +182,7 @@ export function Chat({ creatureName, param }: { creatureName: string; param: str
           <SheetTitle className="px-2">{t('chat.conversations')}</SheetTitle>
           <ConversationList
             activeId={conversation?.id ?? null}
+            creatureName={creatureName}
             onNavigate={() => {
               setDrawerOpen(false);
             }}
@@ -199,6 +212,12 @@ export function Chat({ creatureName, param }: { creatureName: string; param: str
               <h2 className="text-2xl font-semibold tracking-tight">
                 {t('greeting', { name: creatureName })}
               </h2>
+              {conversation?.data.brief && (
+                <div className="grid w-full max-w-lg gap-1 rounded-2xl border bg-card p-4 text-left">
+                  <span className="text-xs text-muted-foreground">{t('chat.brief')}</span>
+                  <p className="text-sm">{conversation.data.brief}</p>
+                </div>
+              )}
               {needsConnection(account) ? (
                 <div className="grid w-full max-w-lg gap-2 rounded-2xl border bg-card p-5 text-left">
                   <h3 className="font-semibold">
@@ -209,6 +228,8 @@ export function Chat({ creatureName, param }: { creatureName: string; param: str
                   </p>
                   <ConnectForm />
                 </div>
+              ) : conversation?.data.brief ? (
+                <p className="text-muted-foreground">{t('chat.empty')}</p>
               ) : (
                 <>
                   <p className="text-muted-foreground">{t('chat.empty')}</p>

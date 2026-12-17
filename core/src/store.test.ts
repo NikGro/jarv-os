@@ -28,6 +28,7 @@ describe('Store', () => {
       due: null,
       assignee: 'user',
       notes: '',
+      owner: null,
     });
   });
 

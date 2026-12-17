@@ -1,7 +1,7 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import type { EventSource, JarvObject, ObjectData } from '@jarvos/schema';
 import type { Store } from './store.js';
-import { inQuietHours, isTimeZone, nextRun, systemTimeZone, wallClock } from './time.js';
+import { isTimeZone, nextRun, systemTimeZone, wallClock } from './time.js';
 
 /** Fester Rhythmus des Herzschlags; nicht einstellbar. */
 export const HEARTBEAT_MS = 30 * 60_000;
@@ -23,6 +23,11 @@ export interface ProactiveOptions {
   store: Store;
   /** Ob der Agent gerade arbeiten kann (Claude verbunden). Sonst schweigt der Herzschlag. */
   ready: () => boolean;
+  /**
+   * Der Hauptchat, in dem ein Ereignis für diese Person ankommt; `null` (nichts gehört
+   * jemandem) heißt die erste Person. Ohne Konto gibt es keinen und das Ereignis entfällt.
+   */
+  mainConversation: (owner: string | null) => string | null;
   now?: () => Date;
 }
 
@@ -34,13 +39,14 @@ export function ensureSettings(store: Store): void {
 }
 
 /**
- * Proaktivität: Herzschlag, Zeitpläne und Webhooks wecken den Agenten im Hauptgespräch.
- * Dafür legt der Core dort eine Ereignis-Nachricht an; der Chat-Dienst beantwortet sie wie
- * eine Nachricht des Nutzers, mit dem aktuellen Kontext.
+ * Proaktivität: Herzschlag, Zeitpläne und Webhooks wecken den Agenten im Hauptchat der
+ * Person, der sie gehören. Dafür legt der Core dort eine Ereignis-Nachricht an; der
+ * Chat-Dienst beantwortet sie wie eine Nachricht der Person, mit dem aktuellen Kontext.
  */
 export class Proactive {
   readonly #store: Store;
   readonly #ready: () => boolean;
+  readonly #mainConversation: (owner: string | null) => string | null;
   readonly #now: () => Date;
   /** Wofür `nextRunAt` zuletzt berechnet wurde, je Zeitplan. */
   readonly #planned = new Map<string, string>();
@@ -48,9 +54,10 @@ export class Proactive {
   #timer: ReturnType<typeof setInterval> | undefined;
   #unsubscribe: (() => void) | undefined;
 
-  constructor({ store, ready, now = () => new Date() }: ProactiveOptions) {
+  constructor({ store, ready, mainConversation, now = () => new Date() }: ProactiveOptions) {
     this.#store = store;
     this.#ready = ready;
+    this.#mainConversation = mainConversation;
     this.#now = now;
   }
 
@@ -111,7 +118,14 @@ export class Proactive {
     this.#lastWebhook.set(id, now.getTime());
 
     const body = payload.trim().slice(0, WEBHOOK_PAYLOAD_LIMIT);
-    this.#emit('webhook', hook.data.title, hook.data.instruction, id, body || null);
+    this.#emit(
+      hook.data.owner,
+      'webhook',
+      hook.data.title,
+      hook.data.instruction,
+      id,
+      body || null,
+    );
     this.#update(id, { lastCalledAt: now.toISOString() });
     return 'ok';
   }
@@ -148,8 +162,8 @@ export class Proactive {
   }
 
   #run(schedule: Schedule, now: Date): void {
-    const { title, instruction, repeat } = schedule.data;
-    this.#emit('schedule', title, instruction, schedule.id);
+    const { title, instruction, repeat, owner } = schedule.data;
+    this.#emit(owner, 'schedule', title, instruction, schedule.id);
     const next = nextRun(repeat, now, this.timeZone(), now);
     const changes: Partial<ObjectData<'schedule'>> = {
       lastRunAt: now.toISOString(),
@@ -164,88 +178,79 @@ export class Proactive {
   }
 
   /**
-   * Der Herzschlag: Ohne Modell schaut der Core alle 30 Minuten auf die offene Arbeit
-   * (Aufgaben des Agenten, fällige und überfällige Aufgaben). Nur wenn es welche gibt und
-   * sie sich seit dem letzten Wecken geändert hat, weckt er den Agenten. In den Ruhezeiten
-   * wartet er, bis sie enden.
+   * Der Herzschlag: Ohne Modell schaut der Core alle 30 Minuten auf die offene Arbeit jeder
+   * Person (Aufgaben des Agenten, fällige und überfällige Aufgaben). Nur wenn es welche gibt
+   * und sie sich seit dem letzten Wecken geändert hat, weckt er den Agenten in ihrem
+   * Hauptchat. Er arbeitet auch nachts; die Ruhezeiten machen nur Benachrichtigungen still.
    */
   #heartbeat(now: Date): void {
     const settings = this.#settings();
     if (!settings) return;
-    const { lastRunAt, agenda: lastAgenda } = settings.data.heartbeat;
+    const { lastRunAt, agendas: last } = settings.data.heartbeat;
     if (lastRunAt && now.getTime() - Date.parse(lastRunAt) < HEARTBEAT_MS) return;
 
-    const timeZone = this.timeZone();
-    const lines = this.#agenda(now, timeZone);
-    const agenda = lines.length > 0 ? fingerprint(lines) : '';
-    const quiet = inQuietHours(now, timeZone, settings.data.quietHours);
-    const wake = agenda !== '' && agenda !== lastAgenda && !quiet && this.#ready();
-    if (wake) {
-      this.#emit(
-        'heartbeat',
-        '',
-        `Open work right now:\n${lines.join('\n')}\n\nContinue what you can do yourself now. Remind the user only of what needs their attention today.`,
-        null,
-      );
+    const ready = this.#ready();
+    const agendas: Record<string, string> = {};
+    for (const [owner, lines] of this.#agendas(now, this.timeZone())) {
+      const agenda = fingerprint(lines);
+      const known = last[owner] ?? '';
+      // Ohne Claude bleibt der alte Stand, damit die Arbeit danach noch weckt.
+      if (agenda !== known && ready) {
+        this.#emit(
+          owner === '' ? null : owner,
+          'heartbeat',
+          '',
+          `Open work right now:\n${lines.join('\n')}\n\nContinue what you can do yourself now. Remind the user only of what needs their attention today.`,
+          null,
+        );
+        agendas[owner] = agenda;
+      } else {
+        agendas[owner] = known;
+      }
     }
-    this.#update(settings.id, {
-      heartbeat: {
-        lastRunAt: now.toISOString(),
-        // Was in den Ruhezeiten anstand, soll danach noch wecken.
-        agenda: wake || agenda === '' ? agenda : lastAgenda,
-      },
-    });
+    this.#update(settings.id, { heartbeat: { lastRunAt: now.toISOString(), agendas } });
   }
 
-  #agenda(now: Date, timeZone: string): string[] {
+  /** Die offene Arbeit je Besitzer (`''`: niemand), als Zeilen für den Agenten. */
+  #agendas(now: Date, timeZone: string): Map<string, string[]> {
     const { year, month, day } = wallClock(now, timeZone);
     const today = `${String(year)}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-    return Object.values(this.#store.objects)
+    const result = new Map<string, string[]>();
+    Object.values(this.#store.objects)
       .filter((o): o is JarvObject<'task'> => o.kind === 'task')
       .filter((t) => !t.data.done)
       .filter((t) => t.data.assignee === 'agent' || (t.data.due !== null && t.data.due <= today))
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
-      .map((t) => {
+      .forEach((t) => {
         const due = t.data.due
           ? t.data.due < today
             ? `, overdue since ${t.data.due}`
             : ', due today'
           : '';
-        return `- "${t.data.title}" (task ${t.id}, for ${t.data.assignee}${due})`;
+        const key = t.data.owner ?? '';
+        const lines = result.get(key) ?? [];
+        lines.push(`- "${t.data.title}" (task ${t.id}, for ${t.data.assignee}${due})`);
+        result.set(key, lines);
       });
-  }
-
-  /** Das Hauptgespräch: das, in dem der Nutzer zuletzt geschrieben hat. */
-  #mainConversation(): string {
-    const objects = Object.values(this.#store.objects);
-    const latest = objects
-      .filter((o): o is JarvObject<'message'> => o.kind === 'message')
-      .filter((m) => m.data.role === 'user')
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-      .find((m) => this.#store.get(m.data.conversationId));
-    if (latest) return latest.data.conversationId;
-    const conversation = objects
-      .filter((o) => o.kind === 'conversation')
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
-    return (
-      conversation?.id ??
-      this.#store.dispatch({ type: 'object.create', kind: 'conversation', data: {} }, 'system').id
-    );
+    return result;
   }
 
   #emit(
+    owner: string | null,
     source: EventSource,
     title: string,
     text: string,
     sourceId: string | null,
     payload: string | null = null,
   ): void {
+    const conversationId = this.#mainConversation(owner);
+    if (!conversationId) return;
     this.#store.dispatch(
       {
         type: 'object.create',
         kind: 'message',
         data: {
-          conversationId: this.#mainConversation(),
+          conversationId,
           role: 'event',
           text,
           event: { source, title, sourceId, payload },

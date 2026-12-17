@@ -390,7 +390,7 @@ function Heartbeat({ creatureName }: { creatureName: string }) {
     >
       <p className="text-sm">
         {quiet
-          ? t('automations.quiet', { start: quiet.start, end: quiet.end })
+          ? t('automations.quiet', { start: quiet.start, end: quiet.end, name: creatureName })
           : t('automations.quiet.none')}{' '}
         <a
           href={routeHref('settings', 'time')}

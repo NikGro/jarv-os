@@ -45,6 +45,7 @@ interface TestCore {
   /** Token einer bereits angemeldeten App-Sitzung. */
   token: string;
   remote: RemoteLink;
+  chat: ChatService;
 }
 
 async function startCore(relayUrl?: string): Promise<TestCore> {
@@ -74,7 +75,11 @@ async function startCore(relayUrl?: string): Promise<TestCore> {
       },
     },
   });
-  const proactive = new Proactive({ store, ready: () => true });
+  const proactive = new Proactive({
+    store,
+    ready: () => true,
+    mainConversation: (owner) => (owner ? chat.ensureMain(owner) : null),
+  });
   let syncUrl = '';
   const remote = new RemoteLink({
     relayUrl,
@@ -122,6 +127,7 @@ async function startCore(relayUrl?: string): Promise<TestCore> {
   });
   return {
     remote,
+    chat,
     url: `ws://127.0.0.1:${String(port)}${SYNC_PATH}`,
     origin: `http://127.0.0.1:${String(port)}`,
     access,
@@ -364,7 +370,7 @@ describe('Anmeldung', () => {
 });
 
 describe('Konten', () => {
-  it('zeigt jeder Person nur ihre eigenen Gespräche', async () => {
+  it('zeigt jeder Person nur ihre eigenen Gespräche und Aufgaben', async () => {
     const core = await startCore();
     const anna = connect(core);
     await waitFor(anna, (s) => s.status === 'online');
@@ -387,12 +393,15 @@ describe('Konten', () => {
       kind: 'task',
       data: { title: 'Müll' },
     });
-    const state = await waitFor(anna, (s) => s.objects[own] !== undefined);
-    // Wer ein Gespräch anlegt, dem gehört es, egal was mitgeschickt wird
-    expect(state.objects[own]?.data).toMatchObject({ owner: annaId });
+    const state = await waitFor(anna, (s) => s.objects[task] !== undefined);
+    // Wer etwas anlegt, dem gehört es, egal was mitgeschickt wird
+    expect(state.objects[own]?.data).toMatchObject({ owner: annaId, kind: 'sub' });
+    expect(state.objects[task]?.data).toMatchObject({ owner: annaId });
 
-    await waitFor(benClient, (s) => s.objects[task] !== undefined);
+    // Was allen gehört (das Wesen), sieht Ben; Annas Gespräch und Aufgabe nicht
+    await waitFor(benClient, (s) => Object.values(s.objects).some((o) => o.kind === 'creature'));
     expect(benClient.state.objects[own]).toBeUndefined();
+    expect(benClient.state.objects[task]).toBeUndefined();
     await expect(
       benClient.dispatch({
         type: 'object.create',
@@ -402,6 +411,10 @@ describe('Konten', () => {
     ).rejects.toThrow('Gespräch nicht gefunden');
     await expect(benClient.dispatch({ type: 'object.delete', id: own })).rejects.toThrow(
       'nicht gefunden',
+    );
+    const main = core.chat.ensureMain(annaId);
+    await expect(anna.dispatch({ type: 'object.delete', id: main })).rejects.toThrow(
+      'Hauptchat bleibt',
     );
 
     await anna.request('people.remove', { id: ben.id });

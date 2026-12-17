@@ -20,11 +20,30 @@ function setup(start = '2026-12-16T09:00:00Z', ready = true) {
     { type: 'object.update', id: settings?.id ?? '', changes: { timezone: 'Europe/Berlin' } },
     'user',
   );
-  const proactive = new Proactive({ store, ready: () => ready, now: () => now });
+  // Der Hauptchat je Person; was niemandem gehört, landet bei Anna.
+  const mains = new Map<string, string>();
+  const main = (owner: string | null): string => {
+    const person = owner ?? 'anna';
+    const existing = mains.get(person);
+    if (existing) return existing;
+    const id = store.dispatch(
+      { type: 'object.create', kind: 'conversation', data: { kind: 'main', owner: person } },
+      'system',
+    ).id;
+    mains.set(person, id);
+    return id;
+  };
+  const proactive = new Proactive({
+    store,
+    ready: () => ready,
+    mainConversation: main,
+    now: () => now,
+  });
   runs.push(proactive);
   return {
     store,
     proactive,
+    main,
     advance: (ms: number) => {
       now = new Date(now.getTime() + ms);
     },
@@ -42,20 +61,8 @@ function setup(start = '2026-12-16T09:00:00Z', ready = true) {
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe('Proaktivität', () => {
-  it('plant Zeitpläne, führt sie im Hauptgespräch aus und schaltet einmalige ab', async () => {
-    const { store, proactive, advance, events } = setup();
-    const conversation = store.dispatch(
-      { type: 'object.create', kind: 'conversation', data: {} },
-      'user',
-    ).id;
-    store.dispatch(
-      {
-        type: 'object.create',
-        kind: 'message',
-        data: { conversationId: conversation, role: 'user', text: 'Hallo' },
-      },
-      'user',
-    );
+  it('plant Zeitpläne, führt sie im Hauptchat ihrer Person aus und schaltet einmalige ab', async () => {
+    const { store, proactive, advance, events, main } = setup();
     proactive.start();
     const id = store.dispatch(
       {
@@ -65,6 +72,7 @@ describe('Proaktivität', () => {
           title: 'Zählerstand',
           instruction: 'Erinnere an den Zählerstand.',
           repeat: { type: 'once', at: '2026-12-16T11:00:00+01:00' },
+          owner: 'ben',
         },
       },
       'agent',
@@ -80,7 +88,7 @@ describe('Proaktivität', () => {
     proactive.tick();
     const [event] = events();
     expect(event?.data).toMatchObject({
-      conversationId: conversation,
+      conversationId: main('ben'),
       text: 'Erinnere an den Zählerstand.',
       event: { source: 'schedule', title: 'Zählerstand', sourceId: id },
     });
@@ -119,7 +127,7 @@ describe('Proaktivität', () => {
     expect(next()).toBe('2026-12-19T06:00:00.000Z');
   });
 
-  it('weckt beim Herzschlag nur bei neuer offener Arbeit und nie in den Ruhezeiten', () => {
+  it('weckt beim Herzschlag nur bei neuer offener Arbeit, auch nachts', () => {
     const { store, proactive, advance, events, settings } = setup('2026-12-16T09:00:00Z');
     proactive.tick();
     expect(events()).toHaveLength(0);
@@ -142,18 +150,33 @@ describe('Proaktivität', () => {
     proactive.tick();
     expect(events()).toHaveLength(1);
 
-    // Neue fällige Aufgabe in den Ruhezeiten (23:00 Berlin): erst danach.
+    // Neue fällige Aufgabe nachts (00:30 Berlin): Der Herzschlag arbeitet trotzdem.
     store.dispatch(
       { type: 'object.create', kind: 'task', data: { title: 'Müll', due: '2026-12-17' } },
       'user',
     );
-    advance(13 * 60 * 60_000);
-    proactive.tick();
-    expect(events()).toHaveLength(1);
-    advance(8 * 60 * 60_000);
+    advance(14 * 60 * 60_000);
     proactive.tick();
     expect(events()).toHaveLength(2);
     expect(events()[1]?.data.text).toContain('Müll');
+  });
+
+  it('weckt den Agenten je Person in ihrem Hauptchat, nur mit ihrer Arbeit', () => {
+    const { store, proactive, events, main } = setup();
+    for (const [owner, title] of [
+      ['anna', 'Steuer'],
+      ['ben', 'Fahrrad'],
+    ] as const) {
+      store.dispatch(
+        { type: 'object.create', kind: 'task', data: { title, assignee: 'agent', owner } },
+        'agent',
+      );
+    }
+    proactive.tick();
+    const byChat = Object.fromEntries(events().map((e) => [e.data.conversationId, e.data.text]));
+    expect(byChat[main('anna')]).toContain('Steuer');
+    expect(byChat[main('anna')]).not.toContain('Fahrrad');
+    expect(byChat[main('ben')]).toContain('Fahrrad');
   });
 
   it('schweigt beim Herzschlag, solange Claude nicht verbunden ist', () => {

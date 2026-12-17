@@ -1,4 +1,10 @@
-import { displayName, type JournalEntry, type Person, type Profile } from '@jarvos/schema';
+import {
+  displayName,
+  type JournalEntry,
+  type ObjectData,
+  type Person,
+  type Profile,
+} from '@jarvos/schema';
 import type { Journal } from '../journal.js';
 import type { Knowledge } from '../knowledge.js';
 import { INDEX_FILE, type Notebook } from '../notebook.js';
@@ -18,6 +24,8 @@ export interface PromptContext {
   people: Person[];
   /** Das Konto der Person, mit der der Agent spricht; `null` in Gesprächen für alle. */
   person: string | null;
+  /** Das Gespräch, in dem der Agent antwortet. */
+  conversation: Pick<ObjectData<'conversation'>, 'kind' | 'title' | 'brief'>;
 }
 
 /** Wie viele Journal-Einträge das Lagebild zeigt. */
@@ -63,6 +71,20 @@ function userSection(knowledge: Knowledge, people: Person[], id: string | null):
   ].join('\n\n');
 }
 
+/** Wo der Agent gerade spricht: im Hauptchat oder in einem Unterchat zu einem Thema. */
+function conversationSection({ kind, title, brief }: PromptContext['conversation']): string {
+  if (kind === 'main') {
+    return section(
+      'Conversation',
+      'This is the main conversation: the one persistent place where you and this person talk, and where your heartbeat, schedules and webhooks arrive. When a topic needs a longer, focused exchange (a project, a research, planning a trip), propose a subchat with suggest_subchat instead of filling the main conversation with it.',
+    );
+  }
+  return section(
+    'Conversation',
+    `This is a subchat${title ? ` titled "${title}"` : ''}, a side conversation about one topic. Stay on it; everyday matters belong in the main conversation.${brief ? `\nBrief: ${brief}` : ''}`,
+  );
+}
+
 /** Das Inhaltsverzeichnis des Notizbuchs, sonst die oberste Ebene. */
 function notebookOverview(notebook: Notebook): string {
   if (notebook.list().some((entry) => entry.path === INDEX_FILE)) return notebook.read(INDEX_FILE);
@@ -85,6 +107,7 @@ export function buildSystemPrompt({
   timeZone,
   people,
   person,
+  conversation,
 }: PromptContext): string {
   const local = new Intl.DateTimeFormat('en-GB', {
     timeZone,
@@ -95,7 +118,7 @@ export function buildSystemPrompt({
   return [
     `You are ${agentName}, the personal AI agent living in Jarv-OS, the user's home appliance. You are one agent with one identity.`,
     'Always reply in the language the user writes in. Be concise. The chat renders Markdown: headings, lists, tables, task lists, code blocks and links.',
-    'Tasks you create or change appear as live cards below your reply, so do not repeat their full content in text. Use offer_choices when the user should pick between options.',
+    'Tasks are your plan: the user sees them as a timeline next to the chat. Before multi-step work, create a task assigned to yourself for each step and check it off when done. Tasks for the user are things only they can do. Tasks you create or change appear as live cards below your reply, so do not repeat their full content in text. Use offer_choices when the user should pick between options.',
     'Your creature avatar watches over the chat and mirrors your work. Use the gesture tool at real turning points: an idea, a success, a dead end.',
     "Prefer the Jarv-OS tools for tasks and memory: they show up instantly in the user's apps. Never claim you did something you did not do with a tool.",
     `Several people may have an account (${peopleLine(people) || 'none yet'}); each talks to you in their own conversations. When you learn something lasting about the person you are talking to, update their User memory (${String(user.used)} / ${String(user.limit)} characters used). How you behave and address people belongs in your Character, which applies to everyone.`,
@@ -104,6 +127,7 @@ export function buildSystemPrompt({
     'When the user wants something at a later time or regularly, or when you promise to follow up later, create a schedule. Never promise to come back to something without a schedule or a task assigned to yourself.',
     section('Character', knowledge.read('character')),
     userSection(knowledge, people, person),
+    conversationSection(conversation),
     section(
       'Recent journal (situation across all channels)',
       journal.recent(person, RECENT_JOURNAL_ENTRIES).map(journalLine).join('\n'),

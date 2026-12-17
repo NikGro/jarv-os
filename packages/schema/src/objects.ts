@@ -12,6 +12,8 @@ export const TaskData = z.object({
   due: z.iso.date().nullable().default(null),
   assignee: z.enum(['user', 'agent']).default('user'),
   notes: z.string().max(5000).default(''),
+  /** Die Person, für die die Aufgabe da ist. Ohne: für alle. */
+  owner: z.string().nullable().default(null),
 });
 
 /** Körperform des Wesens: eine weiche, aufgeblasene Silhouette. */
@@ -170,6 +172,8 @@ export const ScheduleData = z.object({
   enabled: z.boolean().default(true),
   nextRunAt: z.iso.datetime({ offset: true }).nullable().default(null),
   lastRunAt: z.iso.datetime({ offset: true }).nullable().default(null),
+  /** Die Person, in deren Hauptchat der Zeitplan weckt. */
+  owner: z.string().nullable().default(null),
 });
 
 /**
@@ -186,15 +190,17 @@ export const WebhookData = z.object({
     .default(() => createId()),
   enabled: z.boolean().default(true),
   lastCalledAt: z.iso.datetime({ offset: true }).nullable().default(null),
+  /** Die Person, in deren Hauptchat der Webhook weckt. */
+  owner: z.string().nullable().default(null),
 });
 
-/** Zeitraum, in dem Jarv-OS nur Dringendes zustellt. Darf über Mitternacht gehen. */
+/** Zeitraum, in dem Benachrichtigungen still ankommen, außer dringende. Darf über Mitternacht gehen. */
 export const QuietHours = z.object({ start: TimeOfDay, end: TimeOfDay });
 
 /**
  * Einstellungen von Jarv-OS selbst (nicht eines Geräts). Die Zeitzone übernimmt die
- * Oberfläche beim ersten Öffnen aus dem Browser; der Herzschlag merkt sich, was er
- * zuletzt gemeldet hat, damit er nicht jede halbe Stunde dasselbe weckt.
+ * Oberfläche beim ersten Öffnen aus dem Browser; der Herzschlag merkt sich je Person,
+ * was er zuletzt gemeldet hat, damit er nicht jede halbe Stunde dasselbe weckt.
  */
 export const SettingsData = z.object({
   timezone: z.string().min(1).max(100).nullable().default(null),
@@ -202,10 +208,10 @@ export const SettingsData = z.object({
   heartbeat: z
     .object({
       lastRunAt: z.iso.datetime({ offset: true }).nullable().default(null),
-      /** Fingerabdruck der offenen Arbeit beim letzten Wecken. */
-      agenda: z.string().max(200).default(''),
+      /** Fingerabdruck der offenen Arbeit beim letzten Wecken, je Konto. */
+      agendas: z.record(z.string(), z.string().max(200)).default({}),
     })
-    .default({ lastRunAt: null, agenda: '' }),
+    .default({ lastRunAt: null, agendas: {} }),
   speech: z
     .object({
       engine: SpeechEngine.default('local'),
@@ -215,9 +221,21 @@ export const SettingsData = z.object({
     .default({ engine: 'local', autoRead: false }),
 });
 
-/** Ein Gespräch. `sessionId` verbindet es mit der Sitzung des Agenten. */
+/** Hauptchat (einer je Person, bleibt immer) oder Unterchat zu einem Thema. */
+export const ConversationKind = z.enum(['main', 'sub']);
+export type ConversationKind = z.infer<typeof ConversationKind>;
+
+/**
+ * Ein Gespräch. `sessionId` verbindet es mit der Sitzung des Agenten. Jede Person hat
+ * genau einen Hauptchat; Unterchats legt sie selbst an oder der Agent schlägt sie vor
+ * (`suggested`, bis die Person den Vorschlag annimmt). `brief` sagt dem Agenten, worum
+ * es im Unterchat geht.
+ */
 export const ConversationData = z.object({
   title: z.string().max(200).default(''),
+  kind: ConversationKind.default('sub'),
+  brief: z.string().max(2000).default(''),
+  suggested: z.boolean().default(false),
   channel: Channel.default('web'),
   sessionId: z.string().nullable().default(null),
   /** Das Konto, dem das Gespräch gehört; nur diese Person sieht es. Ohne: für alle. */

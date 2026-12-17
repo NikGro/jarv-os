@@ -3,20 +3,31 @@ import {
   pointer,
   type Action,
   type JarvObject,
+  type ObjectKind,
   type PatchOperation,
 } from '@jarvos/schema';
 import { ActionError, type Store } from './store.js';
 
+/** Objektarten, die einer Person gehören können. */
+const ownable = new Set<ObjectKind>(['conversation', 'task', 'schedule', 'webhook']);
+
+type Owned = JarvObject<'conversation' | 'task' | 'schedule' | 'webhook'>;
+
+function isOwned(object: JarvObject): object is Owned {
+  return ownable.has(object.kind);
+}
+
 /**
- * Wer was sieht: Gespräche gehören einer Person, mit ihren Nachrichten und
- * Benachrichtigungen. Gespräche ohne Besitzer und alle anderen Objekte sehen alle.
+ * Wer was sieht: Gespräche, Aufgaben, Zeitpläne und Webhooks gehören einer Person;
+ * Nachrichten und Benachrichtigungen folgen ihrem Gespräch. Was niemandem gehört,
+ * sehen alle, ebenso Wesen und Einstellungen.
  */
 export function isVisible(store: Store, object: JarvObject, accountId: string): boolean {
+  if (isOwned(object)) {
+    const { owner } = object.data;
+    return owner === null || owner === accountId;
+  }
   switch (object.kind) {
-    case 'conversation': {
-      const { owner } = (object as JarvObject<'conversation'>).data;
-      return owner === null || owner === accountId;
-    }
     case 'message':
       return conversationVisible(
         store,
@@ -37,15 +48,19 @@ function conversationVisible(store: Store, id: string, accountId: string): boole
   return conversation !== undefined && isVisible(store, conversation, accountId);
 }
 
+/** Was nur der Core an einem Objekt festlegt, nie eine Person über eine Aktion. */
+const systemFields = ['owner', 'kind'];
+
 /**
- * Prüft eine Aktion einer Person: Fremde Gespräche bleiben unberührt, und neue Gespräche
- * gehören immer der Person, die sie anlegt.
+ * Prüft eine Aktion einer Person: Fremdes bleibt unberührt, Neues gehört immer der Person,
+ * die es anlegt, und den Hauptchat legt nur der Core an. Gelöscht wird er nie.
  */
 export function ownAction(store: Store, action: Action, accountId: string): Action {
   if (action.type === 'object.create') {
-    if (action.kind === 'conversation') {
+    if (ownable.has(action.kind)) {
       const data = typeof action.data === 'object' && action.data !== null ? action.data : {};
-      return { ...action, data: { ...data, owner: accountId } };
+      const extra = action.kind === 'conversation' ? { kind: 'sub' } : {};
+      return { ...action, data: { ...data, ...extra, owner: accountId } };
     }
     if (action.kind === 'message') {
       const { conversationId } = (action.data ?? {}) as { conversationId?: unknown };
@@ -62,11 +77,46 @@ export function ownAction(store: Store, action: Action, accountId: string): Acti
   if (object && !isVisible(store, object, accountId)) {
     throw new ActionError('Objekt nicht gefunden.');
   }
-  if (action.type === 'object.update' && 'owner' in action.changes) {
-    const { owner: _owner, ...changes } = action.changes;
+  if (action.type === 'object.delete' && object && isMain(object)) {
+    throw new ActionError('Der Hauptchat bleibt immer.');
+  }
+  if (action.type === 'object.update') {
+    const changes = Object.fromEntries(
+      Object.entries(action.changes).filter(([key]) => !systemFields.includes(key)),
+    );
     return { ...action, changes };
   }
   return action;
+}
+
+function isMain(object: JarvObject): boolean {
+  return (
+    object.kind === 'conversation' && (object as JarvObject<'conversation'>).data.kind === 'main'
+  );
+}
+
+/**
+ * Gibt allem, was noch niemandem gehört (aus der Zeit vor den Konten), einen Besitzer.
+ * Danach sieht jede Person nur noch ihr Eigenes.
+ */
+export function claimUnowned(store: Store, accountId: string): void {
+  for (const object of Object.values(store.objects)) {
+    if (isOwned(object) && object.data.owner === null) {
+      store.dispatch(
+        { type: 'object.update', id: object.id, changes: { owner: accountId } },
+        'system',
+      );
+    }
+  }
+}
+
+/** Löscht alles, was einer Person gehört, deren Konto entfernt wurde. */
+export function removeOwned(store: Store, accountId: string): void {
+  for (const object of Object.values(store.objects)) {
+    if (isOwned(object) && object.data.owner === accountId) {
+      store.dispatch({ type: 'object.delete', id: object.id }, 'system');
+    }
+  }
 }
 
 /**
