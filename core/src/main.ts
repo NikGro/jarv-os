@@ -6,6 +6,7 @@ import { Access } from './access.js';
 import { ClaudeAccount } from './account.js';
 import { ClaudeLogin } from './claude-login.js';
 import { ClaudeProvider, verifyClaudeToken } from './agent/claude.js';
+import { createProfileTools } from './agent/profile-tools.js';
 import { createTools } from './agent/tools.js';
 import { createWorkspaceTools } from './agent/workspace-tools.js';
 import { loadConfig } from './config.js';
@@ -77,7 +78,11 @@ remote.changes.subscribe(() => {
   if (state === 'online')
     console.log(`Projekt-Server verbunden, Gerät ${deviceId} über ${String(relay)}`);
 });
-const tools = [...createTools(context), ...(workspace ? createWorkspaceTools(workspace) : [])];
+const tools = [
+  ...createTools(context),
+  ...createProfileTools(access),
+  ...(workspace ? createWorkspaceTools(workspace) : []),
+];
 const chat = new ChatService({
   ...context,
   timeZone: () => proactive.timeZone(),

@@ -5,7 +5,8 @@ type Message = JarvObject<'message'>;
 
 /** Was der Agent zu jedem Punkt herausfinden soll. */
 const topicBriefs: Record<HatchingTopic, string> = {
-  address: 'what to call them: their name, a nickname or a wish for how to be addressed',
+  address:
+    'what to call them: their real name (save it with set_name) and, if they have one, a nickname or a wish for how to be addressed (save that in the user memory)',
   life: 'a bit about their life: what they do, who and what matters to them',
   help: 'what they want your help with',
   character:

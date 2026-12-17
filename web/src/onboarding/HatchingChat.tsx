@@ -1,46 +1,17 @@
-import type { AgendaItem } from '@jarvos/schema';
 import { agendaDone, hatchingOf, messagesOf, sendAction } from '@jarvos/sdk';
-import { Check, Circle, CircleCheck } from 'lucide-react';
+import { Check } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Composer } from '@/chat/Composer';
 import { MessageView } from '@/chat/MessageView';
 import { ErrorNote } from '@/components/error-note';
 import { useI18n } from '@/i18n';
 import { useClient, useJarvState } from '@/jarv';
-import { cn } from '@/lib/utils';
 import { useAction } from '@/useAction';
-
-/** Die Punkte, die das Wesen im Gespräch abarbeitet; erledigte sind abgehakt. */
-function Agenda({ items }: { items: readonly AgendaItem[] }) {
-  const { t } = useI18n();
-  return (
-    <ul
-      aria-label={t('onboarding.hatching.agenda')}
-      className="flex flex-wrap justify-center gap-2"
-    >
-      {items.map(({ topic, done }) => {
-        const Icon = done ? CircleCheck : Circle;
-        return (
-          <li
-            key={topic}
-            className={cn(
-              'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm transition-colors',
-              done ? 'border-primary/40 bg-primary/12' : 'text-muted-foreground',
-            )}
-          >
-            <Icon className={cn('size-4', done && 'text-primary')} aria-hidden="true" />
-            {t(`onboarding.hatching.topic.${topic}`)}
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
 
 /**
  * Das Hatching im Onboarding: das erste echte Gespräch mit dem Agenten. Er eröffnet selbst,
- * arbeitet seine Punkte im freien Gespräch ab und hakt sie ab. Ist alles besprochen, endet
- * es, und es bleibt nur „Weiter“. Es läuft im Hauptchat, dort geht es nahtlos weiter.
+ * arbeitet seine Punkte im freien Gespräch ab und hakt sie für sich ab. Ist alles besprochen,
+ * endet es, und es bleibt nur „Weiter“. Es läuft im Hauptchat, dort geht es nahtlos weiter.
  */
 export function HatchingChat({ name }: { name: string }) {
   const { t, locale } = useI18n();
@@ -93,7 +64,6 @@ export function HatchingChat({ name }: { name: string }) {
 
   return (
     <div className="grid gap-3">
-      {hatching && <Agenda items={hatching.data.event?.agenda ?? []} />}
       <ol
         ref={log}
         aria-live="polite"
