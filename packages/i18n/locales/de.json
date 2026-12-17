@@ -109,6 +109,7 @@
   "memory.counter": "{used} / {limit} Zeichen",
   "memory.journal.hint": "Die Chronik deiner Gespräche und der Gespräche für alle, über alle Kanäle. Das System schreibt sie, dein Wesen kann darin suchen.",
   "memory.journal.search": "Journal durchsuchen …",
+  "memory.journal.open": "Zum Gespräch",
   "memory.journal.empty": "Noch keine Einträge.",
   "memory.journal.older": "Ältere Einträge laden",
   "triggers.title": "Auslöser",

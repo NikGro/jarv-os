@@ -8,7 +8,8 @@ import { Button } from '@/components/ui/button';
 import { formatDay, formatTime, groupByDay } from '@/format';
 import { useI18n } from '@/i18n';
 import { cn } from '@/lib/utils';
-import { useClient, useRemote, useTopic } from '@/jarv';
+import { useClient, useJarvState, useRemote, useTopic } from '@/jarv';
+import { routeHref } from '@/router';
 
 const PAGE_SIZE = 50;
 
@@ -26,8 +27,10 @@ function useDebounced<T>(value: T, delayMs: number): T {
 }
 
 function Entry({ entry }: { entry: JournalEntry }) {
-  const { locale } = useI18n();
+  const { t, locale } = useI18n();
+  const { objects } = useJarvState();
   const [expanded, setExpanded] = useState(false);
+  const conversation = entry.conversationId ? objects[entry.conversationId] : undefined;
   return (
     <li className="grid grid-cols-[3rem_1fr] gap-3 py-3">
       <time dateTime={entry.at} className="pt-0.5 text-sm text-muted-foreground tabular-nums">
@@ -53,6 +56,14 @@ function Entry({ entry }: { entry: JournalEntry }) {
         >
           {entry.response}
         </button>
+        {conversation && (
+          <a
+            href={routeHref('chat', conversation.id)}
+            className="justify-self-start text-sm text-primary underline-offset-2 hover:underline"
+          >
+            {t('memory.journal.open')}
+          </a>
+        )}
       </div>
     </li>
   );

@@ -109,6 +109,7 @@
   "memory.counter": "{used} / {limit} characters",
   "memory.journal.hint": "The chronicle of your conversations and the shared ones, across all channels. The system writes it; your creature can search it.",
   "memory.journal.search": "Search the journal …",
+  "memory.journal.open": "Open conversation",
   "memory.journal.empty": "No entries yet.",
   "memory.journal.older": "Load older entries",
   "triggers.title": "Triggers",

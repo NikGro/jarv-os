@@ -109,7 +109,7 @@ Der Prompt sagt dem Agenten außerdem, **wo** er spricht: im **Hauptchat** (dem 
 <zuhause im arbeitsplatz>/   # frei; der Agent organisiert selbst
 ```
 
-Das **Journal** liegt in der Datenbank, mit Volltextsuche (FTS5). Nach jedem abgeschlossenen Lauf schreibt das System einen Eintrag mit Zeit, Kanal, Person, Anfrage und Antwort, beides gekürzt auf 300 Zeichen. Jede Person sieht und durchsucht nur ihre Einträge und die aus Gesprächen für alle.
+Das **Journal** liegt in der Datenbank, mit Volltextsuche (FTS5). Nach jedem abgeschlossenen Lauf schreibt das System einen Eintrag mit Zeit, Kanal, Person, Gespräch, Anfrage und Antwort (je bis 20.000 Zeichen). Liste und Lagebild zeigen Anfrage und Antwort gekürzt auf 300 Zeichen; die **Volltextsuche** geht über den ganzen Text und liefert Ausschnitte rund um die Fundstellen, beste Treffer zuerst (wie die Sitzungssuche bei Hermes). Der Agent sucht mit `search_journal`, wenn der Nutzer sich auf etwas bezieht, das nicht im Kontext steht; in der Oberfläche führt ein Treffer zurück ins Gespräch, solange es noch existiert. Jede Person sieht und durchsucht nur ihre Einträge und die aus Gesprächen für alle.
 
 Alles ist **menschenlesbar und versioniert**. In der GUI („🧠 Gedächtnis“) sind Charakter, Nutzer und Journal eigene Seiten; die Skills stehen unter „Skills & Tools“, die Dateien des Zuhauses unter „Arbeitsplatz“. Ein früheres Notizbuch zieht beim Start einmalig nach `~/notizbuch/` im Zuhause.
 

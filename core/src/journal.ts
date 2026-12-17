@@ -10,14 +10,21 @@ export type NewJournalEntry = Omit<JournalEntry, 'id' | 'at'> & {
 /** Wessen Einträge gelesen werden: die einer Person und die für alle, sonst nur die für alle. */
 export type JournalReader = string | null;
 
-/** Wie viele Zeichen von Anfrage und Antwort ins Journal kommen. */
+/** Wie viele Zeichen von Anfrage und Antwort Liste und Lagebild zeigen. */
 export const JOURNAL_EXCERPT = 300;
+/** Wie viel von Anfrage und Antwort das Journal für die Volltextsuche aufhebt. */
+export const JOURNAL_TEXT_LIMIT = 20_000;
+/** Ungefähre Länge eines Suchtreffer-Ausschnitts in Wörtern. */
+const SNIPPET_WORDS = 40;
+
+const COLUMNS = ['at', 'channel', 'person', 'conversation', 'request', 'response'] as const;
 
 const SCHEMA = `
   CREATE VIRTUAL TABLE IF NOT EXISTS journal USING fts5(
     at UNINDEXED,
     channel UNINDEXED,
     person UNINDEXED,
+    conversation UNINDEXED,
     request,
     response
   );
@@ -27,14 +34,22 @@ interface JournalRow {
   rowid: number;
   at: string;
   channel: Channel;
-  person: string;
+  conversation: string;
   request: string;
   response: string;
 }
 
+/** Ein Eintrag für Liste und Lagebild: Anfrage und Antwort gekürzt. */
 function toEntry(row: JournalRow): JournalEntry {
-  const { rowid, at, channel, request, response } = row;
-  return { id: rowid, at, channel, request, response };
+  const { rowid, at, channel, conversation, request, response } = row;
+  return {
+    id: rowid,
+    at,
+    channel,
+    conversationId: conversation || null,
+    request: excerpt(request),
+    response: excerpt(response),
+  };
 }
 
 export function excerpt(text: string, length = JOURNAL_EXCERPT): string {
@@ -69,17 +84,22 @@ export class Journal {
     this.#now = now;
   }
 
+  /** Hält ein abgeschlossenes Gespräch fest, mit vollem Text für die Suche. */
   add(entry: NewJournalEntry): JournalEntry {
-    const at = this.#now().toISOString();
-    const request = excerpt(entry.request);
-    const response = excerpt(entry.response);
+    const row = {
+      at: this.#now().toISOString(),
+      channel: entry.channel,
+      conversation: entry.conversationId ?? '',
+      request: entry.request.trim().slice(0, JOURNAL_TEXT_LIMIT),
+      response: entry.response.trim().slice(0, JOURNAL_TEXT_LIMIT),
+    };
     const { lastInsertRowid } = this.#db
       .prepare(
-        'INSERT INTO journal (at, channel, person, request, response) VALUES (?, ?, ?, ?, ?)',
+        'INSERT INTO journal (at, channel, person, conversation, request, response) VALUES (?, ?, ?, ?, ?, ?)',
       )
-      .run(at, entry.channel, entry.person ?? '', request, response);
+      .run(row.at, row.channel, entry.person ?? '', row.conversation, row.request, row.response);
     this.changes.emit();
-    return { id: Number(lastInsertRowid), at, channel: entry.channel, request, response };
+    return toEntry({ rowid: Number(lastInsertRowid), ...row });
   }
 
   /** Die jüngsten Einträge, die `reader` sehen darf, älteste zuerst. */
@@ -100,28 +120,49 @@ export class Journal {
     return rows.map(toEntry);
   }
 
-  /** Volltextsuche, beste Treffer zuerst. */
+  /**
+   * Volltextsuche über den ganzen Text, beste Treffer zuerst. Statt gekürzter Texte kommen
+   * Ausschnitte rund um die Fundstellen zurück.
+   */
   search(reader: JournalReader, query: string, limit = 20): JournalEntry[] {
     const match = toFtsQuery(query);
     if (!match) return [];
+    const snippet = (column: number) =>
+      `snippet(journal, ${String(column)}, '', '', '…', ${String(SNIPPET_WORDS)})`;
     const rows = this.#db
       .prepare(
-        "SELECT rowid, * FROM journal WHERE journal MATCH ? AND person IN (?, '') ORDER BY rank LIMIT ?",
+        `SELECT rowid, at, channel, conversation, ${snippet(4)} AS request, ${snippet(5)} AS response
+         FROM journal WHERE journal MATCH ? AND person IN (?, '') ORDER BY rank LIMIT ?`,
       )
       .all(match, reader ?? '', limit) as unknown as JournalRow[];
-    return rows.map(toEntry);
+    return rows.map((row) => ({
+      id: row.rowid,
+      at: row.at,
+      channel: row.channel,
+      conversationId: row.conversation || null,
+      request: row.request,
+      response: row.response,
+    }));
   }
 
-  /** Ein Journal aus der Zeit vor den Konten bekommt die Spalte `person`; alte Einträge gelten für alle. */
+  /**
+   * Bringt ein älteres Journal auf die aktuellen Spalten. Fehlende Spalten bleiben leer:
+   * ohne `person` gilt ein Eintrag für alle, ohne `conversation` gehört er zu keinem Gespräch.
+   */
   #migrate(): void {
-    const columns = this.#db.prepare("SELECT name FROM pragma_table_info('journal')").all() as {
-      name: string;
-    }[];
-    if (columns.length === 0 || columns.some((c) => c.name === 'person')) return;
+    const present = new Set(
+      (
+        this.#db.prepare("SELECT name FROM pragma_table_info('journal')").all() as {
+          name: string;
+        }[]
+      ).map((c) => c.name),
+    );
+    if (present.size === 0 || COLUMNS.every((c) => present.has(c))) return;
+    const source = COLUMNS.map((c) => (present.has(c) ? c : "''")).join(', ');
     this.#db.exec('ALTER TABLE journal RENAME TO journal_alt');
     this.#db.exec(SCHEMA);
     this.#db.exec(
-      "INSERT INTO journal (rowid, at, channel, person, request, response) SELECT rowid, at, channel, '', request, response FROM journal_alt; DROP TABLE journal_alt;",
+      `INSERT INTO journal (rowid, ${COLUMNS.join(', ')}) SELECT rowid, ${source} FROM journal_alt; DROP TABLE journal_alt;`,
     );
   }
 

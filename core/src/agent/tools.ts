@@ -309,7 +309,7 @@ export function createTools({ store, knowledge, journal, skills }: ToolContext):
     defineTool({
       name: 'search_journal',
       description:
-        'Full-text search in the journal, the chronicle of past conversations across all channels. Use it when the user refers to something earlier that is not in your context.',
+        'Full-text search over everything said in past conversations across all channels (the journal). Returns the best matches as excerpts around the hit, with date and conversation id. Use it whenever the user refers to something earlier that is not in your context, before you say you do not know.',
       input: { query: z.string().min(1).describe('Words that must all appear') },
       run: ({ query }, context) => JSON.stringify(journal.search(context.person, query)),
     }),

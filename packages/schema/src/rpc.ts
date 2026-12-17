@@ -23,9 +23,11 @@ export interface JournalEntry {
   id: number;
   at: string;
   channel: Channel;
-  /** Worum der Nutzer gebeten hat, gekürzt. */
+  /** Das Gespräch, aus dem der Eintrag stammt; `null` bei alten Einträgen. */
+  conversationId: string | null;
+  /** Worum der Nutzer gebeten hat, gekürzt; bei Suchtreffern der passende Ausschnitt. */
   request: string;
-  /** Was der Agent geantwortet hat, gekürzt. */
+  /** Was der Agent geantwortet hat, gekürzt; bei Suchtreffern der passende Ausschnitt. */
   response: string;
 }
 
