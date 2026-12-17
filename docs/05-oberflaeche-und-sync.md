@@ -400,7 +400,7 @@ Die Grundzustände bleiben deterministisch. Dazu kommen **Gesten**, die das Mode
 
 ### Stand in der Web-GUI
 
-In der Web-GUI lebt das Wesen als **Echtzeit-3D-Figur** in der gewählten Form, Farbe und Oberfläche, mit kleinen Augen, auf denen nur ein leiser Schimmer liegt, und ohne Mund. Unter ihm liegt bei Tag ein weicher Schatten, im Dunkelmodus ein heller Schimmer. Im Chat **wacht es oben über das Gespräch**, groß und mittig, mit seinem Namen darunter; der Verlauf scrollt darunter. An den einzelnen Nachrichten hängt es nicht. Außerhalb des Chats sitzt es klein in der Seitenleiste, dazu als Vorschau in den Einstellungen. Ab mittlerer Größe schaut es dem Mauszeiger nach.
+In der Web-GUI lebt das Wesen als **Echtzeit-3D-Figur** in der gewählten Form, Farbe und Oberfläche, mit kleinen Augen, auf denen nur ein leiser Schimmer liegt, und ohne Mund. Unter ihm liegt bei Tag ein weicher Schatten, im Dunkelmodus ein heller Schimmer. Im Chat **wacht es oben über das Gespräch**, groß und mittig, mit seinem Namen darunter; der Verlauf scrollt darunter und läuft oben in einem weichen Verlauf aus. An den einzelnen Nachrichten hängt es nicht. Außerhalb des Chats sitzt es klein in der Seitenleiste, dazu als Vorschau in den Einstellungen. Ab mittlerer Größe schaut es dem Mauszeiger nach.
 
 Die Stimmung folgt deterministisch dem Geschehen (im Code mit englischen Namen):
 
