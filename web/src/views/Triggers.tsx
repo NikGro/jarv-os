@@ -1,4 +1,5 @@
 import {
+  SCHEDULE_SCRIPT_LIMIT,
   WATCHER_COMMAND_LIMIT,
   WATCHER_PATTERN_LIMIT,
   type JarvObject,
@@ -125,6 +126,7 @@ function ScheduleForm({ creatureName, onDone }: { creatureName: string; onDone: 
   const [time, setTime] = useState('07:00');
   const [days, setDays] = useState<number[]>([1, 2, 3, 4, 5]);
   const [minutes, setMinutes] = useState(60);
+  const [script, setScript] = useState('');
 
   const repeat = (): Repeat => {
     if (type === 'once') return { type, at: new Date(at).toISOString() };
@@ -137,7 +139,12 @@ function ScheduleForm({ creatureName, onDone }: { creatureName: string; onDone: 
     void run({
       type: 'object.create',
       kind: 'schedule',
-      data: { title: title.trim(), instruction: instruction.trim(), repeat: repeat() },
+      data: {
+        title: title.trim(),
+        instruction: instruction.trim(),
+        repeat: repeat(),
+        script: script.trim() || null,
+      },
     }).then((id) => {
       if (id) onDone();
     });
@@ -225,6 +232,23 @@ function ScheduleForm({ creatureName, onDone }: { creatureName: string; onDone: 
           />
         </Field>
       )}
+      <Field
+        label={t('triggers.field.script')}
+        hint={t('triggers.field.script.hint', { name: creatureName })}
+      >
+        <Textarea
+          value={script}
+          rows={3}
+          className="font-mono text-xs"
+          placeholder={t('triggers.field.script.placeholder')}
+          maxLength={SCHEDULE_SCRIPT_LIMIT}
+          spellCheck={false}
+          autoCapitalize="off"
+          onChange={(e) => {
+            setScript(e.target.value);
+          }}
+        />
+      </Field>
       <div className="flex gap-2">
         <Button type="submit" disabled={!title.trim() || !instruction.trim()}>
           {t('triggers.create')}
@@ -358,6 +382,16 @@ function WatcherForm({ creatureName, onDone }: { creatureName: string; onDone: (
   );
 }
 
+/** Warum ein Auslöser zuletzt nicht lief. */
+function Failure({ text }: { text: string }) {
+  return (
+    <p className="flex items-start gap-1.5 text-sm text-destructive">
+      <CircleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+      <span className="min-w-0 font-mono text-xs break-words whitespace-pre-wrap">{text}</span>
+    </p>
+  );
+}
+
 /** Zeile eines Auslösers; ausgeschaltete treten zurück. */
 function Row({ enabled, children }: { enabled: boolean; children: React.ReactNode }) {
   return (
@@ -375,7 +409,16 @@ function Row({ enabled, children }: { enabled: boolean; children: React.ReactNod
 function ScheduleRow({ schedule }: { schedule: Schedule }) {
   const { t, locale } = useI18n();
   const { run, error } = useAction();
-  const { title, instruction, repeat, enabled, nextRunAt, lastRunAt } = schedule.data;
+  const {
+    title,
+    instruction,
+    repeat,
+    enabled,
+    nextRunAt,
+    lastRunAt,
+    script,
+    error: failure,
+  } = schedule.data;
   const status = enabled
     ? nextRunAt && t('triggers.next', { time: formatDateTime(nextRunAt, locale) })
     : lastRunAt && repeat.type === 'once'
@@ -392,6 +435,12 @@ function ScheduleRow({ schedule }: { schedule: Schedule }) {
             {status && <span className="text-muted-foreground">, {status}</span>}
           </span>
         </span>
+        {script && (
+          <code className="line-clamp-3 rounded-lg bg-muted px-2.5 py-1.5 font-mono text-xs break-all whitespace-pre-wrap">
+            {script}
+          </code>
+        )}
+        {enabled && failure && <Failure text={failure} />}
         <p className="line-clamp-2 text-sm text-muted-foreground">{instruction}</p>
         <ErrorNote error={error} />
       </div>
@@ -492,14 +541,7 @@ function WatcherRow({ watcher }: { watcher: Watcher }) {
             {pattern}
           </span>
         </code>
-        {failed && watcher.data.error && (
-          <p className="flex items-start gap-1.5 text-sm text-destructive">
-            <CircleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-            <span className="min-w-0 font-mono text-xs break-words whitespace-pre-wrap">
-              {watcher.data.error}
-            </span>
-          </p>
-        )}
+        {failed && watcher.data.error && <Failure text={watcher.data.error} />}
         <p className="line-clamp-2 text-sm text-muted-foreground">{instruction}</p>
         <ErrorNote error={error} />
       </div>

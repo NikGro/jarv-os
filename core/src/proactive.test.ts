@@ -1,4 +1,4 @@
-import type { JarvObject } from '@jarvos/schema';
+import type { CommandResult, JarvObject } from '@jarvos/schema';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ensureSettings, HEARTBEAT_MS, Proactive } from './proactive.js';
 import { Store } from './store.js';
@@ -10,7 +10,29 @@ afterEach(() => {
   for (const s of stores.splice(0)) s.close();
 });
 
-function setup(start = '2026-12-16T09:00:00Z', ready = true) {
+/** Ein Arbeitsplatz, der für jedes Skript das nächste vorbereitete Ergebnis liefert. */
+function scripts(...results: Partial<CommandResult>[]) {
+  const ran: string[] = [];
+  const run = (script: string) => {
+    ran.push(script);
+    return Promise.resolve({
+      exitCode: 0,
+      stdout: '',
+      stderr: '',
+      timedOut: false,
+      truncated: false,
+      durationMs: 5,
+      ...results.shift(),
+    });
+  };
+  return { ran, run };
+}
+
+function setup(
+  start = '2026-12-16T09:00:00Z',
+  ready = true,
+  runScript: ((script: string) => Promise<CommandResult>) | null = null,
+) {
   let now = new Date(start);
   const store = new Store(':memory:', () => now);
   stores.push(store);
@@ -37,6 +59,7 @@ function setup(start = '2026-12-16T09:00:00Z', ready = true) {
     store,
     ready: () => ready,
     mainConversation: main,
+    runScript,
     now: () => now,
   });
   runs.push(proactive);
@@ -95,6 +118,73 @@ describe('Proaktivität', () => {
     expect(schedule().data).toMatchObject({ enabled: false, nextRunAt: null });
     proactive.tick();
     expect(events()).toHaveLength(1);
+  });
+
+  it('weckt mit Vorab-Skript nur, wenn das Skript etwas ausgibt, und merkt sich Fehler', async () => {
+    const workspace = scripts(
+      { stdout: '' },
+      { stdout: 'Paket ist da\n' },
+      { exitCode: 2, stderr: 'curl: not found' },
+    );
+    const { store, proactive, advance, events } = setup(undefined, true, workspace.run);
+    proactive.start();
+    const id = store.dispatch(
+      {
+        type: 'object.create',
+        kind: 'schedule',
+        data: {
+          title: 'Sendung',
+          instruction: 'Sag Bescheid, wenn das Paket da ist.',
+          repeat: { type: 'interval', minutes: 30 },
+          script: 'check-paket',
+        },
+      },
+      'agent',
+    ).id;
+    await flush();
+    const schedule = () => store.get(id) as JarvObject<'schedule'>;
+    const run = async () => {
+      advance(30 * 60_000);
+      proactive.tick();
+      await flush();
+    };
+
+    await run();
+    expect(workspace.ran).toEqual(['check-paket']);
+    expect(events()).toHaveLength(0);
+
+    await run();
+    expect(events()[0]?.data.event).toMatchObject({ source: 'schedule', payload: 'Paket ist da' });
+
+    await run();
+    expect(events()).toHaveLength(1);
+    expect(schedule().data.error).toBe('Exit-Code 2: curl: not found');
+  });
+
+  it('meldet ein Vorab-Skript ohne Arbeitsplatz als Fehler', async () => {
+    const { store, proactive, advance, events } = setup();
+    proactive.start();
+    const id = store.dispatch(
+      {
+        type: 'object.create',
+        kind: 'schedule',
+        data: {
+          title: 'Sendung',
+          instruction: 'Prüfen.',
+          repeat: { type: 'interval', minutes: 30 },
+          script: 'check-paket',
+        },
+      },
+      'agent',
+    ).id;
+    await flush();
+    advance(30 * 60_000);
+    proactive.tick();
+    await flush();
+    expect(events()).toHaveLength(0);
+    expect((store.get(id) as JarvObject<'schedule'>).data.error).toBe(
+      'Kein Arbeitsplatz eingerichtet.',
+    );
   });
 
   it('wiederholt tägliche Zeitpläne und überspringt lange verpasste Läufe', async () => {

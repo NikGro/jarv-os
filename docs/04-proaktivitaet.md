@@ -32,8 +32,7 @@ Einmalig oder wiederkehrend („Werktags 7:00 Morgenbriefing“, „In 2 Stunden
 - **Zeitzone:** Uhrzeiten gelten in der Zeitzone von Jarv-OS. Die übernimmt die Web-GUI beim ersten Öffnen aus dem Browser; ändern lässt sie sich in den Einstellungen. Die Sommerzeit wird beachtet.
 - **Nächster Lauf:** Den berechnet der Core und speichert ihn am Zeitplan, damit alle Geräte ihn zeigen. Ein einmaliger Zeitplan schaltet sich nach dem Lauf ab. Abstände zählen ab der Erstellung, damit ein Neustart sie nicht verschiebt.
 - **Verpasst:** War der Core aus, wird ein Lauf nachgeholt, wenn er höchstens eine Stunde her ist. Ältere werden übersprungen, damit nach einem langen Ausfall nicht alles auf einmal kommt.
-
-Später kann ein Zeitplan auch nur ein Skript ausführen, ohne Modell, und dessen Ausgabe zustellen.
+- **Vorab-Skript:** Ein Zeitplan kann zuerst ein Skript im Arbeitsplatz ausführen (höchstens zwei Minuten), ohne Modell. Gibt es etwas aus, weckt der Zeitplan den Agenten mit dem Auftrag, und die Ausgabe kommt als nicht vertrauenswürdige Daten dazu. Bleibt es still, gibt es nichts zu tun, und der Agent schläft weiter. So prüft „alle 30 Minuten: ist das Paket da?“ billig selbst und weckt nur bei Neuigkeiten. Schlägt das Skript fehl, steht der Grund am Zeitplan unter „Auslöser“. Der Agent legt Skripte selbst an (`create_schedule` mit `script`) und testet sie vorher mit `run_command`.
 
 ### Ereignis-Auslöser
 

@@ -78,6 +78,7 @@ async function startCore(relayUrl?: string): Promise<TestCore> {
     store,
     ready: () => true,
     mainConversation: (owner) => (owner ? chat.ensureMain(owner) : null),
+    runScript: null,
   });
   let syncUrl = '';
   const remote = new RemoteLink({

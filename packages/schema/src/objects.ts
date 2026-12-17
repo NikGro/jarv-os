@@ -161,14 +161,22 @@ export const Repeat = z.discriminatedUnion('type', [
 ]);
 export type Repeat = z.infer<typeof Repeat>;
 
+/** Höchstlänge des Vorab-Skripts eines Zeitplans. */
+export const SCHEDULE_SCRIPT_LIMIT = 4000;
+
 /**
  * Ein Zeitplan: Zur geplanten Zeit bekommt der Agent den Auftrag im Hauptgespräch.
  * `nextRunAt` berechnet der Core; ein einmaliger Zeitplan schaltet sich danach ab.
+ * Mit einem Vorab-Skript läuft zuerst das Skript im Arbeitsplatz; nur wenn es etwas
+ * ausgibt, weckt der Zeitplan den Agenten, und die Ausgabe kommt als Daten dazu.
  */
 export const ScheduleData = z.object({
   title: z.string().trim().min(1).max(200),
   instruction: z.string().trim().min(1).max(4000),
   repeat: Repeat,
+  script: z.string().trim().min(1).max(SCHEDULE_SCRIPT_LIMIT).nullable().default(null),
+  /** Warum das Vorab-Skript zuletzt fehlschlug; `null`, wenn es durchlief. */
+  error: z.string().max(1000).nullable().default(null),
   enabled: z.boolean().default(true),
   nextRunAt: z.iso.datetime({ offset: true }).nullable().default(null),
   lastRunAt: z.iso.datetime({ offset: true }).nullable().default(null),

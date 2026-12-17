@@ -3,6 +3,7 @@ import {
   HatchingTopic,
   MAX_CHOICES,
   Repeat,
+  SCHEDULE_SCRIPT_LIMIT,
   SKILL_BODY_LIMIT,
   SkillDescription,
   SkillName,
@@ -139,19 +140,24 @@ export function createTools({ store, knowledge, journal, skills }: ToolContext):
     defineTool({
       name: 'create_schedule',
       description:
-        'Schedule yourself: at the given time the instruction arrives as an event in the main conversation and you act on it with the context at hand. Use it for reminders, briefings, recurring checks and every follow-up you promise. Times are in the user\'s time zone; "once" takes an ISO date-time with offset.',
+        'Schedule yourself: at the given time the instruction arrives as an event in the main conversation and you act on it with the context at hand. Use it for reminders, briefings, recurring checks and every follow-up you promise. Times are in the user\'s time zone; "once" takes an ISO date-time with offset. With a script, the schedule first runs the script in your workspace and only wakes you when it prints something; its output arrives with the instruction. Use that for cheap checks (a price, a status page, new files) so you are only woken when there is news. Test the script with run_command first.',
       input: {
         title: z.string().describe('Short name shown under Triggers, e.g. "Morning briefing"'),
         instruction: z.string().describe('What you should do when it runs, written for yourself'),
         repeat: Repeat.describe(
           '{type:"once",at} | {type:"daily",time:"HH:MM",days:[0-6, 0=Sunday]} | {type:"interval",minutes}',
         ),
+        script: z
+          .string()
+          .max(SCHEDULE_SCRIPT_LIMIT)
+          .optional()
+          .describe('Optional bash script run in your home first; empty output means no wake-up'),
       },
       run: (data, context) => {
         const id = dispatch({
           type: 'object.create',
           kind: 'schedule',
-          data: { ...data, owner: context.person },
+          data: { ...data, script: data.script?.trim() || null, owner: context.person },
         });
         return `Created schedule ${id}`;
       },
@@ -164,11 +170,21 @@ export function createTools({ store, knowledge, journal, skills }: ToolContext):
         title: z.string().optional(),
         instruction: z.string().optional(),
         repeat: Repeat.optional(),
+        script: z
+          .string()
+          .max(SCHEDULE_SCRIPT_LIMIT)
+          .nullable()
+          .optional()
+          .describe('New script, or null to remove it'),
         enabled: z.boolean().optional(),
       },
-      run: ({ id, ...changes }, context) => {
+      run: ({ id, script, ...changes }, context) => {
         find(id, ['schedule'], context);
-        dispatch({ type: 'object.update', id, changes });
+        dispatch({
+          type: 'object.update',
+          id,
+          changes: script === undefined ? changes : { ...changes, script: script?.trim() || null },
+        });
         return 'Schedule updated';
       },
     }),

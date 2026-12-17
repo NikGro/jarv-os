@@ -1,5 +1,5 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
-import type { EventSource, JarvObject, ObjectData } from '@jarvos/schema';
+import type { CommandResult, EventSource, JarvObject, ObjectData } from '@jarvos/schema';
 import type { Store } from './store.js';
 import { isTimeZone, nextRun, systemTimeZone, wallClock } from './time.js';
 
@@ -11,8 +11,10 @@ const TICK_MS = 20_000;
 const CATCH_UP_MS = 60 * 60_000;
 /** Mindestabstand zwischen zwei Aufrufen desselben Webhooks. */
 const WEBHOOK_COOLDOWN_MS = 10_000;
-/** So viel vom Inhalt eines Webhooks oder Beobachters bekommt der Agent zu sehen. */
+/** So viel vom Inhalt eines Webhooks, Beobachters oder Vorab-Skripts bekommt der Agent zu sehen. */
 export const PAYLOAD_LIMIT = 4000;
+/** Wie lange das Vorab-Skript eines Zeitplans laufen darf. */
+const SCRIPT_TIMEOUT_MS = 120_000;
 
 type Schedule = JarvObject<'schedule'>;
 type Settings = JarvObject<'settings'>;
@@ -28,6 +30,8 @@ export interface ProactiveOptions {
    * jemandem) heißt die erste Person. Ohne Konto gibt es keinen und das Ereignis entfällt.
    */
   mainConversation: (owner: string | null) => string | null;
+  /** Führt das Vorab-Skript eines Zeitplans im Arbeitsplatz aus; `null` ohne Arbeitsplatz. */
+  runScript: ((script: string, timeoutMs: number) => Promise<CommandResult>) | null;
   now?: () => Date;
 }
 
@@ -47,6 +51,7 @@ export class Proactive {
   readonly #store: Store;
   readonly #ready: () => boolean;
   readonly #mainConversation: (owner: string | null) => string | null;
+  readonly #runScript: ProactiveOptions['runScript'];
   readonly #now: () => Date;
   /** Wofür `nextRunAt` zuletzt berechnet wurde, je Zeitplan. */
   readonly #planned = new Map<string, string>();
@@ -54,10 +59,17 @@ export class Proactive {
   #timer: ReturnType<typeof setInterval> | undefined;
   #unsubscribe: (() => void) | undefined;
 
-  constructor({ store, ready, mainConversation, now = () => new Date() }: ProactiveOptions) {
+  constructor({
+    store,
+    ready,
+    mainConversation,
+    runScript,
+    now = () => new Date(),
+  }: ProactiveOptions) {
     this.#store = store;
     this.#ready = ready;
     this.#mainConversation = mainConversation;
+    this.#runScript = runScript;
     this.#now = now;
   }
 
@@ -179,8 +191,9 @@ export class Proactive {
   }
 
   #run(schedule: Schedule, now: Date): void {
-    const { title, instruction, repeat, owner } = schedule.data;
-    this.#emit(owner, 'schedule', title, instruction, schedule.id);
+    const { title, instruction, repeat, owner, script } = schedule.data;
+    if (script) void this.#runWithScript(schedule.id, script);
+    else this.#emit(owner, 'schedule', title, instruction, schedule.id);
     const next = nextRun(repeat, now, this.timeZone(), now);
     const changes: Partial<ObjectData<'schedule'>> = {
       lastRunAt: now.toISOString(),
@@ -192,6 +205,35 @@ export class Proactive {
       JSON.stringify([repeat, changes.enabled ?? true, changes.lastRunAt, this.timeZone()]),
     );
     this.#update(schedule.id, changes);
+  }
+
+  /**
+   * Ein Zeitplan mit Vorab-Skript: Gibt das Skript etwas aus, weckt es den Agenten mit der
+   * Ausgabe als Daten. Bleibt es still, gibt es nichts zu tun. Schlägt es fehl, steht der
+   * Grund am Zeitplan.
+   */
+  async #runWithScript(id: string, script: string): Promise<void> {
+    let error: string | null = null;
+    let output = '';
+    if (!this.#runScript) {
+      error = 'Kein Arbeitsplatz eingerichtet.';
+    } else {
+      try {
+        const result = await this.#runScript(script, SCRIPT_TIMEOUT_MS);
+        if (result.timedOut) error = `Nach ${String(SCRIPT_TIMEOUT_MS / 1000)} s abgebrochen.`;
+        else if (result.exitCode !== 0)
+          error = `Exit-Code ${String(result.exitCode)}: ${result.stderr.trim()}`;
+        else output = result.stdout.trim();
+      } catch (cause) {
+        error = cause instanceof Error ? cause.message : String(cause);
+      }
+    }
+    const schedule = this.#store.get(id) as Schedule | undefined;
+    if (schedule?.kind !== 'schedule') return;
+    if (schedule.data.error !== error) this.#update(id, { error: error?.slice(0, 1000) ?? null });
+    if (!output) return;
+    const { owner, title, instruction } = schedule.data;
+    this.#emit(owner, 'schedule', title, instruction, id, output.slice(0, PAYLOAD_LIMIT));
   }
 
   /**

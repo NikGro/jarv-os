@@ -66,6 +66,7 @@ const proactive = new Proactive({
     const person = owner ?? access.people()[0]?.id;
     return person ? chat.ensureMain(person) : null;
   },
+  runScript: workspace ? (script, timeoutMs) => workspace.exec(script, { timeoutMs }) : null,
 });
 const remote = new RemoteLink({
   relayUrl: config.relayUrl,
