@@ -1,9 +1,11 @@
 import type { JarvObject } from '@jarvos/schema';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
-import { ErrorNote, IconButton } from '../components.js';
-import { useI18n } from '../i18n.js';
-import { useSettings } from '../settings.js';
-import { speaker } from './speaker.js';
+import { Square, Volume2 } from 'lucide-react';
+import { ErrorNote } from '@/components/error-note';
+import { IconButton } from '@/components/icon-button';
+import { useI18n } from '@/i18n';
+import { useSettings } from '@/settings';
+import { speaker } from '@/speech/speaker';
 
 function useEngine() {
   return useSettings()?.data.speech ?? { engine: 'local' as const, autoRead: false };
@@ -19,9 +21,11 @@ export function ReadAloudButton({ id, text }: { id: string; text: string }) {
   return (
     <>
       <IconButton
-        icon={speaking ? 'stop' : 'speaker'}
+        icon={speaking ? Square : Volume2}
+        size="icon-sm"
         label={t(speaking ? 'speech.read.stop' : 'speech.read')}
-        pressed={speaking}
+        aria-pressed={speaking}
+        className={speaking ? 'text-primary' : undefined}
         onClick={() => {
           if (speaking) speaker.stop();
           else void speaker.speak(id, text, engine, locale);

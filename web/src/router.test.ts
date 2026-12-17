@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseHash, routeHref } from './router.js';
+import { parseHash, routeHref } from '@/router';
 
 describe('Router', () => {
   it('liest Ansicht und Unterpfad aus dem Hash', () => {

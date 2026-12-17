@@ -1,4 +1,6 @@
 import type { MessageKey } from '@jarvos/i18n';
+import { messagesOf, newConversationAction, sendAction, summarizeConversations } from '@jarvos/sdk';
+import { ArrowDown, Menu } from 'lucide-react';
 import {
   Fragment,
   useCallback,
@@ -8,34 +10,36 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
-import { messagesOf, newConversationAction, sendAction, summarizeConversations } from '@jarvos/sdk';
-import { ConnectForm, needsConnection, useAccount } from '../account.js';
-import { Composer } from '../chat/Composer.js';
-import { ConversationList } from '../chat/ConversationList.js';
-import { MessageView } from '../chat/MessageView.js';
-import { ConnectionBadge, ErrorNote, IconButton } from '../components.js';
-import { Creature } from '../creature/Creature.js';
-import { useGesture, useMood } from '../creature/useMood.js';
-import { formatDay, groupByDay } from '../format.js';
-import { useI18n } from '../i18n.js';
-import { Icon } from '../icons.js';
-import { useJarvState } from '../jarv.js';
-import { navigate } from '../router.js';
-import { useAutoRead } from '../speech/ReadAloud.js';
-import { useAction } from '../useAction.js';
-import { NotificationBell } from '../notifications/NotificationBell.js';
+import { ConnectForm, needsConnection, useAccount } from '@/account';
+import { Composer } from '@/chat/Composer';
+import { ConversationList } from '@/chat/ConversationList';
+import { MessageView } from '@/chat/MessageView';
+import { ConnectionBadge } from '@/components/connection-badge';
+import { ErrorNote } from '@/components/error-note';
+import { IconButton } from '@/components/icon-button';
+import { Button } from '@/components/ui/button';
+import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
+import { Creature } from '@/creature/Creature';
+import { useGesture, useMood } from '@/creature/useMood';
+import { formatDay, groupByDay } from '@/format';
+import { useI18n } from '@/i18n';
+import { useJarvState } from '@/jarv';
+import { NotificationBell } from '@/notifications/NotificationBell';
+import { navigate } from '@/router';
+import { useAutoRead } from '@/speech/ReadAloud';
+import { useAction } from '@/useAction';
 
 const suggestions: MessageKey[] = [
   'chat.suggestion.plan',
-  'chat.suggestion.shopping',
   'chat.suggestion.remember',
+  'chat.suggestion.workspace',
   'chat.suggestion.notebook',
 ];
 
 /** Ab diesem Abstand vom Ende gilt der Verlauf als „hochgescrollt“. */
 const BOTTOM_THRESHOLD = 120;
-/** Unterhalb dieser Breite (wie im Stylesheet) wird das Wesen oben etwas kleiner. */
-const NARROW_QUERY = '(width < 900px)';
+/** Unterhalb dieser Breite (Tailwind md) wird das Wesen oben kleiner. */
+const NARROW_QUERY = '(width < 48rem)';
 
 function useNarrow(): boolean {
   return useSyncExternalStore(
@@ -52,7 +56,8 @@ function useNarrow(): boolean {
 
 /**
  * Das Wesen wacht oben über das Gespräch: Es zeigt, ob es nachdenkt, arbeitet oder
- * schreibt, und reagiert mit Gesten auf Wendepunkte.
+ * schreibt, und reagiert mit Gesten auf Wendepunkte. Ohne Kante: der Verlauf blendet
+ * darunter aus.
  */
 function Watcher({ name }: { name: string }) {
   const { t } = useI18n();
@@ -61,15 +66,15 @@ function Watcher({ name }: { name: string }) {
   const narrow = useNarrow();
   const moodText = t(`creature.mood.${mood}`);
   return (
-    <div className="watcher">
+    <div className="flex shrink-0 flex-col items-center pt-1">
       <Creature
         size={narrow ? 80 : 128}
         mood={mood}
         cue={cue}
         label={t('creature.label', { name, mood: moodText })}
       />
-      <p className="watcher-caption" aria-hidden="true">
-        <strong>{name}</strong> · {moodText}
+      <p className="text-sm text-muted-foreground" aria-hidden="true">
+        <strong className="font-semibold text-foreground">{name}</strong> {moodText}
       </p>
     </div>
   );
@@ -131,18 +136,6 @@ export function Chat({ creatureName, param }: { creatureName: string; param: str
     };
   }, [scrollToBottom]);
 
-  // Escape schließt die Gesprächsliste.
-  useEffect(() => {
-    if (!drawerOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setDrawerOpen(false);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => {
-      window.removeEventListener('keydown', onKey);
-    };
-  }, [drawerOpen]);
-
   const send = async (text: string) => {
     const id = conversation?.id ?? (await run(newConversationAction));
     if (!id) return;
@@ -153,63 +146,42 @@ export function Chat({ creatureName, param }: { creatureName: string; param: str
   };
 
   return (
-    <div className="chat-view">
-      <header className="view-header chat-header">
+    <div className="flex h-full min-h-0 flex-col">
+      <header className="flex shrink-0 items-center gap-1 px-3 pt-2 md:px-6 md:pt-4">
         <IconButton
-          icon="menu"
+          icon={Menu}
           label={t('chat.conversations')}
-          className="mobile-only"
+          className="md:hidden"
           onClick={() => {
             setDrawerOpen(true);
           }}
         />
-        <h1 className="chat-title">{conversation?.data.title || t('chat.untitled')}</h1>
-        <span className="mobile-only">
+        <h1 className="min-w-0 flex-1 truncate text-center text-sm font-medium text-muted-foreground md:text-left">
+          {conversation?.data.title || t('chat.untitled')}
+        </h1>
+        <div className="flex items-center gap-1 md:hidden">
           <ConnectionBadge />
-        </span>
-        <NotificationBell className="mobile-only" />
+          <NotificationBell />
+        </div>
       </header>
+
+      <Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>
+        <SheetContent side="left" closeLabel={t('common.close')} className="gap-2 pt-5">
+          <SheetTitle className="px-2">{t('chat.conversations')}</SheetTitle>
+          <ConversationList
+            activeId={conversation?.id ?? null}
+            onNavigate={() => {
+              setDrawerOpen(false);
+            }}
+          />
+        </SheetContent>
+      </Sheet>
 
       <Watcher name={creatureName} />
 
-      {drawerOpen && (
-        <div
-          className="drawer-backdrop"
-          role="presentation"
-          onClick={() => {
-            setDrawerOpen(false);
-          }}
-        >
-          <aside
-            className="drawer"
-            aria-label={t('chat.conversations')}
-            onClick={(e) => {
-              e.stopPropagation();
-            }}
-          >
-            <header className="drawer-header">
-              <h2>{t('chat.conversations')}</h2>
-              <IconButton
-                icon="close"
-                label={t('common.close')}
-                onClick={() => {
-                  setDrawerOpen(false);
-                }}
-              />
-            </header>
-            <ConversationList
-              activeId={conversation?.id ?? null}
-              onNavigate={() => {
-                setDrawerOpen(false);
-              }}
-            />
-          </aside>
-        </div>
-      )}
-
       <div
-        className="chat-scroll"
         ref={scroller}
+        className="min-h-0 flex-1 overflow-y-auto [mask-image:linear-gradient(to_bottom,transparent,black_2.5rem)] [scrollbar-gutter:stable]"
         onScroll={(e) => {
           const el = e.currentTarget;
           const bottom = el.scrollHeight - el.scrollTop - el.clientHeight < BOTTOM_THRESHOLD;
@@ -221,41 +193,50 @@ export function Chat({ creatureName, param }: { creatureName: string; param: str
           if (bottom !== atBottom) setAtBottom(bottom);
         }}
       >
-        <div ref={content} className="chat-content">
+        <div ref={content} className="mx-auto w-full max-w-3xl px-4 pt-10 pb-6 md:px-6">
           {messages.length === 0 ? (
-            <div className="chat-empty">
-              <h2>{t('greeting', { name: creatureName })}</h2>
+            <div className="grid justify-items-center gap-3 pt-6 text-center">
+              <h2 className="text-2xl font-semibold tracking-tight">
+                {t('greeting', { name: creatureName })}
+              </h2>
               {needsConnection(account) ? (
-                <div className="onboarding">
-                  <h3>{t('account.onboarding_title', { name: creatureName })}</h3>
-                  <p className="muted">{t('account.onboarding_text', { name: creatureName })}</p>
+                <div className="grid w-full max-w-lg gap-2 rounded-2xl border bg-card p-5 text-left">
+                  <h3 className="font-semibold">
+                    {t('account.onboarding_title', { name: creatureName })}
+                  </h3>
+                  <p className="text-sm text-muted-foreground">
+                    {t('account.onboarding_text', { name: creatureName })}
+                  </p>
                   <ConnectForm />
                 </div>
               ) : (
                 <>
-                  <p className="muted">{t('chat.empty')}</p>
-                  <div className="suggestions">
+                  <p className="text-muted-foreground">{t('chat.empty')}</p>
+                  <div className="mt-2 grid w-full max-w-xl gap-2 sm:grid-cols-2">
                     {suggestions.map((key) => (
-                      <button
+                      <Button
                         key={key}
-                        type="button"
-                        className="suggestion"
+                        variant="outline"
+                        className="h-auto justify-start rounded-2xl bg-card px-4 py-3 text-left whitespace-normal hover:border-primary/60"
                         disabled={status !== 'online'}
                         onClick={() => void send(t(key))}
                       >
                         {t(key)}
-                      </button>
+                      </Button>
                     ))}
                   </div>
                 </>
               )}
             </div>
           ) : (
-            <ol className="messages" aria-live="polite">
+            <ol className="grid gap-6" aria-live="polite">
               {groupByDay(messages, (m) => m.createdAt).map(([day, group]) => (
                 <Fragment key={day}>
-                  <li className="day-separator" aria-hidden="true">
-                    <span>{formatDay(group[0]?.createdAt ?? day, locale)}</span>
+                  <li
+                    className="flex items-center gap-3 text-xs text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border"
+                    aria-hidden="true"
+                  >
+                    {formatDay(group[0]?.createdAt ?? day, locale)}
                   </li>
                   {group.map((message) => (
                     <MessageView
@@ -276,21 +257,22 @@ export function Chat({ creatureName, param }: { creatureName: string; param: str
         </div>
       </div>
 
-      <div className="composer-dock">
+      <div className="relative mx-auto grid w-full max-w-3xl shrink-0 gap-1.5 px-3 pb-3 md:px-6 md:pb-4">
         {!atBottom && (
-          <button
-            type="button"
-            className="jump-button"
+          <Button
+            variant="secondary"
+            size="sm"
+            className="absolute -top-11 left-1/2 -translate-x-1/2 rounded-full border shadow-md"
             onClick={() => {
               follow.current = true;
               scrollToBottom('smooth');
             }}
           >
-            <Icon name="down" size={16} />
+            <ArrowDown />
             {t('chat.jump')}
-          </button>
+          </Button>
         )}
-        <ErrorNote error={error} />
+        <ErrorNote error={error} className="px-2" />
         <Composer
           placeholder={t('chat.placeholder', { name: creatureName })}
           busy={busy}
@@ -303,7 +285,9 @@ export function Chat({ creatureName, param }: { creatureName: string; param: str
             }
           }}
         />
-        <p className="composer-hint muted">{t('chat.hint')}</p>
+        <p className="hidden text-center text-xs text-muted-foreground md:block">
+          {t('chat.hint')}
+        </p>
       </div>
     </div>
   );

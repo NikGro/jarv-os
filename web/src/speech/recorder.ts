@@ -1,4 +1,4 @@
-import { concat, toPcm16 } from './pcm.js';
+import { concat, toPcm16 } from '@/speech/pcm';
 
 /** Sammelt die Samples des Mikrofons im Audio-Thread und schickt sie an die Seite. */
 const WORKLET = `

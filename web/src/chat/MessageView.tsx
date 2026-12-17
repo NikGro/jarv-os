@@ -1,24 +1,37 @@
 import type { MessageKey } from '@jarvos/i18n';
-import type { EventSource, MessageError } from '@jarvos/schema';
-import { CopyButton, IconButton } from '../components.js';
-import { formatTime } from '../format.js';
-import { useI18n } from '../i18n.js';
-import { Icon, type IconName } from '../icons.js';
-import { useJarvState } from '../jarv.js';
-import { Markdown } from '../markdown.js';
-import { TaskItem } from '../widgets/TaskItem.js';
-import { ReadAloudButton } from '../speech/ReadAloud.js';
+import type { EventSource, JarvObject, MessageError } from '@jarvos/schema';
 import type { Message } from '@jarvos/sdk';
+import {
+  Activity,
+  ChevronRight,
+  Clock,
+  Link,
+  LoaderCircle,
+  RotateCcw,
+  Wrench,
+  type LucideIcon,
+} from 'lucide-react';
+import { CopyButton } from '@/components/copy-button';
+import { IconButton } from '@/components/icon-button';
+import { Button } from '@/components/ui/button';
+import { formatTime } from '@/format';
+import { useI18n } from '@/i18n';
+import { useJarvState } from '@/jarv';
+import { cn } from '@/lib/utils';
+import { Markdown } from '@/markdown';
+import { routeHref } from '@/router';
+import { ReadAloudButton } from '@/speech/ReadAloud';
+import { TaskItem } from '@/widgets/TaskItem';
 
 const errorKeys = {
   not_connected: 'chat.error.not_connected',
   failed: 'chat.error.failed',
 } as const satisfies Record<MessageError, MessageKey>;
 
-const eventIcons: Record<EventSource, IconName> = {
-  heartbeat: 'pulse',
-  schedule: 'clock',
-  webhook: 'link',
+const eventIcons: Record<EventSource, LucideIcon> = {
+  heartbeat: Activity,
+  schedule: Clock,
+  webhook: Link,
 };
 
 /** Ereigniskarte: Herzschlag, Zeitplan oder Webhook hat den Agenten geweckt. */
@@ -27,17 +40,30 @@ function EventCard({ message }: { message: Message }) {
   const { event, text } = message.data;
   if (!event) return null;
   const label = t(`chat.event.${event.source}`);
+  const Icon = eventIcons[event.source];
   return (
-    <li className="message event">
-      <details className="event-card">
-        <summary title={t('chat.event.details')}>
-          <Icon name={eventIcons[event.source]} size={14} />
-          <span>{event.title ? `${label}: ${event.title}` : label}</span>
-          <time dateTime={message.createdAt}>{formatTime(message.createdAt, locale)}</time>
+    <li className="flex justify-center">
+      <details className="group w-full max-w-md rounded-2xl border bg-card text-sm open:bg-secondary">
+        <summary
+          title={t('chat.event.details')}
+          className="flex cursor-pointer list-none items-center gap-2 px-3.5 py-2 text-muted-foreground [&::-webkit-details-marker]:hidden"
+        >
+          <Icon className="size-3.5 text-primary" />
+          <span className="min-w-0 flex-1 truncate">
+            {event.title ? `${label}: ${event.title}` : label}
+          </span>
+          <time dateTime={message.createdAt} className="text-xs">
+            {formatTime(message.createdAt, locale)}
+          </time>
+          <ChevronRight className="size-3.5 transition-transform group-open:rotate-90" />
         </summary>
-        <div className="event-text">
+        <div className="grid gap-2 border-t px-3.5 py-3">
           <Markdown text={text} />
-          {event.payload && <pre className="event-payload">{event.payload}</pre>}
+          {event.payload && (
+            <pre className="max-h-48 overflow-auto rounded-lg bg-muted p-2 font-mono text-xs whitespace-pre-wrap">
+              {event.payload}
+            </pre>
+          )}
         </div>
       </details>
     </li>
@@ -86,15 +112,32 @@ function Attachment({ id, creatureName }: { id: string; creatureName: string }) 
   const object = objects[id];
   if (object?.kind === 'task') {
     return (
-      <ul className="task-list embedded">
-        <TaskItem
-          task={object as Parameters<typeof TaskItem>[0]['task']}
-          creatureName={creatureName}
-        />
+      <ul className="max-w-xl">
+        <TaskItem task={object as JarvObject<'task'>} creatureName={creatureName} />
       </ul>
     );
   }
-  return <p className="muted attachment-gone">{t('chat.attachment.gone')}</p>;
+  return <p className="text-sm text-muted-foreground">{t('chat.attachment.gone')}</p>;
+}
+
+/** Zeit und Knöpfe unter einer Nachricht; am Desktop erst beim Darüberfahren sichtbar. */
+function MessageActions({
+  className,
+  children,
+}: {
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div
+      className={cn(
+        'flex items-center gap-0.5 text-xs text-muted-foreground transition-opacity md:opacity-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100',
+        className,
+      )}
+    >
+      {children}
+    </div>
+  );
 }
 
 export function MessageView({
@@ -118,12 +161,16 @@ export function MessageView({
 
   if (role === 'user') {
     return (
-      <li className="message user">
-        <div className="bubble">{text}</div>
-        <div className="message-actions">
-          <time dateTime={message.createdAt}>{time}</time>
-          <CopyButton text={text} label={t('common.copy')} />
+      <li className="group flex flex-col items-end gap-1">
+        <div className="max-w-[min(85%,620px)] rounded-[20px_20px_6px_20px] border bg-secondary px-4 py-2.5 break-words whitespace-pre-wrap">
+          {text}
         </div>
+        <MessageActions>
+          <time dateTime={message.createdAt} className="mr-1.5">
+            {time}
+          </time>
+          <CopyButton text={text} label={t('common.copy')} />
+        </MessageActions>
       </li>
     );
   }
@@ -133,82 +180,96 @@ export function MessageView({
   const working = streaming && !text;
 
   return (
-    <li className={`message agent ${status}`}>
-      <div className="message-body">
-        {chips.length > 0 && (
-          <ul className="tool-chips" aria-label={t('chat.tools')}>
-            {chips.map(([label, count], index) => (
-              <li key={label} className="chip">
-                {streaming && index === chips.length - 1 && !text ? (
-                  <span className="spinner" aria-hidden="true" />
-                ) : (
-                  <Icon name="tool" size={13} />
-                )}
-                {label}
-                {count > 1 && <span className="count">×{count}</span>}
-              </li>
+    <li className="group grid min-w-0 content-start gap-2.5">
+      {chips.length > 0 && (
+        <ul className="flex flex-wrap gap-1.5" aria-label={t('chat.tools')}>
+          {chips.map(([label, count], index) => (
+            <li
+              key={label}
+              className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 text-xs text-muted-foreground"
+            >
+              {streaming && index === chips.length - 1 && !text ? (
+                <LoaderCircle className="size-3 animate-spin" aria-hidden="true" />
+              ) : (
+                <Wrench className="size-3" aria-hidden="true" />
+              )}
+              {label}
+              {count > 1 && <span className="opacity-70">×{count}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+      {working && chips.length === 0 && (
+        <p className="flex items-baseline gap-1 text-muted-foreground" role="status">
+          {t('chat.thinking', { name: creatureName })}
+          <span className="inline-flex gap-0.5" aria-hidden="true">
+            {[0, 150, 300].map((delay) => (
+              <span
+                key={delay}
+                className="size-1 animate-pulse rounded-full bg-current"
+                style={{ animationDelay: `${String(delay)}ms` }}
+              />
             ))}
-          </ul>
-        )}
-        {working && chips.length === 0 && (
-          <p className="thinking" role="status">
-            {t('chat.thinking', { name: creatureName })}
-            <span className="dots" aria-hidden="true">
-              <span />
-              <span />
-              <span />
-            </span>
-          </p>
-        )}
-        {text && <Markdown text={text} />}
-        {streaming && text && <span className="caret" aria-hidden="true" />}
-        {attachments.length > 0 && (
-          <div className="attachments">
-            {attachments.map((id) => (
-              <Attachment key={id} id={id} creatureName={creatureName} />
-            ))}
-          </div>
-        )}
-        {status === 'stopped' && <p className="muted note">{t('chat.stopped')}</p>}
-        {error && (
-          <p className="error note" role="alert">
-            {t(errorKeys[error])}
-            {error === 'not_connected' && (
-              <>
-                {' '}
-                <a href="#settings">{t('chat.error.not_connected.help')}</a>
-              </>
-            )}
-          </p>
-        )}
-        {choices.length > 0 && (
-          <div className="choices" role="group" aria-label={t('chat.choices')}>
-            {choices.map((choice) => (
-              <button
-                key={choice}
-                type="button"
-                className="choice"
-                disabled={!isLast || streaming}
-                onClick={() => {
-                  onChoice(choice);
-                }}
-              >
-                {choice}
-              </button>
-            ))}
-          </div>
-        )}
-        {!streaming && (
-          <div className="message-actions">
-            <time dateTime={message.createdAt}>{time}</time>
-            {text && <CopyButton text={text} label={t('common.copy')} />}
-            {text && <ReadAloudButton id={message.id} text={text} />}
-            {(isLast || status !== 'done') && (
-              <IconButton icon="retry" label={t('chat.retry')} onClick={onRetry} />
-            )}
-          </div>
-        )}
-      </div>
+          </span>
+        </p>
+      )}
+      {text && <Markdown text={text} />}
+      {streaming && text && (
+        <span
+          className="-mt-1.5 inline-block h-[1.1em] w-2 animate-pulse rounded-sm bg-primary"
+          aria-hidden="true"
+        />
+      )}
+      {attachments.length > 0 && (
+        <div className="grid gap-2.5">
+          {attachments.map((id) => (
+            <Attachment key={id} id={id} creatureName={creatureName} />
+          ))}
+        </div>
+      )}
+      {status === 'stopped' && <p className="text-sm text-muted-foreground">{t('chat.stopped')}</p>}
+      {error && (
+        <p className="text-sm text-destructive" role="alert">
+          {t(errorKeys[error])}
+          {error === 'not_connected' && (
+            <>
+              {' '}
+              <a href={routeHref('settings', 'claude')} className="underline underline-offset-2">
+                {t('chat.error.not_connected.help')}
+              </a>
+            </>
+          )}
+        </p>
+      )}
+      {choices.length > 0 && (
+        <div className="flex flex-wrap gap-2" role="group" aria-label={t('chat.choices')}>
+          {choices.map((choice) => (
+            <Button
+              key={choice}
+              variant="outline"
+              className="h-auto rounded-full bg-secondary py-2 whitespace-normal hover:border-primary hover:bg-secondary hover:text-primary"
+              disabled={!isLast || streaming}
+              onClick={() => {
+                onChoice(choice);
+              }}
+            >
+              {choice}
+            </Button>
+          ))}
+        </div>
+      )}
+      {!streaming && (
+        <MessageActions className={cn(status !== 'done' && 'md:opacity-100')}>
+          <time dateTime={message.createdAt} className="mr-1.5">
+            {time}
+          </time>
+          {text && <CopyButton text={text} label={t('common.copy')} />}
+          {text && <ReadAloudButton id={message.id} text={text} />}
+          {(isLast || status !== 'done') && (
+            <IconButton icon={RotateCcw} size="icon-sm" label={t('chat.retry')} onClick={onRetry} />
+          )}
+        </MessageActions>
+      )}
     </li>
   );
 }

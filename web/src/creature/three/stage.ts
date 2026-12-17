@@ -6,12 +6,12 @@ import {
   SRGBColorSpace,
   WebGLRenderer,
 } from 'three';
-import type { GestureCue } from '../gesture.js';
-import type { Mood } from '../mood.js';
-import { createPoseState, updatePose, type PoseState } from './animate.js';
-import { MAX_SHELLS } from './fur.js';
-import { defaultLook, type RigLook } from './look.js';
-import { createRig, type Rig } from './rig.js';
+import type { GestureCue } from '@/creature/gesture';
+import type { Mood } from '@/creature/mood';
+import { createPoseState, updatePose, type PoseState } from '@/creature/three/animate';
+import { MAX_SHELLS } from '@/creature/three/fur';
+import { defaultLook, type RigLook } from '@/creature/three/look';
+import { createRig, type Rig } from '@/creature/three/rig';
 
 /** Was eine Stelle in der Oberfläche vom Wesen zeigen will. */
 export interface CreatureView {

@@ -1,0 +1,158 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import '@fontsource-variable/figtree';
+
+/* Dunkelmodus über data-mode am <html>, gesetzt vom ThemeProvider. */
+@custom-variant dark (&:where([data-mode='dark'], [data-mode='dark'] *));
+
+/*
+ * Die Farben setzt der ThemeProvider zur Laufzeit aus @jarvos/theme: Akzent aus der
+ * Farbe des Wesens, Hell oder Dunkel. Hier stehen nur Namen, Radien und Schrift.
+ */
+@theme inline {
+  --font-sans: 'Figtree Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', 'Cascadia Code', Menlo, monospace;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-hover: var(--primary-hover);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-creature: var(--creature);
+  --color-glow: var(--glow);
+
+  --radius-sm: calc(var(--radius) - 6px);
+  --radius-md: calc(var(--radius) - 3px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 6px);
+  --radius-2xl: calc(var(--radius) + 12px);
+}
+
+:root {
+  --radius: 0.9rem;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/60;
+  }
+
+  html,
+  body,
+  #root {
+    @apply h-full;
+  }
+
+  body {
+    @apply overflow-hidden bg-background font-sans text-[15px] leading-normal text-foreground antialiased;
+    background-image: radial-gradient(
+      70rem 40rem at 70% -20%,
+      var(--background-glow),
+      transparent 70%
+    );
+  }
+
+  /* SVG-Icons drehen sich um ihre Mitte. */
+  svg {
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+/* Markdown aus Antworten: die Elemente kommen aus react-markdown, daher hier statt als Klassen. */
+@layer components {
+  .markdown {
+    overflow-wrap: anywhere;
+
+    & > :first-child {
+      margin-top: 0;
+    }
+    & > :last-child {
+      margin-bottom: 0;
+    }
+    & :where(p, ul, ol, blockquote, .table-wrap, .code-block) {
+      margin: 0 0 0.75em;
+    }
+    & :where(h1, h2, h3, h4) {
+      @apply mt-[1em] mb-[0.4em] text-[1.08rem] font-semibold;
+    }
+    & h1 {
+      @apply text-xl;
+    }
+    & :where(ul, ol) {
+      padding-inline-start: 1.4em;
+    }
+    & ul {
+      @apply list-disc;
+    }
+    & ol {
+      @apply list-decimal;
+    }
+    & li + li {
+      margin-top: 0.2em;
+    }
+    & li.task-list-item {
+      @apply -ms-[1.4em] list-none;
+    }
+    & li.task-list-item input {
+      @apply me-2 accent-primary;
+    }
+    & a {
+      @apply text-primary underline underline-offset-2;
+    }
+    & blockquote {
+      @apply border-s-[3px] border-primary/40 ps-3 text-muted-foreground;
+    }
+    & hr {
+      @apply my-4;
+    }
+    & :not(pre) > code {
+      @apply rounded-md bg-muted px-1.5 py-0.5 font-mono text-[0.88em];
+    }
+    & table {
+      @apply w-full border-collapse text-sm;
+    }
+    & :where(th, td) {
+      @apply border-b px-3 py-2 text-start;
+    }
+    & th {
+      @apply bg-muted font-semibold;
+    }
+    & tr:last-child td {
+      @apply border-b-0;
+    }
+  }
+
+  .markdown .table-wrap {
+    @apply overflow-x-auto rounded-xl border;
+  }
+
+  .markdown .code-block pre {
+    @apply m-0 overflow-x-auto rounded-xl border bg-muted px-4 py-3.5 font-mono text-[0.86rem];
+  }
+}

@@ -1,8 +1,21 @@
 import { useEffect, useMemo } from 'react';
-import { Card, ErrorNote, Switch } from './components.js';
-import { useI18n } from './i18n.js';
-import { useSettings } from './settings.js';
-import { useAction } from './useAction.js';
+import { ErrorNote } from '@/components/error-note';
+import { Field } from '@/components/field';
+import { Section } from '@/components/section';
+import { SettingRow } from '@/components/setting-row';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { Switch } from '@/components/ui/switch';
+import { useI18n } from '@/i18n';
+import { useSettings } from '@/settings';
+import { useAction } from '@/useAction';
 
 const DEFAULT_QUIET = { start: '22:00', end: '07:00' };
 
@@ -26,7 +39,7 @@ export function useAdoptTimeZone(): void {
   }, [missing, id, run]);
 }
 
-/** Karte in den Einstellungen: Zeitzone und Ruhezeiten. */
+/** Bereich in den Einstellungen: Zeitzone und Ruhezeiten. */
 export function TimeSettings() {
   const { t } = useI18n();
   const settings = useSettings();
@@ -38,56 +51,59 @@ export function TimeSettings() {
   const update = (changes: Record<string, unknown>) =>
     void run({ type: 'object.update', id: settings.id, changes });
 
+  const current = timezone ?? device;
   return (
-    <Card>
-      <h2>{t('settings.time.title')}</h2>
-      <label className="field">
-        <span>{t('settings.time.timezone')}</span>
-        <select
-          value={timezone ?? device}
-          onChange={(e) => {
-            update({ timezone: e.target.value });
+    <>
+      <Section title={t('settings.time.timezone')}>
+        <Select
+          value={current}
+          onValueChange={(zone) => {
+            update({ timezone: zone });
           }}
         >
-          {(zones.includes(timezone ?? device) ? zones : [timezone ?? device, ...zones]).map(
-            (zone) => (
-              <option key={zone} value={zone}>
+          <SelectTrigger aria-label={t('settings.time.timezone')} className="w-full sm:w-80">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {(zones.includes(current) ? zones : [current, ...zones]).map((zone) => (
+              <SelectItem key={zone} value={zone}>
                 {zone.replaceAll('_', ' ')}
-              </option>
-            ),
-          )}
-        </select>
-      </label>
-      {timezone !== device && (
-        <button
-          type="button"
-          className="link-button"
-          onClick={() => {
-            update({ timezone: device });
-          }}
-        >
-          {t('settings.time.use_device', { zone: device.replaceAll('_', ' ') })}
-        </button>
-      )}
-      <div className="quiet-hours">
-        <div className="quiet-head">
-          <h3>{t('settings.time.quiet')}</h3>
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        {timezone !== device && (
+          <Button
+            variant="link"
+            className="h-auto justify-self-start p-0"
+            onClick={() => {
+              update({ timezone: device });
+            }}
+          >
+            {t('settings.time.use_device', { zone: device.replaceAll('_', ' ') })}
+          </Button>
+        )}
+      </Section>
+      <Section title={t('settings.time.quiet')}>
+        <SettingRow label={t('settings.time.quiet')} hint={t('settings.time.quiet_hint')}>
           <Switch
             checked={quietHours !== null}
-            label={t('settings.time.quiet')}
-            onChange={(on) => {
+            aria-label={t('settings.time.quiet')}
+            onCheckedChange={(on) => {
               update({ quietHours: on ? DEFAULT_QUIET : null });
             }}
           />
-        </div>
-        <p className="muted small">{t('settings.time.quiet_hint')}</p>
+        </SettingRow>
         {quietHours && (
-          <div className="field-row">
+          <div className="flex flex-wrap gap-3">
             {(['start', 'end'] as const).map((edge) => (
-              <label key={edge} className="field">
-                <span>{t(edge === 'start' ? 'settings.time.from' : 'settings.time.to')}</span>
-                <input
+              <Field
+                key={edge}
+                label={t(edge === 'start' ? 'settings.time.from' : 'settings.time.to')}
+              >
+                <Input
                   type="time"
+                  className="w-auto"
                   value={quietHours[edge]}
                   required
                   onChange={(e) => {
@@ -95,12 +111,12 @@ export function TimeSettings() {
                       update({ quietHours: { ...quietHours, [edge]: e.target.value } });
                   }}
                 />
-              </label>
+              </Field>
             ))}
           </div>
         )}
-      </div>
-      <ErrorNote error={error} />
-    </Card>
+        <ErrorNote error={error} />
+      </Section>
+    </>
   );
 }

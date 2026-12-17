@@ -6,7 +6,8 @@ import type {
   CreatureTexture,
 } from '@jarvos/schema';
 import { useId, type ReactNode } from 'react';
-import { path, silhouettePath } from './silhouette.js';
+import '@/creature/creature.css';
+import { path, silhouettePath } from '@/creature/silhouette';
 
 // Kleine Bilder für den Baukasten: ein grauer Kopf, darauf das Teil in Weiß.
 // Formen und Oberflächen erscheinen in der Farbe des Wesens.

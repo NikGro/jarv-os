@@ -24,8 +24,8 @@ import {
   type Material,
   type Object3D,
 } from 'three';
-import type { Fur } from './fur.js';
-import { placeFacing, placeUpright, type Surface } from './surface.js';
+import type { Fur } from '@/creature/three/fur';
+import { placeFacing, placeUpright, type Surface } from '@/creature/three/surface';
 
 /** Teile mit Fell bestehen aus der Haut und den Schalen darüber. */
 export function furMeshes(fur: Fur): Mesh[] {

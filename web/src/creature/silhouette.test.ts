@@ -1,6 +1,6 @@
 import { CreatureShape } from '@jarvos/schema';
 import { describe, expect, it } from 'vitest';
-import { path, silhouette, silhouettePath } from './silhouette.js';
+import { path, silhouette, silhouettePath } from '@/creature/silhouette';
 
 describe('silhouette', () => {
   it.each(CreatureShape.options)(

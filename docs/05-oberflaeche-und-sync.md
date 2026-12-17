@@ -287,14 +287,14 @@ Hauptoberfläche unter `http://jarv-os.local` und über Fernzugriff; als **PWA**
 
 **Umgesetzt** (Phase 0):
 
-- **Aufbau:** Seitenleiste mit Navigation und Gesprächsliste am Desktop; auf dem Handy Kopfzeile, untere Navigation und die Gespräche in einer Schublade. Adressen per Hash (`#chat/<id>`, `#memory/notebook/<pfad>`), damit Zurück und Lesezeichen funktionieren.
+- **Aufbau:** Seitenleiste mit Navigation und Gesprächsliste am Desktop; auf dem Handy Kopfzeile, untere Navigation und die Gespräche in einer Schublade. Adressen per Hash (`#chat/<id>`, `#memory/notebook/<pfad>`, `#settings/<bereich>`), damit Zurück und Lesezeichen funktionieren. Gebaut aus shadcn/ui-Bausteinen (Radix + Tailwind CSS); Farben und Akzent kommen aus `@jarvos/theme`.
 - **Chat:** mehrere Gespräche (neu, umbenennen, löschen; Titel automatisch aus der ersten Nachricht). Antworten werden live gestreamt und als Markdown dargestellt (Tabellen, Code mit Kopieren-Knopf, Checklisten, Links). Während der Arbeit zeigt die Antwort, welche Werkzeuge der Agent benutzt. Objekte, die er anlegt oder ändert, erscheinen als **lebende Widgets** (Aufgabe) direkt unter der Antwort und lassen sich dort bedienen. Bietet er Antwortmöglichkeiten an, erscheinen sie als Knöpfe. Stoppen, Wiederholen, Kopieren, Tagestrenner, Vorschläge im leeren Gespräch, „Nach unten“-Knopf. Enter sendet, Umschalt+Enter macht eine neue Zeile.
 - **Aufgaben:** gruppiert nach Überfällig, Heute, Diese Woche, Später, Ohne Datum; Details mit Notizen, Fälligkeit, Zuständigkeit (ich oder der Agent); Erledigte einklappbar und aufräumbar.
 - **Gedächtnis:** Charakter und Nutzer bearbeiten (Zeichenzähler, Speichern mit Strg+S), Journal mit Suche und Nachladen älterer Einträge, Notizbuch als Ordnerbaum mit Suche, Lesen, Bearbeiten, Anlegen und Löschen.
 - **Claude verbinden:** Ohne funktionierenden Zugang zeigt das leere Gespräch statt der Vorschläge eine Karte mit Anleitung und Eingabefeld für das Token. In den Einstellungen: Zustand (verbunden, nicht geprüft, abgelehnt), letzte erfolgreiche Anfrage, erneut prüfen, anderes Token verwenden, trennen.
 - **Anmeldung:** Beim ersten Öffnen legt man ein Passwort fest, danach meldet sich jedes Gerät damit an (siehe [Zugang zur Oberfläche](06-sicherheit-und-vertrauen.md#zugang-zur-oberfläche)). Wird ein Gerät abgemeldet, wechselt es sofort zur Anmeldung.
 - **Automationen:** Zeitpläne (anlegen mit Name, Auftrag und einmal, täglich an Wochentagen oder im Abstand; nächster Lauf, pausieren, löschen), Webhooks (Adresse mit Schlüssel zum Kopieren, letzter Aufruf, pausieren, löschen) und der Herzschlag mit letztem Schlag und Ruhezeiten. Weckt ein Ereignis den Agenten, steht im Chat eine kleine, aufklappbare Ereigniskarte über seiner Antwort.
-- **Einstellungen:** Aussehen des Wesens, Claude-Konto, Zugang (angemeldete Geräte, Passwort ändern), Zeit und Ruhezeiten, Diktat und Vorlesen, Benachrichtigungen auf diesem Gerät, Apps koppeln (QR-Code, Zustand des Projekt-Servers), Darstellung und Sprache.
+- **Einstellungen** mit Untermenü, jeder Bereich hat eine eigene Seite: Wesen (Name, Farbe, Baukasten), Darstellung und Sprache, Claude-Konto, Zugang (angemeldete Geräte, Passwort ändern), Apps koppeln (QR-Code, Zustand des Projekt-Servers), Benachrichtigungen auf diesem Gerät, Diktat und Vorlesen, Zeit und Ruhezeiten. Am Desktop steht das Menü links neben dem Bereich, auf dem Handy ist es eine eigene Liste mit Zurück-Knopf in jedem Bereich.
 
 ### iOS- und Android-Apps
 Gemeinsame Codebasis mit React Native/Expo in `apps/mobile`, komplett nativ. Sync-Client, Gesprächs- und Benachrichtigungshelfer (`@jarvos/sdk`), Übersetzungen (`@jarvos/i18n`), Farben (`@jarvos/theme`) und Tunnel (`@jarvos/tunnel`) sind dieselben Pakete wie in der Web-GUI.
@@ -360,7 +360,7 @@ Das Aussehen wird in den Einstellungen in einem **Baukasten** zusammengestellt u
 
 | Was | Auswahl | im Schema |
 |-----|---------|-----------|
-| **Farbe** | 16 Farben in der Palette (auch Weiß, Grau, Schwarz) oder frei gewählt; daraus entsteht die Akzentfarbe der Oberfläche. Iris und Stoffe (Mützen, Schal) nehmen die Gegenfarbe, auf sehr dunklem Fell werden die Augen hell | `color` |
+| **Farbe** | 15 Farben in der Palette (auch Weiß, Grau, Schwarz), mit dem freien Farbwähler zusammen zwei volle Reihen, oder frei gewählt; daraus entsteht die Akzentfarbe der Oberfläche. Iris und Stoffe (Mützen, Schal) nehmen die Gegenfarbe, auf sehr dunklem Fell werden die Augen hell | `color` |
 | **Form** | Kugel, Kissen, Bohne, Tropfen, Dreieck, Herz, Wolke, Blüte, Stern, Bär, Katze, Hase | `shape` |
 | **Augen** | Bohnen, Pünktchen, Kulleraugen, funkelnd mit farbiger Iris, Wackelaugen, mit Wimpern, verschlafen, weit auseinander, Sterne | `eyes` |
 | **Brille** | keine, rund, eckig, Sonnenbrille, Herzbrille, Sternbrille, Monokel | `glasses` |
@@ -389,7 +389,7 @@ Die Grundzustände bleiben deterministisch. Dazu kommen **Gesten**, die das Mode
 
 ### Stand in der Web-GUI
 
-In der Web-GUI lebt das Wesen als **Echtzeit-3D-Figur** in der gewählten Form, Farbe und Oberfläche, mit kleinen glänzenden Augen und ohne Mund. Im Chat **wacht es oben über das Gespräch**, groß und mittig, mit Name und Stimmung darunter. An den einzelnen Nachrichten hängt es nicht. Außerhalb des Chats sitzt es klein in der Seitenleiste, dazu als Vorschau in den Einstellungen. Ab mittlerer Größe schaut es dem Mauszeiger nach.
+In der Web-GUI lebt das Wesen als **Echtzeit-3D-Figur** in der gewählten Form, Farbe und Oberfläche, mit kleinen glänzenden Augen und ohne Mund. Im Chat **wacht es oben über das Gespräch**, groß und mittig, mit Name und Stimmung darunter; ohne harte Kante, der Verlauf blendet darunter weich aus. An den einzelnen Nachrichten hängt es nicht. Außerhalb des Chats sitzt es klein in der Seitenleiste, dazu als Vorschau in den Einstellungen. Ab mittlerer Größe schaut es dem Mauszeiger nach.
 
 Die Stimmung folgt deterministisch dem Geschehen (im Code mit englischen Namen):
 

@@ -1,9 +1,11 @@
 import type { MessageKey } from '@jarvos/i18n';
-import { useI18n } from '../i18n.js';
-import { JournalView } from '../memory/JournalView.js';
-import { NotebookView } from '../memory/NotebookView.js';
-import { PillarEditor } from '../memory/PillarEditor.js';
-import { routeHref } from '../router.js';
+import { Page, PageHeader } from '@/components/page';
+import { TabLinks } from '@/components/tab-links';
+import { useI18n } from '@/i18n';
+import { JournalView } from '@/memory/JournalView';
+import { NotebookView } from '@/memory/NotebookView';
+import { PillarEditor } from '@/memory/PillarEditor';
+import { routeHref } from '@/router';
 
 const tabs = ['character', 'user', 'journal', 'notebook'] as const;
 type Tab = (typeof tabs)[number];
@@ -27,25 +29,20 @@ export function Memory({ param }: { param: string | null }) {
   const { tab, rest } = parseParam(param);
 
   return (
-    <div className={`page memory${tab === 'notebook' ? ' wide' : ''}`}>
-      <header className="view-header">
-        <h1>{t('memory.title')}</h1>
-      </header>
-      <nav className="tabs" aria-label={t('memory.title')}>
-        {tabs.map((value) => (
-          <a
-            key={value}
-            href={routeHref('memory', value)}
-            aria-current={tab === value ? 'page' : undefined}
-          >
-            {t(tabKeys[value])}
-          </a>
-        ))}
-      </nav>
+    <Page wide={tab === 'notebook'}>
+      <PageHeader title={t('memory.title')} />
+      <TabLinks
+        label={t('memory.title')}
+        tabs={tabs.map((value) => ({
+          href: routeHref('memory', value),
+          label: t(tabKeys[value]),
+          active: tab === value,
+        }))}
+      />
       {tab === 'character' && <PillarEditor key="character" pillar="character" />}
       {tab === 'user' && <PillarEditor key="user" pillar="user" />}
       {tab === 'journal' && <JournalView />}
       {tab === 'notebook' && <NotebookView path={rest} />}
-    </div>
+    </Page>
   );
 }

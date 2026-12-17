@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { useI18n } from '../i18n.js';
-import { useClient, useJarvState } from '../jarv.js';
-import { navigate } from '../router.js';
-import { browserNotificationsActive } from './browser.js';
+import { useI18n } from '@/i18n';
+import { useClient, useJarvState } from '@/jarv';
+import { navigate } from '@/router';
+import { browserNotificationsActive } from '@/notifications/browser';
 import { isUnread, notificationsOf, shouldAnnounce, type JarvNotification } from '@jarvos/sdk';
 
 /** Ob der Tab gerade zu sehen ist. */

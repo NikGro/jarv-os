@@ -1,12 +1,27 @@
 import type { NotebookEntry } from '@jarvos/schema';
+import {
+  ArrowLeft,
+  ChevronRight,
+  FileText,
+  Folder as FolderIcon,
+  Pencil,
+  Plus,
+} from 'lucide-react';
 import { useState, type SubmitEvent } from 'react';
-import { ConfirmButton, ErrorNote, IconButton } from '../components.js';
-import { useI18n } from '../i18n.js';
-import { Icon } from '../icons.js';
-import { useRemote } from '../jarv.js';
-import { Markdown } from '../markdown.js';
-import { navigate, routeHref } from '../router.js';
-import { useAction } from '../useAction.js';
+import { ConfirmButton } from '@/components/confirm-button';
+import { ErrorNote } from '@/components/error-note';
+import { IconButton } from '@/components/icon-button';
+import { EmptyState } from '@/components/page';
+import { SearchInput } from '@/components/search-input';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { useI18n } from '@/i18n';
+import { cn } from '@/lib/utils';
+import { useRemote } from '@/jarv';
+import { Markdown } from '@/markdown';
+import { navigate, routeHref } from '@/router';
+import { useAction } from '@/useAction';
 
 interface Folder {
   name: string;
@@ -42,25 +57,43 @@ export function buildTree(entries: readonly NotebookEntry[]): Folder {
 const fileHref = (path: string) => routeHref('memory', `notebook/${path}`);
 const fileName = (path: string) => path.split('/').at(-1) ?? path;
 
+const treeItem =
+  'flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50';
+
 function Tree({ folder, selected }: { folder: Folder; selected: string | null }) {
   return (
-    <ul className="tree">
+    <ul className="grid gap-0.5">
       {folder.folders.map((child) => (
         <li key={child.path}>
-          <details open>
-            <summary>
-              <Icon name="folder" size={16} />
+          <details open className="group/folder">
+            <summary
+              className={cn(
+                treeItem,
+                'cursor-pointer list-none [&::-webkit-details-marker]:hidden',
+              )}
+            >
+              <ChevronRight className="size-3.5 text-muted-foreground transition-transform group-open/folder:rotate-90" />
+              <FolderIcon className="size-4 text-primary" />
               {child.name}
             </summary>
-            <Tree folder={child} selected={selected} />
+            <div className="ml-3.5 border-l pl-1.5">
+              <Tree folder={child} selected={selected} />
+            </div>
           </details>
         </li>
       ))}
       {folder.files.map((file) => (
         <li key={file.path}>
-          <a href={fileHref(file.path)} aria-current={file.path === selected ? 'page' : undefined}>
-            <Icon name="file" size={16} />
-            {fileName(file.path)}
+          <a
+            href={fileHref(file.path)}
+            aria-current={file.path === selected ? 'page' : undefined}
+            className={cn(
+              treeItem,
+              'aria-[current=page]:bg-accent aria-[current=page]:text-primary',
+            )}
+          >
+            <FileText className="size-4 shrink-0 text-muted-foreground" />
+            <span className="truncate">{fileName(file.path)}</span>
           </a>
         </li>
       ))}
@@ -83,41 +116,38 @@ function FileView({ path }: { path: string }) {
   };
 
   return (
-    <article className="file-view">
-      <header className="file-header">
+    <Card className="gap-0 overflow-hidden p-0">
+      <header className="flex min-h-12 items-center gap-1 border-b px-3 py-1.5">
         <IconButton
-          icon="back"
+          icon={ArrowLeft}
           label={t('common.back')}
-          className="mobile-only"
+          className="md:hidden"
           onClick={() => {
             navigate('memory', 'notebook');
           }}
         />
-        <h2 title={path}>{path}</h2>
+        <h2 className="min-w-0 flex-1 truncate px-1 font-mono text-sm" title={path}>
+          {path}
+        </h2>
         {editing ? (
           <>
-            <button
-              type="button"
-              className="button secondary"
+            <Button
+              variant="ghost"
+              size="sm"
               onClick={() => {
                 setDraft(null);
               }}
             >
               {t('common.discard')}
-            </button>
-            <button
-              type="button"
-              className="button primary"
-              disabled={!dirty}
-              onClick={() => void save()}
-            >
+            </Button>
+            <Button size="sm" disabled={!dirty} onClick={() => void save()}>
               {t('common.save')}
-            </button>
+            </Button>
           </>
         ) : (
           <>
             <IconButton
-              icon="edit"
+              icon={Pencil}
               label={t('common.edit')}
               disabled={remote.data === undefined}
               onClick={() => {
@@ -136,10 +166,10 @@ function FileView({ path }: { path: string }) {
         )}
       </header>
       {remote.error ? (
-        <p className="muted empty-state">{t('memory.notebook.missing')}</p>
+        <EmptyState>{t('memory.notebook.missing')}</EmptyState>
       ) : editing ? (
         <textarea
-          className="file-editor"
+          className="min-h-[60dvh] w-full resize-y bg-transparent p-4 font-mono text-sm leading-relaxed outline-none"
           value={draft}
           aria-label={path}
           onChange={(e) => {
@@ -153,12 +183,14 @@ function FileView({ path }: { path: string }) {
           }}
         />
       ) : remote.data === undefined ? (
-        <p className="muted">{t('common.loading')}</p>
+        <p className="p-4 text-muted-foreground">{t('common.loading')}</p>
       ) : (
-        <Markdown text={remote.data} />
+        <div className="p-5">
+          <Markdown text={remote.data} />
+        </div>
       )}
-      <ErrorNote error={error} />
-    </article>
+      <ErrorNote error={error} className="px-4 pb-3" />
+    </Card>
   );
 }
 
@@ -182,22 +214,24 @@ function NewFileForm({ onDone }: { onDone: () => void }) {
   };
 
   return (
-    <form className="new-file" onSubmit={(e) => void submit(e)}>
-      <input
-        autoFocus
-        value={path}
-        placeholder={t('memory.notebook.new.placeholder')}
-        aria-label={t('memory.notebook.new')}
-        onChange={(e) => {
-          setPath(e.target.value);
-        }}
-        onKeyDown={(e) => {
-          if (e.key === 'Escape') onDone();
-        }}
-      />
-      <button type="submit" className="button primary" disabled={!path.trim()}>
-        {t('common.create')}
-      </button>
+    <form className="grid gap-1" onSubmit={(e) => void submit(e)}>
+      <div className="flex gap-2">
+        <Input
+          autoFocus
+          value={path}
+          placeholder={t('memory.notebook.new.placeholder')}
+          aria-label={t('memory.notebook.new')}
+          onChange={(e) => {
+            setPath(e.target.value);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') onDone();
+          }}
+        />
+        <Button type="submit" disabled={!path.trim()}>
+          {t('common.create')}
+        </Button>
+      </div>
       <ErrorNote error={error} />
     </form>
   );
@@ -214,24 +248,22 @@ export function NotebookView({ path }: { path: string | null }) {
   const empty = entries.data?.length === 0;
 
   return (
-    <section className={`notebook${path ? ' has-file' : ''}`}>
-      <div className="notebook-side">
-        <div className="notebook-tools">
-          <label className="search-field">
-            <Icon name="search" size={18} />
-            <input
-              type="search"
-              value={query}
-              placeholder={t('memory.notebook.search')}
-              aria-label={t('memory.notebook.search')}
-              onChange={(e) => {
-                setQuery(e.target.value);
-              }}
-            />
-          </label>
+    <section className="grid items-start gap-4 md:grid-cols-[17rem_minmax(0,1fr)]">
+      <div className={cn('grid gap-3', path && 'max-md:hidden')}>
+        <div className="flex items-center gap-2">
+          <SearchInput
+            value={query}
+            placeholder={t('memory.notebook.search')}
+            aria-label={t('memory.notebook.search')}
+            onChange={(e) => {
+              setQuery(e.target.value);
+            }}
+          />
           <IconButton
-            icon="plus"
+            icon={Plus}
+            variant="secondary"
             label={t('memory.notebook.new')}
+            aria-pressed={creating}
             onClick={() => {
               setCreating(!creating);
             }}
@@ -245,29 +277,36 @@ export function NotebookView({ path }: { path: string | null }) {
           />
         )}
         {query.trim() ? (
-          <ul className="search-results">
+          <ul className="grid gap-0.5">
             {(search.data ?? []).map((match) => (
               <li key={`${match.path}:${String(match.line)}`}>
-                <a href={fileHref(match.path)}>
-                  <strong>{match.path}</strong>
-                  <span className="muted">{match.text}</span>
+                <a
+                  href={fileHref(match.path)}
+                  className="grid gap-0.5 rounded-lg px-2 py-1.5 text-sm hover:bg-accent"
+                >
+                  <strong className="truncate font-medium">{match.path}</strong>
+                  <span className="truncate text-muted-foreground">{match.text}</span>
                 </a>
               </li>
             ))}
-            {search.data?.length === 0 && <li className="muted">{t('common.no_results')}</li>}
+            {search.data?.length === 0 && (
+              <li className="px-2 text-sm text-muted-foreground">{t('common.no_results')}</li>
+            )}
           </ul>
         ) : empty ? (
-          <p className="muted empty-state">{t('memory.notebook.empty')}</p>
+          <EmptyState>{t('memory.notebook.empty')}</EmptyState>
         ) : (
           <Tree folder={tree} selected={path} />
         )}
         <ErrorNote error={entries.error} />
       </div>
-      <div className="notebook-main">
+      <div className={cn(!path && 'max-md:hidden')}>
         {path ? (
           <FileView key={path} path={path} />
         ) : (
-          <p className="muted empty-state">{t('memory.notebook.pick')}</p>
+          <EmptyState className="rounded-2xl border border-dashed">
+            {t('memory.notebook.pick')}
+          </EmptyState>
         )}
       </div>
     </section>

@@ -1,12 +1,12 @@
 import { objectsOfKind } from '@jarvos/sdk';
 import { defaultCreatureColor } from '@jarvos/theme';
 import { Component, useEffect, useRef, useState, type ReactNode } from 'react';
-import { useJarvState } from '../jarv.js';
-import { Creature2D } from './Creature2D.js';
-import type { GestureCue } from './gesture.js';
-import type { Mood } from './mood.js';
-import { defaultLook, type RigLook } from './three/look.js';
-import type { Stage } from './three/stage.js';
+import { useJarvState } from '@/jarv';
+import { Creature2D } from '@/creature/Creature2D';
+import type { GestureCue } from '@/creature/gesture';
+import type { Mood } from '@/creature/mood';
+import { defaultLook, type RigLook } from '@/creature/three/look';
+import type { Stage } from '@/creature/three/stage';
 
 /** Ab dieser Größe folgen die Augen dem Zeiger. */
 const FOLLOW_SIZE = 56;
@@ -15,7 +15,7 @@ const FOLLOW_SIZE = 56;
 let loading: Promise<Stage | null> | undefined;
 let loaded: Stage | null | undefined;
 function loadStage(): Promise<Stage | null> {
-  loading ??= import('./three/stage.js')
+  loading ??= import('@/creature/three/stage')
     .then(({ getStage }) => getStage())
     .catch(() => null)
     .then((stage) => {

@@ -11,13 +11,14 @@ import {
   createContext,
   use,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useState,
   useSyncExternalStore,
   type ReactNode,
 } from 'react';
-import { useJarvState } from './jarv.js';
-import { loadThemePreference, saveThemePreference } from './preferences.js';
+import { useJarvState } from '@/jarv';
+import { loadThemePreference, saveThemePreference } from '@/preferences';
 
 interface ThemeContextValue {
   mode: ThemeMode;
@@ -52,7 +53,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     saveThemePreference(preference);
   }, [preference]);
 
-  useEffect(() => {
+  // Vor dem Zeichnen setzen, damit keine Farben aufblitzen.
+  useLayoutEffect(() => {
     const root = document.documentElement;
     for (const [name, value] of Object.entries(themeToCssVariables(createTheme(color, mode)))) {
       root.style.setProperty(name, value);

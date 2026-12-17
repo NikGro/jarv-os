@@ -1,7 +1,8 @@
 import type { CreatureEyes, CreatureLook, Gesture } from '@jarvos/schema';
 import { useEffect, useId, useRef } from 'react';
-import type { Mood } from './mood.js';
-import { path, silhouette, silhouettePath } from './silhouette.js';
+import '@/creature/creature.css';
+import type { Mood } from '@/creature/mood';
+import { path, silhouette, silhouettePath } from '@/creature/silhouette';
 
 /** Ab dieser Größe bekommt das Wesen Fell-Kante, Blickverfolgung und Begleitzeichen (Zz, Funken). */
 const DETAIL_SIZE = 56;

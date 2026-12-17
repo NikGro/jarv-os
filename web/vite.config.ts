@@ -1,10 +1,13 @@
+import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 
 const core = process.env.JARVOS_CORE_URL ?? 'http://localhost:8040';
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), tailwindcss()],
+  resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   build: {
     // Der Renderer von three.js ist allein schon so groß; er wird nachgeladen.
     chunkSizeWarningLimit: 700,

@@ -5,9 +5,11 @@ import { FitAddon } from '@xterm/addon-fit';
 import { Terminal as XTerm } from '@xterm/xterm';
 import '@xterm/xterm/css/xterm.css';
 import { useEffect, useRef, useState } from 'react';
-import { useI18n } from '../i18n.js';
-import { useJarvState } from '../jarv.js';
-import { useThemePreference } from '../theme.js';
+import { Button } from '@/components/ui/button';
+import { useI18n } from '@/i18n';
+import { useJarvState } from '@/jarv';
+import { cn } from '@/lib/utils';
+import { useThemePreference } from '@/theme';
 
 type State = 'connecting' | 'open' | 'closed';
 
@@ -52,7 +54,7 @@ export default function Terminal() {
     if (!element) return;
     const term = new XTerm({
       cursorBlink: true,
-      fontFamily: getComputedStyle(element).getPropertyValue('--mono') || 'monospace',
+      fontFamily: getComputedStyle(element).getPropertyValue('--font-mono') || 'monospace',
       fontSize: 14,
       scrollback: 5000,
     });
@@ -112,15 +114,16 @@ export default function Terminal() {
   }, [color, mode, session]);
 
   return (
-    <div className="workspace-terminal">
-      <div className="terminal-screen" ref={container} />
-      <div className="terminal-bar">
-        <div className="terminal-keys">
+    <div className="grid h-[max(280px,calc(100dvh-22rem))] grid-rows-[minmax(0,1fr)_auto] overflow-hidden rounded-2xl border bg-background md:h-[max(360px,calc(100dvh-17rem))]">
+      <div className="min-h-0 overflow-hidden pt-2.5 pl-3" ref={container} />
+      <div className="flex items-center gap-2.5 border-t px-3 py-2">
+        <div className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto">
           {keys.map(([label, data]) => (
-            <button
+            <Button
               key={label}
-              type="button"
-              className="chip"
+              variant="secondary"
+              size="sm"
+              className="h-7 rounded-full px-2.5 font-mono text-xs"
               disabled={state !== 'open'}
               onClick={() => {
                 send({ type: 'input', data });
@@ -128,22 +131,28 @@ export default function Terminal() {
               }}
             >
               {label}
-            </button>
+            </Button>
           ))}
         </div>
-        <span className={`terminal-state ${state}`} role="status">
+        <span
+          className={cn(
+            'text-xs whitespace-nowrap',
+            state === 'open' ? 'text-success' : 'text-muted-foreground',
+          )}
+          role="status"
+        >
           {t(`workspace.terminal.${state}`)}
         </span>
         {state === 'closed' && (
-          <button
-            type="button"
-            className="button secondary"
+          <Button
+            variant="secondary"
+            size="sm"
             onClick={() => {
               setSession((s) => s + 1);
             }}
           >
             {t('workspace.terminal.reconnect')}
-          </button>
+          </Button>
         )}
       </div>
     </div>

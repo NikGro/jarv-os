@@ -1,10 +1,13 @@
 import type { Pillar } from '@jarvos/schema';
 import { useEffect, useState } from 'react';
-import { ErrorNote } from '../components.js';
-import { useI18n } from '../i18n.js';
-import { Icon } from '../icons.js';
-import { useRemote } from '../jarv.js';
-import { useAction } from '../useAction.js';
+import { Check } from 'lucide-react';
+import { ErrorNote } from '@/components/error-note';
+import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/textarea';
+import { useI18n } from '@/i18n';
+import { cn } from '@/lib/utils';
+import { useRemote } from '@/jarv';
+import { useAction } from '@/useAction';
 
 /** Ab diesem Anteil des Limits wird der Zähler gelb. */
 const WARN_AT = 0.9;
@@ -22,7 +25,11 @@ export function PillarEditor({ pillar }: { pillar: Pillar }) {
   const text = draft ?? stored;
   const dirty = draft !== null && draft !== stored;
   const over = text.trim().length > limit;
-  const tone = over ? 'danger' : text.length > limit * WARN_AT ? 'warning' : '';
+  const tone = over
+    ? 'text-destructive'
+    : text.length > limit * WARN_AT
+      ? 'text-warning'
+      : 'text-muted-foreground';
 
   useEffect(() => {
     if (!saved) return;
@@ -43,12 +50,12 @@ export function PillarEditor({ pillar }: { pillar: Pillar }) {
   };
 
   return (
-    <section className="pillar-editor">
-      <p className="muted">
+    <section className="grid gap-3">
+      <p className="text-muted-foreground">
         {t(pillar === 'character' ? 'memory.character.hint' : 'memory.user.hint')}
       </p>
-      <textarea
-        className="memory-text"
+      <Textarea
+        className="min-h-[50dvh] rounded-2xl bg-card p-4 leading-relaxed"
         value={text}
         disabled={!remote.data}
         placeholder={t('memory.empty')}
@@ -63,35 +70,29 @@ export function PillarEditor({ pillar }: { pillar: Pillar }) {
           }
         }}
       />
-      <footer className="editor-footer">
-        <span className={`counter ${tone}`}>
+      <footer className="flex flex-wrap items-center gap-2">
+        <span className={cn('mr-auto text-sm tabular-nums', tone)}>
           {t('memory.counter', { used: text.trim().length, limit })}
         </span>
         {saved && (
-          <span className="saved">
-            <Icon name="check" size={16} />
+          <span className="flex items-center gap-1 text-sm text-success" role="status">
+            <Check className="size-4" />
             {t('common.saved')}
           </span>
         )}
         {dirty && (
-          <button
-            type="button"
-            className="button secondary"
+          <Button
+            variant="ghost"
             onClick={() => {
               setDraft(null);
             }}
           >
             {t('common.discard')}
-          </button>
+          </Button>
         )}
-        <button
-          type="button"
-          className="button primary"
-          disabled={!dirty || over}
-          onClick={() => void save()}
-        >
+        <Button disabled={!dirty || over} onClick={() => void save()}>
           {t('common.save')}
-        </button>
+        </Button>
       </footer>
       <ErrorNote error={error ?? remote.error} />
     </section>

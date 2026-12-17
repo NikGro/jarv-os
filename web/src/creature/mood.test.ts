@@ -1,6 +1,12 @@
 import type { JarvObject, ObjectData, ObjectMap } from '@jarvos/schema';
 import { describe, expect, it } from 'vitest';
-import { deriveMood, HAPPY_MS, nextMoodChange, SLEEP_AFTER_MS, type MoodInput } from './mood.js';
+import {
+  deriveMood,
+  HAPPY_MS,
+  nextMoodChange,
+  SLEEP_AFTER_MS,
+  type MoodInput,
+} from '@/creature/mood';
 
 const now = Date.parse('2026-12-16T12:00:00Z');
 

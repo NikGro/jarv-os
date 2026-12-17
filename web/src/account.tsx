@@ -1,10 +1,16 @@
 import type { AccountState, AccountStatus } from '@jarvos/schema';
 import { useState, type SubmitEvent } from 'react';
-import { ConfirmButton, CopyButton, ErrorNote } from './components.js';
-import { formatDateTime } from './format.js';
-import { useI18n } from './i18n.js';
-import { Icon } from './icons.js';
-import { useClient, useJarvState, useRemote } from './jarv.js';
+import { Eye, EyeOff, Unplug } from 'lucide-react';
+import { ConfirmButton } from '@/components/confirm-button';
+import { CopyButton } from '@/components/copy-button';
+import { ErrorNote } from '@/components/error-note';
+import { Section } from '@/components/section';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { formatDateTime } from '@/format';
+import { useI18n } from '@/i18n';
+import { useClient, useJarvState, useRemote } from '@/jarv';
 
 const SETUP_COMMAND = 'claude setup-token';
 const TOKEN_ENV = 'CLAUDE_CODE_OAUTH_TOKEN';
@@ -21,7 +27,17 @@ export function needsConnection(account: AccountStatus | undefined): boolean {
 
 export function AccountBadge({ state }: { state: AccountState }) {
   const { t } = useI18n();
-  return <span className={`status-pill ${state}`}>{t(`account.state.${state}`)}</span>;
+  const tone: Record<AccountState, string> = {
+    working: 'bg-success/15 text-success',
+    unchecked: 'bg-warning/15 text-warning',
+    missing: 'bg-muted text-muted-foreground',
+    rejected: 'bg-destructive/15 text-destructive',
+  };
+  return (
+    <Badge variant="secondary" className={tone[state]}>
+      {t(`account.state.${state}`)}
+    </Badge>
+  );
 }
 
 /** Anleitung und Eingabe für das Token aus `claude setup-token`. */
@@ -53,21 +69,22 @@ export function ConnectForm({ onConnected }: { onConnected?: () => void }) {
   };
 
   return (
-    <form className="connect-form" onSubmit={submit}>
-      <ol className="steps">
+    <form className="grid gap-3" onSubmit={submit}>
+      <ol className="grid list-decimal gap-2 pl-5 text-sm">
         <li>
           {t('account.step1')}
-          <span className="command">
-            <code>{SETUP_COMMAND}</code>
+          <span className="mt-1 flex w-fit items-center gap-1 rounded-lg bg-muted py-0.5 pr-0.5 pl-2.5">
+            <code className="font-mono text-xs">{SETUP_COMMAND}</code>
             <CopyButton text={SETUP_COMMAND} label={t('common.copy')} />
           </span>
         </li>
         <li>{t('account.step2')}</li>
       </ol>
-      <div className="token-row">
-        <label className="token-field">
-          <span className="visually-hidden">{t('account.token')}</span>
-          <input
+      <div className="flex flex-wrap gap-2">
+        <div className="relative min-w-0 flex-1 basis-56">
+          <Input
+            className="pr-11 font-mono"
+            aria-label={t('account.token')}
             type={visible ? 'text' : 'password'}
             value={token}
             placeholder="sk-ant-oat01-…"
@@ -78,9 +95,11 @@ export function ConnectForm({ onConnected }: { onConnected?: () => void }) {
               setToken(e.target.value);
             }}
           />
-          <button
+          <Button
             type="button"
-            className="icon-button"
+            variant="ghost"
+            size="icon-sm"
+            className="absolute top-1 right-1 text-muted-foreground"
             aria-label={visible ? t('account.hide') : t('account.show')}
             title={visible ? t('account.hide') : t('account.show')}
             aria-pressed={visible}
@@ -88,18 +107,14 @@ export function ConnectForm({ onConnected }: { onConnected?: () => void }) {
               setVisible((v) => !v);
             }}
           >
-            <Icon name="eye" size={18} />
-          </button>
-        </label>
-        <button
-          type="submit"
-          className="button primary"
-          disabled={pending || !token.trim() || status !== 'online'}
-        >
+            {visible ? <EyeOff /> : <Eye />}
+          </Button>
+        </div>
+        <Button type="submit" disabled={pending || !token.trim() || status !== 'online'}>
           {pending ? t('account.checking') : t('account.connect')}
-        </button>
+        </Button>
       </div>
-      <p className="muted small">{t('account.privacy')}</p>
+      <p className="text-xs text-muted-foreground">{t('account.privacy')}</p>
       <ErrorNote error={error} />
     </form>
   );
@@ -134,22 +149,22 @@ function ConnectedAccount({ account }: { account: AccountStatus }) {
             setReplacing(false);
           }}
         />
-        <button
-          type="button"
-          className="link-button"
+        <Button
+          variant="link"
+          className="h-auto justify-self-start p-0"
           onClick={() => {
             setReplacing(false);
           }}
         >
           {t('common.back')}
-        </button>
+        </Button>
       </>
     );
   }
 
   return (
-    <div className="account-details">
-      <p className="muted">
+    <div className="grid gap-3">
+      <p className="text-sm text-muted-foreground">
         {account.source === 'env'
           ? t('account.source.env', { variable: TOKEN_ENV })
           : t('account.source.stored')}
@@ -157,29 +172,27 @@ function ConnectedAccount({ account }: { account: AccountStatus }) {
           <> {t('account.last_ok', { time: formatDateTime(account.lastOkAt, locale) })}</>
         )}
       </p>
-      <div className="actions">
-        <button
-          type="button"
-          className="button secondary"
+      <div className="flex flex-wrap gap-2">
+        <Button
+          variant="secondary"
           disabled={pending}
           onClick={() => {
             run('account.check');
           }}
         >
           {pending ? t('account.checking') : t('account.check')}
-        </button>
-        <button
-          type="button"
-          className="button secondary"
+        </Button>
+        <Button
+          variant="secondary"
           onClick={() => {
             setReplacing(true);
           }}
         >
           {t('account.replace')}
-        </button>
+        </Button>
         {account.source === 'stored' && (
           <ConfirmButton
-            icon="close"
+            icon={Unplug}
             showLabel
             label={t('account.disconnect')}
             confirmLabel={t('account.confirm_disconnect')}
@@ -194,20 +207,21 @@ function ConnectedAccount({ account }: { account: AccountStatus }) {
   );
 }
 
-/** Karte in den Einstellungen. */
+/** Bereich in den Einstellungen. */
 export function AccountSettings() {
   const { t } = useI18n();
   const account = useAccount();
   return (
-    <section className="card" id="claude">
-      <header className="card-header">
-        <h2>{t('account.title')}</h2>
+    <Section>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <p className="min-w-0 flex-1 basis-60 text-sm text-muted-foreground">{t('account.hint')}</p>
         {account && <AccountBadge state={account.state} />}
-      </header>
-      <p className="muted">{t('account.hint')}</p>
-      {account?.state === 'rejected' && <p className="error">{t('account.rejected_hint')}</p>}
+      </div>
+      {account?.state === 'rejected' && (
+        <p className="text-sm text-destructive">{t('account.rejected_hint')}</p>
+      )}
       {account &&
         (needsConnection(account) ? <ConnectForm /> : <ConnectedAccount account={account} />)}
-    </section>
+    </Section>
   );
 }

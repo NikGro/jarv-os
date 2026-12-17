@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatSize, joinPath, parentOf, parseWorkspaceParam } from './paths.js';
+import { formatSize, joinPath, parentOf, parseWorkspaceParam } from '@/workspace/paths';
 
 describe('Arbeitsplatz in der Oberfläche', () => {
   it('liest Reiter, Ordner und Datei aus dem Unterpfad', () => {

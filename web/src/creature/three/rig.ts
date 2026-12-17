@@ -14,11 +14,17 @@ import {
   type Object3D,
 } from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { createFur, type Fur } from './fur.js';
-import { defaultLook, type RigLook } from './look.js';
-import { createAccessory, createEyes, createGlasses, disposeTree, furMeshes } from './parts.js';
-import { bulbTexture, letterTexture, shadowTexture, starTexture } from './sprites.js';
-import { FACE_FUR, placeFacing, Surface, textures } from './surface.js';
+import { createFur, type Fur } from '@/creature/three/fur';
+import { defaultLook, type RigLook } from '@/creature/three/look';
+import {
+  createAccessory,
+  createEyes,
+  createGlasses,
+  disposeTree,
+  furMeshes,
+} from '@/creature/three/parts';
+import { bulbTexture, letterTexture, shadowTexture, starTexture } from '@/creature/three/sprites';
+import { FACE_FUR, placeFacing, Surface, textures } from '@/creature/three/surface';
 
 /** Alle beweglichen Teile des Wesens. */
 export interface Rig {

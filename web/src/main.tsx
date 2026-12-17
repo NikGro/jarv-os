@@ -1,11 +1,12 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { App } from './App.js';
-import { AuthScreen } from './auth.js';
-import { I18nProvider } from './i18n.js';
-import { JarvProvider, useJarvState } from './jarv.js';
-import { ThemeProvider } from './theme.js';
-import './styles.css';
+import { App } from '@/App';
+import { AuthScreen } from '@/auth';
+import { I18nProvider } from '@/i18n';
+import { JarvProvider, useJarvState } from '@/jarv';
+import { ThemeProvider } from '@/theme';
+import { TooltipProvider } from '@/components/ui/tooltip';
+import '@/index.css';
 
 /** Ohne gültige Sitzung zeigt die Oberfläche nur die Anmeldung. */
 function Gate() {
@@ -21,7 +22,9 @@ createRoot(root).render(
     <JarvProvider>
       <I18nProvider>
         <ThemeProvider>
-          <Gate />
+          <TooltipProvider delayDuration={400}>
+            <Gate />
+          </TooltipProvider>
         </ThemeProvider>
       </I18nProvider>
     </JarvProvider>

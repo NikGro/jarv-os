@@ -1,12 +1,25 @@
 import type { JarvObject, Repeat } from '@jarvos/schema';
 import { objectsOfKind } from '@jarvos/sdk';
+import { Activity, Clock, Link, Plus } from 'lucide-react';
 import { useState, type SubmitEvent } from 'react';
-import { Card, ConfirmButton, CopyButton, ErrorNote, Segmented, Switch } from '../components.js';
-import { formatDateTime } from '../format.js';
-import { useI18n } from '../i18n.js';
-import { Icon } from '../icons.js';
-import { useJarvState } from '../jarv.js';
-import { useAction } from '../useAction.js';
+import { ConfirmButton } from '@/components/confirm-button';
+import { CopyButton } from '@/components/copy-button';
+import { ErrorNote } from '@/components/error-note';
+import { Field } from '@/components/field';
+import { Page, PageHeader } from '@/components/page';
+import { Section } from '@/components/section';
+import { Segmented } from '@/components/segmented';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Switch } from '@/components/ui/switch';
+import { Textarea } from '@/components/ui/textarea';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { formatDateTime } from '@/format';
+import { useI18n } from '@/i18n';
+import { useJarvState } from '@/jarv';
+import { cn } from '@/lib/utils';
+import { routeHref } from '@/router';
+import { useAction } from '@/useAction';
 
 type Schedule = JarvObject<'schedule'>;
 type Webhook = JarvObject<'webhook'>;
@@ -68,9 +81,8 @@ function TextFields({
   const { t } = useI18n();
   return (
     <>
-      <label className="field">
-        <span>{t('automations.field.title')}</span>
-        <input
+      <Field label={t('automations.field.title')}>
+        <Input
           value={title}
           maxLength={200}
           required
@@ -78,10 +90,9 @@ function TextFields({
             onTitle(e.target.value);
           }}
         />
-      </label>
-      <label className="field">
-        <span>{t('automations.field.instruction')}</span>
-        <textarea
+      </Field>
+      <Field label={t('automations.field.instruction')}>
+        <Textarea
           value={instruction}
           placeholder={placeholder}
           rows={3}
@@ -91,7 +102,7 @@ function TextFields({
             onInstruction(e.target.value);
           }}
         />
-      </label>
+      </Field>
     </>
   );
 }
@@ -125,7 +136,7 @@ function ScheduleForm({ creatureName, onDone }: { creatureName: string; onDone: 
   };
 
   return (
-    <form className="automation-form" onSubmit={submit}>
+    <form className="grid gap-3 rounded-xl bg-secondary p-4" onSubmit={submit}>
       <TextFields
         title={title}
         instruction={instruction}
@@ -133,8 +144,7 @@ function ScheduleForm({ creatureName, onDone }: { creatureName: string; onDone: 
         onTitle={setTitle}
         onInstruction={setInstruction}
       />
-      <div className="field">
-        <span>{t('automations.field.repeat')}</span>
+      <Field as="div" label={t('automations.field.repeat')}>
         <Segmented
           label={t('automations.field.repeat')}
           value={type}
@@ -144,63 +154,58 @@ function ScheduleForm({ creatureName, onDone }: { creatureName: string; onDone: 
           }))}
           onChange={setType}
         />
-      </div>
+      </Field>
       {type === 'once' && (
-        <label className="field">
-          <span>{t('automations.field.at')}</span>
-          <input
+        <Field label={t('automations.field.at')}>
+          <Input
             type="datetime-local"
+            className="w-auto"
             value={at}
             required
             onChange={(e) => {
               setAt(e.target.value);
             }}
           />
-        </label>
+        </Field>
       )}
       {type === 'daily' && (
-        <div className="field-row">
-          <label className="field">
-            <span>{t('automations.field.time')}</span>
-            <input
+        <div className="flex flex-wrap gap-3">
+          <Field label={t('automations.field.time')}>
+            <Input
               type="time"
+              className="w-auto"
               value={time}
               required
               onChange={(e) => {
                 setTime(e.target.value);
               }}
             />
-          </label>
-          <div className="field">
-            <span>{t('automations.field.days')}</span>
-            <div className="day-picker" role="group" aria-label={t('automations.field.days')}>
+          </Field>
+          <Field as="div" label={t('automations.field.days')}>
+            <ToggleGroup
+              type="multiple"
+              className="flex-wrap rounded-2xl"
+              aria-label={t('automations.field.days')}
+              value={days.map(String)}
+              onValueChange={(next) => {
+                // Mindestens ein Tag bleibt gewählt.
+                if (next.length > 0) setDays(next.map(Number).sort());
+              }}
+            >
               {WEEK.map((day) => (
-                <button
-                  key={day}
-                  type="button"
-                  aria-pressed={days.includes(day)}
-                  onClick={() => {
-                    setDays((current) =>
-                      current.includes(day)
-                        ? current.length > 1
-                          ? current.filter((d) => d !== day)
-                          : current
-                        : [...current, day].sort(),
-                    );
-                  }}
-                >
+                <ToggleGroupItem key={day} value={String(day)} className="min-w-11 px-2.5">
                   {weekdayName(day, locale)}
-                </button>
+                </ToggleGroupItem>
               ))}
-            </div>
-          </div>
+            </ToggleGroup>
+          </Field>
         </div>
       )}
       {type === 'interval' && (
-        <label className="field">
-          <span>{t('automations.field.minutes')}</span>
-          <input
+        <Field label={t('automations.field.minutes')}>
+          <Input
             type="number"
+            className="w-32"
             min={5}
             max={10080}
             step={5}
@@ -210,19 +215,15 @@ function ScheduleForm({ creatureName, onDone }: { creatureName: string; onDone: 
               setMinutes(Number(e.target.value));
             }}
           />
-        </label>
+        </Field>
       )}
-      <div className="actions">
-        <button
-          type="submit"
-          className="button primary"
-          disabled={!title.trim() || !instruction.trim()}
-        >
+      <div className="flex gap-2">
+        <Button type="submit" disabled={!title.trim() || !instruction.trim()}>
           {t('automations.create')}
-        </button>
-        <button type="button" className="button secondary" onClick={onDone}>
+        </Button>
+        <Button type="button" variant="ghost" onClick={onDone}>
           {t('automations.cancel')}
-        </button>
+        </Button>
       </div>
       <ErrorNote error={error} />
     </form>
@@ -245,7 +246,7 @@ function WebhookForm({ creatureName, onDone }: { creatureName: string; onDone: (
     });
   };
   return (
-    <form className="automation-form" onSubmit={submit}>
+    <form className="grid gap-3 rounded-xl bg-secondary p-4" onSubmit={submit}>
       <TextFields
         title={title}
         instruction={instruction}
@@ -253,20 +254,30 @@ function WebhookForm({ creatureName, onDone }: { creatureName: string; onDone: (
         onTitle={setTitle}
         onInstruction={setInstruction}
       />
-      <div className="actions">
-        <button
-          type="submit"
-          className="button primary"
-          disabled={!title.trim() || !instruction.trim()}
-        >
+      <div className="flex gap-2">
+        <Button type="submit" disabled={!title.trim() || !instruction.trim()}>
           {t('automations.create')}
-        </button>
-        <button type="button" className="button secondary" onClick={onDone}>
+        </Button>
+        <Button type="button" variant="ghost" onClick={onDone}>
           {t('automations.cancel')}
-        </button>
+        </Button>
       </div>
       <ErrorNote error={error} />
     </form>
+  );
+}
+
+/** Zeile eines Zeitplans oder Webhooks; ausgeschaltete treten zurück. */
+function Row({ enabled, children }: { enabled: boolean; children: React.ReactNode }) {
+  return (
+    <li
+      className={cn(
+        'grid grid-cols-[1fr_auto] items-start gap-3 border-t pt-3 first:border-t-0 first:pt-0',
+        !enabled && 'opacity-60',
+      )}
+    >
+      {children}
+    </li>
   );
 }
 
@@ -280,24 +291,24 @@ function ScheduleRow({ schedule }: { schedule: Schedule }) {
       ? t('automations.ran', { time: formatDateTime(lastRunAt, locale) })
       : t('automations.paused');
   return (
-    <li className={`automation${enabled ? '' : ' off'}`}>
-      <div className="automation-main">
-        <strong>{title}</strong>
-        <span className="automation-when">
-          <Icon name="clock" size={14} />
+    <Row enabled={enabled}>
+      <div className="grid min-w-0 gap-1">
+        <strong className="font-medium">{title}</strong>
+        <span className="flex items-start gap-1.5 text-sm">
+          <Clock className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden="true" />
           <span>
             {describeRepeat(repeat, locale, t)}
-            {status && <span className="muted"> · {status}</span>}
+            {status && <span className="text-muted-foreground">, {status}</span>}
           </span>
         </span>
-        <p className="muted small automation-instruction">{instruction}</p>
+        <p className="line-clamp-2 text-sm text-muted-foreground">{instruction}</p>
         <ErrorNote error={error} />
       </div>
-      <div className="automation-actions">
+      <div className="flex items-center gap-1">
         <Switch
           checked={enabled}
-          label={t('automations.enabled')}
-          onChange={(checked) => {
+          aria-label={t('automations.enabled')}
+          onCheckedChange={(checked) => {
             void run({ type: 'object.update', id: schedule.id, changes: { enabled: checked } });
           }}
         />
@@ -308,7 +319,7 @@ function ScheduleRow({ schedule }: { schedule: Schedule }) {
           }}
         />
       </div>
-    </li>
+    </Row>
   );
 }
 
@@ -318,29 +329,32 @@ function WebhookRow({ webhook }: { webhook: Webhook }) {
   const { title, instruction, key, enabled, lastCalledAt } = webhook.data;
   const url = `${location.origin}/hooks/${webhook.id}?key=${key}`;
   return (
-    <li className={`automation${enabled ? '' : ' off'}`}>
-      <div className="automation-main">
-        <strong>{title}</strong>
-        <span className="automation-when muted">
-          <Icon name="link" size={14} />
+    <Row enabled={enabled}>
+      <div className="grid min-w-0 gap-1">
+        <strong className="font-medium">{title}</strong>
+        <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
+          <Link className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
           <span>
             {lastCalledAt
               ? t('automations.webhook.last', { time: formatDateTime(lastCalledAt, locale) })
               : t('automations.webhook.never')}
           </span>
         </span>
-        <p className="muted small automation-instruction">{instruction}</p>
-        <div className="webhook-url">
-          <code title={t('automations.webhook.url')}>{`POST ${url}`}</code>
+        <p className="line-clamp-2 text-sm text-muted-foreground">{instruction}</p>
+        <div className="flex min-w-0 items-center gap-1 rounded-lg bg-muted py-0.5 pr-0.5 pl-2.5">
+          <code
+            className="min-w-0 flex-1 truncate font-mono text-xs"
+            title={t('automations.webhook.url')}
+          >{`POST ${url}`}</code>
           <CopyButton text={url} label={t('common.copy')} />
         </div>
         <ErrorNote error={error} />
       </div>
-      <div className="automation-actions">
+      <div className="flex items-center gap-1">
         <Switch
           checked={enabled}
-          label={t('automations.enabled')}
-          onChange={(checked) => {
+          aria-label={t('automations.enabled')}
+          onCheckedChange={(checked) => {
             void run({ type: 'object.update', id: webhook.id, changes: { enabled: checked } });
           }}
         />
@@ -351,7 +365,7 @@ function WebhookRow({ webhook }: { webhook: Webhook }) {
           }}
         />
       </div>
-    </li>
+    </Row>
   );
 }
 
@@ -362,24 +376,30 @@ function Heartbeat({ creatureName }: { creatureName: string }) {
   const last = settings?.heartbeat.lastRunAt;
   const quiet = settings?.quietHours;
   return (
-    <Card className="heartbeat-card">
-      <div className="card-header">
-        <Icon name="pulse" />
-        <h2>{t('automations.heartbeat.title')}</h2>
-        <span className="muted small">
+    <Section
+      icon={Activity}
+      title={t('automations.heartbeat.title')}
+      description={t('automations.heartbeat.text', { name: creatureName })}
+      action={
+        <span className="text-xs text-muted-foreground">
           {last
             ? t('automations.heartbeat.last', { time: formatDateTime(last, locale) })
             : t('automations.heartbeat.never')}
         </span>
-      </div>
-      <p className="muted">{t('automations.heartbeat.text', { name: creatureName })}</p>
-      <p className="small">
+      }
+    >
+      <p className="text-sm">
         {quiet
           ? t('automations.quiet', { start: quiet.start, end: quiet.end })
           : t('automations.quiet.none')}{' '}
-        <a href="#settings">{t('automations.quiet.edit')}</a>
+        <a
+          href={routeHref('settings', 'time')}
+          className="text-primary underline underline-offset-2"
+        >
+          {t('automations.quiet.edit')}
+        </a>
       </p>
-    </Card>
+    </Section>
   );
 }
 
@@ -391,95 +411,79 @@ export function Automations({ creatureName }: { creatureName: string }) {
   const webhooks = objectsOfKind(objects, 'webhook');
   const online = status === 'online';
 
+  const addButton = (kind: 'schedule' | 'webhook') =>
+    adding !== kind && (
+      <Button
+        variant="secondary"
+        size="sm"
+        disabled={!online}
+        onClick={() => {
+          setAdding(kind);
+        }}
+      >
+        <Plus />
+        {t(kind === 'schedule' ? 'automations.schedule.new' : 'automations.webhook.new')}
+      </Button>
+    );
+
   return (
-    <div className="page">
-      <header className="view-header">
-        <h1>{t('automations.title')}</h1>
-      </header>
-      <p className="muted page-intro">{t('automations.hint', { name: creatureName })}</p>
-      <div className="stack">
-        <Card>
-          <div className="card-header">
-            <Icon name="clock" />
-            <h2>{t('automations.schedules.title')}</h2>
-            {adding !== 'schedule' && (
-              <button
-                type="button"
-                className="button secondary"
-                disabled={!online}
-                onClick={() => {
-                  setAdding('schedule');
-                }}
-              >
-                <Icon name="plus" size={16} />
-                {t('automations.schedule.new')}
-              </button>
-            )}
-          </div>
-          {adding === 'schedule' && (
-            <ScheduleForm
-              creatureName={creatureName}
-              onDone={() => {
-                setAdding(null);
-              }}
-            />
-          )}
-          {schedules.length === 0 && adding !== 'schedule' ? (
-            <p className="muted">{t('automations.schedules.empty', { name: creatureName })}</p>
-          ) : (
-            <ul className="automations">
-              {schedules.map((schedule) => (
-                <ScheduleRow key={schedule.id} schedule={schedule} />
+    <Page>
+      <PageHeader title={t('automations.title')} />
+      <p className="-mt-2 text-muted-foreground">{t('automations.hint', { name: creatureName })}</p>
+
+      <Section icon={Clock} title={t('automations.schedules.title')} action={addButton('schedule')}>
+        {adding === 'schedule' && (
+          <ScheduleForm
+            creatureName={creatureName}
+            onDone={() => {
+              setAdding(null);
+            }}
+          />
+        )}
+        {schedules.length === 0 && adding !== 'schedule' ? (
+          <p className="text-sm text-muted-foreground">
+            {t('automations.schedules.empty', { name: creatureName })}
+          </p>
+        ) : (
+          <ul className="grid gap-3">
+            {schedules.map((schedule) => (
+              <ScheduleRow key={schedule.id} schedule={schedule} />
+            ))}
+          </ul>
+        )}
+      </Section>
+
+      <Section
+        icon={Link}
+        title={t('automations.webhooks.title')}
+        description={t('automations.webhooks.hint', { name: creatureName })}
+        action={addButton('webhook')}
+      >
+        {adding === 'webhook' && (
+          <WebhookForm
+            creatureName={creatureName}
+            onDone={() => {
+              setAdding(null);
+            }}
+          />
+        )}
+        {webhooks.length === 0 && adding !== 'webhook' ? (
+          <p className="text-sm text-muted-foreground">{t('automations.webhooks.empty')}</p>
+        ) : (
+          <>
+            <ul className="grid gap-3">
+              {webhooks.map((webhook) => (
+                <WebhookRow key={webhook.id} webhook={webhook} />
               ))}
             </ul>
-          )}
-        </Card>
-
-        <Card>
-          <div className="card-header">
-            <Icon name="link" />
-            <h2>{t('automations.webhooks.title')}</h2>
-            {adding !== 'webhook' && (
-              <button
-                type="button"
-                className="button secondary"
-                disabled={!online}
-                onClick={() => {
-                  setAdding('webhook');
-                }}
-              >
-                <Icon name="plus" size={16} />
-                {t('automations.webhook.new')}
-              </button>
+            {webhooks.length > 0 && (
+              <p className="text-xs text-muted-foreground">{t('automations.webhook.secret')}</p>
             )}
-          </div>
-          <p className="muted">{t('automations.webhooks.hint', { name: creatureName })}</p>
-          {adding === 'webhook' && (
-            <WebhookForm
-              creatureName={creatureName}
-              onDone={() => {
-                setAdding(null);
-              }}
-            />
-          )}
-          {webhooks.length === 0 && adding !== 'webhook' ? (
-            <p className="muted">{t('automations.webhooks.empty')}</p>
-          ) : (
-            <>
-              <ul className="automations">
-                {webhooks.map((webhook) => (
-                  <WebhookRow key={webhook.id} webhook={webhook} />
-                ))}
-              </ul>
-              {webhooks.length > 0 && (
-                <p className="muted small">{t('automations.webhook.secret')}</p>
-              )}
-            </>
-          )}
-        </Card>
+          </>
+        )}
+      </Section>
 
-        <Heartbeat creatureName={creatureName} />
-      </div>
-    </div>
+      <Heartbeat creatureName={creatureName} />
+    </Page>
   );
 }

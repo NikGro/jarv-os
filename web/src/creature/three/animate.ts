@@ -1,7 +1,7 @@
 import type { Gesture } from '@jarvos/schema';
-import { GESTURE_MS, type GestureCue } from '../gesture.js';
-import type { Mood } from '../mood.js';
-import type { Rig } from './rig.js';
+import { GESTURE_MS, type GestureCue } from '@/creature/gesture';
+import type { Mood } from '@/creature/mood';
+import type { Rig } from '@/creature/three/rig';
 
 /** Zustand einer Darstellung zwischen zwei Bildern. Jede Darstellung hat ihren eigenen. */
 export interface PoseState {

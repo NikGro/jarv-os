@@ -1,14 +1,19 @@
 import type { MessageKey } from '@jarvos/i18n';
 import type { JarvObject } from '@jarvos/schema';
 import { objectsOfKind } from '@jarvos/sdk';
+import { ChevronRight, Plus } from 'lucide-react';
 import { useState, type SubmitEvent } from 'react';
-import { ConfirmButton, ErrorNote } from '../components.js';
-import { daysFromToday } from '../format.js';
-import { useI18n } from '../i18n.js';
-import { Icon } from '../icons.js';
-import { useJarvState } from '../jarv.js';
-import { useAction } from '../useAction.js';
-import { TaskItem } from '../widgets/TaskItem.js';
+import { ConfirmButton } from '@/components/confirm-button';
+import { ErrorNote } from '@/components/error-note';
+import { EmptyState, Page, PageHeader } from '@/components/page';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { daysFromToday } from '@/format';
+import { useI18n } from '@/i18n';
+import { useJarvState } from '@/jarv';
+import { cn } from '@/lib/utils';
+import { useAction } from '@/useAction';
+import { TaskItem } from '@/widgets/TaskItem';
 
 type Task = JarvObject<'task'>;
 type Group = 'overdue' | 'today' | 'week' | 'later' | 'someday';
@@ -54,35 +59,48 @@ function NewTaskForm() {
 
   return (
     <>
-      <form className="add-form task-form" onSubmit={submit}>
-        <input
+      <form className="flex items-center gap-2" onSubmit={submit}>
+        <Input
           value={title}
+          className="rounded-full px-4"
           placeholder={t('tasks.add.placeholder')}
           aria-label={t('tasks.add.placeholder')}
           onChange={(e) => {
             setTitle(e.target.value);
           }}
         />
-        <input
+        <Input
           type="date"
           value={due}
+          className="w-auto shrink-0 rounded-full max-sm:w-11 max-sm:px-2.5"
           aria-label={t('tasks.field.due')}
           title={t('tasks.field.due')}
           onChange={(e) => {
             setDue(e.target.value);
           }}
         />
-        <button
+        <Button
           type="submit"
-          className="round-button accent"
+          size="icon"
+          className="rounded-full"
           aria-label={t('common.add')}
+          title={t('common.add')}
           disabled={!title.trim()}
         >
-          <Icon name="plus" />
-        </button>
+          <Plus />
+        </Button>
       </form>
       <ErrorNote error={error} />
     </>
+  );
+}
+
+function GroupTitle({ children, count }: { children: React.ReactNode; count: number }) {
+  return (
+    <span className="flex items-center gap-2 text-sm font-semibold">
+      {children}
+      <span className="font-normal text-muted-foreground">{count}</span>
+    </span>
   );
 }
 
@@ -101,22 +119,22 @@ export function Tasks({ creatureName }: { creatureName: string }) {
     .filter(([, items]) => items.length > 0);
 
   return (
-    <div className="page">
-      <header className="view-header">
-        <h1>{t('tasks.title')}</h1>
-        <span className="muted">{t('tasks.open', { count: open.length })}</span>
-      </header>
+    <Page>
+      <PageHeader title={t('tasks.title')}>
+        <span className="text-sm text-muted-foreground">
+          {t('tasks.open', { count: open.length })}
+        </span>
+      </PageHeader>
       <NewTaskForm />
 
-      {open.length === 0 && <p className="muted empty-state">{t('tasks.empty')}</p>}
+      {open.length === 0 && <EmptyState>{t('tasks.empty')}</EmptyState>}
 
       {groups.map(([group, items]) => (
-        <section key={group} className={`task-group ${group}`}>
-          <h2>
-            {t(groupKeys[group])}
-            <span className="count">{items.length}</span>
+        <section key={group} className="grid gap-2">
+          <h2 className={cn(group === 'overdue' && 'text-destructive')}>
+            <GroupTitle count={items.length}>{t(groupKeys[group])}</GroupTitle>
           </h2>
-          <ul className="task-list">
+          <ul className="grid gap-2">
             {items.map((task) => (
               <TaskItem key={task.id} task={task} creatureName={creatureName} />
             ))}
@@ -125,20 +143,20 @@ export function Tasks({ creatureName }: { creatureName: string }) {
       ))}
 
       {done.length > 0 && (
-        <section className="task-group done">
-          <header className="group-header">
-            <button
-              type="button"
-              className="group-toggle"
+        <section className="grid gap-2">
+          <header className="flex items-center justify-between gap-2">
+            <Button
+              variant="ghost"
+              size="sm"
+              className="-ml-2"
               aria-expanded={showDone}
               onClick={() => {
                 setShowDone(!showDone);
               }}
             >
-              <Icon name="chevron" size={16} className={showDone ? 'rotated' : ''} />
-              {t('tasks.group.done')}
-              <span className="count">{done.length}</span>
-            </button>
+              <ChevronRight className={cn('transition-transform', showDone && 'rotate-90')} />
+              <GroupTitle count={done.length}>{t('tasks.group.done')}</GroupTitle>
+            </Button>
             <ConfirmButton
               label={t('tasks.clear_done')}
               showLabel
@@ -148,7 +166,7 @@ export function Tasks({ creatureName }: { creatureName: string }) {
             />
           </header>
           {showDone && (
-            <ul className="task-list">
+            <ul className="grid gap-2">
               {done.map((task) => (
                 <TaskItem key={task.id} task={task} creatureName={creatureName} />
               ))}
@@ -156,6 +174,6 @@ export function Tasks({ creatureName }: { creatureName: string }) {
           )}
         </section>
       )}
-    </div>
+    </Page>
   );
 }

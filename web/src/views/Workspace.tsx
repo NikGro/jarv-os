@@ -1,14 +1,17 @@
+import { SquareTerminal } from 'lucide-react';
 import { lazy, Suspense } from 'react';
-import { Card } from '../components.js';
-import { useI18n } from '../i18n.js';
-import { Icon } from '../icons.js';
-import { useRemote } from '../jarv.js';
-import { routeHref } from '../router.js';
-import { FileView, FolderView } from '../workspace/Files.js';
-import { parseWorkspaceParam } from '../workspace/paths.js';
+import { Page, PageHeader } from '@/components/page';
+import { Section } from '@/components/section';
+import { TabLinks } from '@/components/tab-links';
+import { Button } from '@/components/ui/button';
+import { useI18n } from '@/i18n';
+import { useRemote } from '@/jarv';
+import { routeHref } from '@/router';
+import { FileView, FolderView } from '@/workspace/Files';
+import { parseWorkspaceParam } from '@/workspace/paths';
 
 // xterm.js lädt erst, wenn jemand das Terminal öffnet.
-const Terminal = lazy(() => import('../workspace/Terminal.js'));
+const Terminal = lazy(() => import('@/workspace/Terminal'));
 
 /** Der Arbeitsplatz des Agenten: seine Dateien und ein Terminal. */
 export function Workspace({ param, creatureName }: { param: string | null; creatureName: string }) {
@@ -18,42 +21,41 @@ export function Workspace({ param, creatureName }: { param: string | null; creat
   const state = status.data?.state;
 
   return (
-    <div className="page wide workspace">
-      <header className="view-header">
-        <h1>{t('workspace.title')}</h1>
-      </header>
-      <p className="muted page-intro">{t('workspace.hint', { name: creatureName })}</p>
+    <Page wide>
+      <PageHeader title={t('workspace.title')} />
+      <p className="-mt-2 text-muted-foreground">{t('workspace.hint', { name: creatureName })}</p>
       {state === 'missing' || state === 'offline' ? (
-        <Card className="workspace-unavailable">
-          <div className="card-header">
-            <Icon name="terminal" />
-            <h2>{t(`workspace.${state}.title`)}</h2>
-            {state === 'offline' && (
-              <button type="button" className="button secondary" onClick={status.reload}>
+        <Section
+          icon={SquareTerminal}
+          title={t(`workspace.${state}.title`)}
+          description={t(`workspace.${state}.text`)}
+          action={
+            state === 'offline' && (
+              <Button variant="secondary" size="sm" onClick={status.reload}>
                 {t('workspace.offline.retry')}
-              </button>
-            )}
-          </div>
-          <p className="muted">{t(`workspace.${state}.text`)}</p>
-        </Card>
+              </Button>
+            )
+          }
+        />
       ) : (
         <>
-          <nav className="tabs" aria-label={t('workspace.title')}>
-            <a
-              href={routeHref('workspace', 'files')}
-              aria-current={tab === 'files' ? 'page' : undefined}
-            >
-              {t('workspace.tab.files')}
-            </a>
-            <a
-              href={routeHref('workspace', 'terminal')}
-              aria-current={tab === 'terminal' ? 'page' : undefined}
-            >
-              {t('workspace.tab.terminal')}
-            </a>
-          </nav>
+          <TabLinks
+            label={t('workspace.title')}
+            tabs={[
+              {
+                href: routeHref('workspace', 'files'),
+                label: t('workspace.tab.files'),
+                active: tab === 'files',
+              },
+              {
+                href: routeHref('workspace', 'terminal'),
+                label: t('workspace.tab.terminal'),
+                active: tab === 'terminal',
+              },
+            ]}
+          />
           {tab === 'terminal' ? (
-            <Suspense fallback={<p className="muted">{t('common.loading')}</p>}>
+            <Suspense fallback={<p className="text-muted-foreground">{t('common.loading')}</p>}>
               <Terminal />
             </Suspense>
           ) : file ? (
@@ -63,6 +65,6 @@ export function Workspace({ param, creatureName }: { param: string | null; creat
           )}
         </>
       )}
-    </div>
+    </Page>
   );
 }
