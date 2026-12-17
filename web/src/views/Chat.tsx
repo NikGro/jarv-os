@@ -26,7 +26,6 @@ import { useGesture, useMood } from '@/creature/useMood';
 import { formatDay, groupByDay } from '@/format';
 import { useI18n } from '@/i18n';
 import { useJarvState } from '@/jarv';
-import { NotificationBell } from '@/notifications/NotificationBell';
 import { Plan } from '@/plan/Plan';
 import { navigate } from '@/router';
 import { useAutoRead } from '@/speech/ReadAloud';
@@ -185,10 +184,7 @@ export function Chat({ creatureName, param }: { creatureName: string; param: str
             : conversation?.data.title || t('chat.untitled')}
         </h1>
         <Plan creatureName={creatureName} />
-        <div className="flex items-center gap-1 md:hidden">
-          <ConnectionBadge />
-          <NotificationBell />
-        </div>
+        <ConnectionBadge className="md:hidden" />
       </header>
 
       <Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>

@@ -33,7 +33,6 @@ const groupOf: Record<string, ToolGroup> = {
   offer_choices: 'chat',
   gesture: 'chat',
   suggest_subchat: 'chat',
-  notify_user: 'chat',
 };
 
 /** Ordnet Werkzeuge ihren Gruppen zu; leere Gruppen fehlen, Unbekanntes landet unter „Weitere“. */

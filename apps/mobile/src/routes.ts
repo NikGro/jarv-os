@@ -9,7 +9,7 @@ export function endpointFor(local: string, path: string): string {
   return `${local.replace(/\/+$/, '')}${path}`;
 }
 
-/** Wählt eine Benachrichtigung aus: neuer als die zuletzt gemeldete. */
-export function isNewer(createdAt: string, announcedUntil: string): boolean {
-  return createdAt > announcedUntil;
+/** Ob eine Nachricht neuer ist als die zuletzt als Mitteilung gemeldete. */
+export function isNewer(at: string, announcedUntil: string): boolean {
+  return at > announcedUntil;
 }

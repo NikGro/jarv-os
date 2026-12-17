@@ -22,7 +22,6 @@ import { Journal } from './journal.js';
 import { Knowledge } from './knowledge.js';
 import { Skills } from './skills.js';
 import { Proactive } from './proactive.js';
-import { Notifications } from './notifications.js';
 import { RemoteLink } from './remote.js';
 import { createRpcHandler } from './rpc.js';
 import { createCoreServer, ensureCreature } from './server.js';
@@ -96,7 +95,6 @@ async function startCore(relayUrl?: string): Promise<TestCore> {
       account,
       login: new ClaudeLogin(account),
       access,
-      notifications: new Notifications(store, () => 'UTC'),
       remote,
     }),
     topics: {

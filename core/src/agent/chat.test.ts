@@ -134,8 +134,11 @@ describe('ChatService', () => {
     expect(journal.recent('anna', 1)[0]?.request).toBe('[schedule] Briefing');
     // Ereignisse benennen das Gespräch nicht.
     expect(store.get(conversationId)?.data).toMatchObject({ title: '' });
+    const reply = Object.values(store.objects).find(
+      (o) => o.kind === 'message' && (o as JarvObject<'message'>).data.role === 'agent',
+    );
     expect(eventReplies).toMatchObject([
-      { event: { source: 'schedule', title: 'Briefing' }, text: 'Guten Morgen!', conversationId },
+      { event: { source: 'schedule', title: 'Briefing' }, messageId: reply?.id, conversationId },
     ]);
   });
 

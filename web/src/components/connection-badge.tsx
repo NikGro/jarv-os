@@ -3,14 +3,17 @@ import { useJarvState } from '@/jarv';
 import { cn } from '@/lib/utils';
 
 /** Hinweis, solange die Verbindung zum Core fehlt; mit Verbindung zeigt er nichts. */
-export function ConnectionBadge() {
+export function ConnectionBadge({ className }: { className?: string }) {
   const { t } = useI18n();
   const { status } = useJarvState();
   if (status === 'online') return null;
   const connecting = status === 'connecting';
   return (
     <span
-      className="inline-flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground"
+      className={cn(
+        'inline-flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground',
+        className,
+      )}
       role="status"
     >
       <span

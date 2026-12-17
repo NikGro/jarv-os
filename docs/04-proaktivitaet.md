@@ -21,7 +21,7 @@ Proaktive Nachrichten wirken oft „dumm“, wenn sie in einer frischen, leeren 
 - Fester Rhythmus: **alle 30 Minuten**, nicht einstellbar, nicht abschaltbar.
 - **Erster Blick ohne Modell:** Der Core stellt die offene Arbeit **je Person** zusammen, also Aufgaben, die der Agent übernommen hat, sowie heute fällige und überfällige Aufgaben. Gibt es welche und haben sie sich seit dem letzten Wecken geändert, weckt er den Agenten im Hauptchat dieser Person mit ihrer Liste. Sonst kostet der Herzschlag nichts.
 - Der Agent macht weiter, was er selbst erledigen kann, erinnert an das, was heute zählt, und bleibt still, wenn nichts ansteht.
-- Er arbeitet **auch nachts**: Die Ruhezeiten machen nur Benachrichtigungen still. Ist Claude nicht verbunden, schweigt er; was dabei anstand, weckt ihn danach.
+- Er arbeitet **auch nachts**: In den Ruhezeiten meldet er sich nur im Chat, nicht als Mitteilung. Ist Claude nicht verbunden, schweigt er; was dabei anstand, weckt ihn danach.
 - Sobald es [offene Arbeit](#offene-arbeit-dranbleiben-bis-es-erledigt-ist) als eigenes Objekt gibt, kommt sie in diese Zusammenstellung, und ein erster Blick mit **Haiku 5.5** entscheidet, ob es etwas zu tun gibt.
 
 ### Zeitpläne
@@ -32,7 +32,7 @@ Einmalig oder wiederkehrend („Werktags 7:00 Morgenbriefing“, „In 2 Stunden
 - **Zeitzone:** Uhrzeiten gelten in der Zeitzone von Jarv-OS. Die übernimmt die Web-GUI beim ersten Öffnen aus dem Browser; ändern lässt sie sich in den Einstellungen. Die Sommerzeit wird beachtet.
 - **Nächster Lauf:** Den berechnet der Core und speichert ihn am Zeitplan, damit alle Geräte ihn zeigen. Ein einmaliger Zeitplan schaltet sich nach dem Lauf ab. Abstände zählen ab der Erstellung, damit ein Neustart sie nicht verschiebt.
 - **Verpasst:** War der Core aus, wird ein Lauf nachgeholt, wenn er höchstens eine Stunde her ist. Ältere werden übersprungen, damit nach einem langen Ausfall nicht alles auf einmal kommt.
-- Zeitpläne laufen auch in den Ruhezeiten: Wer sie bewusst auf 6 Uhr legt, will sie dann haben. Ruhezeiten gelten für die Zustellung von Benachrichtigungen.
+- Zeitpläne laufen auch in den Ruhezeiten: Wer sie bewusst auf 6 Uhr legt, will sie dann haben. Ruhezeiten gelten nur für Mitteilungen.
 
 Später kann ein Zeitplan auch nur ein Skript ausführen, ohne Modell, und dessen Ausgabe zustellen.
 
@@ -89,8 +89,8 @@ In der GUI ist offene Arbeit eine Liste mit Fortschritt. Man kann jeden Eintrag 
 
 ## Zustellung und Ruhezeiten
 
-- Antworten auf proaktive Ereignisse erscheinen im Hauptchat, und jede Antwort, die etwas zu sagen hat, wird zur [Benachrichtigung](05-oberflaeche-und-sync.md#benachrichtigungen) auf allen Geräten. Mit Telegram kommt die Nachricht dorthin, wenn das zuletzt der aktive Kanal war.
-- **Ruhezeiten** (in den Einstellungen, Standard 22–7 Uhr, abschaltbar) gelten für Benachrichtigungen: Außer Dringendem meldet kein Gerät etwas von sich aus; es wartet still in der Liste. Der Agent arbeitet in dieser Zeit weiter.
+- Antworten auf proaktive Ereignisse erscheinen im Hauptchat, und jede Antwort, die etwas zu sagen hat, [meldet sich](05-oberflaeche-und-sync.md#jarv-meldet-sich) als Mitteilung auf den Geräten. Mit Telegram kommt die Nachricht dorthin, wenn das zuletzt der aktive Kanal war.
+- **Ruhezeiten** (in den Einstellungen, Standard 22–7 Uhr, abschaltbar) gelten für Mitteilungen: Was in dieser Zeit entsteht, steht nur im Chat. Der Agent arbeitet weiter.
 
 ## Kontingent
 

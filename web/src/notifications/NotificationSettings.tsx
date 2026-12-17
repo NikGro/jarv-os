@@ -9,8 +9,8 @@ import {
   setBrowserNotifications,
 } from '@/notifications/browser';
 
-/** Ob dieses Gerät Benachrichtigungen des Browsers zeigt. */
-export function NotificationSettings() {
+/** Ob dieses Gerät Mitteilungen im Browser zeigt, wenn Jarv sich von selbst meldet. */
+export function NotificationSettings({ creatureName }: { creatureName: string }) {
   const { t } = useI18n();
   const [active, setActive] = useState(browserNotificationsActive);
   const [blocker, setBlocker] = useState(browserBlocker);
@@ -19,7 +19,7 @@ export function NotificationSettings() {
     <Section>
       <SettingRow
         label={t('settings.notifications.browser')}
-        hint={t('settings.notifications.hint')}
+        hint={t('settings.notifications.hint', { name: creatureName })}
       >
         <Switch
           checked={active}

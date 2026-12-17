@@ -33,7 +33,8 @@ export interface ChatServiceOptions {
 
 export interface EventReply {
   event: NonNullable<ObjectData<'message'>['event']>;
-  text: string;
+  /** Die Antwort des Agenten. */
+  messageId: string;
   conversationId: string;
 }
 
@@ -346,7 +347,7 @@ export class ChatService {
               if (message.data.event) {
                 this.#options.onEventReply({
                   event: message.data.event,
-                  text: reply.text,
+                  messageId: replyId,
                   conversationId,
                 });
               }

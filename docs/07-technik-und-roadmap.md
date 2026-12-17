@@ -91,10 +91,10 @@ Stand: ✅ erledigt · ⬜ offen
 - ✅ Charakter und Nutzer (je Person) als Dateien mit Zeichenlimits
 - ✅ Journal (Volltextsuche) mit Werkzeug für den Agenten und Lagebild im Prompt
 - ✅ Ein Arbeitsplatz mit Shell und Dateien: eigener Debian-Container ohne Root-Rechte, Werkzeuge `run_command`, `list_files`, `read_file`, `write_file`; Ansicht „Arbeitsplatz“ mit Dateibrowser, Editor und Terminal (xterm.js über den Core). Im OS-Image tritt Incus an die Stelle des Containers.
-- ✅ Benachrichtigungen als Objekte: bei proaktiven Antworten und über das Werkzeug `notify_user`, still in den Ruhezeiten; im Web Glocke mit Liste und Browser-Benachrichtigungen pro Gerät
+- ✅ Jarv meldet sich im Chat: proaktive Antworten mit Inhalt erscheinen als Mitteilung, die den Chat öffnet (Browser pro Gerät, App), außer in den Ruhezeiten
 - ✅ Projekt-Server als Container (`relay/`): Gerät verbindet sich ausgehend und weist sich mit seinem Schlüssel aus, Apps erreichen es Ende-zu-Ende-verschlüsselt; Kopplung per QR-Code mit Einmal-Code in den Einstellungen
 - ✅ Diktat und Vorlesen im Web: Mikrofon im Chat, Vorlesen-Knopf an jeder Antwort, auf Wunsch automatisch; wählbar Whisper und Piper auf dem Gerät (Wyoming-Container im Compose-Betrieb) oder die Sprache des Browsers
-- ✅ iOS-App (React Native/Expo) über SideStore: Koppeln per QR-Code, zuhause direkt und unterwegs durch den Tunnel, Chat, Aufgaben, Benachrichtigungen als Mitteilungen über den Hintergrundabruf; die CI baut die `.ipa` und veröffentlicht jede neue App-Version mit SideStore-Quelle als Release
+- ✅ iOS-App (React Native/Expo) über SideStore: Koppeln per QR-Code, zuhause direkt und unterwegs durch den Tunnel, Chat, Aufgaben, Mitteilungen über den Hintergrundabruf; die CI baut die `.ipa` und veröffentlicht jede neue App-Version mit SideStore-Quelle als Release
 - ⬜ Weitere Widgets im Chat (Tabelle, Kacheln, Freigabe, Callout) als eigener Katalog in `@jarvos/widgets`
 
 ### Phase 1 · Der Agent wird nützlich (MVP)

@@ -91,7 +91,7 @@ Aufgaben:
 
 Ein Container, in dem der Agent „denkt“. Er enthält:
 
-- **Gateway & Sync-API:** WebSocket-API für alle Clients, Benachrichtigungen, Authentifizierung der Clients, Verbindung zum Projekt-Server
+- **Gateway & Sync-API:** WebSocket-API für alle Clients, Authentifizierung der Clients, Verbindung zum Projekt-Server
 - **Agent-Runtime:** auf Basis des Claude Agent SDK; Hauptagent und Subagenten, Kontextverwaltung, Tool-Routing, Modellrollen (Opus/Sonnet/Haiku 5.5)
 - **Objekt-Store & Event-Log:** die eine Wahrheit (Aufgaben, Trigger, Läufe, Widgets …)
 - **Wissen:** Charakter, Nutzer, Journal, Skills (siehe [Kapitel 3](03-agent-und-wissen.md))

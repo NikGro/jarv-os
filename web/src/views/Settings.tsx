@@ -192,7 +192,9 @@ export function Settings({
         {active === 'people' && <PeopleSettings />}
         {active === 'access' && <AccessSettings />}
         {active === 'pairing' && <PairingSettings />}
-        {active === 'notifications' && <NotificationSettings />}
+        {active === 'notifications' && (
+          <NotificationSettings creatureName={creature?.data.name ?? t('app.name')} />
+        )}
         {active === 'speech' && <SpeechSettings />}
         {active === 'time' && <TimeSettings />}
       </div>

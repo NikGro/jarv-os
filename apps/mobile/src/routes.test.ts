@@ -10,7 +10,7 @@ describe('Wege der App', () => {
     );
   });
 
-  it('meldet nur Benachrichtigungen nach der zuletzt gemeldeten', () => {
+  it('meldet nur Nachrichten nach der zuletzt gemeldeten', () => {
     expect(isNewer('2026-12-17T10:00:00.000Z', '')).toBe(true);
     expect(isNewer('2026-12-17T10:00:00.000Z', '2026-12-17T10:00:00.000Z')).toBe(false);
     expect(isNewer('2026-12-17T10:00:01.000Z', '2026-12-17T10:00:00.000Z')).toBe(true);

@@ -1,0 +1,32 @@
+import { useEffect, useRef } from 'react';
+import { useJarvState } from '@/jarv';
+import { navigate } from '@/router';
+import { browserNotificationsActive } from '@/notifications/browser';
+import { announcementsOf, isFresh, previewText } from '@jarvos/sdk';
+
+/**
+ * Meldet sich Jarv von selbst, während der Tab im Hintergrund liegt, zeigt der Browser die
+ * Antwort als Mitteilung, sofern dieses Gerät es erlaubt. Ein Klick öffnet das Gespräch.
+ */
+export function useAnnouncements(creatureName: string): void {
+  const { objects } = useJarvState();
+  const shown = useRef(new Set<string>());
+
+  useEffect(() => {
+    if (document.visibilityState === 'visible' || !browserNotificationsActive()) return;
+    const now = new Date();
+    for (const message of announcementsOf(objects)) {
+      if (shown.current.has(message.id) || !isFresh(message, now)) continue;
+      shown.current.add(message.id);
+      const notification = new window.Notification(creatureName, {
+        body: previewText(message.data.text),
+        tag: message.id,
+      });
+      notification.onclick = () => {
+        window.focus();
+        navigate('chat', message.data.conversationId);
+        notification.close();
+      };
+    }
+  }, [objects, creatureName]);
+}

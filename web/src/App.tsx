@@ -19,8 +19,7 @@ import { useMood } from '@/creature/useMood';
 import { useI18n } from '@/i18n';
 import { useJarvState } from '@/jarv';
 import { cn } from '@/lib/utils';
-import { NotificationBell } from '@/notifications/NotificationBell';
-import { useNotificationEffects } from '@/notifications/useNotifications';
+import { useAnnouncements } from '@/notifications/useAnnouncements';
 import { routeHref, useRoute, views, type View } from '@/router';
 import { useThemePreference } from '@/theme';
 import { useAdoptTimeZone } from '@/time';
@@ -41,11 +40,12 @@ const nav: Record<View, { key: MessageKey; short?: MessageKey; icon: LucideIcon 
   settings: { key: 'nav.settings', short: 'nav.settings.short', icon: SettingsIcon },
 };
 
-function ThemeToggle() {
+function ThemeToggle({ className }: { className?: string }) {
   const { t } = useI18n();
   const { mode, setPreference } = useThemePreference();
   return (
     <IconButton
+      className={className}
       icon={mode === 'dark' ? Sun : Moon}
       label={t(mode === 'dark' ? 'settings.appearance.light' : 'settings.appearance.dark')}
       onClick={() => {
@@ -87,7 +87,7 @@ export function App() {
   // Im Chat wacht das Wesen über dem Verlauf; oben in der Leiste steht es dann ruhig.
   const inChat = route.view === 'chat';
   const conversationId = inChat ? (activeConversation(objects, route.param)?.id ?? null) : null;
-  useNotificationEffects(conversationId);
+  useAnnouncements(name);
 
   return (
     <div className="flex h-dvh">
@@ -95,10 +95,7 @@ export function App() {
         <div className="flex items-center gap-2 px-1 pt-1">
           <Creature size={40} mood={mood} label={moodLabel} still={inChat} />
           <Presence name={name} mood={mood} detail className="flex-1" />
-          <div className="-mr-1 flex shrink-0">
-            <NotificationBell />
-            <ThemeToggle />
-          </div>
+          <ThemeToggle className="-mr-1 shrink-0" />
         </div>
         <nav className="grid gap-0.5" aria-label={t('nav.label')}>
           {views.map((view) => (
@@ -117,7 +114,6 @@ export function App() {
           <header className="flex shrink-0 items-center gap-2 border-b px-3 py-2 md:hidden">
             <Creature size={34} mood={mood} label={moodLabel} />
             <Presence name={name} mood={mood} className="flex-1" />
-            <NotificationBell />
             <ThemeToggle />
           </header>
         )}

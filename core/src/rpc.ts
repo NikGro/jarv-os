@@ -8,7 +8,6 @@ import type { ClaudeLogin } from './claude-login.js';
 import { hatchingBrief, startHatching } from './hatching.js';
 import type { Journal } from './journal.js';
 import { pillars, type Knowledge } from './knowledge.js';
-import type { Notifications } from './notifications.js';
 import type { RemoteLink } from './remote.js';
 import type { Skills } from './skills.js';
 import type { Speech } from './speech.js';
@@ -30,7 +29,6 @@ export interface RpcContext {
   account: ClaudeAccount;
   login: ClaudeLogin;
   access: Access;
-  notifications: Notifications;
   remote: RemoteLink;
   /** Fehlt, wenn kein Arbeitsplatz eingerichtet ist. */
   workspace?: Workspace | undefined;
@@ -60,7 +58,6 @@ function createHandlers({
   account,
   login,
   access,
-  notifications,
   remote,
   workspace,
   speech,
@@ -140,10 +137,6 @@ function createHandlers({
     },
     'access.changePassword': async ({ current, next }, { sessionId, accountId }) => {
       await access.changePassword(accountId, current, next, sessionId);
-      return null;
-    },
-    'notifications.markRead': ({ ids }) => {
-      notifications.markRead(ids);
       return null;
     },
     'remote.status': () => remote.status(),

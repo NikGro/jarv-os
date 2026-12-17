@@ -327,26 +327,8 @@ export const MessageData = z.object({
   choices: z.array(z.string().trim().min(1).max(200)).max(MAX_CHOICES).default([]),
   phase: ReplyPhase.nullable().default(null),
   gestures: z.array(Gesture).max(MAX_GESTURES).default([]),
-});
-
-/** Woher eine Benachrichtigung kommt: aus einem Ereignis oder direkt vom Agenten. */
-export const NotificationSource = z.enum(['heartbeat', 'schedule', 'webhook', 'watcher', 'agent']);
-export type NotificationSource = z.infer<typeof NotificationSource>;
-
-/**
- * Eine Benachrichtigung an den Nutzer. Sie entsteht, wenn der Agent von sich aus etwas
- * zu sagen hat. In den Ruhezeiten kommt sie still an (`quiet`), außer sie ist dringend.
- */
-export const NotificationData = z.object({
-  /** Leer heißt: Die Oberfläche zeigt den Namen der Quelle in ihrer Sprache. */
-  title: z.string().trim().max(200).default(''),
-  body: z.string().max(1000).default(''),
-  source: NotificationSource,
-  /** Das Gespräch, in dem es weitergeht. */
-  conversationId: ObjectId.nullable().default(null),
-  urgent: z.boolean().default(false),
-  quiet: z.boolean().default(false),
-  readAt: z.iso.datetime({ offset: true }).nullable().default(null),
+  /** Jarv meldet sich: Die Geräte zeigen diese Antwort als Mitteilung, die den Chat öffnet. */
+  announce: z.boolean().default(false),
 });
 
 /** Alle Objektarten mit ihrem Inhalt. Neue Arten werden nur hier ergänzt. */
@@ -359,7 +341,6 @@ export const objectKinds = {
   webhook: WebhookData,
   watcher: WatcherData,
   settings: SettingsData,
-  notification: NotificationData,
 } as const;
 
 export type ObjectKind = keyof typeof objectKinds;

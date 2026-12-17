@@ -1,4 +1,4 @@
-import { isUnread, notificationsOf, objectsOfKind, type JarvClient } from '@jarvos/sdk';
+import { announcementsOf, objectsOfKind, type JarvClient } from '@jarvos/sdk';
 import * as Notifications from 'expo-notifications';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
@@ -9,17 +9,14 @@ import { chooseRoute, createClient, type Route } from './connection';
 import { t } from './i18n';
 import { JarvProvider, useJarvState } from './jarv';
 import { ChatScreen } from './screens/ChatScreen';
-import { NotificationsScreen } from './screens/NotificationsScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { SetupScreen } from './screens/SetupScreen';
 import { TasksScreen } from './screens/TasksScreen';
 import { clearPairing, loadPairing, markAnnounced, type Pairing } from './storage';
 import { StandaloneTheme, ThemeProvider, useTheme } from './theme';
 
-type Tab = 'chat' | 'tasks' | 'notifications' | 'settings';
-const tabs: Tab[] = ['chat', 'tasks', 'notifications', 'settings'];
-const tabLabel = (tab: Tab) =>
-  tab === 'notifications' ? t('mobile.tab.notifications') : t(`nav.${tab}`);
+type Tab = 'chat' | 'tasks' | 'settings';
+const tabs: Tab[] = ['chat', 'tasks', 'settings'];
 
 function Main({ pairing, onUnpair }: { pairing: Pairing; onUnpair: (notice?: string) => void }) {
   const theme = useTheme();
@@ -27,8 +24,6 @@ function Main({ pairing, onUnpair }: { pairing: Pairing; onUnpair: (notice?: str
   const [tab, setTab] = useState<Tab>('chat');
   const [conversationId, setConversationId] = useState<string | null>(null);
   const name = objectsOfKind(objects, 'creature')[0]?.data.name ?? t('app.name');
-  const notifications = notificationsOf(objects);
-  const unread = notifications.filter(isUnread).length;
 
   // Eine abgemeldete App muss neu gekoppelt werden.
   useEffect(() => {
@@ -40,7 +35,7 @@ function Main({ pairing, onUnpair }: { pairing: Pairing; onUnpair: (notice?: str
   }, [status, onUnpair]);
 
   // Was die App offen zeigt, muss die Hintergrundabfrage nicht mehr melden.
-  const newest = notifications[0]?.createdAt;
+  const newest = announcementsOf(objects)[0]?.updatedAt;
   useEffect(() => {
     if (newest && status === 'online') void markAnnounced(newest);
   }, [newest, status]);
@@ -57,11 +52,6 @@ function Main({ pairing, onUnpair }: { pairing: Pairing; onUnpair: (notice?: str
     };
   }, []);
 
-  const open = (id: string) => {
-    setConversationId(id);
-    setTab('chat');
-  };
-
   return (
     <SafeAreaView style={[styles.app, { backgroundColor: theme.background }]} edges={['top']}>
       <StatusBar style={theme.mode === 'dark' ? 'light' : 'dark'} />
@@ -75,7 +65,6 @@ function Main({ pairing, onUnpair }: { pairing: Pairing; onUnpair: (notice?: str
       <View style={styles.body}>
         {tab === 'chat' && <ChatScreen conversationId={conversationId} />}
         {tab === 'tasks' && <TasksScreen />}
-        {tab === 'notifications' && <NotificationsScreen onOpen={open} />}
         {tab === 'settings' && (
           <SettingsScreen
             pairing={pairing}
@@ -108,8 +97,7 @@ function Main({ pairing, onUnpair }: { pairing: Pairing; onUnpair: (notice?: str
                 fontWeight: tab === item ? '700' : '500',
               }}
             >
-              {tabLabel(item)}
-              {item === 'notifications' && unread > 0 ? ` · ${String(unread)}` : ''}
+              {t(`nav.${item}`)}
             </Text>
           </Pressable>
         ))}

@@ -100,7 +100,6 @@ export const rpcMethods = {
     next: z.string().min(1).max(200),
   }),
   /** Markiert Benachrichtigungen als gelesen; ohne `ids` alle ungelesenen. */
-  'notifications.markRead': z.object({ ids: z.array(ObjectId).max(500).optional() }),
   'speech.status': z.object({}),
   'remote.status': z.object({}),
   /** Erzeugt einen Kopplungs-Link für die App; `local` ist die Adresse im Heimnetz. */
@@ -147,7 +146,6 @@ export interface RpcResults {
   'access.sessions': SessionInfo[];
   'access.revoke': null;
   'access.changePassword': null;
-  'notifications.markRead': null;
   'speech.status': SpeechStatus;
   'remote.status': RemoteStatus;
   'remote.invite': PairingInvite;

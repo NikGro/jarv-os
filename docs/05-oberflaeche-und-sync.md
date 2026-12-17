@@ -23,7 +23,7 @@ type JObject = {
 - **Jede Änderung** ist ein **Event** im Event-Log (`object.created`, `object.patched`, `object.deleted`) mit Urheber.
 - Der **Agent ändert Objekte über dieselben Tools**, die auch die GUI nutzt. Es gibt keine Hintertür.
 - **Clients abonnieren** Objekte und Abfragen und bekommen **Patches** (JSON-Patch) in Echtzeit über WebSocket.
-- **Anfragen neben den Aktionen:** Was keine Objekte sind (Charakter, Nutzer, Journal, Skills) und Steuerbefehle wie „Antwort stoppen“ laufen als Anfrage mit Antwort über dieselbe Verbindung (`request`/`response`, Methoden und Parameter als zod-Schemas in `@jarvos/schema`). Ändert sich etwas davon, schickt der Core eine kurze Benachrichtigung (`notify` mit Thema `memory`, `journal` oder `notebook`), und offene Ansichten laden neu.
+- **Anfragen neben den Aktionen:** Was keine Objekte sind (Charakter, Nutzer, Journal, Skills) und Steuerbefehle wie „Antwort stoppen“ laufen als Anfrage mit Antwort über dieselbe Verbindung (`request`/`response`, Methoden und Parameter als zod-Schemas in `@jarvos/schema`). Ändert sich etwas davon, schickt der Core eine kurze Benachrichtigung (`notify` mit Thema wie `memory`, `journal` oder `skills`), und offene Ansichten laden neu.
 - **Konflikte:** optimistisch mit `rev`, Merge auf Feldebene. Für gemeinsam bearbeitete Texte später ggf. CRDT (Yjs).
 - **Offline** in den Apps: lokaler Cache + Event-Replay ab der letzten bekannten Revision
 
@@ -114,7 +114,7 @@ Kleine, antippbare Elemente mitten im Satz:
 - **Aktionen sind Tool-Aufrufe.** „Als bezahlt markieren“ ist intern `task.update({id, done:true})` und wird ohne LLM ausgeführt. Knöpfe, die Denken erfordern („Finde Alternativen“), schicken eine strukturierte Nachricht an den Agenten.
 - **Streaming:** Widgets erscheinen mit Platzhaltern und füllen sich.
 - **Proaktive Widgets:** Der Agent kann Widgets ohne Chat in den Feed oder die Heute-Ansicht legen und fortschreiben (z. B. „Paketverfolgung“).
-- **Sprachfassung:** Jede Komponente hat eine Text- bzw. Vorlesefassung (für Sprache, Benachrichtigungen, Screenreader).
+- **Sprachfassung:** Jede Komponente hat eine Text- bzw. Vorlesefassung (für Sprache, Mitteilungen, Screenreader).
 - **Eval-Ziel:** Der Agent soll Widgets *großzügig* einsetzen, aber nicht als Selbstzweck. Eine Ja/Nein-Antwort braucht keine Karte.
 
 **Standards:** Intern ein eigener, schlanker Katalog. Nach außen Unterstützung für **MCP-Apps** (UI-Ressourcen von Drittanbieter-MCP-Servern, sandboxed), damit externe Werkzeuge eigene Oberflächen mitbringen können.
@@ -152,16 +152,15 @@ Auf dem Gerät heißt außerdem: kein zusätzliches Konto, keine Kosten, und Aud
 
 Im Sprachmodus bekommt der Agent das Kanalprofil „Sprache“: kurze Sätze, keine Listen mit 10 Punkten, Zahlen ausgeschrieben. Widgets erscheinen parallel auf dem Bildschirm, vorgelesen wird nur die Sprachfassung („Ich hab dir drei Fahrräder rausgesucht, das günstigste kostet 95 Euro.“).
 
-## Benachrichtigungen
+## Jarv meldet sich
 
-Meldet sich Jarv-OS von selbst, soll man es auch mitbekommen, wenn gerade keine Ansicht offen ist.
+Hat Jarv-OS von sich aus etwas zu sagen, schreibt es in den Hauptchat. Der Chat ist der eine Ort, an dem alles steht; die Geräte melden nur, dass dort etwas Neues ist.
 
-- **Was eine Benachrichtigung auslöst:** jede Antwort auf Herzschlag, Zeitplan oder Webhook (außer „Nichts zu melden“) und das Werkzeug `notify_user`, mit dem der Agent selbst Bescheid gibt, etwa wenn eine lange Aufgabe fertig ist.
-- **Benachrichtigungen sind Objekte** (`notification`: Titel, kurzer Text ohne Markdown, Quelle, Gespräch, dringend, still, gelesen). Der Core legt sie an, sie erscheinen live auf allen Geräten, und jedes Gerät entscheidet selbst, wie es sie zeigt. Die 200 neuesten bleiben.
-- **Ruhezeiten:** Was in den Ruhezeiten entsteht, ist still. Kein Gerät meldet es von sich aus, es wartet in der Liste. Dringendes kommt trotzdem.
-- **Gelesen** ist eine Benachrichtigung, sobald man sie in der Liste öffnet, „Alle gelesen“ wählt oder ihr Gespräch offen und zu sehen ist. Das gilt auf allen Geräten (Anfrage `notifications.markRead`).
-- **Web:** Eine Glocke mit Zähler in Seitenleiste und Kopfzeile öffnet die Liste der 50 neuesten; ein Tipp öffnet das Gespräch. Browser-Benachrichtigungen schaltet man pro Gerät in den Einstellungen ein. Sie kommen, solange Jarv-OS in einem Tab offen ist, der gerade nicht zu sehen ist; ohne offenen Tab gibt es keine. Wie das Mikrofon gibt der Browser sie nur über HTTPS oder auf `localhost` frei.
-- **iOS-App:** Liste mit „Alle gelesen“ und Zähler im Reiter; neue Benachrichtigungen kommen beim Öffnen und im Hintergrundabruf als Mitteilungen des Handys (siehe [Apps](#ios--und-android-apps)).
+- **Was sich meldet:** jede Antwort auf Herzschlag, Zeitplan, Webhook oder Beobachter, die etwas zu sagen hat (nicht „Nichts zu melden“). Der Core kennzeichnet sie (`announce` an der Nachricht).
+- **Mitteilungen:** Gekennzeichnete Antworten zeigen die Geräte als Mitteilung mit dem Namen des Wesens und einem kurzen Text ohne Markdown; ein Tipp öffnet den Chat. Gemeldet wird nur, was frisch ist.
+- **Ruhezeiten:** Was in den Ruhezeiten entsteht, steht nur im Chat und wird nicht als Mitteilung gemeldet.
+- **Web:** Mitteilungen im Browser schaltet man pro Gerät in den Einstellungen ein. Sie kommen, solange Jarv-OS in einem Tab offen ist, der gerade nicht zu sehen ist. Wie das Mikrofon gibt der Browser sie nur über HTTPS oder auf `localhost` frei.
+- **iOS-App:** Mitteilungen des Handys beim Öffnen und im Hintergrundabruf (siehe [Apps](#ios--und-android-apps)).
 
 ## Gestaltung der Oberfläche
 
@@ -305,18 +304,18 @@ Hauptoberfläche unter `http://jarv-os.local` und über Fernzugriff; als **PWA**
 - **Gedächtnis:** Charakter (gemeinsam) und „Über dich“ (das Nutzerwissen der angemeldeten Person) bearbeiten (Zeichenzähler, Speichern mit Strg+S), eigenes Journal mit Suche und Nachladen älterer Einträge.
 - **Claude verbinden:** Ohne funktionierenden Zugang zeigt das leere Gespräch statt der Vorschläge eine Karte zum Verbinden: „Mit Claude anmelden“ holt einen Anmelde-Link, danach führen zwei nummerierte Schritte durch die Anmeldung (Claude öffnen oder Link kopieren, Code einfügen); darunter der Weg, ein Token von einem anderen Rechner einzufügen. In den Einstellungen: Zustand (verbunden, nicht geprüft, abgelehnt), letzte erfolgreiche Anfrage, erneut prüfen, neu anmelden, trennen.
 - **Anmeldung:** Beim ersten Öffnen legt man das erste Konto an (Benutzername und Passwort), danach meldet sich jedes Gerät mit einem Konto an (siehe [Zugang zur Oberfläche](06-sicherheit-und-vertrauen.md#zugang-zur-oberfläche)). Wird ein Gerät abgemeldet, wechselt es sofort zur Anmeldung.
-- **Auslöser:** Zeitpläne (anlegen mit Name, Auftrag und einmal, täglich an Wochentagen oder im Abstand; nächster Lauf, pausieren, löschen), Beobachter (Befehl und Filter, Zustand mit Fehlergrund, letzter Treffer, pausieren, löschen), Webhooks (Adresse mit Schlüssel zum Kopieren, letzter Aufruf, pausieren, löschen) und der Herzschlag mit letztem Schlag; die Ruhezeiten machen nur Benachrichtigungen still. Weckt ein Ereignis den Agenten, steht im Chat eine kleine, aufklappbare Ereigniskarte über seiner Antwort.
-- **Einstellungen** mit Untermenü, jeder Bereich hat eine eigene Seite: Über dich (Vorname, Nachname, Geburtstag mit Countdown, Wohnort per Adresssuche oder Tipp auf die Karte; Karte und Suche von OpenStreetMap laden erst nach Zustimmung, nachts mit abgedunkelten Kacheln), Wesen (Name, Farbe, Baukasten), Darstellung und Sprache, Claude-Konto, Personen (alle Konten, Person hinzufügen, entfernen), Zugang (angemeldete Geräte des eigenen Kontos, Passwort ändern), Apps koppeln (QR-Code, Zustand des Projekt-Servers), Benachrichtigungen auf diesem Gerät, Diktat und Vorlesen, Zeit und Ruhezeiten. Am Desktop steht das Menü links neben dem Bereich, auf dem Handy ist es eine eigene Liste mit Zurück-Knopf in jedem Bereich.
+- **Auslöser:** Zeitpläne (anlegen mit Name, Auftrag und einmal, täglich an Wochentagen oder im Abstand; nächster Lauf, pausieren, löschen), Beobachter (Befehl und Filter, Zustand mit Fehlergrund, letzter Treffer, pausieren, löschen), Webhooks (Adresse mit Schlüssel zum Kopieren, letzter Aufruf, pausieren, löschen) und der Herzschlag mit letztem Schlag; in den Ruhezeiten meldet sich Jarv-OS nur im Chat, nicht als Mitteilung. Weckt ein Ereignis den Agenten, steht im Chat eine kleine, aufklappbare Ereigniskarte über seiner Antwort.
+- **Einstellungen** mit Untermenü, jeder Bereich hat eine eigene Seite: Über dich (Vorname, Nachname, Geburtstag mit Countdown, Wohnort per Adresssuche oder Tipp auf die Karte; Karte und Suche von OpenStreetMap laden erst nach Zustimmung, nachts mit abgedunkelten Kacheln), Wesen (Name, Farbe, Baukasten), Darstellung und Sprache, Claude-Konto, Personen (alle Konten, Person hinzufügen, entfernen), Zugang (angemeldete Geräte des eigenen Kontos, Passwort ändern), Apps koppeln (QR-Code, Zustand des Projekt-Servers), Mitteilungen auf diesem Gerät, Diktat und Vorlesen, Zeit und Ruhezeiten. Am Desktop steht das Menü links neben dem Bereich, auf dem Handy ist es eine eigene Liste mit Zurück-Knopf in jedem Bereich.
 
 ### iOS- und Android-Apps
-Gemeinsame Codebasis mit React Native/Expo in `apps/mobile`, komplett nativ. Sync-Client, Gesprächs- und Benachrichtigungshelfer (`@jarvos/sdk`), Übersetzungen (`@jarvos/i18n`), Farben (`@jarvos/theme`) und Tunnel (`@jarvos/tunnel`) sind dieselben Pakete wie in der Web-GUI.
+Gemeinsame Codebasis mit React Native/Expo in `apps/mobile`, komplett nativ. Sync-Client, Gesprächs- und Mitteilungshelfer (`@jarvos/sdk`), Übersetzungen (`@jarvos/i18n`), Farben (`@jarvos/theme`) und Tunnel (`@jarvos/tunnel`) sind dieselben Pakete wie in der Web-GUI.
 
 **Umgesetzt** (iOS, Phase 0):
 
 - **Koppeln:** QR-Code aus „Apps koppeln“ mit der Kamera scannen, den Link einfügen oder ihn auf dem Handy antippen (`jarvos://pair?…`). Die App holt sich dafür ein eigenes Sitzungs-Token und legt es mit dem Geräteschlüssel in der Schlüsselbund-Ablage des Handys ab. Entkoppeln löscht beides.
 - **Weg zum Gerät:** Beim Start und jedes Mal, wenn die App nach vorne kommt, prüft sie, ob das Gerät im Heimnetz antwortet. Wenn ja, redet sie direkt mit ihm, sonst durch den verschlüsselten Tunnel über den Projekt-Server. Die Kopfzeile zeigt, welcher Weg gerade gilt.
-- **Chat** mit dem zuletzt aktiven Gespräch, Antworten erscheinen live; **Aufgaben** anlegen und abhaken; **Benachrichtigungen** als Liste (antippen öffnet das Gespräch und markiert sie gelesen); **Einstellungen** mit Verbindung, Benachrichtigungen und Entkoppeln. Farben folgen dem Wesen, Hell und Dunkel folgen dem Handy, die Sprache der Systemsprache.
-- **Mitteilungen ohne Apple-Pushes:** Die App fragt beim Öffnen und im Hintergrundabruf von iOS (frühestens alle 15 Minuten, wann genau, entscheidet iOS) nach neuen Benachrichtigungen und zeigt sie als Mitteilungen des Handys. Stille Benachrichtigungen aus den Ruhezeiten zeigt sie nicht.
+- **Chat** mit dem zuletzt aktiven Gespräch, Antworten erscheinen live; **Aufgaben** anlegen und abhaken; **Einstellungen** mit Verbindung, Mitteilungen und Entkoppeln. Farben folgen dem Wesen, Hell und Dunkel folgen dem Handy, die Sprache der Systemsprache.
+- **Mitteilungen ohne Apple-Pushes:** Die App fragt beim Öffnen und im Hintergrundabruf von iOS (frühestens alle 15 Minuten, wann genau, entscheidet iOS) nach Nachrichten, mit denen [Jarv sich gemeldet hat](#jarv-meldet-sich), und zeigt sie als Mitteilungen des Handys; ein Tipp öffnet den Chat.
 - **Installation über SideStore:** Die CI baut die App unsigniert als `Jarv-OS.ipa` (Workflow `iOS-App`); SideStore signiert sie beim Installieren mit der eigenen Apple-ID. Gibt es zur Version in `apps/mobile/app.json` noch kein Release, legt die CI es an (Tag `v<Version>`) und hängt `.ipa` und SideStore-Quelle an (`sidestore-source.json`, erzeugt von `scripts/sidestore_source.py`). SideStore findet die Quelle immer unter `releases/latest/download/sidestore-source.json`; ein Update gibt es, sobald die Version steigt. Die Push-Berechtigung wird beim Bauen entfernt, weil SideStore sie nicht signieren kann.
 
 **Geplant:**
@@ -349,7 +348,7 @@ Siehe [Kanäle](#kanäle-getrennte-gespräche-gemeinsames-gedächtnis). Jeder Ka
 - **Die App spricht unterwegs mit dem Server**, der die Nachrichten an das Gerät weiterreicht. Zuhause im WLAN redet die App direkt mit dem Gerät.
 - **Kopplung per QR-Code** in den Einstellungen unter „Apps koppeln“: Der QR-Code enthält den öffentlichen Schlüssel des Geräts, einen Einmal-Code (zehn Minuten gültig), die Adresse im Heimnetz und die des Projekt-Servers. Gegen den Code bekommt die App ein Sitzungs-Token, ohne Passwort; im Heimnetz über `/auth/pair`, unterwegs durch den Tunnel.
 - **Ende-zu-Ende-verschlüsselt:** Jede Verbindung der App beginnt mit einem Handschlag. Aus zwei X25519-Werten (flüchtiger Schlüssel der App gegen den Geräteschlüssel und gegen einen flüchtigen des Geräts) entsteht je Richtung ein ChaCha20-Poly1305-Schlüssel. Weil die App den Geräteschlüssel aus dem QR-Code kennt, kann sich niemand dazwischenschalten, auch nicht der Server; alte Mitschnitte bleiben unlesbar, selbst wenn der Geräteschlüssel später bekannt würde. Im Tunnel meldet sich die App mit ihrem Token beim normalen Sync an, als säße sie im Heimnetz; der Tunnel verhält sich für den Sync-Client (`@jarvos/sdk`) wie ein WebSocket, Web-GUI und App teilen also denselben Client. Der Server sieht nur Bytes und speichert nichts.
-- **Benachrichtigungen unterwegs:** Die iOS-App kommt über SideStore aufs Handy und kann deshalb keine Pushes von Apple empfangen. Sie holt [Benachrichtigungen](#benachrichtigungen) beim Öffnen und im Hintergrundabruf über denselben Weg und zeigt sie als Mitteilungen des Handys.
+- **Mitteilungen unterwegs:** Die iOS-App kommt über SideStore aufs Handy und kann deshalb keine Pushes von Apple empfangen. Sie holt [neue Meldungen](#jarv-meldet-sich) beim Öffnen und im Hintergrundabruf über denselben Weg und zeigt sie als Mitteilungen des Handys.
 - **Derselbe Server** soll später auch den [Katalog](03-agent-und-wissen.md#skills-teilen-der-katalog) beherbergen.
 
 Technisch ist der Projekt-Server das Paket `relay/` (ein Container, Betrieb siehe [relay/README.md](../relay/README.md)); Schlüssel, Handschlag und Protokoll liegen in `@jarvos/tunnel` und werden von Core, Server und App gemeinsam genutzt.
@@ -440,7 +439,7 @@ Bei „reduzierter Bewegung“ steht das Wesen still in der Haltung seiner Stimm
 - **Leistung:** höchstens 30 Bilder pro Sekunde; unsichtbare Figuren (außerhalb des Bildausschnitts, Tab im Hintergrund) werden nicht gezeichnet; ältere Antworten zeigen ein ruhendes Wesen. three.js wird erst nachgeladen, wenn ein Wesen erscheint, und liegt in einem eigenen Paket. Die Oberfläche verzichtet auf Hintergrund-Weichzeichner und Masken über scrollenden Flächen, weil Handys sie beim Scrollen über dem animierten Wesen bei jedem Bild neu berechnen müssten.
 - **Wie eine App:** Die Seite selbst lässt sich nicht zoomen und nicht verschieben; scrollen können nur ihre Bereiche (Verlauf, Listen, Onboarding).
 - **Apps:** Die Apps nutzen dieselbe Szene über `expo-gl`, auf dem three.js läuft. So sieht das Wesen überall gleich aus.
-- **Wo kein Echtzeit-3D möglich ist** (Homescreen-Widgets, Live Activities, Benachrichtigungen, Telegram-Sticker): **vorgerenderte Bilder und kurze Clips** des persönlichen Wesens je Zustand. Sie werden nach jeder Änderung am Aussehen einmal auf dem Jarv-OS-Gerät neu gerendert.
+- **Wo kein Echtzeit-3D möglich ist** (Homescreen-Widgets, Live Activities, Mitteilungen, Telegram-Sticker): **vorgerenderte Bilder und kurze Clips** des persönlichen Wesens je Zustand. Sie werden nach jeder Änderung am Aussehen einmal auf dem Jarv-OS-Gerät neu gerendert.
 - **Barrierefreiheit:** Text-Label je Zustand („Jarv · denkt“), reduzierte Bewegung wird respektiert.
 - **Baukasten:** Form, Augen, Brille, Oberfläche und Extras sind prozedurale Bausteine; Extras sitzen auf dem Fell und richten sich nach dem Umriss (Scheitel, Seite, Hals). Ändert sich das Aussehen, baut der gemeinsame Renderer das Modell einmal neu und gibt das alte frei. Ein Aussehen, das er nicht darstellen kann, lässt das bisherige Wesen stehen. Fällt der 3D-Teil ganz aus, übernimmt die 2D-Figur. Sie zeigt Farbe, Form, Augen, Stimmungen und Gesten, aber keine Brille, Oberfläche und Extras.
 - Die Wesen sind **eigene Figuren** von Jarv-OS, keine Nachbildungen bekannter Charaktere.

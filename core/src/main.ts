@@ -7,14 +7,13 @@ import { ClaudeAccount } from './account.js';
 import { ClaudeLogin } from './claude-login.js';
 import { ClaudeProvider, verifyClaudeToken } from './agent/claude.js';
 import { createTools } from './agent/tools.js';
-import { createNotificationTools } from './agent/notification-tools.js';
 import { createWorkspaceTools } from './agent/workspace-tools.js';
 import { loadConfig } from './config.js';
 import { Journal } from './journal.js';
 import { Knowledge } from './knowledge.js';
 import { moveNotebook } from './legacy-notebook.js';
 import { Skills } from './skills.js';
-import { Notifications } from './notifications.js';
+import { announceReply } from './announce.js';
 import { ensureSettings, Proactive } from './proactive.js';
 import { loadDeviceKey, RemoteLink } from './remote.js';
 import { createRpcHandler } from './rpc.js';
@@ -78,24 +77,14 @@ remote.changes.subscribe(() => {
   if (state === 'online')
     console.log(`Projekt-Server verbunden, Gerät ${deviceId} über ${String(relay)}`);
 });
-const notifications = new Notifications(store, () => proactive.timeZone());
-const tools = [
-  ...createTools(context),
-  ...createNotificationTools(notifications),
-  ...(workspace ? createWorkspaceTools(workspace) : []),
-];
+const tools = [...createTools(context), ...(workspace ? createWorkspaceTools(workspace) : [])];
 const chat = new ChatService({
   ...context,
   timeZone: () => proactive.timeZone(),
-  onEventReply: ({ event, text, conversationId }) => {
-    // Das Hatching läuft vor den Augen der Person; dafür braucht es keine Meldung.
+  onEventReply: ({ event, messageId }) => {
+    // Das Hatching läuft vor den Augen der Person; dafür braucht es keine Mitteilung.
     if (event.source === 'hatching') return;
-    notifications.notify({
-      title: event.title,
-      body: text,
-      source: event.source,
-      conversationId,
-    });
+    announceReply(store, messageId, proactive.timeZone());
   },
   people: () => access.people(),
   provider: new ClaudeProvider({ ...claude, credentials: account }),
@@ -147,7 +136,6 @@ const server = createCoreServer(store, access, {
     account,
     login,
     access,
-    notifications,
     remote,
     workspace,
     speech,

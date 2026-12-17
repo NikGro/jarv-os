@@ -34,10 +34,6 @@ export function isVisible(store: Store, object: JarvObject, accountId: string): 
         (object as JarvObject<'message'>).data.conversationId,
         accountId,
       );
-    case 'notification': {
-      const { conversationId } = (object as JarvObject<'notification'>).data;
-      return conversationId === null || conversationVisible(store, conversationId, accountId);
-    }
     default:
       return true;
   }
