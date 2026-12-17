@@ -388,7 +388,7 @@ Später kommen weitere Bausteine dazu: Muster (Flecken, Streifen), Zweitfarbe, A
 | `schlaeft` | Ruhezeit, lange inaktiv | eingerollt, Augen zu, langsames Atmen |
 | `wach` | Standard | blinzelt, schaut sich um, Fell bewegt sich leicht |
 | `hoert_zu` | Nutzer tippt oder spricht | neigt den Kopf, Augen groß, reagiert auf Lautstärke |
-| `denkt` | Modell-Aufruf läuft | Blick wandert nach oben, Denkblasen |
+| `denkt` | Modell-Aufruf läuft | Blick wandert nach oben, Denkblasen steigen nacheinander auf |
 | `spricht` | Sprachausgabe läuft | der Körper federt im Takt der Sprache |
 | `arbeitet` | Hintergrundarbeit läuft | Werkzeug in der Hand je nach Tätigkeit (🔎, 🔧, 🏠); Subagenten als kleine Helferlein |
 | `wartet` | Freigabe/Rückfrage offen | schaut den Nutzer direkt an |
@@ -400,7 +400,7 @@ Die Grundzustände bleiben deterministisch. Dazu kommen **Gesten**, die das Mode
 
 ### Stand in der Web-GUI
 
-In der Web-GUI lebt das Wesen als **Echtzeit-3D-Figur** in der gewählten Form, Farbe und Oberfläche, mit kleinen Augen, auf denen nur ein leiser Schimmer liegt, und ohne Mund. Unter ihm liegt bei Tag ein weicher Schatten, im Dunkelmodus ein heller Schimmer. Im Chat **wacht es oben über das Gespräch**, groß und mittig, mit seinem Namen darunter; der Verlauf scrollt darunter und läuft oben in einem weichen Verlauf aus. An den einzelnen Nachrichten hängt es nicht. Außerhalb des Chats sitzt es klein in der Seitenleiste, dazu als Vorschau in den Einstellungen. Ab mittlerer Größe schaut es dem Mauszeiger nach.
+In der Web-GUI lebt das Wesen als **Echtzeit-3D-Figur** in der gewählten Form, Farbe und Oberfläche, mit kleinen Augen, auf denen nur ein leiser Schimmer liegt, und ohne Mund. Unter ihm liegt bei Tag ein weicher Schatten, im Dunkelmodus ein heller Schimmer. Im Chat **wacht es oben über das Gespräch**, groß und mittig, mit seinem Namen darunter; der Verlauf scrollt darunter und läuft oben in einem weichen Verlauf aus. An den einzelnen Nachrichten hängt es nicht. Außerhalb des Chats sitzt es klein in der Seitenleiste, dazu als Vorschau in den Einstellungen. Ab mittlerer Größe schaut es dem Mauszeiger nach, auch während es denkt, arbeitet oder eine Geste macht; nur im Schlaf nicht.
 
 Die Stimmung folgt deterministisch dem Geschehen (im Code mit englischen Namen):
 
@@ -408,7 +408,7 @@ Die Stimmung folgt deterministisch dem Geschehen (im Code mit englischen Namen):
 |----------|------|-------------|
 | `awake` (wach) | Standard | atmet, blinzelt, Fell weht leicht |
 | `listening` (hört zu) | im Eingabefeld steht Text | neigt den Kopf, Augen groß |
-| `thinking` (denkt nach) | das Modell denkt nach | Augen wandern nach oben, Denkblasen |
+| `thinking` (denkt nach) | das Modell denkt nach | Augen wandern nach oben, Denkblasen steigen nacheinander auf |
 | `working` (arbeitet) | ein Werkzeug läuft | schmale Augen, die hin und her wandern, gesenkte Brauen, emsiges Wippen |
 | `speaking` (spricht) | die Antwort wird geschrieben | der Körper federt im Takt |
 | `waiting` (wartet) | Antwortknöpfe offen oder Claude-Konto fehlt | schaut her, wippt |
