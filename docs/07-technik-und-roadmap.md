@@ -90,7 +90,7 @@ Stand: ✅ erledigt · ⬜ offen
 - ✅ Benachrichtigungen als Objekte: bei proaktiven Antworten und über das Werkzeug `notify_user`, still in den Ruhezeiten; im Web Glocke mit Liste und Browser-Benachrichtigungen pro Gerät
 - ✅ Projekt-Server als Container (`relay/`): Gerät verbindet sich ausgehend und weist sich mit seinem Schlüssel aus, Apps erreichen es Ende-zu-Ende-verschlüsselt; Kopplung per QR-Code mit Einmal-Code in den Einstellungen
 - ✅ Diktat und Vorlesen im Web: Mikrofon im Chat, Vorlesen-Knopf an jeder Antwort, auf Wunsch automatisch; wählbar Whisper und Piper auf dem Gerät (Wyoming-Container im Compose-Betrieb) oder die Sprache des Browsers
-- ✅ iOS-App (React Native/Expo) über SideStore: Koppeln per QR-Code, zuhause direkt und unterwegs durch den Tunnel, Chat, Aufgaben, Benachrichtigungen als Mitteilungen über den Hintergrundabruf; die CI baut die `.ipa` und veröffentlicht mit jedem Tag die SideStore-Quelle
+- ✅ iOS-App (React Native/Expo) über SideStore: Koppeln per QR-Code, zuhause direkt und unterwegs durch den Tunnel, Chat, Aufgaben, Benachrichtigungen als Mitteilungen über den Hintergrundabruf; die CI baut die `.ipa` und veröffentlicht jede neue App-Version mit SideStore-Quelle als Release
 - ⬜ Weitere Widgets im Chat (Tabelle, Kacheln, Freigabe, Callout) als eigener Katalog in `@jarvos/widgets`
 
 ### Phase 1 · Der Agent wird nützlich (MVP)

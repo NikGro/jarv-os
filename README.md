@@ -49,7 +49,7 @@ jarv-os/
 ├── docs/                   # Konzept (Kapitel 0–8)
 ├── Dockerfile, compose.yaml # Start per docker compose auf jedem Linux (Core mit Web-GUI, Arbeitsplatz, Sprache)
 ├── scripts/                # Doku-Prüfung (check_docs.py), SideStore-Quelle (sidestore_source.py)
-├── .github/workflows/      # CI: alle Prüfungen bei jedem Push; iOS-App als .ipa, mit Tag als Release
+├── .github/workflows/      # CI: alle Prüfungen bei jedem Push; iOS-App als .ipa, neue App-Version als Release
 ├── CONTRIBUTING.md         # Arbeitsregeln, Best Practices, Glossar
 ├── CLAUDE.md               # Hinweise für Claude als Mitarbeiter
 └── LICENSE                 # Apache-2.0
@@ -69,7 +69,7 @@ Danach `http://<rechner>:8040` öffnen und als Erstes ein Passwort festlegen; da
 
 Für die App unterwegs braucht es einen Projekt-Server auf einem Rechner mit öffentlicher Domain (ein Container, siehe [relay/README.md](relay/README.md)). Seine Adresse bekommt Jarv-OS über `JARVOS_RELAY_URL`, z. B. `JARVOS_RELAY_URL=wss://relay.example.org docker compose up -d`. Gekoppelt wird in den Einstellungen unter „Apps koppeln“ per QR-Code.
 
-**iOS-App über SideStore:** In SideStore die Quelle `https://github.com/NikGro/jarv-os/releases/latest/download/sidestore-source.json` hinzufügen und Jarv-OS installieren, oder die `Jarv-OS.ipa` aus dem neuesten Release direkt in SideStore öffnen. Bis zum ersten Release liegt die `.ipa` als Artefakt am jeweils letzten Lauf des Workflows `iOS-App`. Ein Apple-Entwicklerkonto braucht es nicht. Danach in der App den QR-Code aus „Apps koppeln“ scannen. Zuhause redet die App direkt mit dem Gerät, unterwegs über den Projekt-Server. Benachrichtigungen holt sie beim Öffnen und im Hintergrund ab, wann genau, entscheidet iOS.
+**iOS-App über SideStore:** In SideStore die Quelle `https://github.com/NikGro/jarv-os/releases/latest/download/sidestore-source.json` hinzufügen und Jarv-OS installieren, oder die `Jarv-OS.ipa` aus dem neuesten Release direkt in SideStore öffnen. Releases legt die CI selbst an, sobald die Version in `apps/mobile/app.json` steigt; SideStore bietet dann das Update an. Ein Apple-Entwicklerkonto braucht es nicht. Danach in der App den QR-Code aus „Apps koppeln“ scannen. Zuhause redet die App direkt mit dem Gerät, unterwegs über den Projekt-Server. Benachrichtigungen holt sie beim Öffnen und im Hintergrund ab, wann genau, entscheidet iOS.
 
 ## Entwickeln
 
