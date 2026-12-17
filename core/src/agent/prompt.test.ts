@@ -12,6 +12,7 @@ const anna: Person = {
   id: 'anna-id',
   username: 'anna',
   createdAt: '2026-01-01T00:00:00.000Z',
+  onboarded: true,
   current: false,
   profile: {
     firstName: 'Anna',

@@ -86,6 +86,7 @@ export const rpcMethods = {
   'people.remove': z.object({ id: z.string().min(1).max(100) }),
   /** Speichert das eigene Profil. */
   'profile.write': Profile,
+  'onboarding.finish': z.object({}),
   'access.sessions': z.object({}),
   /** Meldet ein Gerät ab; seine offenen Verbindungen werden getrennt. */
   'access.revoke': z.object({ id: z.string().min(1).max(100) }),
@@ -137,6 +138,7 @@ export interface RpcResults {
   'people.create': Person;
   'people.remove': null;
   'profile.write': Person;
+  'onboarding.finish': Person;
   'access.sessions': SessionInfo[];
   'access.revoke': null;
   'access.changePassword': null;

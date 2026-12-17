@@ -123,6 +123,7 @@ function createHandlers({
       return null;
     },
     'profile.write': (profile, { accountId }) => access.updateProfile(accountId, profile),
+    'onboarding.finish': (_, { accountId }) => access.finishOnboarding(accountId),
     'access.sessions': (_, { sessionId, accountId }) => access.sessions(accountId, sessionId),
     'access.revoke': ({ id }, { accountId }) => {
       access.revoke(id, accountId);

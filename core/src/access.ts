@@ -46,6 +46,8 @@ interface StoredAccount {
   password: StoredPassword;
   profile: Profile;
   createdAt: string;
+  /** Wann die Person ihr Onboarding abgeschlossen hat; fehlt bei älteren Dateien. */
+  onboardedAt?: string | null;
 }
 
 interface StoredSession extends Device {
@@ -200,6 +202,16 @@ export class Access {
     return account && this.#person(account, null);
   }
 
+  /** Merkt sich, dass die Person das Onboarding abgeschlossen hat. */
+  finishOnboarding(id: string): Person {
+    const account = this.#account(id);
+    if (!account) throw new AccessError('Dieses Konto gibt es nicht mehr.');
+    account.onboardedAt ??= new Date(this.now()).toISOString();
+    this.#save();
+    this.changes.emit();
+    return this.#person(account, id);
+  }
+
   updateProfile(id: string, profile: Profile): Person {
     const account = this.#account(id);
     if (!account) throw new AccessError('Dieses Konto gibt es nicht mehr.');
@@ -333,8 +345,16 @@ export class Access {
     return this.#data.accounts.find((a) => a.id === id);
   }
 
-  #person({ id, username, profile, createdAt }: StoredAccount, currentId: string | null): Person {
-    return { id, username, profile, createdAt, current: id === currentId };
+  #person(account: StoredAccount, currentId: string | null): Person {
+    const { id, username, profile, createdAt, onboardedAt } = account;
+    return {
+      id,
+      username,
+      profile,
+      createdAt,
+      onboarded: Boolean(onboardedAt),
+      current: id === currentId,
+    };
   }
 
   #open(accountId: string, device: Device): string {

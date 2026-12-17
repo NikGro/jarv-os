@@ -84,6 +84,7 @@ Stand: ✅ erledigt · ⬜ offen
 - ✅ Proaktivität: Herzschlag alle 30 Minuten (Vorprüfung ohne Modell), Zeitpläne (einmal, täglich, im Abstand) und Webhooks als Objekte, Antworten im Hauptchat der Person mit Ereigniskarte, Herzschlag je Person und auch nachts, stilles „Nichts zu melden“, Zeitzone; Ansicht „Automationen“
 - ✅ Anmeldung mit gleichberechtigten Konten (Benutzername und Passwort): erstes Konto beim ersten Öffnen, weitere unter „Personen“; Sitzungen pro Gerät (Cookie im Browser, Token für Apps), Geräte abmelden, Passwort ändern
 - ✅ Profil je Person (Name, Geburtstag, Wohnort mit OpenStreetMap-Karte); Gespräche, Aufgaben, Zeitpläne, Webhooks, Journal und Nutzerwissen je Person, Charakter für alle
+- ✅ Onboarding in der Web-GUI für jede neue Person: Profil, Claude verbinden, Wesen gestalten, Charakter im Chat erfragen, Zeit; das Wesen folgt dabei dem Mauszeiger
 - ✅ Fester Hauptchat je Person und Unterchats (selbst angelegt oder vom Agenten per Karte vorgeschlagen); Aufgaben als Plan des Agenten mit Punkt-Zeitleiste im Chat statt eigener Ansicht
 - ✅ Läuft per `docker compose up` auf jedem Linux: Core mit Web-GUI und Arbeitsplatz als zwei Container, Daten und Zuhause in Volumes
 - ✅ Charakter und Nutzer (je Person) als Dateien mit Zeichenlimits
@@ -111,7 +112,7 @@ Stand: ✅ erledigt · ⬜ offen
 - Inline-Elemente (Chips) im Web-Chat
 - Gesprächsmodus (Sprache) im Web, Vorlesen schon während des Streamens
 - PWA + Web-Push
-- Das Wesen: Muster, Zweitfarbe, weitere Bausteine; Gestaltung im Onboarding
+- Das Wesen: Muster, Zweitfarbe, weitere Bausteine
 - Tresor mit maskiertem Eingabefeld (Web) und Link (Telegram)
 - Installation als **„Jarv-OS Supervised“** (Debian + Installer-Skript)
 
@@ -123,7 +124,7 @@ Stand: ✅ erledigt · ⬜ offen
 - A/B-Updates, Backups, Snapshots, Werkbänke
 - Tresor (optional nutzbar) + Proxy für das Claude-Token; Taint-Tracking
 - Discovery + Integrationen: **Home Assistant** (Tools, Events, Ortskunde, Widgets), E-Mail (IMAP/SMTP), CalDAV
-- Onboarding-Assistent komplett
+- Onboarding-Assistent komplett (Discovery, App-Kopplung, Stimme)
 
 ### Phase 3 · Überall dabei
 *Ziel: Das Handy ist die Hauptfernbedienung.*

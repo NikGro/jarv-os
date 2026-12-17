@@ -98,6 +98,15 @@ describe('Access', () => {
     expect(open().person(anna.accountId)?.profile).toMatchObject({ firstName: 'Anna' });
   });
 
+  it('merkt sich das abgeschlossene Onboarding je Person', async () => {
+    const { access, open } = setup();
+    const anna = access.authenticate(await access.setup('anna', 'lang genug', browser));
+    if (!anna) throw new Error('nicht angemeldet');
+    expect(access.person(anna.accountId)?.onboarded).toBe(false);
+    access.finishOnboarding(anna.accountId);
+    expect(open().person(anna.accountId)?.onboarded).toBe(true);
+  });
+
   it('übernimmt einen Zugang aus der Zeit vor den Konten', () => {
     const { dir } = setup();
     writeFileSync(

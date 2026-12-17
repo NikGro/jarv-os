@@ -139,7 +139,7 @@ Spracheingabe und Vorlesen sind **fester Teil des OS**, kein Add-on.
 
 **Warum nicht die Pipeline des KI-Anbieters?** Das wäre die erste Wahl. Anthropic bietet aber nach aktuellem Stand keine öffentliche Schnittstelle für Spracherkennung oder Sprachausgabe an; der Sprachmodus gibt es nur in den Claude-Apps selbst. Die Pipeline ist deshalb austauschbar gebaut (`speech-provider`): Sobald Anthropic so etwas anbietet, wechseln wir dorthin, für alle Kanäle auf einmal.
 
-Auf dem Gerät heißt außerdem: kein zusätzliches Konto, keine Kosten, und Audio verlässt das Haus nicht. Auf einem Raspberry Pi 5 läuft ein kleineres Whisper-Modell; ein Mini-PC ist für Sprache die bessere Wahl. Die Stimme gehört zum **Charakter** und wird im Onboarding mit ausgewählt.
+Auf dem Gerät heißt außerdem: kein zusätzliches Konto, keine Kosten, und Audio verlässt das Haus nicht. Auf einem Raspberry Pi 5 läuft ein kleineres Whisper-Modell; ein Mini-PC ist für Sprache die bessere Wahl. Die Stimme gehört zum **Charakter** und wird in den Einstellungen gewählt.
 
 ### Wo Sprache auftaucht
 
@@ -450,12 +450,17 @@ Einen Kiosk-Modus gibt es vorerst nicht. Wird an das Jarv-OS-Gerät ein Bildschi
 
 ## Onboarding (Ziel: unter 10 Minuten)
 
-1. Image flashen / VM starten → `jarv-os.local` öffnen
-2. **Konto anlegen** (Benutzername und Passwort, schützt Web-GUI und Apps), Sprache, Zeitzone
-3. **Mit Claude verbinden:** per Knopf anmelden und den Code von Claude einfügen, Jarv-OS prüft das Token sofort mit einer echten Anfrage; Hinweis zum Kontingent
-4. **Dein Agent wird geboren:** Name, Wesen gestalten, Stimme wählen (Hörprobe), Charakter (Regler + Freitext)
-5. **Über dich** (optional, kurz)
-6. **Gefundene Dienste:** Discovery-Karten (Home Assistant, NAS …)
-7. **Erreichbarkeit:** App per QR-Code koppeln (damit ist auch der Zugriff von unterwegs eingerichtet), Telegram verbinden
-8. **Ruhezeiten** festlegen
-9. **Erstes Gespräch**, gern per Sprache: Der Agent stellt sich vor und schlägt drei Startideen als Kacheln vor
+Wer ein Konto anlegt (die erste Person beim ersten Öffnen, alle weiteren unter „Personen“), landet nach der Anmeldung einmal im **Onboarding**. Jarv-OS merkt sich pro Konto, ob es abgeschlossen ist; der aktuelle Schritt bleibt im Browser gespeichert, ein Neuladen fängt also nicht von vorn an. Das Wesen steht über jedem Schritt und **folgt dem Mauszeiger** (sanft gefedert, bei „Bewegung reduzieren“ still).
+
+1. **Begrüßung:** Das Wesen stellt sich mit seinem Namen vor.
+2. **Aussehen der Oberfläche:** Dunkel/Hell und Sprache.
+3. **Wer bist du?** Vorname, Nachname, Geburtstag und Wohnort auf der Karte, alles freiwillig und nur im eigenen Profil.
+4. **Mit Claude verbinden:** nur, wenn noch kein Claude-Konto verbunden ist; per Knopf oder später.
+5. **Wie soll ich aussehen?** Name und Aussehen des Wesens im Baukasten, mit „Überrasch mich“.
+6. **Wie soll ich sein?** Der Charakter entsteht in einem kleinen Chat: Das Wesen fragt nach Anrede (du/Sie), Ton, Antwortlänge und Emojis, die Person tippt Antwort-Chips und kann frei etwas ergänzen. Daraus wird der Charakter geschrieben; er lässt sich unter „Gedächtnis“ jederzeit ändern.
+7. **Zeit:** Zeitzone und Ruhezeiten.
+8. **Alles bereit:** Vier Karten erklären die Zusammenarbeit (Hauptchat, Unterchats, Aufgaben als Plan, keine Listen), dann geht es in den Hauptchat.
+
+Wesen, Charakter und Zeit gelten für alle im Haushalt. Diese Schritte sieht deshalb nur die **erste Person**; wer später dazukommt, richtet nur Oberfläche und Profil ein.
+
+Im fertigen OS kommen davor das Flashen bzw. Starten der VM (danach `jarv-os.local` öffnen) und danach Schritte für gefundene Dienste (Discovery-Karten für Home Assistant, NAS …), das Koppeln der App per QR-Code, Telegram und die Wahl der Stimme mit Hörprobe.

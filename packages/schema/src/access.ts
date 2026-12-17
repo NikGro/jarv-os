@@ -58,6 +58,8 @@ export interface Person {
   username: string;
   profile: Profile;
   createdAt: string;
+  /** Ob die Person das Onboarding abgeschlossen hat. */
+  onboarded: boolean;
   /** Das Konto, über das gerade gefragt wird. */
   current: boolean;
 }
