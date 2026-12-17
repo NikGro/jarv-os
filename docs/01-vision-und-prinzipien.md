@@ -55,7 +55,7 @@ Jede Einstellung, die ein Nutzer anfassen *muss*, gilt als Bug. Sinnvolle Defaul
 Zum Start gibt es nur **Claude** (über das Abo des Nutzers), und Jarv-OS wählt je nach Aufgabe zwischen **Opus 5.5, Sonnet 5.5 und Haiku 5.5**. Eine Modellwahl für Nutzer gibt es nicht. Prompts, Tool-Beschreibungen, Widgets und Evals werden auf genau diese Modelle abgestimmt. Lieber eine exzellente Erfahrung als hundert mittelmäßige Kombinationen.
 
 ### P7 · Proaktiv und dranbleibend
-Ein fester **Herzschlag**, **Zeitpläne** und **Ereignis-Auslöser** antworten im **Hauptchat**, mit aktuellem Kontext. **Offene Arbeit** bleibt im Blick, bis ein unabhängiger Prüfer sie als erledigt bestätigt, und leere Ankündigungen („ich mach mich dran“) werden vom System abgefangen. In den Ruhezeiten meldet sich Jarv-OS nur im Chat, nicht als Mitteilung (siehe [Kapitel 4](04-proaktivitaet.md)).
+Ein fester **Herzschlag**, **Zeitpläne** und **Ereignis-Auslöser** antworten im **Hauptchat**, mit aktuellem Kontext. **Offene Arbeit** bleibt im Blick, bis ein unabhängiger Prüfer sie als erledigt bestätigt, und leere Ankündigungen („ich mach mich dran“) werden vom System abgefangen.
 
 ### P8 · Durchschaubar und umkehrbar
 Alles, was der Agent tut, steht im Journal. Riskante Aktionen brauchen Zustimmung. Arbeitsplätze haben Snapshots. Gelerntes kann man ansehen, bearbeiten und verwerfen.
@@ -82,4 +82,4 @@ Der Agent lebt auf demselben Gerät, aber in eigenen System-Containern. Der Kern
 >
 > **18:30** Der Nutzer korrigiert: *„Bei Rezepten bitte immer die Mengen für zwei Personen angeben.“* Der Agent speichert das unter **Nutzer**, nicht als Skill, und zeigt es kurz als „Gelernt“-Chip an.
 >
-> **22:00** Ruhezeit. Das Wesen schläft. Der Herzschlag läuft weiter: Die offene Arbeit „Fahrrad kaufen“ wartet noch auf eine Antwort des Verkäufers. Der Agent schickt keine Pushs. Nach der dritten Kleinanzeigen-Suche hat der **Lern-Wächter** daraus einen Skill „Gebrauchtkauf-Recherche“ gemacht, und am Morgen steht kurz dabei: „📘 Neuer Skill: Gebrauchtkauf-Recherche“.
+> **22:00** Das Handy ist im Schlafmodus, das Wesen schläft. Der Herzschlag läuft weiter: Die offene Arbeit „Fahrrad kaufen“ wartet noch auf eine Antwort des Verkäufers. Nach der dritten Kleinanzeigen-Suche hat der **Lern-Wächter** daraus einen Skill „Gebrauchtkauf-Recherche“ gemacht, und am Morgen steht kurz dabei: „📘 Neuer Skill: Gebrauchtkauf-Recherche“.

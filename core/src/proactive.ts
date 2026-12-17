@@ -198,7 +198,7 @@ export class Proactive {
    * Der Herzschlag: Ohne Modell schaut der Core alle 30 Minuten auf die offene Arbeit jeder
    * Person (Aufgaben des Agenten, fällige und überfällige Aufgaben). Nur wenn es welche gibt
    * und sie sich seit dem letzten Wecken geändert hat, weckt er den Agenten in ihrem
-   * Hauptchat. Er arbeitet auch nachts; die Ruhezeiten machen nur Benachrichtigungen still.
+   * Hauptchat. Er arbeitet auch nachts.
    */
   #heartbeat(now: Date): void {
     const settings = this.#settings();

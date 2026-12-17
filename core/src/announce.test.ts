@@ -19,19 +19,14 @@ function setup() {
 }
 
 describe('Jarv meldet sich', () => {
-  it('lässt eine proaktive Antwort am Tag als Mitteilung erscheinen', () => {
+  it('lässt eine proaktive Antwort als Mitteilung erscheinen', () => {
     const { store, messageId, announced } = setup();
-    expect(announceReply(store, messageId, 'Europe/Berlin', new Date('2026-12-16T12:00:00Z'))).toBe(
-      true,
-    );
+    expect(announceReply(store, messageId)).toBe(true);
     expect(announced().announce).toBe(true);
   });
 
-  it('bleibt in den Ruhezeiten still im Chat', () => {
-    const { store, messageId, announced } = setup();
-    expect(announceReply(store, messageId, 'Europe/Berlin', new Date('2026-12-16T23:00:00Z'))).toBe(
-      false,
-    );
-    expect(announced().announce).toBe(false);
+  it('übergeht eine unbekannte Nachricht', () => {
+    const { store } = setup();
+    expect(announceReply(store, 'fehlt')).toBe(false);
   });
 });

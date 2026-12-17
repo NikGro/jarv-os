@@ -91,7 +91,7 @@ Stand: ✅ erledigt · ⬜ offen
 - ✅ Charakter und Nutzer (je Person) als Dateien mit Zeichenlimits
 - ✅ Journal (Volltextsuche) mit Werkzeug für den Agenten und Lagebild im Prompt
 - ✅ Ein Arbeitsplatz mit Shell und Dateien: eigener Debian-Container ohne Root-Rechte, Werkzeuge `run_command`, `list_files`, `read_file`, `write_file`; Ansicht „Arbeitsplatz“ mit Dateibrowser, Editor und Terminal (xterm.js über den Core). Im OS-Image tritt Incus an die Stelle des Containers.
-- ✅ Jarv meldet sich im Chat: proaktive Antworten mit Inhalt erscheinen als Mitteilung, die den Chat öffnet (Browser pro Gerät, App), außer in den Ruhezeiten
+- ✅ Jarv meldet sich im Chat: proaktive Antworten mit Inhalt erscheinen als Mitteilung, die den Chat öffnet (Browser pro Gerät, App); stille Zeiten regelt das Gerät
 - ✅ Projekt-Server als Container (`relay/`): Gerät verbindet sich ausgehend und weist sich mit seinem Schlüssel aus, Apps erreichen es Ende-zu-Ende-verschlüsselt; Kopplung per QR-Code mit Einmal-Code in den Einstellungen
 - ✅ Diktat und Vorlesen im Web: Mikrofon im Chat, Vorlesen-Knopf an jeder Antwort, auf Wunsch automatisch; wählbar Whisper und Piper auf dem Gerät (Wyoming-Container im Compose-Betrieb) oder die Sprache des Browsers
 - ✅ iOS-App (React Native/Expo) über SideStore: Koppeln per QR-Code, zuhause direkt und unterwegs durch den Tunnel, Chat, Aufgaben, Mitteilungen über den Hintergrundabruf; die CI baut die `.ipa` und veröffentlicht jede neue App-Version mit SideStore-Quelle als Release
@@ -171,7 +171,7 @@ Diese Entscheidungen sind später teuer zu ändern:
 | Zero-Tinkering | Onboarding bis erste nützliche Antwort < 10 min; 0 Dateien manuell editiert |
 | Synchronität | Änderung → sichtbar auf allen Clients < 300 ms (lokal) |
 | Jarv-OS-Werkzeuge | < 1 % Umwege ohne Nutzerwunsch; ausdrückliche Nutzervorgaben werden immer befolgt |
-| Proaktivität | keine Nicht-Notfälle in Ruhezeiten; Zusagen werden fristgerecht aufgegriffen; Gesprächsreserve des Kontingents nie unterschritten |
+| Proaktivität | Zusagen werden fristgerecht aufgegriffen; Gesprächsreserve des Kontingents nie unterschritten |
 | Lernen | Lern-Wächter legt nichts doppelt an; gelernte Skills ≥ 85 % Erfolgsquote; wenige Rückgängig-Aktionen durch den Nutzer |
 | Offene Arbeit | 0 leere Ankündigungen in den Evals; offene Arbeit wird spätestens beim nächsten Herzschlag wieder aufgegriffen |
 | Vertrauen | 100 % der 🟠-Aktionen mit Freigabe; 0 Abflüsse von Zugangsdaten in Injection-Evals |

@@ -224,9 +224,6 @@ export const WatcherData = z.object({
   owner: z.string().nullable().default(null),
 });
 
-/** Zeitraum, in dem Benachrichtigungen still ankommen, außer dringende. Darf über Mitternacht gehen. */
-export const QuietHours = z.object({ start: TimeOfDay, end: TimeOfDay });
-
 /**
  * Einstellungen von Jarv-OS selbst (nicht eines Geräts). Die Zeitzone übernimmt die
  * Oberfläche beim ersten Öffnen aus dem Browser; der Herzschlag merkt sich je Person,
@@ -234,7 +231,6 @@ export const QuietHours = z.object({ start: TimeOfDay, end: TimeOfDay });
  */
 export const SettingsData = z.object({
   timezone: z.string().min(1).max(100).nullable().default(null),
-  quietHours: QuietHours.nullable().default({ start: '22:00', end: '07:00' }),
   heartbeat: z
     .object({
       lastRunAt: z.iso.datetime({ offset: true }).nullable().default(null),

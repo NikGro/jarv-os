@@ -158,7 +158,7 @@ Hat Jarv-OS von sich aus etwas zu sagen, schreibt es in den Hauptchat. Der Chat 
 
 - **Was sich meldet:** jede Antwort auf Herzschlag, Zeitplan, Webhook oder Beobachter, die etwas zu sagen hat (nicht „Nichts zu melden“). Der Core kennzeichnet sie (`announce` an der Nachricht).
 - **Mitteilungen:** Gekennzeichnete Antworten zeigen die Geräte als Mitteilung mit dem Namen des Wesens und einem kurzen Text ohne Markdown; ein Tipp öffnet den Chat. Gemeldet wird nur, was frisch ist.
-- **Ruhezeiten:** Was in den Ruhezeiten entsteht, steht nur im Chat und wird nicht als Mitteilung gemeldet.
+- **Stille Zeiten:** regelt das Gerät mit Fokus oder Schlafmodus; Jarv-OS hat keine eigenen Ruhezeiten.
 - **Web:** Mitteilungen im Browser schaltet man pro Gerät in den Einstellungen ein. Sie kommen, solange Jarv-OS in einem Tab offen ist, der gerade nicht zu sehen ist. Wie das Mikrofon gibt der Browser sie nur über HTTPS oder auf `localhost` frei.
 - **iOS-App:** Mitteilungen des Handys beim Öffnen und im Hintergrundabruf (siehe [Apps](#ios--und-android-apps)).
 
@@ -304,8 +304,8 @@ Hauptoberfläche unter `http://jarv-os.local` und über Fernzugriff; als **PWA**
 - **Gedächtnis:** Charakter (gemeinsam) und „Über dich“ (das Nutzerwissen der angemeldeten Person) bearbeiten (Zeichenzähler, Speichern mit Strg+S), eigenes Journal mit Suche und Nachladen älterer Einträge.
 - **Claude verbinden:** Ohne funktionierenden Zugang zeigt das leere Gespräch statt der Vorschläge eine Karte zum Verbinden: „Mit Claude anmelden“ holt einen Anmelde-Link, danach führen zwei nummerierte Schritte durch die Anmeldung (Claude öffnen oder Link kopieren, Code einfügen); darunter der Weg, ein Token von einem anderen Rechner einzufügen. In den Einstellungen: Zustand (verbunden, nicht geprüft, abgelehnt), letzte erfolgreiche Anfrage, erneut prüfen, neu anmelden, trennen.
 - **Anmeldung:** Beim ersten Öffnen legt man das erste Konto an (Benutzername und Passwort), danach meldet sich jedes Gerät mit einem Konto an (siehe [Zugang zur Oberfläche](06-sicherheit-und-vertrauen.md#zugang-zur-oberfläche)). Wird ein Gerät abgemeldet, wechselt es sofort zur Anmeldung.
-- **Auslöser:** Zeitpläne (anlegen mit Name, Auftrag und einmal, täglich an Wochentagen oder im Abstand; nächster Lauf, pausieren, löschen), Beobachter (Befehl und Filter, Zustand mit Fehlergrund, letzter Treffer, pausieren, löschen), Webhooks (Adresse mit Schlüssel zum Kopieren, letzter Aufruf, pausieren, löschen) und der Herzschlag mit letztem Schlag; in den Ruhezeiten meldet sich Jarv-OS nur im Chat, nicht als Mitteilung. Weckt ein Ereignis den Agenten, steht im Chat eine kleine, aufklappbare Ereigniskarte über seiner Antwort.
-- **Einstellungen** mit Untermenü, jeder Bereich hat eine eigene Seite: Über dich (Vorname, Nachname, Geburtstag mit Countdown, Wohnort per Adresssuche oder Tipp auf die Karte; Karte und Suche von OpenStreetMap laden erst nach Zustimmung, nachts mit abgedunkelten Kacheln), Wesen (Name, Farbe, Baukasten), Darstellung und Sprache, Claude-Konto, Personen (alle Konten, Person hinzufügen, entfernen), Zugang (angemeldete Geräte des eigenen Kontos, Passwort ändern), Apps koppeln (QR-Code, Zustand des Projekt-Servers), Mitteilungen auf diesem Gerät, Diktat und Vorlesen, Zeit und Ruhezeiten. Am Desktop steht das Menü links neben dem Bereich, auf dem Handy ist es eine eigene Liste mit Zurück-Knopf in jedem Bereich.
+- **Auslöser:** Zeitpläne (anlegen mit Name, Auftrag und einmal, täglich an Wochentagen oder im Abstand; nächster Lauf, pausieren, löschen), Beobachter (Befehl und Filter, Zustand mit Fehlergrund, letzter Treffer, pausieren, löschen), Webhooks (Adresse mit Schlüssel zum Kopieren, letzter Aufruf, pausieren, löschen) und der Herzschlag mit letztem Schlag. Weckt ein Ereignis den Agenten, steht im Chat eine kleine, aufklappbare Ereigniskarte über seiner Antwort.
+- **Einstellungen** mit Untermenü, jeder Bereich hat eine eigene Seite: Über dich (Vorname, Nachname, Geburtstag mit Countdown, Wohnort per Adresssuche oder Tipp auf die Karte; Karte und Suche von OpenStreetMap laden erst nach Zustimmung, nachts mit abgedunkelten Kacheln), Wesen (Name, Farbe, Baukasten), Darstellung und Sprache, Claude-Konto, Personen (alle Konten, Person hinzufügen, entfernen), Zugang (angemeldete Geräte des eigenen Kontos, Passwort ändern), Apps koppeln (QR-Code, Zustand des Projekt-Servers), Mitteilungen auf diesem Gerät, Diktat und Vorlesen, Zeit (Zeitzone). Am Desktop steht das Menü links neben dem Bereich, auf dem Handy ist es eine eigene Liste mit Zurück-Knopf in jedem Bereich.
 
 ### iOS- und Android-Apps
 Gemeinsame Codebasis mit React Native/Expo in `apps/mobile`, komplett nativ. Sync-Client, Gesprächs- und Mitteilungshelfer (`@jarvos/sdk`), Übersetzungen (`@jarvos/i18n`), Farben (`@jarvos/theme`) und Tunnel (`@jarvos/tunnel`) sind dieselben Pakete wie in der Web-GUI.
@@ -385,7 +385,7 @@ Später kommen weitere Bausteine dazu: Muster (Flecken, Streifen), Zweitfarbe, A
 
 | Zustand | Auslöser | Darstellung (Beispiel) |
 |---------|----------|------------------------|
-| `schlaeft` | Ruhezeit, lange inaktiv | eingerollt, Augen zu, langsames Atmen |
+| `schlaeft` | lange inaktiv | eingerollt, Augen zu, langsames Atmen |
 | `wach` | Standard | blinzelt, schaut sich um, Fell bewegt sich leicht |
 | `hoert_zu` | Nutzer tippt oder spricht | neigt den Kopf, Augen groß, reagiert auf Lautstärke |
 | `denkt` | Modell-Aufruf läuft | Blick wandert nach oben, Denkblasen steigen nacheinander auf |
@@ -457,7 +457,7 @@ Wer ein Konto anlegt (die erste Person beim ersten Öffnen, alle weiteren unter 
 3. **Mit Claude verbinden:** nur, wenn noch kein Claude-Konto verbunden ist; per Knopf oder später.
 4. **Wie soll ich aussehen?** Name und Aussehen des Wesens im Baukasten, mit „Überrasch mich“.
 5. **Lass uns kennenlernen (Hatching):** das erste echte Gespräch mit dem Agenten, wie das „Hatching“ bei OpenClaw. Das Wesen eröffnet selbst und arbeitet für sich eine **Agenda** ab, die die Person nicht sieht: wie es die Person nennen soll, was sie ausmacht, wobei es helfen soll, und mit der ersten Person auch wer es selbst sein soll (du/Sie, Ton, Ausführlichkeit, Emojis, Eigenheiten). Schweift das Gespräch ab, lenkt es sanft zum nächsten offenen Punkt zurück. Was es lernt, schreibt es selbst ins Nutzerwissen und in den Charakter und hakt den Punkt dann ab (Werkzeug `check_hatching_topic`; die Punkte stehen am Hatching-Ereignis). Den echten Namen schreibt er mit `set_name` ins Profil, eine gewünschte Anrede ins Nutzerwissen. Sind alle abgehakt, schließt es mit ein, zwei Sätzen ab, das Eingabefeld weicht einem Abschluss („Wir kennen uns jetzt“) und es bleibt nur „Weiter“; vorher lässt sich der Schritt mit „Später“ überspringen. Die Person antwortet durchgehend frei im Eingabefeld; Antwortknöpfe gibt es hier nicht. Das Gespräch ist der Anfang des Hauptchats und läuft dort weiter. Ohne Claude-Verbindung beginnt das Kennenlernen von selbst, sobald der Hauptchat mit Verbindung zum ersten Mal leer geöffnet wird.
-6. **Zeit:** Zeitzone und Ruhezeiten.
+6. **Zeit:** Zeitzone.
 7. **Alles bereit:** Vier Karten erklären die Zusammenarbeit (Hauptchat, Unterchats, Aufgaben als Plan, Gedächtnis), dann geht es in den Hauptchat.
 
 Wesen und Zeit gelten für alle im Haushalt. Diese Schritte sieht deshalb nur die **erste Person**; wer später dazukommt, richtet die Oberfläche ein und lernt das Wesen kennen, dessen Charakter dann schon steht.

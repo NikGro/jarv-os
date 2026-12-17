@@ -89,7 +89,7 @@ const chat = new ChatService({
   onEventReply: ({ event, messageId }) => {
     // Das Hatching läuft vor den Augen der Person; dafür braucht es keine Mitteilung.
     if (event.source === 'hatching') return;
-    announceReply(store, messageId, proactive.timeZone());
+    announceReply(store, messageId);
   },
   people: () => access.people(),
   provider: new ClaudeProvider({ ...claude, credentials: account }),

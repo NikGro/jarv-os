@@ -136,19 +136,3 @@ export function nextRun(
     }
   }
 }
-
-/** Ob ein Zeitpunkt in den Ruhezeiten liegt. Der Zeitraum darf über Mitternacht gehen. */
-export function inQuietHours(
-  date: Date,
-  timeZone: string,
-  quiet: { start: string; end: string } | null,
-): boolean {
-  if (!quiet || quiet.start === quiet.end) return false;
-  const { hour, minute } = wallClock(date, timeZone);
-  const now = hour * 60 + minute;
-  const [sh, sm] = parseTime(quiet.start);
-  const [eh, em] = parseTime(quiet.end);
-  const start = sh * 60 + sm;
-  const end = eh * 60 + em;
-  return start < end ? now >= start && now < end : now >= start || now < end;
-}

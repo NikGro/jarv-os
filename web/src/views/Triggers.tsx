@@ -25,7 +25,6 @@ import { formatDateTime } from '@/format';
 import { useI18n } from '@/i18n';
 import { useJarvState } from '@/jarv';
 import { cn } from '@/lib/utils';
-import { routeHref } from '@/router';
 import { useAction } from '@/useAction';
 
 type Schedule = JarvObject<'schedule'>;
@@ -528,7 +527,6 @@ function Heartbeat({ creatureName }: { creatureName: string }) {
   const { objects } = useJarvState();
   const settings = objectsOfKind(objects, 'settings')[0]?.data;
   const last = settings?.heartbeat.lastRunAt;
-  const quiet = settings?.quietHours;
   return (
     <Section
       icon={Activity}
@@ -541,19 +539,7 @@ function Heartbeat({ creatureName }: { creatureName: string }) {
             : t('triggers.heartbeat.never')}
         </span>
       }
-    >
-      <p className="text-sm">
-        {quiet
-          ? t('triggers.quiet', { start: quiet.start, end: quiet.end, name: creatureName })
-          : t('triggers.quiet.none')}{' '}
-        <a
-          href={routeHref('settings', 'time')}
-          className="text-primary underline underline-offset-2"
-        >
-          {t('triggers.quiet.edit')}
-        </a>
-      </p>
-    </Section>
+    />
   );
 }
 

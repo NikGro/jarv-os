@@ -1,6 +1,6 @@
 import type { Repeat } from '@jarvos/schema';
 import { describe, expect, it } from 'vitest';
-import { fromWallClock, inQuietHours, nextRun, wallClock } from './time.js';
+import { fromWallClock, nextRun, wallClock } from './time.js';
 
 const berlin = 'Europe/Berlin';
 const at = (iso: string) => new Date(iso);
@@ -54,16 +54,5 @@ describe('Zeitrechnung', () => {
         at('2026-12-16T10:00:00Z'),
       )?.toISOString(),
     ).toBe('2026-12-16T10:30:00.000Z');
-  });
-
-  it('erkennt Ruhezeiten, auch über Mitternacht', () => {
-    const quiet = { start: '22:00', end: '07:00' };
-    expect(inQuietHours(at('2026-12-16T22:30:00Z'), berlin, quiet)).toBe(true);
-    expect(inQuietHours(at('2026-12-16T05:59:00Z'), berlin, quiet)).toBe(true);
-    expect(inQuietHours(at('2026-12-16T06:00:00Z'), berlin, quiet)).toBe(false);
-    expect(inQuietHours(at('2026-12-16T11:30:00Z'), berlin, { start: '12:00', end: '13:00' })).toBe(
-      true,
-    );
-    expect(inQuietHours(at('2026-12-16T12:00:00Z'), berlin, null)).toBe(false);
   });
 });
