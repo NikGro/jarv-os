@@ -89,6 +89,8 @@ export const rpcMethods = {
   /** Speichert das eigene Profil. */
   'profile.write': Profile,
   'onboarding.finish': z.object({}),
+  /** Startet das erste Gespräch mit dem Agenten im Hauptchat, falls es noch keins gab. */
+  'onboarding.hatch': z.object({ language: z.string().min(2).max(35) }),
   'access.sessions': z.object({}),
   /** Meldet ein Gerät ab; seine offenen Verbindungen werden getrennt. */
   'access.revoke': z.object({ id: z.string().min(1).max(100) }),
@@ -141,6 +143,7 @@ export interface RpcResults {
   'people.remove': null;
   'profile.write': Person;
   'onboarding.finish': Person;
+  'onboarding.hatch': { conversationId: string; started: boolean };
   'access.sessions': SessionInfo[];
   'access.revoke': null;
   'access.changePassword': null;

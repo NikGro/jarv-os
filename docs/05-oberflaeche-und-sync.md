@@ -450,17 +450,16 @@ Einen Kiosk-Modus gibt es vorerst nicht. Wird an das Jarv-OS-Gerät ein Bildschi
 
 ## Onboarding (Ziel: unter 10 Minuten)
 
-Wer ein Konto anlegt (die erste Person beim ersten Öffnen, alle weiteren unter „Personen“), landet nach der Anmeldung einmal im **Onboarding**. Jarv-OS merkt sich pro Konto, ob es abgeschlossen ist; der aktuelle Schritt bleibt im Browser gespeichert, ein Neuladen fängt also nicht von vorn an. Das Wesen steht über jedem Schritt und **folgt dem Mauszeiger** (sanft gefedert, bei „Bewegung reduzieren“ still).
+Wer ein Konto anlegt (die erste Person beim ersten Öffnen, alle weiteren unter „Personen“), landet nach der Anmeldung einmal im **Onboarding**. Jarv-OS merkt sich pro Konto, ob es abgeschlossen ist; der aktuelle Schritt bleibt im Browser gespeichert, ein Neuladen fängt also nicht von vorn an. Das Wesen steht über jedem Schritt, bleibt an seinem Platz und **dreht Kopf und Blick zum Mauszeiger**, leicht in seine Richtung geneigt (bei „Bewegung reduzieren“ still).
 
 1. **Begrüßung:** Das Wesen stellt sich mit seinem Namen vor.
 2. **Aussehen der Oberfläche:** Dunkel/Hell und Sprache.
 3. **Mit Claude verbinden:** nur, wenn noch kein Claude-Konto verbunden ist; per Knopf oder später.
-4. **Erzähl mal von dir:** Statt eines Formulars ein kleiner Chat. Das Wesen fragt, wie es die Person nennen soll, und lädt dann ein, frei von sich zu erzählen. Ein bloßer Name kommt ins Profil; eine längere Antwort („Nenn mich gern Sir, aber ich heiße Niklas“) kommt wie die Erzählung ins eigene Nutzerwissen. Alles ist freiwillig. Nachname, Geburtstag und Wohnort lassen sich später unter „Über dich“ ergänzen.
-5. **Wie soll ich aussehen?** Name und Aussehen des Wesens im Baukasten, mit „Überrasch mich“.
-6. **Wie soll ich sein?** Der Charakter entsteht in einem kleinen Chat: Das Wesen fragt nach Anrede (du/Sie), Ton, Antwortlänge und Emojis, die Person tippt Antwort-Chips und kann frei etwas ergänzen. Daraus wird der Charakter geschrieben; er lässt sich unter „Gedächtnis“ jederzeit ändern.
-7. **Zeit:** Zeitzone und Ruhezeiten.
-8. **Alles bereit:** Vier Karten erklären die Zusammenarbeit (Hauptchat, Unterchats, Aufgaben als Plan, Gedächtnis), dann geht es in den Hauptchat.
+4. **Wie soll ich aussehen?** Name und Aussehen des Wesens im Baukasten, mit „Überrasch mich“.
+5. **Lass uns kennenlernen (Hatching):** das erste echte Gespräch mit dem Agenten, wie das „Hatching“ bei OpenClaw. Das Wesen eröffnet selbst, fragt frei nach Name, Anrede und Leben der Person und findet mit der ersten Person auch seinen Charakter (du/Sie, Ton, Ausführlichkeit, Emojis, Eigenheiten). Die Person antwortet frei; Antwortknöpfe sind höchstens Vorschläge. Was der Agent lernt, schreibt er selbst ins Nutzerwissen und in den Charakter. Das Gespräch ist der Anfang des Hauptchats und läuft dort weiter; „Weiter“ geht jederzeit. Ohne Claude-Verbindung beginnt das Kennenlernen von selbst, sobald der Hauptchat mit Verbindung zum ersten Mal leer geöffnet wird.
+6. **Zeit:** Zeitzone und Ruhezeiten.
+7. **Alles bereit:** Vier Karten erklären die Zusammenarbeit (Hauptchat, Unterchats, Aufgaben als Plan, Gedächtnis), dann geht es in den Hauptchat.
 
-Wesen, Charakter und Zeit gelten für alle im Haushalt. Diese Schritte sieht deshalb nur die **erste Person**; wer später dazukommt, richtet nur Oberfläche ein und erzählt von sich.
+Wesen und Zeit gelten für alle im Haushalt. Diese Schritte sieht deshalb nur die **erste Person**; wer später dazukommt, richtet die Oberfläche ein und lernt das Wesen kennen, dessen Charakter dann schon steht.
 
 Im fertigen OS kommen davor das Flashen bzw. Starten der VM (danach `jarv-os.local` öffnen) und danach Schritte für gefundene Dienste (Discovery-Karten für Home Assistant, NAS …), das Koppeln der App per QR-Code, Telegram und die Wahl der Stimme mit Hörprobe.

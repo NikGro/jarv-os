@@ -88,6 +88,8 @@ const chat = new ChatService({
   ...context,
   timeZone: () => proactive.timeZone(),
   onEventReply: ({ event, text, conversationId }) => {
+    // Das Hatching läuft vor den Augen der Person; dafür braucht es keine Meldung.
+    if (event.source === 'hatching') return;
     notifications.notify({
       title: event.title,
       body: text,

@@ -3,16 +3,15 @@ export const ONBOARDING_STEPS = [
   'welcome',
   'appearance',
   'claude',
-  'about',
   'creature',
-  'character',
+  'hatching',
   'time',
   'done',
 ] as const;
 export type OnboardingStep = (typeof ONBOARDING_STEPS)[number];
 
-/** Was für alle gilt (Aussehen und Art des Wesens, Zeit) richtet nur die erste Person ein. */
-const shared = new Set<OnboardingStep>(['creature', 'character', 'time']);
+/** Was für alle gilt (Aussehen des Wesens, Zeit) richtet nur die erste Person ein. */
+const shared = new Set<OnboardingStep>(['creature', 'time']);
 
 /**
  * Die Schritte für eine Person: Wer als Erstes ankommt, richtet auch das Gemeinsame ein;

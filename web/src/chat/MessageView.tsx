@@ -6,6 +6,7 @@ import {
   ChevronRight,
   Eye,
   Clock,
+  Egg,
   Link,
   LoaderCircle,
   RotateCcw,
@@ -36,6 +37,7 @@ const eventIcons: Record<EventSource, LucideIcon> = {
   schedule: Clock,
   webhook: Link,
   watcher: Eye,
+  hatching: Egg,
 };
 
 /** Ereigniskarte: Ein Auslöser hat den Agenten geweckt. */

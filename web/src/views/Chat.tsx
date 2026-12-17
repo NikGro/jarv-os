@@ -116,6 +116,20 @@ export function Chat({ creatureName, param }: { creatureName: string; param: str
   const lastScrollTop = useRef(0);
   const content = useRef<HTMLDivElement>(null);
 
+  // Ist der Hauptchat noch leer, eröffnet das Wesen selbst mit dem ersten Kennenlernen,
+  // etwa wenn Claude im Onboarding noch nicht verbunden war.
+  const hatchable =
+    conversation?.data.kind === 'main' &&
+    messages.length === 0 &&
+    status === 'online' &&
+    !needsConnection(account);
+  const hatchRequested = useRef(false);
+  useEffect(() => {
+    if (!hatchable || hatchRequested.current) return;
+    hatchRequested.current = true;
+    void client.request('onboarding.hatch', { language: locale }).catch(() => undefined);
+  }, [hatchable, client, locale]);
+
   // Verweist der Link auf ein gelöschtes Gespräch, zurück zum Hauptchat.
   useEffect(() => {
     if (param && status === 'online' && !objects[param]) navigate('chat');

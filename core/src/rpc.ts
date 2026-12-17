@@ -5,6 +5,7 @@ import type { Access } from './access.js';
 import type { ClaudeAccount } from './account.js';
 import type { ChatService } from './agent/chat.js';
 import type { ClaudeLogin } from './claude-login.js';
+import { hatchingBrief, startHatching } from './hatching.js';
 import type { Journal } from './journal.js';
 import { pillars, type Knowledge } from './knowledge.js';
 import type { Notifications } from './notifications.js';
@@ -124,6 +125,14 @@ function createHandlers({
     },
     'profile.write': (profile, { accountId }) => access.updateProfile(accountId, profile),
     'onboarding.finish': (_, { accountId }) => access.finishOnboarding(accountId),
+    'onboarding.hatch': ({ language }, { accountId }) => {
+      const { state } = account.status();
+      if (state === 'missing' || state === 'rejected') {
+        throw new RpcError('Claude ist noch nicht verbunden.');
+      }
+      const first = !access.people().some((p) => p.id !== accountId && p.onboarded);
+      return startHatching(store, chat.ensureMain(accountId), hatchingBrief({ first, language }));
+    },
     'access.sessions': (_, { sessionId, accountId }) => access.sessions(accountId, sessionId),
     'access.revoke': ({ id }, { accountId }) => {
       access.revoke(id, accountId);

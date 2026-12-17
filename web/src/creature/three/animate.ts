@@ -161,6 +161,9 @@ export function updatePose(
   if (look && (mood === 'awake' || mood === 'waiting' || mood === 'listening')) {
     target.yaw = look.x * 0.45;
     target.pitch = -look.y * 0.3;
+    // Die Augen gehen dem Kopf ein Stück voraus
+    target.gazeX = look.x * 0.04;
+    target.gazeY = -look.y * 0.03;
   } else if (motion && mood === 'awake') {
     // Ohne Zeiger schaut es sich gelegentlich um
     target.yaw = Math.sin(t * 0.37) * 0.22 + Math.sin(t * 0.13) * 0.1;

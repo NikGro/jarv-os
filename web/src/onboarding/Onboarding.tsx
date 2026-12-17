@@ -11,7 +11,7 @@ import {
   MessagesSquare,
   type LucideIcon,
 } from 'lucide-react';
-import { useCallback, useRef, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ConnectForm, needsConnection, useAccount } from '@/account';
 import { ErrorNote } from '@/components/error-note';
 import { Section } from '@/components/section';
@@ -21,10 +21,8 @@ import type { Mood } from '@/creature/mood';
 import { useI18n } from '@/i18n';
 import { useClient, useJarvState } from '@/jarv';
 import { cn } from '@/lib/utils';
-import { aboutNotes, plainName, type About } from '@/onboarding/about';
-import { AboutChat } from '@/onboarding/AboutChat';
 import { FollowingCreature } from '@/onboarding/FollowingCreature';
-import { PersonalityChat } from '@/onboarding/PersonalityChat';
+import { HatchingChat } from '@/onboarding/HatchingChat';
 import { stepsFor, type OnboardingStep } from '@/onboarding/steps';
 import { navigate } from '@/router';
 import { TimeSettings } from '@/time';
@@ -35,10 +33,9 @@ const STEP_KEY = 'jarvos.onboarding.step';
 
 const texts: Record<Exclude<OnboardingStep, 'welcome' | 'done'>, [MessageKey, MessageKey]> = {
   appearance: ['onboarding.appearance.title', 'onboarding.appearance.text'],
-  about: ['onboarding.about.title', 'onboarding.about.text'],
   claude: ['onboarding.claude.title', 'onboarding.claude.text'],
   creature: ['onboarding.creature.title', 'onboarding.creature.text'],
-  character: ['onboarding.character.title', 'onboarding.character.text'],
+  hatching: ['onboarding.hatching.title', 'onboarding.hatching.text'],
   time: ['onboarding.time.title', 'onboarding.time.text'],
 };
 
@@ -120,32 +117,8 @@ function Flow({
   const [step, setStep] = useState<OnboardingStep>(
     () => (localStorage.getItem(STEP_KEY) as OnboardingStep | null) ?? 'welcome',
   );
-  const [about, setAbout] = useState<About>({ name: '', text: '' });
-  /** Was schon im Nutzerwissen steht, damit Zurück und Weiter es nicht doppelt anhängen. */
-  const told = useRef('');
-  const [character, setCharacter] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const onCharacter = useCallback((text: string | null) => {
-    setCharacter(text);
-  }, []);
-
-  /** Übernimmt einen bloßen Namen ins Profil und hängt alles andere an das Nutzerwissen an. */
-  const saveAbout = async () => {
-    const firstName = plainName(about.name);
-    if (firstName && firstName !== person.profile.firstName) {
-      await jarv.request('profile.write', { ...person.profile, firstName });
-    }
-    const notes = aboutNotes(about, (answer) => t('onboarding.about.address', { answer }));
-    if (!notes || notes === told.current) return;
-    const { content } = await jarv.request('memory.read', { pillar: 'user' });
-    const known = content.trim();
-    await jarv.request('memory.write', {
-      pillar: 'user',
-      content: known ? `${known}\n\n${notes}` : notes,
-    });
-    told.current = notes;
-  };
 
   const index = Math.max(0, steps.indexOf(step));
   const current = steps[index] ?? 'welcome';
@@ -156,20 +129,6 @@ function Flow({
     setStep(next);
     setError(null);
     window.scrollTo({ top: 0 });
-  };
-
-  /** Speichert, was der Schritt gesammelt hat, und geht weiter. */
-  const advance = async (save?: () => Promise<unknown>) => {
-    setPending(true);
-    setError(null);
-    try {
-      await save?.();
-      go(1);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setPending(false);
-    }
   };
 
   const finish = () => {
@@ -187,14 +146,7 @@ function Flow({
   };
 
   const connected = !needsConnection(account);
-  const saveStep: Partial<Record<OnboardingStep, () => Promise<unknown>>> = {
-    about: saveAbout,
-    character: () =>
-      character
-        ? jarv.request('memory.write', { pillar: 'character', content: character })
-        : Promise.resolve(),
-  };
-  const blocked = (current === 'claude' && !connected) || (current === 'character' && !character);
+  const blocked = current === 'claude' && !connected;
   const mood: Mood = pending
     ? 'thinking'
     : current === 'done' || (current === 'claude' && connected)
@@ -230,15 +182,6 @@ function Flow({
     case 'appearance':
       body = <AppearanceSettings />;
       break;
-    case 'about':
-      body = (
-        <AboutChat
-          name={name}
-          initialName={person.profile.firstName || person.username}
-          onChange={setAbout}
-        />
-      );
-      break;
     case 'claude':
       body = connected ? (
         <p className="flex items-center justify-center gap-2 text-lg font-medium text-success">
@@ -261,8 +204,14 @@ function Flow({
         </>
       );
       break;
-    case 'character':
-      body = <PersonalityChat name={name} onChange={onCharacter} />;
+    case 'hatching':
+      body = connected ? (
+        <HatchingChat name={name} />
+      ) : (
+        <p className="text-center text-muted-foreground">
+          {t('onboarding.hatching.later', { name })}
+        </p>
+      );
       break;
     case 'time':
       body = <TimeSettings />;
@@ -304,8 +253,12 @@ function Flow({
           {t('onboarding.progress', { step: index + 1, total: steps.length })}
         </span>
       </header>
-      <div className="mx-auto grid w-full max-w-2xl flex-1 content-start gap-6 px-4 pt-6 pb-10">
-        <FollowingCreature size={framed ? 112 : 180} mood={mood} label={name} />
+      <div className="mx-auto grid w-full max-w-2xl flex-1 grid-cols-[minmax(0,1fr)] content-start gap-6 px-4 pt-6 pb-10">
+        <FollowingCreature
+          size={current === 'hatching' ? 80 : framed ? 112 : 180}
+          mood={mood}
+          label={name}
+        />
         {framed && <Heading title={t(texts[current][0])} text={t(texts[current][1], { name })} />}
         {body}
         <ErrorNote error={error} className="text-center" />
@@ -335,8 +288,10 @@ function Flow({
             )}
             <Button
               className="rounded-full px-6"
-              disabled={pending || blocked}
-              onClick={() => void advance(saveStep[current])}
+              disabled={blocked}
+              onClick={() => {
+                go(1);
+              }}
             >
               {t('onboarding.next')}
               <ArrowRight />

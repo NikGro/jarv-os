@@ -4,7 +4,7 @@
 
 ### Der Hauptagent
 
-- Hat **Name, Charakter, Avatar, Gedächtnis**. Er wird beim Onboarding „geboren“, und der Nutzer gibt ihm seinen Namen.
+- Hat **Name, Charakter, Avatar, Gedächtnis**. Er wird beim Onboarding „geboren“: Der Nutzer gibt ihm seinen Namen, und im ersten Gespräch (Hatching) finden beide heraus, wie er sein soll.
 - Ist der **einzige Gesprächspartner** des Nutzers, egal über welchen Kanal.
 - **Antwortet immer dort, wo er gefragt wird.** Web, App, Telegram usw. sind getrennte Gespräche, aber mit **demselben Gedächtnis und demselben Stand der Dinge**, wie bei einem echten Assistenten (Details in [Kapitel 5](05-oberflaeche-und-sync.md#kanäle-getrennte-gespräche-gemeinsames-gedächtnis)).
 

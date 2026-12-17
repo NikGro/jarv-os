@@ -45,6 +45,7 @@ const eventLabels = {
   schedule: 'Schedule',
   webhook: 'Webhook',
   watcher: 'Watcher',
+  hatching: 'Onboarding',
 } as const;
 
 /** Was der Agent zu einer Nachricht zu lesen bekommt. Ereignisse tragen ihre Herkunft. */

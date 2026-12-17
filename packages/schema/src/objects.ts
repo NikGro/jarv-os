@@ -294,7 +294,8 @@ export type Gesture = z.infer<typeof Gesture>;
 export const MAX_GESTURES = 40;
 
 /** Woher ein Ereignis kommt, das den Agenten ohne Nachricht des Nutzers weckt. */
-export const EventSource = z.enum(['heartbeat', 'schedule', 'webhook', 'watcher']);
+/** `hatching`: das erste Gespräch einer Person mit dem Agenten, das er selbst eröffnet. */
+export const EventSource = z.enum(['heartbeat', 'schedule', 'webhook', 'watcher', 'hatching']);
 export type EventSource = z.infer<typeof EventSource>;
 
 /** Kopf einer Ereigniskarte im Gespräch; der Auftrag steht im Text der Nachricht. */

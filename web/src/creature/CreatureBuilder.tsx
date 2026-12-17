@@ -8,7 +8,7 @@ import {
   toggleAccessory,
   type JarvObject,
 } from '@jarvos/schema';
-import { Sparkles } from 'lucide-react';
+import { Pipette, Sparkles } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Field } from '@/components/field';
 import { Button } from '@/components/ui/button';
@@ -158,16 +158,26 @@ function ColorPicker({ value, onChange }: { value: string; onChange: (color: str
           }}
         />
       ))}
-      <input
-        type="color"
-        className="aspect-square h-auto w-full cursor-pointer rounded-full border-2 border-dashed bg-transparent p-0.5 [&::-moz-color-swatch]:rounded-full [&::-moz-color-swatch]:border-0 [&::-webkit-color-swatch]:rounded-full [&::-webkit-color-swatch]:border-0 [&::-webkit-color-swatch-wrapper]:p-0"
-        value={value}
+      {/* Eigene Farbe: ein unsichtbarer Farbwähler über einem runden Feld, damit es überall rund bleibt */}
+      <label
+        className={cn(
+          'relative grid aspect-square w-full cursor-pointer place-items-center rounded-full border-2 border-dashed text-muted-foreground focus-within:ring-[3px] focus-within:ring-ring/50',
+          !swatches.includes(value) && 'border-solid border-foreground text-white',
+        )}
+        style={swatches.includes(value) ? undefined : { background: value }}
         title={t('settings.creature.custom_color')}
-        aria-label={t('settings.creature.custom_color')}
-        onChange={(e) => {
-          onChange(e.target.value);
-        }}
-      />
+      >
+        <Pipette className="size-4" />
+        <input
+          type="color"
+          className="absolute inset-0 size-full cursor-pointer opacity-0"
+          value={value}
+          aria-label={t('settings.creature.custom_color')}
+          onChange={(e) => {
+            onChange(e.target.value);
+          }}
+        />
+      </label>
     </div>
   );
 }
