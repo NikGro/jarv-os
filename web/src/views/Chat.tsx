@@ -57,26 +57,24 @@ function useNarrow(): boolean {
 }
 
 /**
- * Das Wesen wacht oben über das Gespräch: Es zeigt, ob es nachdenkt, arbeitet oder
- * schreibt, und reagiert mit Gesten auf Wendepunkte. Ohne Kante: der Verlauf blendet
- * darunter aus.
+ * Das Wesen wacht oben über das Gespräch: Es zeigt allein durch seine Bewegung, ob es
+ * nachdenkt, arbeitet oder schreibt, und reagiert mit Gesten auf Wendepunkte.
  */
 function Watcher({ name }: { name: string }) {
   const { t } = useI18n();
   const mood = useMood();
   const cue = useGesture();
   const narrow = useNarrow();
-  const moodText = t(`creature.mood.${mood}`);
   return (
     <div className="flex shrink-0 flex-col items-center pt-1">
       <Creature
         size={narrow ? 80 : 128}
         mood={mood}
         cue={cue}
-        label={t('creature.label', { name, mood: moodText })}
+        label={t('creature.label', { name, mood: t(`creature.mood.${mood}`) })}
       />
-      <p className="text-sm text-muted-foreground" aria-hidden="true">
-        <strong className="font-semibold text-foreground">{name}</strong> {moodText}
+      <p className="text-sm font-semibold" aria-hidden="true">
+        {name}
       </p>
     </div>
   );

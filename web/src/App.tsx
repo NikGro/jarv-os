@@ -94,7 +94,7 @@ export function App() {
       <aside className="hidden w-64 shrink-0 flex-col gap-4 border-r bg-card/40 p-3 md:flex">
         <div className="flex items-center gap-2 px-1 pt-1">
           <Creature size={40} mood={mood} label={moodLabel} still={inChat} />
-          <Presence name={name} mood={mood} detail className="flex-1" />
+          <Presence name={name} mood={mood} className="flex-1" />
           <ThemeToggle className="-mr-1 shrink-0" />
         </div>
         <nav className="grid gap-0.5" aria-label={t('nav.label')}>

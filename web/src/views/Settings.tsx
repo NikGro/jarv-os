@@ -45,7 +45,6 @@ const themeKeys: Record<ThemePreference, MessageKey> = {
 };
 
 function CreatureSettings({ creature }: { creature: JarvObject<'creature'> }) {
-  const { t } = useI18n();
   const mood = useMood();
   const look = creature.data;
 
@@ -53,7 +52,6 @@ function CreatureSettings({ creature }: { creature: JarvObject<'creature'> }) {
     <>
       <Card className="items-center gap-2 overflow-hidden bg-[radial-gradient(circle_at_50%_60%,var(--glow),transparent_70%)]">
         <Creature size={200} mood={mood} label={look.name} />
-        <p className="text-sm text-muted-foreground">{t(`creature.mood.${mood}`)}</p>
         <CreatureNameRow creature={creature} />
       </Card>
 

@@ -14,19 +14,16 @@ const dots: Record<PresenceTone, string> = {
 };
 
 /**
- * Name des Wesens mit Statuspunkt daneben und, wo Platz ist, dem Zustand in Worten:
- * wach, denkt nach, schläft, wartet auf dich oder ohne Verbindung.
+ * Name des Wesens mit Statuspunkt daneben. Seine Gefühle zeigt das Wesen selbst; in Worten
+ * steht der Zustand nur für Screenreader da.
  */
 export function Presence({
   name,
   mood,
-  detail = false,
   className,
 }: {
   name: string;
   mood: Mood;
-  /** Den Zustand zusätzlich als Text unter dem Namen zeigen. */
-  detail?: boolean;
   className?: string;
 }) {
   const { t } = useI18n();
@@ -37,18 +34,14 @@ export function Presence({
       ? t(`creature.mood.${presence.mood}`)
       : t(presence.status === 'connecting' ? 'connection.connecting' : 'connection.offline');
   return (
-    <div className={cn('grid min-w-0 leading-tight', className)} role="status">
-      <span className="flex min-w-0 items-center gap-1.5">
-        <strong className="truncate font-semibold">{name}</strong>
-        <span
-          className={cn('size-2 shrink-0 rounded-full', dots[presence.tone])}
-          title={label}
-          aria-hidden="true"
-        />
-      </span>
-      <span className={cn('truncate text-xs text-muted-foreground', !detail && 'sr-only')}>
-        {label}
-      </span>
+    <div className={cn('flex min-w-0 items-center gap-1.5', className)} role="status">
+      <strong className="truncate font-semibold">{name}</strong>
+      <span
+        className={cn('size-2 shrink-0 rounded-full', dots[presence.tone])}
+        title={label}
+        aria-hidden="true"
+      />
+      <span className="sr-only">{label}</span>
     </div>
   );
 }
