@@ -1,5 +1,5 @@
 import type { MessageKey } from '@jarvos/i18n';
-import { displayName, type Person, type Profile } from '@jarvos/schema';
+import { displayName, type Person } from '@jarvos/schema';
 import { objectsOfKind } from '@jarvos/sdk';
 import {
   ArrowLeft,
@@ -11,7 +11,7 @@ import {
   MessagesSquare,
   type LucideIcon,
 } from 'lucide-react';
-import { useCallback, useState, type ReactNode } from 'react';
+import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { ConnectForm, needsConnection, useAccount } from '@/account';
 import { ErrorNote } from '@/components/error-note';
 import { Section } from '@/components/section';
@@ -21,11 +21,10 @@ import type { Mood } from '@/creature/mood';
 import { useI18n } from '@/i18n';
 import { useClient, useJarvState } from '@/jarv';
 import { cn } from '@/lib/utils';
+import { AboutChat, type About } from '@/onboarding/AboutChat';
 import { FollowingCreature } from '@/onboarding/FollowingCreature';
 import { PersonalityChat } from '@/onboarding/PersonalityChat';
 import { stepsFor, type OnboardingStep } from '@/onboarding/steps';
-import { HomePicker } from '@/profile/HomePicker';
-import { ProfileFields } from '@/profile/ProfileFields';
 import { navigate } from '@/router';
 import { TimeSettings } from '@/time';
 import { AppearanceSettings } from '@/views/Settings';
@@ -35,7 +34,7 @@ const STEP_KEY = 'jarvos.onboarding.step';
 
 const texts: Record<Exclude<OnboardingStep, 'welcome' | 'done'>, [MessageKey, MessageKey]> = {
   appearance: ['onboarding.appearance.title', 'onboarding.appearance.text'],
-  profile: ['onboarding.profile.title', 'onboarding.profile.text'],
+  about: ['onboarding.about.title', 'onboarding.about.text'],
   claude: ['onboarding.claude.title', 'onboarding.claude.text'],
   creature: ['onboarding.creature.title', 'onboarding.creature.text'],
   character: ['onboarding.character.title', 'onboarding.character.text'],
@@ -46,7 +45,7 @@ const explanations: [LucideIcon, MessageKey][] = [
   [House, 'onboarding.done.main'],
   [MessagesSquare, 'onboarding.done.sub'],
   [ListChecks, 'onboarding.done.plan'],
-  [BookHeart, 'onboarding.done.lists'],
+  [BookHeart, 'onboarding.done.memory'],
 ];
 
 /** Punkte oben: erledigte Schritte gefüllt, der aktuelle als Pille. */
@@ -120,13 +119,30 @@ function Flow({
   const [step, setStep] = useState<OnboardingStep>(
     () => (localStorage.getItem(STEP_KEY) as OnboardingStep | null) ?? 'welcome',
   );
-  const [profile, setProfile] = useState<Profile>(person.profile);
+  const [about, setAbout] = useState<About>({ firstName: '', text: '' });
+  /** Was schon im Nutzerwissen steht, damit Zurück und Weiter es nicht doppelt anhängen. */
+  const told = useRef('');
   const [character, setCharacter] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const onCharacter = useCallback((text: string | null) => {
     setCharacter(text);
   }, []);
+
+  /** Übernimmt den Namen ins Profil und hängt die Erzählung an das Nutzerwissen an. */
+  const saveAbout = async () => {
+    if (about.firstName && about.firstName !== person.profile.firstName) {
+      await jarv.request('profile.write', { ...person.profile, firstName: about.firstName });
+    }
+    if (!about.text || about.text === told.current) return;
+    const { content } = await jarv.request('memory.read', { pillar: 'user' });
+    const known = content.trim();
+    await jarv.request('memory.write', {
+      pillar: 'user',
+      content: known ? `${known}\n\n${about.text}` : about.text,
+    });
+    told.current = about.text;
+  };
 
   const index = Math.max(0, steps.indexOf(step));
   const current = steps[index] ?? 'welcome';
@@ -169,7 +185,7 @@ function Flow({
 
   const connected = !needsConnection(account);
   const saveStep: Partial<Record<OnboardingStep, () => Promise<unknown>>> = {
-    profile: () => jarv.request('profile.write', profile),
+    about: saveAbout,
     character: () =>
       character
         ? jarv.request('memory.write', { pillar: 'character', content: character })
@@ -211,21 +227,13 @@ function Flow({
     case 'appearance':
       body = <AppearanceSettings />;
       break;
-    case 'profile':
+    case 'about':
       body = (
-        <>
-          <Section>
-            <ProfileFields value={profile} onChange={setProfile} />
-          </Section>
-          <Section title={t('profile.home')} description={t('profile.home.hint')}>
-            <HomePicker
-              value={profile.home}
-              onChange={(home) => {
-                setProfile({ ...profile, home });
-              }}
-            />
-          </Section>
-        </>
+        <AboutChat
+          name={name}
+          initialName={person.profile.firstName || person.username}
+          onChange={setAbout}
+        />
       );
       break;
     case 'claude':

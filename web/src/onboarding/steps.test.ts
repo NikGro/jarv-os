@@ -10,7 +10,7 @@ describe('stepsFor', () => {
     expect(stepsFor({ first: false, connected: true })).toEqual([
       'welcome',
       'appearance',
-      'profile',
+      'about',
       'done',
     ]);
   });

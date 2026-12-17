@@ -2,7 +2,7 @@
 export const ONBOARDING_STEPS = [
   'welcome',
   'appearance',
-  'profile',
+  'about',
   'claude',
   'creature',
   'character',

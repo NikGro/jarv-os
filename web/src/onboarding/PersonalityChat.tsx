@@ -1,60 +1,15 @@
 import { ArrowUp, RotateCcw } from 'lucide-react';
-import { Fragment, useEffect, useRef, useState, type ReactNode, type SubmitEvent } from 'react';
+import { Fragment, useEffect, useRef, useState, type SubmitEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Creature } from '@/creature/Creature';
 import { useI18n } from '@/i18n';
 import { Markdown } from '@/markdown';
+import { AgentBubble, TYPING_MS, Typing, UserBubble } from '@/onboarding/bubbles';
 import {
   characterText,
   PERSONALITY_QUESTIONS,
   type PersonalityAnswer,
 } from '@/onboarding/personality';
-
-/** So lange „schreibt“ das Wesen, bevor die nächste Frage erscheint. */
-const TYPING_MS = 650;
-
-function AgentBubble({ children }: { children: ReactNode }) {
-  return (
-    <li className="flex items-end gap-2">
-      <Creature size={30} still />
-      <div className="max-w-[85%] rounded-[20px_20px_20px_6px] border bg-card px-4 py-2.5">
-        {children}
-      </div>
-    </li>
-  );
-}
-
-function UserBubble({ children }: { children: ReactNode }) {
-  return (
-    <li className="flex justify-end">
-      <div className="max-w-[85%] rounded-[20px_20px_6px_20px] bg-primary px-4 py-2.5 text-primary-foreground">
-        {children}
-      </div>
-    </li>
-  );
-}
-
-function Typing({ name }: { name: string }) {
-  const { t } = useI18n();
-  return (
-    <AgentBubble>
-      <span
-        className="flex h-5 items-center gap-1"
-        role="status"
-        aria-label={t('onboarding.character.typing', { name })}
-      >
-        {[0, 1, 2].map((dot) => (
-          <span
-            key={dot}
-            className="size-1.5 animate-bounce rounded-full bg-muted-foreground"
-            style={{ animationDelay: `${String(dot * 120)}ms` }}
-          />
-        ))}
-      </span>
-    </AgentBubble>
-  );
-}
 
 /**
  * Die Persönlichkeit im Chat-Look: Das Wesen fragt, die Person tippt Antworten an oder
@@ -202,7 +157,7 @@ export function PersonalityChat({
       {finished && !typing && (
         <Button variant="ghost" size="sm" className="justify-self-end" onClick={restart}>
           <RotateCcw />
-          {t('onboarding.character.restart')}
+          {t('onboarding.restart')}
         </Button>
       )}
     </div>

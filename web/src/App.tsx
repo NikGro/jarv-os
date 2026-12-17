@@ -12,9 +12,9 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { ConversationList } from '@/chat/ConversationList';
-import { ConnectionBadge } from '@/components/connection-badge';
 import { IconButton } from '@/components/icon-button';
 import { Creature } from '@/creature/Creature';
+import { Presence } from '@/creature/Presence';
 import { useMood } from '@/creature/useMood';
 import { useI18n } from '@/i18n';
 import { useJarvState } from '@/jarv';
@@ -94,12 +94,11 @@ export function App() {
       <aside className="hidden w-64 shrink-0 flex-col gap-4 border-r bg-card/40 p-3 md:flex">
         <div className="flex items-center gap-2 px-1 pt-1">
           <Creature size={40} mood={mood} label={moodLabel} still={inChat} />
-          <div className="grid min-w-0 flex-1 leading-tight">
-            <strong className="truncate font-semibold">{name}</strong>
-            <ConnectionBadge />
+          <Presence name={name} mood={mood} detail className="flex-1" />
+          <div className="-mr-1 flex shrink-0">
+            <NotificationBell />
+            <ThemeToggle />
           </div>
-          <NotificationBell />
-          <ThemeToggle />
         </div>
         <nav className="grid gap-0.5" aria-label={t('nav.label')}>
           {views.map((view) => (
@@ -117,8 +116,7 @@ export function App() {
         {!inChat && (
           <header className="flex shrink-0 items-center gap-2 border-b px-3 py-2 md:hidden">
             <Creature size={34} mood={mood} label={moodLabel} />
-            <strong className="min-w-0 flex-1 truncate font-semibold">{name}</strong>
-            <ConnectionBadge />
+            <Presence name={name} mood={mood} className="flex-1" />
             <NotificationBell />
             <ThemeToggle />
           </header>
