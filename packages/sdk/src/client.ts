@@ -24,12 +24,29 @@ export interface ClientState {
   objects: ObjectMap;
 }
 
+/** Was der Client von einer Verbindung braucht; ein WebSocket erfüllt es von selbst. */
+export interface SyncSocket {
+  readonly readyState: number;
+  send(data: string): void;
+  close(): void;
+  addEventListener(type: 'message', listener: (event: { data: unknown }) => void): void;
+  addEventListener(type: 'close', listener: (event: { code: number }) => void): void;
+}
+
+/** `readyState` einer offenen Verbindung, wie bei WebSocket. */
+export const SOCKET_OPEN = 1;
+
 export interface ClientOptions {
   /** Wartezeit vor dem ersten Neuverbinden; verdoppelt sich bis `maxReconnectDelayMs`. */
   reconnectDelayMs?: number;
   maxReconnectDelayMs?: number;
   /** Token einer App-Sitzung. Im Browser trägt stattdessen das Cookie die Sitzung. */
   token?: string;
+  /**
+   * Baut die Verbindung selbst auf, z. B. durch den verschlüsselten Tunnel des
+   * Projekt-Servers. Ohne öffnet der Client einen WebSocket zu `url`.
+   */
+  connect?: () => SyncSocket;
 }
 
 interface Pending {
@@ -46,20 +63,21 @@ export class JarvClient {
   readonly #listeners = new Set<(state: ClientState) => void>();
   readonly #topicListeners = new Set<(topic: Topic) => void>();
   readonly #pending = new Map<string, Pending>();
-  #socket: WebSocket | undefined;
+  #socket: SyncSocket | undefined;
   #closed = false;
   #requestCounter = 0;
   #reconnectDelay: number;
-  readonly #options: Required<Omit<ClientOptions, 'token'>>;
-  readonly #protocols: string[];
+  readonly #options: Required<Omit<ClientOptions, 'token' | 'connect'>>;
+  readonly #open: () => SyncSocket;
 
   constructor(
     private readonly url: string,
     options: ClientOptions = {},
   ) {
-    const { token, ...timing } = options;
+    const { token, connect, ...timing } = options;
     this.#options = { reconnectDelayMs: 500, maxReconnectDelayMs: 10_000, ...timing };
-    this.#protocols = token ? [SYNC_PROTOCOL, TOKEN_PROTOCOL_PREFIX + token] : [SYNC_PROTOCOL];
+    const protocols = token ? [SYNC_PROTOCOL, TOKEN_PROTOCOL_PREFIX + token] : [SYNC_PROTOCOL];
+    this.#open = connect ?? (() => new WebSocket(this.url, protocols));
     this.#reconnectDelay = this.#options.reconnectDelayMs;
     this.#connect();
   }
@@ -94,7 +112,7 @@ export class JarvClient {
 
   #send(build: (requestId: string) => ClientMessage): Promise<unknown> {
     const socket = this.#socket;
-    if (!socket || socket.readyState !== WebSocket.OPEN) {
+    if (!socket || socket.readyState !== SOCKET_OPEN) {
       return Promise.reject(new Error('Keine Verbindung zum Core'));
     }
     const requestId = `r${String(++this.#requestCounter)}`;
@@ -118,7 +136,7 @@ export class JarvClient {
   }
 
   #connect(): void {
-    const socket = new WebSocket(this.url, this.#protocols);
+    const socket = this.#open();
     this.#socket = socket;
     socket.addEventListener('message', (event: { data: unknown }) => {
       this.#handle(JSON.parse(String(event.data)) as ServerMessage);

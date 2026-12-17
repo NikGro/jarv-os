@@ -10,9 +10,9 @@ import { JarvClient, objectsOfKind, type ClientState } from '@jarvos/sdk';
 import {
   createDeviceKey,
   decodeInvite,
-  startClientHandshake,
-  TunnelReply,
-  type TunnelRequest,
+  pairThroughTunnel,
+  TUNNEL_FAILED_CODE,
+  TunnelSocket,
 } from '@jarvos/tunnel';
 import { Access } from './access.js';
 import { ClaudeAccount } from './account.js';
@@ -402,47 +402,6 @@ async function startRelay(): Promise<string> {
   return `ws://127.0.0.1:${String((relay.address() as AddressInfo).port)}`;
 }
 
-/** Eine App, die über den Projekt-Server einen verschlüsselten Tunnel zum Gerät öffnet. */
-async function openTunnel(relay: string, deviceId: string, publicKey: Uint8Array) {
-  const socket = new WebSocket(`${relay}/connect/${deviceId}`);
-  cleanups.push(() => {
-    socket.close();
-  });
-  const inbox: Uint8Array[] = [];
-  const waiting: ((data: Uint8Array) => void)[] = [];
-  let closed: (code: number) => void = () => undefined;
-  const closedWith = new Promise<number>((resolve) => (closed = resolve));
-  socket.on('message', (data: Buffer) => {
-    const next = waiting.shift();
-    if (next) next(new Uint8Array(data));
-    else inbox.push(new Uint8Array(data));
-  });
-  socket.on('close', (code) => {
-    closed(code);
-  });
-  const receive = () =>
-    new Promise<Uint8Array>((resolve) => {
-      const queued = inbox.shift();
-      if (queued) resolve(queued);
-      else waiting.push(resolve);
-    });
-  await new Promise((resolve) => socket.once('open', resolve));
-  const handshake = startClientHandshake(publicKey);
-  socket.send(handshake.hello);
-  const session = handshake.finish(await receive());
-  return {
-    closedWith,
-    send(message: TunnelRequest | Record<string, unknown>) {
-      socket.send(session.seal(new TextEncoder().encode(JSON.stringify(message))));
-    },
-    async receive(): Promise<{ type: string } & Record<string, unknown>> {
-      return JSON.parse(new TextDecoder().decode(session.open(await receive()))) as {
-        type: string;
-      };
-    },
-  };
-}
-
 describe('Fernzugriff über den Projekt-Server', () => {
   it('koppelt eine App per Einladung und verbindet sie Ende-zu-Ende mit dem Sync', async () => {
     const relay = await startRelay();
@@ -457,37 +416,44 @@ describe('Fernzugriff über den Projekt-Server', () => {
     expect(invite?.relay).toBe(relay);
     if (!invite) return;
 
-    const pairing = await openTunnel(relay, core.remote.deviceId, invite.publicKey);
-    pairing.send({ type: 'pair', code: invite.code, name: 'iPhone' });
-    const paired = TunnelReply.parse(await pairing.receive());
-    expect(paired.type).toBe('tunnel.paired');
-    if (paired.type !== 'tunnel.paired') return;
+    const target = { relay, deviceId: core.remote.deviceId, publicKey: invite.publicKey };
+    const token = await pairThroughTunnel(target, invite.code, 'iPhone');
     expect(await admin.request('access.sessions', {})).toEqual(
       expect.arrayContaining([expect.objectContaining({ kind: 'app', name: 'iPhone' })]),
     );
-
     // Der Code gilt nur einmal.
-    const again = await openTunnel(relay, core.remote.deviceId, invite.publicKey);
-    again.send({ type: 'pair', code: invite.code, name: 'Dieb' });
-    expect(await again.receive()).toMatchObject({ type: 'tunnel.error' });
+    await expect(pairThroughTunnel(target, invite.code, 'Dieb')).rejects.toThrow('ungültig');
 
-    const app = await openTunnel(relay, core.remote.deviceId, invite.publicKey);
-    app.send({ type: 'sync', token: paired.token });
-    app.send({ type: 'request', requestId: 'r1', method: 'remote.status', params: {} });
-    expect(await app.receive()).toMatchObject({ type: 'snapshot' });
-    expect(await app.receive()).toMatchObject({
-      type: 'response',
-      requestId: 'r1',
-      ok: true,
-      result: { state: 'online' },
+    // Die App benutzt denselben Client wie die Web-GUI, nur durch den Tunnel.
+    const app = new JarvClient(relay, {
+      connect: () => new TunnelSocket(target, { type: 'sync', token }),
     });
+    cleanups.push(() => {
+      app.close();
+    });
+    const state = await waitFor(app, (s) => s.status === 'online');
+    expect(objectsOfKind(state.objects, 'creature')).toHaveLength(1);
+    expect(await app.request('remote.status', {})).toMatchObject({ state: 'online' });
 
-    const stranger = await openTunnel(relay, core.remote.deviceId, invite.publicKey);
-    stranger.send({ type: 'sync', token: 'falsch' });
-    expect(await stranger.receive()).toEqual({
-      type: 'tunnel.closed',
-      code: UNAUTHORIZED_CLOSE_CODE,
+    const stranger = new JarvClient(relay, {
+      connect: () => new TunnelSocket(target, { type: 'sync', token: 'falsch' }),
     });
+    cleanups.push(() => {
+      stranger.close();
+    });
+    await waitFor(stranger, (s) => s.status === 'unauthorized');
+
+    // Ein falscher Geräteschlüssel fällt beim Handschlag auf.
+    const impostor = new TunnelSocket(
+      { ...target, publicKey: createDeviceKey().publicKey },
+      { type: 'sync', token },
+    );
+    const code = await new Promise<number>((resolve) => {
+      impostor.addEventListener('close', (event) => {
+        resolve(event.code);
+      });
+    });
+    expect(code).toBe(TUNNEL_FAILED_CODE);
   });
 
   it('koppelt im Heimnetz direkt über /auth/pair', async () => {
