@@ -1,6 +1,6 @@
 import type { MessageKey } from '@jarvos/i18n';
 import { displayName, type Person } from '@jarvos/schema';
-import { objectsOfKind } from '@jarvos/sdk';
+import { agendaDone, hatchingOf, mainConversation, objectsOfKind } from '@jarvos/sdk';
 import {
   ArrowLeft,
   ArrowRight,
@@ -11,7 +11,7 @@ import {
   MessagesSquare,
   type LucideIcon,
 } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { ConnectForm, needsConnection, useAccount } from '@/account';
 import { ErrorNote } from '@/components/error-note';
 import { Section } from '@/components/section';
@@ -119,6 +119,7 @@ function Flow({
   );
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const page = useRef<HTMLElement>(null);
 
   const index = Math.max(0, steps.indexOf(step));
   const current = steps[index] ?? 'welcome';
@@ -128,7 +129,7 @@ function Flow({
     localStorage.setItem(STEP_KEY, next);
     setStep(next);
     setError(null);
-    window.scrollTo({ top: 0 });
+    page.current?.scrollTo({ top: 0 });
   };
 
   const finish = () => {
@@ -146,12 +147,17 @@ function Flow({
   };
 
   const connected = !needsConnection(account);
-  const blocked = current === 'claude' && !connected;
-  const mood: Mood = pending
-    ? 'thinking'
-    : current === 'done' || (current === 'claude' && connected)
-      ? 'happy'
-      : 'awake';
+  const main = mainConversation(objects);
+  const hatching = main && hatchingOf(objects, main.id);
+  const hatched = hatching !== undefined && agendaDone(hatching);
+  // Claude verbinden und das Hatching wollen erledigt sein; überspringen geht trotzdem.
+  const blocked =
+    (current === 'claude' && !connected) || (current === 'hatching' && connected && !hatched);
+  const finished =
+    current === 'done' ||
+    (current === 'claude' && connected) ||
+    (current === 'hatching' && hatched);
+  const mood: Mood = pending ? 'thinking' : finished ? 'happy' : 'awake';
 
   let body: ReactNode;
   switch (current) {
@@ -246,7 +252,10 @@ function Flow({
 
   const framed = current !== 'welcome' && current !== 'done';
   return (
-    <main className="flex h-dvh flex-col overflow-y-auto overscroll-contain bg-[radial-gradient(ellipse_at_top,var(--glow),transparent_55%)]">
+    <main
+      ref={page}
+      className="flex h-dvh flex-col overflow-y-auto overscroll-contain bg-[radial-gradient(ellipse_at_top,var(--glow),transparent_55%)]"
+    >
       <header className="mx-auto flex w-full max-w-2xl items-center justify-between gap-3 px-4 pt-5">
         <Progress steps={steps} index={index} />
         <span className="text-xs text-muted-foreground">
@@ -278,7 +287,7 @@ function Flow({
               {t('onboarding.back')}
             </Button>
             <span className="flex-1" />
-            {current === 'claude' && !connected && (
+            {blocked && (
               <Button
                 variant="ghost"
                 onClick={() => {

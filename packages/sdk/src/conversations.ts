@@ -52,6 +52,17 @@ export function messagesOf(objects: ObjectMap, conversationId: string): Message[
   return objectsOfKind(objects, 'message').filter((m) => m.data.conversationId === conversationId);
 }
 
+/** Das Hatching in einem Gespräch: das Ereignis, mit dem der Agent es eröffnet hat. */
+export function hatchingOf(objects: ObjectMap, conversationId: string): Message | undefined {
+  return messagesOf(objects, conversationId).find((m) => m.data.event?.source === 'hatching');
+}
+
+/** Ob alle Punkte eines Ereignisses abgehakt sind; ohne Punkte ist nichts abzuarbeiten. */
+export function agendaDone(message: Message): boolean {
+  const agenda = message.data.event?.agenda ?? [];
+  return agenda.length > 0 && agenda.every((item) => item.done);
+}
+
 export function sendAction(conversationId: string, text: string): Action {
   return {
     type: 'object.create',

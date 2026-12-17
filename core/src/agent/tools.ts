@@ -1,5 +1,6 @@
 import {
   Gesture,
+  HatchingTopic,
   MAX_CHOICES,
   Repeat,
   SKILL_BODY_LIMIT,
@@ -11,6 +12,7 @@ import {
   type ObjectKind,
 } from '@jarvos/schema';
 import { z } from 'zod';
+import { checkHatchingTopic } from '../hatching.js';
 import type { Journal } from '../journal.js';
 import type { Knowledge } from '../knowledge.js';
 import type { Skills } from '../skills.js';
@@ -246,6 +248,21 @@ export function createTools({ store, knowledge, journal, skills }: ToolContext):
         });
         context.attach(id);
         return `Suggested subchat ${id}`;
+      },
+    }),
+    defineTool({
+      name: 'check_hatching_topic',
+      // Den Fortschritt zeigt die Agenda in der Oberfläche; dafür braucht es keinen Hinweis.
+      silent: true,
+      description:
+        'In your first conversation with a person (the hatching), tick off a topic of its agenda once you have covered it and saved what you learned. Returns the topics that are still open.',
+      input: { topic: HatchingTopic },
+      run: ({ topic }, context) => {
+        if (!context.person) throw new Error('Nobody is talking; there is no hatching.');
+        const open = checkHatchingTopic(store, context.person, topic);
+        return open.length > 0
+          ? `Checked. Still open: ${open.join(', ')}.`
+          : 'Everything is covered: close the conversation now.';
       },
     }),
     defineTool({

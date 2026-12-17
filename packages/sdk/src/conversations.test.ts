@@ -1,6 +1,13 @@
-import type { ObjectData, ObjectMap } from '@jarvos/schema';
+import { MessageData, type AgendaItem, type ObjectData, type ObjectMap } from '@jarvos/schema';
 import { describe, expect, it } from 'vitest';
-import { mainConversation, summarizeConversations, type Conversation } from './conversations.js';
+import {
+  agendaDone,
+  hatchingOf,
+  mainConversation,
+  summarizeConversations,
+  type Conversation,
+  type Message,
+} from './conversations.js';
 
 function conversation(
   id: string,
@@ -40,5 +47,41 @@ describe('Gespräche', () => {
       'old',
     ]);
     expect(mainConversation(objects)?.id).toBe('main');
+  });
+});
+
+function hatching(agenda: AgendaItem[]): Message {
+  return {
+    id: 'h',
+    kind: 'message',
+    rev: 1,
+    createdAt: '2026-12-01T10:00:00Z',
+    updatedAt: '2026-12-01T10:00:00Z',
+    data: MessageData.parse({
+      conversationId: 'main',
+      role: 'event',
+      text: 'brief',
+      event: { source: 'hatching', title: '', agenda },
+    }),
+  };
+}
+
+describe('Hatching', () => {
+  it('ist vorbei, sobald alle Punkte abgehakt sind', () => {
+    const open = hatching([
+      { topic: 'address', done: true },
+      { topic: 'life', done: false },
+    ]);
+    expect(hatchingOf({ h: open }, 'main')?.id).toBe('h');
+    expect(agendaDone(open)).toBe(false);
+    expect(
+      agendaDone(
+        hatching([
+          { topic: 'address', done: true },
+          { topic: 'life', done: true },
+        ]),
+      ),
+    ).toBe(true);
+    expect(agendaDone(hatching([]))).toBe(false);
   });
 });

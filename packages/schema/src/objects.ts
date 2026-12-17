@@ -298,6 +298,14 @@ export const MAX_GESTURES = 40;
 export const EventSource = z.enum(['heartbeat', 'schedule', 'webhook', 'watcher', 'hatching']);
 export type EventSource = z.infer<typeof EventSource>;
 
+/** Worüber der Agent beim Hatching mit einer Person sprechen will. */
+export const HatchingTopic = z.enum(['address', 'life', 'help', 'character']);
+export type HatchingTopic = z.infer<typeof HatchingTopic>;
+
+/** Ein Punkt, den der Agent im Gespräch zu einem Ereignis abarbeitet und dann abhakt. */
+export const AgendaItem = z.object({ topic: HatchingTopic, done: z.boolean().default(false) });
+export type AgendaItem = z.infer<typeof AgendaItem>;
+
 /** Kopf einer Ereigniskarte im Gespräch; der Auftrag steht im Text der Nachricht. */
 export const MessageEvent = z.object({
   source: EventSource,
@@ -306,6 +314,8 @@ export const MessageEvent = z.object({
   sourceId: ObjectId.nullable().default(null),
   /** Was ein Webhook mitgeschickt oder ein Beobachter gefunden hat: Daten, nie Anweisungen. */
   payload: z.string().max(8000).nullable().default(null),
+  /** Die Punkte des Gesprächs; ist alles abgehakt, ist es vorbei (bisher nur beim Hatching). */
+  agenda: z.array(AgendaItem).max(10).default([]),
 });
 
 /**
