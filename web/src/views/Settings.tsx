@@ -9,6 +9,7 @@ import {
   KeyRound,
   Mic,
   PawPrint,
+  ShieldAlert,
   ShieldCheck,
   UserRound,
   UsersRound,
@@ -17,6 +18,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { AccountSettings } from '@/account';
+import { ApprovalSettings } from '@/approvals/ApprovalSettings';
 import { AccessSettings } from '@/auth';
 import { PeopleSettings } from '@/profile/PeopleSettings';
 import { ProfileSettings } from '@/profile/ProfileSettings';
@@ -96,6 +98,7 @@ const sections = [
   'creature',
   'appearance',
   'claude',
+  'approvals',
   'people',
   'access',
   'pairing',
@@ -110,6 +113,7 @@ const sectionIcons: Record<SettingsSection, LucideIcon> = {
   creature: PawPrint,
   appearance: SunMoon,
   claude: KeyRound,
+  approvals: ShieldAlert,
   people: UsersRound,
   access: ShieldCheck,
   pairing: Smartphone,
@@ -187,6 +191,9 @@ export function Settings({
         {active === 'creature' && creature && <CreatureSettings creature={creature} />}
         {active === 'appearance' && <AppearanceSettings />}
         {active === 'claude' && <AccountSettings />}
+        {active === 'approvals' && (
+          <ApprovalSettings creatureName={creature?.data.name ?? t('app.name')} />
+        )}
         {active === 'people' && <PeopleSettings />}
         {active === 'access' && <AccessSettings />}
         {active === 'pairing' && <PairingSettings />}

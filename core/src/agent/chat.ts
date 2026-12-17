@@ -262,6 +262,8 @@ export class ChatService {
     const { owner } = conversation.data;
     const context: RunContext = {
       person: owner,
+      conversationId,
+      signal: abort.signal,
       attach: (id) => {
         if (!reply.attachments.includes(id)) reply.attachments.push(id);
         flush();

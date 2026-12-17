@@ -24,6 +24,7 @@ import { Markdown } from '@/markdown';
 import { routeHref } from '@/router';
 import { ReadAloudButton } from '@/speech/ReadAloud';
 import { Timeline } from '@/plan/Plan';
+import { ApprovalCard } from '@/widgets/ApprovalCard';
 import { SubchatCard } from '@/widgets/SubchatCard';
 import { TaskItem } from '@/widgets/TaskItem';
 
@@ -128,6 +129,9 @@ function Attachment({ id, creatureName }: { id: string; creatureName: string }) 
   }
   if (object?.kind === 'conversation') {
     return <SubchatCard conversation={object as JarvObject<'conversation'>} />;
+  }
+  if (object?.kind === 'approval') {
+    return <ApprovalCard approval={object as JarvObject<'approval'>} creatureName={creatureName} />;
   }
   return <p className="text-sm text-muted-foreground">{t('chat.attachment.gone')}</p>;
 }

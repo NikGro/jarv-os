@@ -15,6 +15,7 @@ import { Knowledge } from './knowledge.js';
 import { moveNotebook } from './legacy-notebook.js';
 import { Skills } from './skills.js';
 import { announceReply } from './announce.js';
+import { Approvals } from './approvals.js';
 import { ensureSettings, Proactive } from './proactive.js';
 import { loadDeviceKey, RemoteLink } from './remote.js';
 import { createRpcHandler } from './rpc.js';
@@ -39,8 +40,10 @@ const store = new Store(database);
 ensureCreature(store);
 ensureSettings(store);
 
+const approvals = new Approvals({ store, timeZone: () => proactive.timeZone() });
 const context = {
   store,
+  approvals,
   knowledge: new Knowledge(dir('wissen')),
   journal: new Journal(database),
   skills: new Skills(dir('wissen/skills')),
@@ -82,7 +85,7 @@ remote.changes.subscribe(() => {
 const tools = [
   ...createTools(context),
   ...createProfileTools(access),
-  ...(workspace ? createWorkspaceTools(workspace) : []),
+  ...(workspace ? createWorkspaceTools(workspace, approvals) : []),
 ];
 const chat = new ChatService({
   ...context,

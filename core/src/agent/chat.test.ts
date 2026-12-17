@@ -7,6 +7,8 @@ import { Journal } from '../journal.js';
 import { Knowledge } from '../knowledge.js';
 import { Skills } from '../skills.js';
 import { ActionError, Store } from '../store.js';
+import { Approvals } from '../approvals.js';
+import { ensureSettings } from '../proactive.js';
 import { ChatService, TITLE_LENGTH, type EventReply } from './chat.js';
 import { SILENT_REPLY } from './prompt.js';
 import type { AgentOutput, AgentProvider, AgentRunInput } from './provider.js';
@@ -55,13 +57,16 @@ function until(store: Store, predicate: () => boolean): Promise<void> {
 
 function setup(script: (input: AgentRunInput) => Step[], flushIntervalMs = 0) {
   const dir = join(mkdtempSync(join(tmpdir(), 'jarvos-')), 'wissen');
+  const store = new Store(':memory:');
+  ensureSettings(store);
   const context = {
-    store: new Store(':memory:'),
+    store,
     knowledge: new Knowledge(dir),
     journal: new Journal(':memory:'),
     skills: new Skills(join(dir, 'skills')),
+    approvals: new Approvals({ store, timeZone: () => 'Europe/Berlin' }),
   };
-  const { store, knowledge, journal } = context;
+  const { knowledge, journal } = context;
   const provider = new ScriptedProvider(script);
   const eventReplies: EventReply[] = [];
   const chat = new ChatService({

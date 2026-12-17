@@ -30,6 +30,20 @@ Jedes Tool (nativ, Integration, MCP) hat eine **Risikoklasse** und eine **Standa
 - **Freigaben sind Widgets** mit klarer Zusammenfassung (*was*, *womit*, *an wen*) und optional „Immer erlauben für …“ (wird zur Regel, in der GUI sichtbar und widerrufbar).
 - **Kontext erhöht die Stufe:** Ist der aktuelle Lauf durch nicht vertrauenswürdige Inhalte „befleckt“ (siehe unten), werden 🟡-Aktionen mit Außenwirkung zu 🟠.
 
+### Freigabe von Befehlen
+
+Befehle im Arbeitsplatz (`run_command`) und Befehle, die später unbeaufsichtigt laufen (Beobachter, Vorab-Skripte von Zeitplänen), prüft der Core, bevor sie laufen oder abgelegt werden. Wie streng, stellt man unter **Einstellungen → Freigaben** für die ganze Instanz ein:
+
+| Modus | Verhalten |
+|-------|-----------|
+| **Jeder Befehl** | Der Agent fragt vor jedem Befehl. |
+| **Gefährliche** (Standard) | Er fragt nur vor Befehlen, die viel kaputt machen können: rekursiv löschen, direkt auf Datenträger schreiben, Rechte ändern oder `sudo`, Skripte aus dem Netz in die Shell leiten, Git-Verlauf überschreiben, Prozesse beenden oder herunterfahren, Container und Volumes entfernen, Tabellen löschen, `crontab -r`. Alles andere läuft sofort. |
+| **Alles frei** | Er fragt nie. Die Einstellung warnt deutlich, dass dann auch gefährliche Befehle sofort laufen. |
+
+- **Die Rückfrage** hängt als Karte an der laufenden Antwort: Was der Befehl ist, wobei er gefährlich ist, und die Knöpfe **Einmal erlauben**, **Für diese Sitzung**, **Für heute**, **Für immer** und **Ablehnen**. Bis zur Entscheidung wartet der Agent; nach 15 Minuten ohne Antwort, oder wenn die Antwort gestoppt wird, gilt der Befehl als abgelehnt, und der Agent erfährt das.
+- **Reichweite:** Freigaben gelten für die Gefahr, nicht für den genauen Befehl. **Sitzung** heißt: dieses Gespräch, bis eine Stunde lang kein Befehl mehr kam (oder Jarv-OS neu startet). **Heute** gilt bis Mitternacht in der Zeitzone von Jarv-OS. **Für immer** gilt, bis man es zurücknimmt. Freigaben für heute und für immer gelten für alle Personen und stehen unter „Freigaben“, wo man sie widerruft.
+- **Nur über die Knöpfe:** Rückfragen legt nur der Core an, und entschieden werden sie über eine eigene Anfrage (`approvals.decide`), nie über eine Aktion. Sie gehören zu ihrem Gespräch und verschwinden mit ihm.
+
 ## Zugang zur Oberfläche
 
 Web-GUI und Apps sind durch **Konten mit Benutzername und Passwort** geschützt. Das erste Konto legt man beim ersten Öffnen an; vorher zeigt Jarv-OS nur die Einrichtung, danach nur die Anmeldung. Ohne gültige Sitzung gibt es keine Daten.

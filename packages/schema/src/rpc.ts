@@ -4,7 +4,7 @@ import type { WorkspaceEntry, WorkspaceFile, WorkspaceStatus } from './workspace
 import { WORKSPACE_TEXT_LIMIT } from './workspace.js';
 import type { SpeechStatus } from './speech.js';
 import type { PairingInvite, RemoteStatus } from './remote.js';
-import { Channel, ObjectId } from './objects.js';
+import { ApprovalScope, Channel, ObjectId } from './objects.js';
 import {
   SKILL_BODY_LIMIT,
   SkillDescription,
@@ -101,7 +101,11 @@ export const rpcMethods = {
     current: z.string().min(1).max(200),
     next: z.string().min(1).max(200),
   }),
-  /** Markiert Benachrichtigungen als gelesen; ohne `ids` alle ungelesenen. */
+  /** Beantwortet eine Rückfrage des Agenten vor einem Befehl. */
+  'approvals.decide': z.object({
+    id: ObjectId,
+    decision: z.union([ApprovalScope, z.literal('deny')]),
+  }),
   'speech.status': z.object({}),
   'remote.status': z.object({}),
   /** Erzeugt einen Kopplungs-Link für die App; `local` ist die Adresse im Heimnetz. */
@@ -125,6 +129,7 @@ export interface RpcResults {
   'memory.write': null;
   'journal.list': JournalEntry[];
   'journal.search': JournalEntry[];
+  'approvals.decide': null;
   'skills.list': SkillSummary[];
   'skills.read': Skill;
   'skills.write': null;

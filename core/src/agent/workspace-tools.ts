@@ -1,6 +1,8 @@
 import type { CommandResult } from '@jarvos/schema';
 import { z } from 'zod';
+import type { Approvals } from '../approvals.js';
 import type { Workspace } from '../workspace.js';
+import { approve } from './approve.js';
 import { defineTool, type AgentTool } from './provider.js';
 
 /** Fasst das Ergebnis eines Befehls so zusammen, wie das Modell es lesen soll. */
@@ -18,9 +20,10 @@ export function formatCommandResult(result: CommandResult): string {
 
 /**
  * Werkzeuge für den Arbeitsplatz: Shell und Dateien in einem eigenen Linux-Container.
- * Was dort passiert, betrifft nur den Arbeitsplatz, nie den Core.
+ * Was dort passiert, betrifft nur den Arbeitsplatz, nie den Core. Befehle laufen erst nach
+ * der Freigabe, die der eingestellte Modus verlangt.
  */
-export function createWorkspaceTools(workspace: Workspace): AgentTool[] {
+export function createWorkspaceTools(workspace: Workspace, approvals: Approvals): AgentTool[] {
   return [
     defineTool({
       name: 'run_command',
@@ -31,7 +34,8 @@ export function createWorkspaceTools(workspace: Workspace): AgentTool[] {
         cwd: z.string().optional().describe('Folder relative to your home'),
         timeoutSeconds: z.number().int().min(1).max(1800).optional().describe('Default 120'),
       },
-      run: async ({ command, cwd, timeoutSeconds }) =>
+      run: async ({ command, cwd, timeoutSeconds }, context) =>
+        (await approve(approvals, command, context)) ??
         formatCommandResult(
           await workspace.exec(command, {
             ...(cwd ? { cwd } : {}),

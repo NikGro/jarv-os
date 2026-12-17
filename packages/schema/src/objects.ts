@@ -233,6 +233,61 @@ export const WatcherData = z.object({
 });
 
 /**
+ * Wie streng Befehle des Agenten freigegeben werden: `strict` fragt bei jedem Befehl,
+ * `ask` nur bei gefährlichen, `open` gibt alles frei.
+ */
+export const ApprovalMode = z.enum(['strict', 'ask', 'open']);
+export type ApprovalMode = z.infer<typeof ApprovalMode>;
+
+/**
+ * Wobei ein Befehl gefährlich ist. `command` steht für einen gewöhnlichen Befehl, nach dem
+ * nur der strenge Modus fragt.
+ */
+export const ApprovalRisk = z.enum([
+  'command',
+  'delete',
+  'disk',
+  'permissions',
+  'remote_script',
+  'git_history',
+  'processes',
+  'containers',
+  'database',
+  'scheduler',
+]);
+export type ApprovalRisk = z.infer<typeof ApprovalRisk>;
+
+/** Wie weit eine Freigabe reicht: dieser Befehl, diese Sitzung, heute oder für immer. */
+export const ApprovalScope = z.enum(['once', 'session', 'day', 'always']);
+export type ApprovalScope = z.infer<typeof ApprovalScope>;
+
+/** Eine dauerhafte Freigabe; `until` begrenzt sie auf den Tag, `null` gilt für immer. */
+export const ApprovalGrant = z.object({
+  risk: ApprovalRisk,
+  until: z.iso.datetime({ offset: true }).nullable(),
+});
+export type ApprovalGrant = z.infer<typeof ApprovalGrant>;
+
+/** Wie lange ein Befehl auf die Freigabe wartet, bevor er als abgelehnt gilt. */
+export const APPROVAL_TIMEOUT_MS = 15 * 60_000;
+
+/** Zustand einer Rückfrage: offen, erlaubt, abgelehnt oder ohne Antwort abgelaufen. */
+export const ApprovalState = z.enum(['pending', 'approved', 'denied', 'expired']);
+export type ApprovalState = z.infer<typeof ApprovalState>;
+
+/**
+ * Eine Rückfrage des Agenten vor einem Befehl. Sie hängt als Widget an seiner Antwort;
+ * entschieden wird über `approvals.decide`, nie über eine Aktion.
+ */
+export const ApprovalData = z.object({
+  conversationId: ObjectId,
+  command: z.string().min(1).max(4000),
+  risk: ApprovalRisk,
+  state: ApprovalState.default('pending'),
+  scope: ApprovalScope.nullable().default(null),
+});
+
+/**
  * Einstellungen von Jarv-OS selbst (nicht eines Geräts). Die Zeitzone übernimmt die
  * Oberfläche beim ersten Öffnen aus dem Browser; der Herzschlag merkt sich je Person,
  * was er zuletzt gemeldet hat, damit er nicht jede halbe Stunde dasselbe weckt.
@@ -253,6 +308,13 @@ export const SettingsData = z.object({
       autoRead: z.boolean().default(false),
     })
     .default({ engine: 'local', autoRead: false }),
+  approvals: z
+    .object({
+      mode: ApprovalMode.default('ask'),
+      /** Freigaben für heute oder für immer, je Gefahr; gelten für alle Personen. */
+      grants: z.array(ApprovalGrant).max(50).default([]),
+    })
+    .default({ mode: 'ask', grants: [] }),
 });
 
 /** Hauptchat (einer je Person, bleibt immer) oder Unterchat zu einem Thema. */
@@ -355,6 +417,7 @@ export const objectKinds = {
   webhook: WebhookData,
   watcher: WatcherData,
   settings: SettingsData,
+  approval: ApprovalData,
 } as const;
 
 export type ObjectKind = keyof typeof objectKinds;

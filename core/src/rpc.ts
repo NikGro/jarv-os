@@ -3,6 +3,7 @@ import { encodeInvite } from '@jarvos/tunnel';
 import type { z } from 'zod';
 import type { Access } from './access.js';
 import type { ClaudeAccount } from './account.js';
+import type { Approvals } from './approvals.js';
 import type { ChatService } from './agent/chat.js';
 import type { ClaudeLogin } from './claude-login.js';
 import { hatchingAgenda, startHatching } from './hatching.js';
@@ -23,6 +24,7 @@ export interface RpcContext {
   knowledge: Knowledge;
   journal: Journal;
   skills: Skills;
+  approvals: Approvals;
   /** Die Werkzeuge des Agenten. */
   tools: readonly { name: string }[];
   chat: ChatService;
@@ -53,6 +55,7 @@ function createHandlers({
   knowledge,
   journal,
   skills,
+  approvals,
   tools,
   chat,
   account,
@@ -94,6 +97,11 @@ function createHandlers({
       return null;
     },
     'tools.list': () => tools.map(({ name }) => ({ name })),
+    'approvals.decide': ({ id, decision }, { accountId }) => {
+      requireVisible(id, accountId);
+      approvals.decide(id, decision);
+      return null;
+    },
     'chat.stop': ({ conversationId }, { accountId }) => {
       requireVisible(conversationId, accountId);
       chat.stop(conversationId);

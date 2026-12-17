@@ -19,7 +19,7 @@ function isOwned(object: JarvObject): object is Owned {
 
 /**
  * Wer was sieht: Gespräche, Aufgaben und Auslöser (Zeitpläne, Webhooks, Beobachter) gehören einer Person;
- * Nachrichten und Benachrichtigungen folgen ihrem Gespräch. Was niemandem gehört,
+ * Nachrichten und Rückfragen folgen ihrem Gespräch. Was niemandem gehört,
  * sehen alle, ebenso Wesen und Einstellungen.
  */
 export function isVisible(store: Store, object: JarvObject, accountId: string): boolean {
@@ -29,9 +29,10 @@ export function isVisible(store: Store, object: JarvObject, accountId: string): 
   }
   switch (object.kind) {
     case 'message':
+    case 'approval':
       return conversationVisible(
         store,
-        (object as JarvObject<'message'>).data.conversationId,
+        (object as JarvObject<'message' | 'approval'>).data.conversationId,
         accountId,
       );
     default:
@@ -52,6 +53,9 @@ const systemFields = ['owner', 'kind', 'state', 'error'];
  * die es anlegt, und den Hauptchat legt nur der Core an. Gelöscht wird er nie.
  */
 export function ownAction(store: Store, action: Action, accountId: string): Action {
+  // Rückfragen stellt nur der Agent; beantwortet werden sie über `approvals.decide`.
+  const kind = action.type === 'object.create' ? action.kind : store.get(action.id)?.kind;
+  if (kind === 'approval') throw new ActionError('Rückfragen beantwortet man über ihre Knöpfe.');
   if (action.type === 'object.create') {
     if (ownable.has(action.kind)) {
       const data = typeof action.data === 'object' && action.data !== null ? action.data : {};

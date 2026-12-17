@@ -185,13 +185,13 @@ export class Store {
       }
       case 'object.delete': {
         const object = this.#require(action.id);
-        // Ein Gespräch nimmt seine Nachrichten mit; das eine Event steht für beides.
+        // Ein Gespräch nimmt seine Nachrichten und Rückfragen mit; das eine Event steht für alles.
         const dependents =
           object.kind === 'conversation'
             ? (
                 this.#db
                   .prepare(
-                    "SELECT id FROM objects WHERE kind = 'message' AND json_extract(data, '$.conversationId') = ?",
+                    "SELECT id FROM objects WHERE kind IN ('message', 'approval') AND json_extract(data, '$.conversationId') = ?",
                   )
                   .all(object.id) as { id: string }[]
               ).map((row) => row.id)

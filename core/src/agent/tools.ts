@@ -14,11 +14,13 @@ import {
 } from '@jarvos/schema';
 import { z } from 'zod';
 import { checkHatchingTopic } from '../hatching.js';
+import type { Approvals } from '../approvals.js';
 import type { Journal } from '../journal.js';
 import type { Knowledge } from '../knowledge.js';
 import type { Skills } from '../skills.js';
 import type { Store } from '../store.js';
 import { isVisible } from '../visibility.js';
+import { approve } from './approve.js';
 import { defineTool, type AgentTool, type RunContext } from './provider.js';
 
 /** Alles, worauf die Werkzeuge zugreifen. */
@@ -27,6 +29,7 @@ export interface ToolContext {
   knowledge: Knowledge;
   journal: Journal;
   skills: Skills;
+  approvals: Approvals;
 }
 
 /**
@@ -34,7 +37,13 @@ export interface ToolContext {
  * damit jede Änderung im Event-Log steht und sofort auf allen Geräten erscheint.
  * Beschreibungen sind englisch, weil sie sich an das Modell richten.
  */
-export function createTools({ store, knowledge, journal, skills }: ToolContext): AgentTool[] {
+export function createTools({
+  store,
+  knowledge,
+  journal,
+  skills,
+  approvals,
+}: ToolContext): AgentTool[] {
   const dispatch = (action: Parameters<Store['dispatch']>[0]): string =>
     store.dispatch(action, 'agent').id;
   /** Was die Person im Gespräch sehen darf; in Gesprächen für alle ist es alles. */
@@ -153,11 +162,14 @@ export function createTools({ store, knowledge, journal, skills }: ToolContext):
           .optional()
           .describe('Optional bash script run in your home first; empty output means no wake-up'),
       },
-      run: (data, context) => {
+      run: async (data, context) => {
+        const script = data.script?.trim() || null;
+        const refused = script && (await approve(approvals, script, context));
+        if (refused) return refused;
         const id = dispatch({
           type: 'object.create',
           kind: 'schedule',
-          data: { ...data, script: data.script?.trim() || null, owner: context.person },
+          data: { ...data, script, owner: context.person },
         });
         return `Created schedule ${id}`;
       },
@@ -178,8 +190,10 @@ export function createTools({ store, knowledge, journal, skills }: ToolContext):
           .describe('New script, or null to remove it'),
         enabled: z.boolean().optional(),
       },
-      run: ({ id, script, ...changes }, context) => {
+      run: async ({ id, script, ...changes }, context) => {
         find(id, ['schedule'], context);
+        const refused = script?.trim() && (await approve(approvals, script, context));
+        if (refused) return refused;
         dispatch({
           type: 'object.update',
           id,
@@ -205,7 +219,9 @@ export function createTools({ store, knowledge, journal, skills }: ToolContext):
           .describe('Extended regular expression as for grep -E'),
         ignore_case: z.boolean().optional(),
       },
-      run: ({ ignore_case: ignoreCase = false, ...data }, context) => {
+      run: async ({ ignore_case: ignoreCase = false, ...data }, context) => {
+        const refused = await approve(approvals, data.command, context);
+        if (refused) return refused;
         const id = dispatch({
           type: 'object.create',
           kind: 'watcher',
@@ -226,8 +242,10 @@ export function createTools({ store, knowledge, journal, skills }: ToolContext):
         ignore_case: z.boolean().optional(),
         enabled: z.boolean().optional(),
       },
-      run: ({ id, ignore_case: ignoreCase, ...changes }, context) => {
+      run: async ({ id, ignore_case: ignoreCase, ...changes }, context) => {
         find(id, ['watcher'], context);
+        const refused = changes.command && (await approve(approvals, changes.command, context));
+        if (refused) return refused;
         dispatch({
           type: 'object.update',
           id,
