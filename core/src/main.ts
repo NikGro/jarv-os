@@ -13,13 +13,17 @@ import { Knowledge } from './knowledge.js';
 import { Notebook } from './notebook.js';
 import { Notifications } from './notifications.js';
 import { ensureSettings, Proactive } from './proactive.js';
+import { loadDeviceKey, RemoteLink } from './remote.js';
 import { createRpcHandler } from './rpc.js';
+import { SYNC_PATH } from './gateway.js';
 import { createCoreServer, ensureCreature } from './server.js';
 import { Speech } from './speech.js';
 import { Store } from './store.js';
 import { ensureWorkspaceKey, Workspace } from './workspace.js';
 
 const config = loadConfig();
+/** Wo der Core sich selbst erreicht, wenn er auf allen Adressen lauscht. */
+const localHost = (host: string) => (host === '0.0.0.0' || host === '::' ? '127.0.0.1' : host);
 const dir = (name: string) => {
   const path = join(config.dataDir, name);
   mkdirSync(path, { recursive: true });
@@ -54,6 +58,17 @@ const proactive = new Proactive({
   store,
   ready: () => ['unchecked', 'working'].includes(account.status().state),
 });
+const remote = new RemoteLink({
+  relayUrl: config.relayUrl,
+  key: loadDeviceKey(join(config.dataDir, 'geheim', 'geraet-schluessel')),
+  access,
+  syncUrl: () => `ws://${localHost(config.host)}:${String(config.port)}${SYNC_PATH}`,
+});
+remote.changes.subscribe(() => {
+  const { state, relay, deviceId } = remote.status();
+  if (state === 'online')
+    console.log(`Projekt-Server verbunden, Gerät ${deviceId} über ${String(relay)}`);
+});
 const notifications = new Notifications(store, () => proactive.timeZone());
 const chat = new ChatService({
   ...context,
@@ -86,6 +101,7 @@ const server = createCoreServer(store, access, {
     account,
     access,
     notifications,
+    remote,
     workspace,
     speech,
   }),
@@ -96,15 +112,18 @@ const server = createCoreServer(store, access, {
     notebook: context.notebook.changes,
     account: account.changes,
     access: access.changes,
+    remote: remote.changes,
     ...(workspace && { workspace: workspace.changes }),
   },
 });
 server.listen(config.port, config.host, () => {
   console.log(`Jarv-OS Core läuft auf http://${config.host}:${String(config.port)}`);
+  remote.start();
 });
 
 const shutdown = (): void => {
   proactive.stop();
+  remote.close();
   chat.close();
   server.close(() => {
     context.journal.close();

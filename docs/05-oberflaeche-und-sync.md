@@ -295,12 +295,12 @@ Hauptoberfläche unter `http://jarv-os.local` und über Fernzugriff; als **PWA**
 - **Claude verbinden:** Ohne funktionierenden Zugang zeigt das leere Gespräch statt der Vorschläge eine Karte mit Anleitung und Eingabefeld für das Token. In den Einstellungen: Zustand (verbunden, nicht geprüft, abgelehnt), letzte erfolgreiche Anfrage, erneut prüfen, anderes Token verwenden, trennen.
 - **Anmeldung:** Beim ersten Öffnen legt man ein Passwort fest, danach meldet sich jedes Gerät damit an (siehe [Zugang zur Oberfläche](06-sicherheit-und-vertrauen.md#zugang-zur-oberfläche)). Wird ein Gerät abgemeldet, wechselt es sofort zur Anmeldung.
 - **Automationen:** Zeitpläne (anlegen mit Name, Auftrag und einmal, täglich an Wochentagen oder im Abstand; nächster Lauf, pausieren, löschen), Webhooks (Adresse mit Schlüssel zum Kopieren, letzter Aufruf, pausieren, löschen) und der Herzschlag mit letztem Schlag und Ruhezeiten. Weckt ein Ereignis den Agenten, steht im Chat eine kleine, aufklappbare Ereigniskarte über seiner Antwort.
-- **Einstellungen:** Aussehen des Wesens, Claude-Konto, Zugang (angemeldete Geräte, Passwort ändern), Zeit und Ruhezeiten, Diktat und Vorlesen, Benachrichtigungen auf diesem Gerät, Darstellung und Sprache.
+- **Einstellungen:** Aussehen des Wesens, Claude-Konto, Zugang (angemeldete Geräte, Passwort ändern), Zeit und Ruhezeiten, Diktat und Vorlesen, Benachrichtigungen auf diesem Gerät, Apps koppeln (QR-Code, Zustand des Projekt-Servers), Darstellung und Sprache.
 
 ### iOS- und Android-Apps
 Gemeinsame Codebasis (React Native/Expo) mit **denselben Widget-Komponenten** wie im Web. Native Extras:
 
-- **Push** mit Aktionen (Freigeben/Ablehnen direkt aus der Benachrichtigung)
+- **Benachrichtigungen** als Mitteilungen des Handys, mit Aktionen (Freigeben/Ablehnen direkt aus der Mitteilung)
 - **Homescreen-Widgets:** das Wesen, die Heute-Karte, eine angepinnte Liste
 - **Live Activities / Dynamic Island** (iOS) bzw. Laufzeit-Benachrichtigung (Android), solange der Agent arbeitet
 - **Teilen-Erweiterung:** „An Nova senden“ aus jeder App
@@ -323,15 +323,18 @@ Siehe [Kanäle](#kanäle-getrennte-gespräche-gemeinsames-gedächtnis). Jeder Ka
                                  kann nichts lesen)
 ```
 
-- **Das Gerät hält eine ausgehende Verbindung** (WebSocket) zum Projekt-Server. Keine Portfreigabe, kein DynDNS, keine Domain, funktioniert auch hinter Carrier-NAT.
+- **Das Gerät hält eine ausgehende Verbindung** (WebSocket) zum Projekt-Server. Keine Portfreigabe, kein DynDNS, keine Domain, funktioniert auch hinter Carrier-NAT. Beim Verbinden weist es sich mit seinem Schlüssel aus (Ed25519, unterschreibt eine Herausforderung); seine Kennung beim Server ist ein Hash dieses Schlüssels. Fällt die Verbindung, versucht es das Gerät mit wachsendem Abstand erneut.
 - **Die App spricht unterwegs mit dem Server**, der die Nachrichten an das Gerät weiterreicht. Zuhause im WLAN redet die App direkt mit dem Gerät.
-- **Kopplung per QR-Code im Onboarding:** Der QR-Code enthält die Geräte-ID, den öffentlichen Schlüssel des Geräts und ein Einmal-Kopplungstoken. Ab dann ist alles **Ende-zu-Ende-verschlüsselt** zwischen Handy und Gerät. Der Server sieht nur verschlüsselte Nachrichten.
-- **Push:** Braucht das Gerät die Aufmerksamkeit des Nutzers, schickt es eine verschlüsselte Push-Nachricht über den Server an Apple bzw. Google. Die App entschlüsselt sie auf dem Handy (iOS: Notification Service Extension).
-- **Derselbe Server** beherbergt auch den [Katalog](03-agent-und-wissen.md#skills-teilen-der-katalog).
+- **Kopplung per QR-Code** in den Einstellungen unter „Apps koppeln“: Der QR-Code enthält den öffentlichen Schlüssel des Geräts, einen Einmal-Code (zehn Minuten gültig), die Adresse im Heimnetz und die des Projekt-Servers. Gegen den Code bekommt die App ein Sitzungs-Token, ohne Passwort; im Heimnetz über `/auth/pair`, unterwegs durch den Tunnel.
+- **Ende-zu-Ende-verschlüsselt:** Jede Verbindung der App beginnt mit einem Handschlag. Aus zwei X25519-Werten (flüchtiger Schlüssel der App gegen den Geräteschlüssel und gegen einen flüchtigen des Geräts) entsteht je Richtung ein ChaCha20-Poly1305-Schlüssel. Weil die App den Geräteschlüssel aus dem QR-Code kennt, kann sich niemand dazwischenschalten, auch nicht der Server; alte Mitschnitte bleiben unlesbar, selbst wenn der Geräteschlüssel später bekannt würde. Im Tunnel meldet sich die App mit ihrem Token beim normalen Sync an, als säße sie im Heimnetz. Der Server sieht nur Bytes und speichert nichts.
+- **Benachrichtigungen unterwegs:** Die iOS-App kommt über SideStore aufs Handy und kann deshalb keine Pushes von Apple empfangen. Sie holt [Benachrichtigungen](#benachrichtigungen) beim Öffnen und im Hintergrundabruf über denselben Weg und zeigt sie als Mitteilungen des Handys.
+- **Derselbe Server** soll später auch den [Katalog](03-agent-und-wissen.md#skills-teilen-der-katalog) beherbergen.
+
+Technisch ist der Projekt-Server das Paket `relay/` (ein Container, Betrieb siehe [relay/README.md](../relay/README.md)); Schlüssel, Handschlag und Protokoll liegen in `@jarvos/tunnel` und werden von Core, Server und App gemeinsam genutzt.
 
 **Warum kein Tunnel?** Ein Tunnel (direkte Verbindung per Hole Punching, z. B. iroh) hätte nur Bandbreite gespart. Die ist bei Chat-Nachrichten, Objekt-Änderungen und Sprache aber gering. Ein einfacher Weiterleitungs-Server ist deutlich leichter zu bauen und zu betreiben. Nur große Datenströme (Live-Ansicht des Browsers, große Dateien) fallen dabei ins Gewicht; die Live-Ansicht wird unterwegs deshalb mit niedrigerer Bildrate übertragen.
 
-**Was das kostet:** Push-Nachrichten selbst sind **kostenlos**: Apple (APNs) und Google (FCM) verlangen nichts pro Nachricht. Es fallen nur an: Apple-Entwicklerkonto (99 $/Jahr), Google-Play-Konto (einmalig 25 $) und ein kleiner Server (einige Euro im Monat, wächst langsam mit der Nutzerzahl). Das trägt das Projekt; ein Abo ist dafür nicht nötig.
+**Was das kostet:** Nur einen kleinen Server (einige Euro im Monat, wächst langsam mit der Nutzerzahl). Das trägt das Projekt; ein Abo ist dafür nicht nötig. Ohne Apple-Pushes braucht es auch kein Apple-Entwicklerkonto.
 
 **Ohne unseren Server:** Den Server-Teil kann man selbst betreiben (Open Source, ein Container). Telegram funktioniert immer, weil der Bot die Verbindung zu Telegram selbst aufbaut.
 

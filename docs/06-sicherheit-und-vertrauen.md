@@ -36,10 +36,11 @@ Web-GUI und Apps sind durch **ein Passwort** geschützt, das man beim ersten Öf
 
 - **Speicherung:** Vom Passwort liegt nur ein scrypt-Hash im Datenverzeichnis (`geheim/zugang.json`, nur für den Core lesbar). Von jeder Sitzung liegt nur ein SHA-256-Hash ihres zufälligen Tokens dort, nie das Token selbst. Ist die Datei beschädigt, startet der Core nicht, statt eine neue Einrichtung anzubieten.
 - **Browser** bekommen ein Cookie (`HttpOnly`, `SameSite=Strict`, `Secure` über HTTPS). Der Core nimmt es nur an, wenn die Anfrage von der eigenen Oberfläche kommt (Prüfung der Herkunft), damit fremde Seiten es nicht benutzen können.
-- **Apps** melden sich mit demselben Passwort an und bekommen ein Token, das sie selbst sicher aufbewahren. Sie schicken es als `Authorization: Bearer` oder beim Sync als WebSocket-Unterprotokoll.
+- **Apps** melden sich mit demselben Passwort oder mit dem Einmal-Code aus dem QR-Code der Kopplung an (zehn Minuten gültig, nur einmal, nur der jeweils neueste) und bekommen ein Token, das sie selbst sicher aufbewahren. Sie schicken es als `Authorization: Bearer` oder beim Sync als WebSocket-Unterprotokoll.
 - **Der Sync** prüft die Sitzung beim Verbinden. Ohne gültige Sitzung schließt der Core die Verbindung mit dem Code 4401, und die Oberfläche wechselt zur Anmeldung. Wird ein Gerät abgemeldet, trennt der Core seine offenen Verbindungen sofort.
 - **Fehlversuche:** Nach fünf falschen Passwörtern von derselben Adresse muss jeder weitere Versuch warten, mit jedem Fehlversuch doppelt so lange (höchstens 15 Minuten).
 - **Verwaltung** in den Einstellungen unter „Zugang“: alle angemeldeten Geräte mit letzter Nutzung, einzelne abmelden, hier abmelden, Passwort ändern. Beim Ändern des Passworts werden alle anderen Geräte abgemeldet. Sitzungen, die 90 Tage nicht benutzt wurden, verfallen.
+- **Von unterwegs** läuft alles durch den Ende-zu-Ende-verschlüsselten Tunnel über den Projekt-Server; dort gelten dieselben Sitzungen. Der Server kennt weder Passwort noch Token und sieht keine Inhalte. Er lässt nur Geräte herein, die ihren Schlüssel beweisen, begrenzt Größe und Zahl der Verbindungen und trennt langsame Gegenstellen.
 - **Offen bleiben** nur die Dateien der Oberfläche selbst (sie enthalten keine Daten), `/health` und die Anmeldung.
 
 Bis zum ersten Öffnen kann jeder im Netz das Passwort festlegen. Deshalb gehört die Einrichtung direkt nach dem Start erledigt; der Bildschirm am Gerät führt per QR-Code dorthin.

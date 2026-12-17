@@ -1,0 +1,22 @@
+{
+  "name": "@jarvos/relay",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./server": "./src/server.ts"
+  },
+  "scripts": {
+    "dev": "JARVOS_RELAY_HOST=127.0.0.1 tsx watch src/main.ts",
+    "start": "tsx src/main.ts",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@jarvos/tunnel": "workspace:*",
+    "tsx": "4.23.16",
+    "ws": "8.23.2"
+  },
+  "devDependencies": {
+    "@types/ws": "8.18.2"
+  }
+}

@@ -1,6 +1,7 @@
-# Jarv-OS ohne eigenes OS-Image. Zwei Images aus einer Datei:
+# Jarv-OS ohne eigenes OS-Image. Drei Images aus einer Datei:
 #   runtime    (Standard) Core und Web-GUI
 #   workspace  der Arbeitsplatz des Agenten: Debian mit Shell, Werkzeugen und eigenem Zuhause
+#   relay      der Projekt-Server für den Zugriff von unterwegs (läuft nicht zuhause, siehe relay/)
 # Bauen und starten: docker compose up -d   →   http://localhost:8040
 
 FROM node:22-bookworm-slim AS base
@@ -13,9 +14,11 @@ COPY packages/schema/package.json packages/schema/
 COPY packages/sdk/package.json packages/sdk/
 COPY packages/i18n/package.json packages/i18n/
 COPY packages/theme/package.json packages/theme/
+COPY packages/tunnel/package.json packages/tunnel/
 COPY core/package.json core/
 COPY web/package.json web/
 COPY workspace/package.json workspace/
+COPY relay/package.json relay/
 
 # Web-GUI bauen (braucht alle Entwicklungsabhängigkeiten)
 FROM base AS web
@@ -53,6 +56,22 @@ USER jarv
 WORKDIR /app/workspace
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s \
   CMD ["node", "-e", "fetch('http://127.0.0.1:7070/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+CMD ["node", "--import", "tsx", "src/main.ts"]
+
+# Projekt-Server: reicht verschlüsselte Nachrichten zwischen Apps und Geräten weiter.
+FROM base AS relay
+RUN --mount=type=cache,id=pnpm,target=/pnpm-store \
+    pnpm install --frozen-lockfile --prod --filter "@jarvos/relay..."
+COPY tsconfig.base.json ./
+COPY packages/tunnel packages/tunnel
+COPY relay relay
+ENV NODE_ENV=production \
+    JARVOS_RELAY_PORT=8080
+EXPOSE 8080
+USER node
+WORKDIR /app/relay
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s \
+  CMD ["node", "-e", "fetch('http://127.0.0.1:8080/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
 CMD ["node", "--import", "tsx", "src/main.ts"]
 
 # Laufzeit: nur der Core mit seinen Abhängigkeiten, dazu die gebaute Web-GUI

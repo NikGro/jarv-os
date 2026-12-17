@@ -1863,7 +1863,7 @@ select {
   text-align: center;
 }
 
-.speech-statuses {
+.status-linees {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -1872,25 +1872,54 @@ select {
   font-size: 0.88rem;
 }
 
-.speech-status {
+.status-line {
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
-.speech-status .dot {
+.status-line .dot {
   width: 8px;
   height: 8px;
   border-radius: 50%;
   background: var(--text-muted);
 }
 
-.speech-status.online .dot {
+.status-line.online .dot {
   background: var(--success);
 }
 
-.speech-status.offline .dot {
+.status-line.offline .dot {
   background: var(--danger);
+}
+
+.status-line.connecting .dot {
+  background: var(--warning);
+}
+
+.pairing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 18px;
+}
+
+.pairing p {
+  margin: 0 0 6px;
+}
+
+.pairing .row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.qr-code {
+  width: 200px;
+  height: 200px;
+  flex: none;
+  border-radius: 12px;
 }
 
 .jump-button {

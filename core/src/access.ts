@@ -53,6 +53,8 @@ const TOUCH_INTERVAL_MS = 60 * 60 * 1000;
 /** Fehlversuche, ab denen jede weitere Anmeldung warten muss. */
 const FREE_ATTEMPTS = 5;
 const MAX_LOCK_SECONDS = 15 * 60;
+/** So lange gilt ein Kopplungscode. */
+const PAIRING_MS = 10 * 60 * 1000;
 
 function derive(password: string, salt: Buffer, options: ScryptOptions): Promise<Buffer> {
   return new Promise((resolve, reject) => {
@@ -90,6 +92,8 @@ export class Access {
   readonly #file: string;
   #data: StoredAccess;
   readonly #failures = new Map<string, { count: number; until: number }>();
+  /** Der eine gültige Kopplungscode, nur als Hash und nur im Speicher. */
+  #pairing: { hash: string; expiresAt: number } | null = null;
 
   constructor(
     dir: string,
@@ -124,6 +128,35 @@ export class Access {
     }
     this.#failures.delete(address);
     return this.#open(device);
+  }
+
+  /**
+   * Erzeugt einen Einmal-Code für den QR-Code, mit dem sich eine App ohne Passwort
+   * anmeldet. Ein neuer Code ersetzt den alten.
+   */
+  createPairingCode(): { code: string; expiresAt: string } {
+    const code = randomBytes(24).toString('base64url');
+    const expiresAt = this.now() + PAIRING_MS;
+    this.#pairing = { hash: sha256(code), expiresAt };
+    return { code, expiresAt: new Date(expiresAt).toISOString() };
+  }
+
+  /** Tauscht den Kopplungscode gegen das Token einer App; der Code gilt danach nicht mehr. */
+  pair(code: string, name: string, address: string): string {
+    this.#throttle(address);
+    const pairing = this.#pairing;
+    const actual = Buffer.from(sha256(code));
+    if (
+      !pairing ||
+      pairing.expiresAt < this.now() ||
+      !timingSafeEqual(actual, Buffer.from(pairing.hash))
+    ) {
+      this.#fail(address);
+      throw new AccessError('Der Kopplungscode ist ungültig oder abgelaufen.');
+    }
+    this.#pairing = null;
+    this.#failures.delete(address);
+    return this.#open({ kind: 'app', name });
   }
 
   /** Findet die Sitzung zu einem Token; verfallene werden dabei entfernt. */

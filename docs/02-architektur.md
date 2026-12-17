@@ -83,7 +83,7 @@ Aufgaben:
 | **Updates** | OS (A/B), Core, Erweiterungen; mit Rückfall |
 | **Backups** | Verschlüsselt, vollständig oder partiell, lokal, NAS oder Cloud |
 | **Hardware & Discovery** | mDNS/SSDP-Scan im Heimnetz, USB-Geräte, Speicher |
-| **Fernzugriff** | Ausgehende Verbindung zum Projekt-Server, der Ende-zu-Ende-verschlüsselte Nachrichten und Pushes an die App weiterreicht; Kopplung per QR-Code (siehe [Kapitel 5](05-oberflaeche-und-sync.md#verbindung-zwischen-jarv-os-und-dem-handy)) |
+| **Fernzugriff** | Ausgehende Verbindung zum Projekt-Server, der Ende-zu-Ende-verschlüsselte Nachrichten an die App weiterreicht (heute hält der Core sie selbst); Kopplung per QR-Code (siehe [Kapitel 5](05-oberflaeche-und-sync.md#verbindung-zwischen-jarv-os-und-dem-handy)) |
 
 **Sprache:** Rust oder Go. Der Supervisor ist klein, stabil und gut auditierbar.
 
@@ -91,7 +91,7 @@ Aufgaben:
 
 Ein Container, in dem der Agent „denkt“. Er enthält:
 
-- **Gateway & Sync-API:** WebSocket-API für alle Clients, Push-Versand, Authentifizierung der Clients
+- **Gateway & Sync-API:** WebSocket-API für alle Clients, Benachrichtigungen, Authentifizierung der Clients, Verbindung zum Projekt-Server
 - **Agent-Runtime:** auf Basis des Claude Agent SDK; Hauptagent und Subagenten, Kontextverwaltung, Tool-Routing, Modellrollen (Opus/Sonnet/Haiku 5.5)
 - **Objekt-Store & Event-Log:** die eine Wahrheit (Aufgaben, Listen, Trigger, Läufe, Widgets …)
 - **Wissen:** Charakter, Nutzer, Journal, Notizbuch, Skills (siehe [Kapitel 3](03-agent-und-wissen.md))

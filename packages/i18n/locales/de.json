@@ -354,5 +354,18 @@
   "settings.notifications.hint": "Meldet neue Benachrichtigungen über den Browser, solange Jarv-OS in einem Tab offen ist, der gerade nicht zu sehen ist. In den Ruhezeiten bleibt es still, außer bei Dringendem.",
   "settings.notifications.blocked.insecure": "Benachrichtigungen erlaubt der Browser nur über HTTPS oder auf localhost.",
   "settings.notifications.blocked.unsupported": "Dieser Browser kann keine Benachrichtigungen zeigen.",
-  "settings.notifications.blocked.denied": "Der Browser hat Benachrichtigungen für diese Seite blockiert. Erlaube sie in den Website-Einstellungen."
+  "settings.notifications.blocked.denied": "Der Browser hat Benachrichtigungen für diese Seite blockiert. Erlaube sie in den Website-Einstellungen.",
+  "settings.pairing.title": "Apps koppeln",
+  "settings.pairing.hint": "Scanne den QR-Code mit der Jarv-OS-App. Er enthält den Schlüssel dieses Geräts und einen Code, der zehn Minuten und nur einmal gilt; ein Passwort braucht die App dann nicht.",
+  "settings.pairing.state.off": "Kein Projekt-Server eingerichtet: Die App erreicht Jarv-OS nur im Heimnetz.",
+  "settings.pairing.state.connecting": "Verbinde mit dem Projekt-Server {relay} …",
+  "settings.pairing.state.online": "Von unterwegs erreichbar über {relay}, Ende-zu-Ende-verschlüsselt.",
+  "settings.pairing.state.offline": "Projekt-Server {relay} gerade nicht erreichbar. Jarv-OS versucht es weiter.",
+  "settings.pairing.loopback": "Diese Seite ist über localhost geöffnet. Damit die App Jarv-OS auch im Heimnetz findet, öffne die Einstellungen über die Adresse im Netz, z. B. http://jarv-os.local:8040.",
+  "settings.pairing.create": "App koppeln",
+  "settings.pairing.qr": "QR-Code zum Koppeln",
+  "settings.pairing.scan": "In der App auf „Koppeln“ tippen und den Code scannen.",
+  "settings.pairing.expires": "Gilt bis {time} Uhr.",
+  "settings.pairing.copy": "Link kopieren",
+  "settings.pairing.done": "Fertig"
 }

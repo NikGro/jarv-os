@@ -3,6 +3,7 @@ import type { SessionInfo } from './access.js';
 import type { WorkspaceEntry, WorkspaceFile, WorkspaceStatus } from './workspace.js';
 import { WORKSPACE_TEXT_LIMIT } from './workspace.js';
 import type { SpeechStatus } from './speech.js';
+import type { PairingInvite, RemoteStatus } from './remote.js';
 import { Channel, ObjectId } from './objects.js';
 
 /** Die festen Wissensbereiche, die in jedem Gespräch mitgeladen werden. */
@@ -84,6 +85,9 @@ export const rpcMethods = {
   /** Markiert Benachrichtigungen als gelesen; ohne `ids` alle ungelesenen. */
   'notifications.markRead': z.object({ ids: z.array(ObjectId).max(500).optional() }),
   'speech.status': z.object({}),
+  'remote.status': z.object({}),
+  /** Erzeugt einen Kopplungs-Link für die App; `local` ist die Adresse im Heimnetz. */
+  'remote.invite': z.object({ local: z.url({ protocol: /^https?$/ }).nullable() }),
   'workspace.status': z.object({}),
   'workspace.list': z.object({ path: z.string().max(1000).default('') }),
   'workspace.read': z.object({ path: z.string().min(1).max(1000) }),
@@ -119,6 +123,8 @@ export interface RpcResults {
   'access.changePassword': null;
   'notifications.markRead': null;
   'speech.status': SpeechStatus;
+  'remote.status': RemoteStatus;
+  'remote.invite': PairingInvite;
   'workspace.status': WorkspaceStatus;
   'workspace.list': WorkspaceEntry[];
   'workspace.read': WorkspaceFile;
@@ -130,5 +136,13 @@ export interface RpcResults {
 export const RpcMethodSchema = z.enum(Object.keys(rpcMethods) as [RpcMethod, ...RpcMethod[]]);
 
 /** Bereiche außerhalb der Objekte, deren Änderung der Core allen Clients meldet. */
-export const Topic = z.enum(['memory', 'journal', 'notebook', 'account', 'access', 'workspace']);
+export const Topic = z.enum([
+  'memory',
+  'journal',
+  'notebook',
+  'account',
+  'access',
+  'workspace',
+  'remote',
+]);
 export type Topic = z.infer<typeof Topic>;

@@ -54,6 +54,17 @@ jobs:
             type=gha,scope=workspace
             type=gha,scope=core
           cache-to: type=gha,mode=max,scope=workspace
+      - name: Projekt-Server-Image bauen
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: relay
+          load: true
+          tags: jarv-os-relay:latest
+          cache-from: |
+            type=gha,scope=relay
+            type=gha,scope=core
+          cache-to: type=gha,mode=max,scope=relay
       - name: Compose startet Core, Web-GUI und Arbeitsplatz
         run: |
           # Whisper und Piper laden große Modelle; für die Prüfung reichen Core und Arbeitsplatz.
@@ -77,3 +88,28 @@ jobs:
               process.exit(result.stdout.trim() === 'jarv' && bad.status === 401 ? 0 : 1);
             });"
           docker compose logs jarvos workspace
+      - name: Gerät meldet sich beim Projekt-Server an
+        run: |
+          network=$(docker inspect -f '{{range $name, $_ := .NetworkSettings.Networks}}{{$name}}{{end}}' "$(docker compose ps -q jarvos)")
+          docker run -d --name relay --network "$network" jarv-os-relay:latest
+          JARVOS_RELAY_URL=ws://relay:8080 docker compose up -d --no-build jarvos
+          for i in $(seq 1 30); do
+            id=$(docker compose logs jarvos | sed -n 's/.*Projekt-Server verbunden, Gerät \([A-Za-z0-9_-]*\).*/\1/p' | tail -1)
+            test -n "$id" && break
+            sleep 1
+          done
+          test -n "$id"
+          # Ist das Gerät angemeldet, nimmt der Projekt-Server Apps für seine Kennung an,
+          # statt sie mit 4404 (Gerät nicht verbunden) abzuweisen.
+          docker exec relay node -e "
+            const open = (id) => new Promise((resolve) => {
+              const ws = new WebSocket('ws://127.0.0.1:8080/connect/' + id);
+              // Fehlt das Gerät, schließt der Projekt-Server gleich nach dem Öffnen mit 4404.
+              ws.onopen = () => setTimeout(() => { resolve('offen'); ws.close(); }, 500);
+              ws.onclose = (e) => resolve(e.code);
+            });
+            Promise.all([open('$id'), open('unbekannt')]).then(([known, unknown]) => {
+              console.log(known, unknown);
+              process.exit(known === 'offen' && unknown === 4404 ? 0 : 1);
+            });"
+          docker logs relay

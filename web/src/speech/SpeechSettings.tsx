@@ -9,7 +9,7 @@ import { browserRecognition } from './recognition.js';
 function StatusLine({ label, state }: { label: string; state: 'online' | 'offline' | 'missing' }) {
   const { t } = useI18n();
   return (
-    <li className={`speech-status ${state}`}>
+    <li className={`status-line ${state}`}>
       <span className="dot" aria-hidden="true" />
       {label}: {t(`speech.status.${state}`)}
     </li>

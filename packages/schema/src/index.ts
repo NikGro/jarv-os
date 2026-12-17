@@ -7,3 +7,4 @@ export * from './patch.js';
 export * from './access.js';
 export * from './workspace.js';
 export * from './speech.js';
+export * from './remote.js';

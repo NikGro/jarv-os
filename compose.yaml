@@ -11,6 +11,8 @@ services:
       JARVOS_WORKSPACE_KEY_FILE: /run/jarvos/arbeitsplatz-schluessel
       JARVOS_STT_URL: tcp://whisper:10300
       JARVOS_TTS_URL: tcp://piper:10200
+      # Projekt-Server für die App unterwegs, z. B. wss://relay.example.org (siehe relay/README.md).
+      JARVOS_RELAY_URL: ${JARVOS_RELAY_URL:-}
     volumes:
       - jarvos-data:/data
       - jarvos-schluessel:/run/jarvos

@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "pnpm --parallel --filter @jarvos/core --filter @jarvos/web dev",
     "dev:workspace": "pnpm --filter @jarvos/workspace dev",
+    "dev:relay": "pnpm --filter @jarvos/relay dev",
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
     "lint": "eslint .",

@@ -20,7 +20,7 @@
 | **Sprache** | Eine Pipeline auf dem Gerät für alle Kanäle: STT `faster-whisper`/`whisper.cpp`, TTS Piper, VAD Silero; austauschbar gegen Anthropic-Sprachdienste, sobald es sie gibt | Überall gleich, ohne Konto, Audio bleibt zuhause |
 | **Modelle** | Claude Opus 5.5 / Sonnet 5.5 / Haiku 5.5 über das Abo des Nutzers; Claude Code läuft im Hintergrund, gesteuert vom Agent SDK | Vorgegeben, je nach Rolle (siehe [Kapitel 3](03-agent-und-wissen.md#modelle-nur-claude-fest-vorgegeben)) |
 | **Kanäle** | Telegram zuerst (Bot API, Inline-Knöpfe, Sprachnachrichten), dann Matrix/Signal, E-Mail | Telegram hat die beste Bot-UX |
-| **Fernzugriff & Katalog** | Kleiner Projekt-Server: Weiterleitung Ende-zu-Ende-verschlüsselter Nachrichten (WebSocket), Push über APNs/FCM, Katalog. Selbst betreibbar | Kein Tunnel, keine Bastelei, geringe Kosten |
+| **Fernzugriff & Katalog** | Kleiner Projekt-Server: Weiterleitung Ende-zu-Ende-verschlüsselter Nachrichten (WebSocket), später Katalog. Ein Container, selbst betreibbar | Kein Tunnel, keine Bastelei, geringe Kosten |
 
 ### Warum TypeScript und das Claude Agent SDK?
 
@@ -45,10 +45,12 @@ jarv-os/
 │   ├── theme/              # Design-Tokens: Palette aus der Farbe des Wesens, Dunkel/Hell
 │   ├── widgets/            # Widget-Renderer (Web) + Text-Fallbacks
 │   ├── sdk/                # Client-SDK (Sync, Subscribe, Actions)
+│   ├── tunnel/             # Geräteschlüssel, Ende-zu-Ende-Handschlag, Protokoll des Projekt-Servers
 │   └── avatar/             # Zustandsmaschine, prozedurale 3D-Figur, Fell-Shader, Render-Pipeline für Clips
 ├── web/                    # Web-GUI / PWA / Telegram Mini App
 ├── apps/mobile/            # Expo (iOS + Android)
 ├── workspace/              # Arbeitsplatz-Dienst (Shell, Dateien, Terminal); später Images für Zuhause und Werkbänke
+├── relay/                  # Projekt-Server: reicht verschlüsselte Nachrichten weiter, später Katalog
 ├── extensions/             # offizielle Integrationen, Kanäle, MCP-Pakete
 ├── skills/builtin/         # mitgelieferte Skills
 ├── evals/                  # Eval-Suite pro Anbieter/Modellrolle
@@ -86,6 +88,7 @@ Stand: ✅ erledigt · ⬜ offen
 - ✅ Journal (Volltextsuche) und Notizbuch (Markdown-Ordner), mit Werkzeugen für den Agenten und Lagebild im Prompt
 - ✅ Ein Arbeitsplatz mit Shell und Dateien: eigener Debian-Container ohne Root-Rechte, Werkzeuge `run_command`, `list_files`, `read_file`, `write_file`; Ansicht „Arbeitsplatz“ mit Dateibrowser, Editor und Terminal (xterm.js über den Core). Im OS-Image tritt Incus an die Stelle des Containers.
 - ✅ Benachrichtigungen als Objekte: bei proaktiven Antworten und über das Werkzeug `notify_user`, still in den Ruhezeiten; im Web Glocke mit Liste und Browser-Benachrichtigungen pro Gerät
+- ✅ Projekt-Server als Container (`relay/`): Gerät verbindet sich ausgehend und weist sich mit seinem Schlüssel aus, Apps erreichen es Ende-zu-Ende-verschlüsselt; Kopplung per QR-Code mit Einmal-Code in den Einstellungen
 - ✅ Diktat und Vorlesen im Web: Mikrofon im Chat, Vorlesen-Knopf an jeder Antwort, auf Wunsch automatisch; wählbar Whisper und Piper auf dem Gerät (Wyoming-Container im Compose-Betrieb) oder die Sprache des Browsers
 - ⬜ Weitere Widgets im Chat (Tabelle, Kacheln, Freigabe, Callout) als eigener Katalog in `@jarvos/widgets`
 
@@ -123,7 +126,6 @@ Stand: ✅ erledigt · ⬜ offen
 *Ziel: Das Handy ist die Hauptfernbedienung.*
 
 - iOS- und Android-Apps: Push mit Aktionen, Homescreen-Widgets, Live Activities, Share-Extension, Sprache
-- Fernzugriff über den Projekt-Server (Kopplung per QR-Code, Push)
 - Weitere Ereignis-Auslöser: Konnektoren (Home Assistant, Kalender, RSS), Skript-, Webseiten- und Datei-Auslöser
 - Katalog auf dem Projekt-Server (Skills teilen, Integrationen, MCP-Server, Widget-Packs)
 - MCP-Apps-Unterstützung für Dritt-UI

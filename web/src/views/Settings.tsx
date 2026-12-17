@@ -23,6 +23,7 @@ import { Icon } from '../icons.js';
 import { useThemePreference } from '../theme.js';
 import { useAction } from '../useAction.js';
 import { NotificationSettings } from '../notifications/NotificationSettings.js';
+import { PairingSettings } from '../pairing/PairingSettings.js';
 
 const swatches = [
   '#f2780c',
@@ -370,6 +371,7 @@ export function Settings({ creature }: { creature: JarvObject<'creature'> | unde
         {creature && <CreatureSettings creature={creature} />}
         <AccountSettings />
         <AccessSettings />
+        <PairingSettings />
         <TimeSettings />
         <SpeechSettings />
         <NotificationSettings />

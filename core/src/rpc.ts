@@ -1,4 +1,5 @@
 import { rpcMethods, type RpcMethod, type RpcResults } from '@jarvos/schema';
+import { encodeInvite } from '@jarvos/tunnel';
 import type { z } from 'zod';
 import type { Access } from './access.js';
 import type { ClaudeAccount } from './account.js';
@@ -7,6 +8,7 @@ import type { Journal } from './journal.js';
 import { pillars, type Knowledge } from './knowledge.js';
 import type { Notebook } from './notebook.js';
 import type { Notifications } from './notifications.js';
+import type { RemoteLink } from './remote.js';
 import type { Speech } from './speech.js';
 import type { Workspace } from './workspace.js';
 
@@ -21,6 +23,7 @@ export interface RpcContext {
   account: ClaudeAccount;
   access: Access;
   notifications: Notifications;
+  remote: RemoteLink;
   /** Fehlt, wenn kein Arbeitsplatz eingerichtet ist. */
   workspace?: Workspace | undefined;
   speech?: Speech | undefined;
@@ -46,6 +49,7 @@ function createHandlers({
   account,
   access,
   notifications,
+  remote,
   workspace,
   speech,
 }: RpcContext): Handlers {
@@ -99,6 +103,15 @@ function createHandlers({
     'notifications.markRead': ({ ids }) => {
       notifications.markRead(ids);
       return null;
+    },
+    'remote.status': () => remote.status(),
+    'remote.invite': ({ local }) => {
+      const { relay } = remote.status();
+      if (!local && !relay) {
+        throw new RpcError('Ohne Projekt-Server lässt sich die App nur im Heimnetz koppeln.');
+      }
+      const { code, expiresAt } = access.createPairingCode();
+      return { link: encodeInvite({ publicKey: remote.publicKey, code, local, relay }), expiresAt };
     },
     'speech.status': () => speech?.status() ?? { recognition: 'missing', synthesis: 'missing' },
     'workspace.status': () => workspace?.status() ?? { state: 'missing', home: null },
