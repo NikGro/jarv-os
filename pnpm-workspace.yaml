@@ -4,5 +4,6 @@ packages:
   - web
   - workspace
   - relay
+  - apps/*
 onlyBuiltDependencies:
   - esbuild

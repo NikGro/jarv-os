@@ -90,6 +90,7 @@ Stand: ✅ erledigt · ⬜ offen
 - ✅ Benachrichtigungen als Objekte: bei proaktiven Antworten und über das Werkzeug `notify_user`, still in den Ruhezeiten; im Web Glocke mit Liste und Browser-Benachrichtigungen pro Gerät
 - ✅ Projekt-Server als Container (`relay/`): Gerät verbindet sich ausgehend und weist sich mit seinem Schlüssel aus, Apps erreichen es Ende-zu-Ende-verschlüsselt; Kopplung per QR-Code mit Einmal-Code in den Einstellungen
 - ✅ Diktat und Vorlesen im Web: Mikrofon im Chat, Vorlesen-Knopf an jeder Antwort, auf Wunsch automatisch; wählbar Whisper und Piper auf dem Gerät (Wyoming-Container im Compose-Betrieb) oder die Sprache des Browsers
+- ✅ iOS-App (React Native/Expo) über SideStore: Koppeln per QR-Code, zuhause direkt und unterwegs durch den Tunnel, Chat, Aufgaben, Benachrichtigungen als Mitteilungen über den Hintergrundabruf; die CI baut die `.ipa` und veröffentlicht mit jedem Tag die SideStore-Quelle
 - ⬜ Weitere Widgets im Chat (Tabelle, Kacheln, Freigabe, Callout) als eigener Katalog in `@jarvos/widgets`
 
 ### Phase 1 · Der Agent wird nützlich (MVP)
@@ -125,7 +126,7 @@ Stand: ✅ erledigt · ⬜ offen
 ### Phase 3 · Überall dabei
 *Ziel: Das Handy ist die Hauptfernbedienung.*
 
-- iOS- und Android-Apps: Push mit Aktionen, Homescreen-Widgets, Live Activities, Share-Extension, Sprache
+- Android-App; in den Apps Widgets im Chat, Mitteilungen mit Aktionen, Homescreen-Widgets, Live Activities, Share-Extension, Sprache
 - Weitere Ereignis-Auslöser: Konnektoren (Home Assistant, Kalender, RSS), Skript-, Webseiten- und Datei-Auslöser
 - Katalog auf dem Projekt-Server (Skills teilen, Integrationen, MCP-Server, Widget-Packs)
 - MCP-Apps-Unterstützung für Dritt-UI

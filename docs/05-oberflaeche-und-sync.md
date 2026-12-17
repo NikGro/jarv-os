@@ -147,6 +147,7 @@ Meldet sich Jarv-OS von selbst, soll man es auch mitbekommen, wenn gerade keine 
 - **Ruhezeiten:** Was in den Ruhezeiten entsteht, ist still. Kein Gerät meldet es von sich aus, es wartet in der Liste. Dringendes kommt trotzdem.
 - **Gelesen** ist eine Benachrichtigung, sobald man sie in der Liste öffnet, „Alle gelesen“ wählt oder ihr Gespräch offen und zu sehen ist. Das gilt auf allen Geräten (Anfrage `notifications.markRead`).
 - **Web:** Eine Glocke mit Zähler in Seitenleiste und Kopfzeile öffnet die Liste der 50 neuesten; ein Tipp öffnet das Gespräch. Browser-Benachrichtigungen schaltet man pro Gerät in den Einstellungen ein. Sie kommen, solange Jarv-OS in einem Tab offen ist, der gerade nicht zu sehen ist; ohne offenen Tab gibt es keine. Wie das Mikrofon gibt der Browser sie nur über HTTPS oder auf `localhost` frei.
+- **iOS-App:** Liste mit „Alle gelesen“ und Zähler im Reiter; neue Benachrichtigungen kommen beim Öffnen und im Hintergrundabruf als Mitteilungen des Handys (siehe [Apps](#ios--und-android-apps)).
 
 ## Gestaltung der Oberfläche
 
@@ -298,15 +299,26 @@ Hauptoberfläche unter `http://jarv-os.local` und über Fernzugriff; als **PWA**
 - **Einstellungen:** Aussehen des Wesens, Claude-Konto, Zugang (angemeldete Geräte, Passwort ändern), Zeit und Ruhezeiten, Diktat und Vorlesen, Benachrichtigungen auf diesem Gerät, Apps koppeln (QR-Code, Zustand des Projekt-Servers), Darstellung und Sprache.
 
 ### iOS- und Android-Apps
-Gemeinsame Codebasis (React Native/Expo) mit **denselben Widget-Komponenten** wie im Web. Native Extras:
+Gemeinsame Codebasis mit React Native/Expo in `apps/mobile`, komplett nativ. Sync-Client, Gesprächs- und Benachrichtigungshelfer (`@jarvos/sdk`), Übersetzungen (`@jarvos/i18n`), Farben (`@jarvos/theme`) und Tunnel (`@jarvos/tunnel`) sind dieselben Pakete wie in der Web-GUI.
 
-- **Benachrichtigungen** als Mitteilungen des Handys, mit Aktionen (Freigeben/Ablehnen direkt aus der Mitteilung)
+**Umgesetzt** (iOS, Phase 0):
+
+- **Koppeln:** QR-Code aus „Apps koppeln“ mit der Kamera scannen, den Link einfügen oder ihn auf dem Handy antippen (`jarvos://pair?…`). Die App holt sich dafür ein eigenes Sitzungs-Token und legt es mit dem Geräteschlüssel in der Schlüsselbund-Ablage des Handys ab. Entkoppeln löscht beides.
+- **Weg zum Gerät:** Beim Start und jedes Mal, wenn die App nach vorne kommt, prüft sie, ob das Gerät im Heimnetz antwortet. Wenn ja, redet sie direkt mit ihm, sonst durch den verschlüsselten Tunnel über den Projekt-Server. Die Kopfzeile zeigt, welcher Weg gerade gilt.
+- **Chat** mit dem zuletzt aktiven Gespräch, Antworten erscheinen live; **Aufgaben** anlegen und abhaken; **Benachrichtigungen** als Liste (antippen öffnet das Gespräch und markiert sie gelesen); **Einstellungen** mit Verbindung, Benachrichtigungen und Entkoppeln. Farben folgen dem Wesen, Hell und Dunkel folgen dem Handy, die Sprache der Systemsprache.
+- **Mitteilungen ohne Apple-Pushes:** Die App fragt beim Öffnen und im Hintergrundabruf von iOS (frühestens alle 15 Minuten, wann genau, entscheidet iOS) nach neuen Benachrichtigungen und zeigt sie als Mitteilungen des Handys. Stille Benachrichtigungen aus den Ruhezeiten zeigt sie nicht.
+- **Installation über SideStore:** Die CI baut die App unsigniert als `Jarv-OS.ipa` (Workflow `iOS-App`); SideStore signiert sie beim Installieren mit der eigenen Apple-ID. Ein Tag `v*` veröffentlicht `.ipa` und SideStore-Quelle (`sidestore-source.json`, erzeugt von `scripts/sidestore_source.py`). Die Push-Berechtigung wird beim Bauen entfernt, weil SideStore sie nicht signieren kann.
+
+**Geplant:**
+
+- **Android-App** aus derselben Codebasis
+- **Widgets** im Chat wie in der Web-GUI, mehrere Gespräche, Gedächtnis
+- **Aktionen in Mitteilungen** (Freigeben/Ablehnen direkt aus der Mitteilung)
 - **Homescreen-Widgets:** das Wesen, die Heute-Karte, eine angepinnte Liste
 - **Live Activities / Dynamic Island** (iOS) bzw. Laufzeit-Benachrichtigung (Android), solange der Agent arbeitet
 - **Teilen-Erweiterung:** „An Nova senden“ aus jeder App
 - **Sprache:** Diktat, Gesprächsmodus, Kurzbefehl/Assistent-Taste
 - **Kontextquellen** (opt-in): Standort, Fokus-Modus, Kalender des Telefons
-- **Kopplung per QR-Code**
 
 ### Telegram & weitere Kanäle
 Siehe [Kanäle](#kanäle-getrennte-gespräche-gemeinsames-gedächtnis). Jeder Kanal-Account wird einmalig mit dem Nutzer verknüpft (Code im Onboarding). Nachrichten von Unbekannten landen in einer Quarantäne-Ansicht.

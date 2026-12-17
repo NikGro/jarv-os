@@ -39,6 +39,7 @@ jarv-os/
 ├── web/                    # Web-GUI (React + Vite): Chat, Aufgaben, Listen, Automationen, Arbeitsplatz, Gedächtnis, Einstellungen
 ├── workspace/              # Arbeitsplatz-Dienst: Shell, Dateien und Terminal im Zuhause des Agenten
 ├── relay/                  # Projekt-Server für die App unterwegs: reicht nur verschlüsselte Nachrichten weiter
+├── apps/mobile/            # iOS-App (React Native/Expo) für SideStore: Chat, Aufgaben, Benachrichtigungen
 ├── packages/
 │   ├── schema/             # gemeinsame Typen: Objekte, Aktionen, Events, Sync, JSON-Patch
 │   ├── sdk/                # Client, der den Zustand des Cores live spiegelt, dazu Helfer für Gespräche und Benachrichtigungen
@@ -47,8 +48,8 @@ jarv-os/
 │   └── theme/              # Design-Tokens: Akzent aus der Farbe des Wesens, Dunkel/Hell
 ├── docs/                   # Konzept (Kapitel 0–8)
 ├── Dockerfile, compose.yaml # Start per docker compose auf jedem Linux (Core mit Web-GUI, Arbeitsplatz, Sprache)
-├── scripts/check_docs.py   # prüft Links und Anker der Dokumentation
-├── .github/workflows/      # CI: führt alle Prüfungen bei jedem Push aus
+├── scripts/                # Doku-Prüfung (check_docs.py), SideStore-Quelle (sidestore_source.py)
+├── .github/workflows/      # CI: alle Prüfungen bei jedem Push; iOS-App als .ipa, mit Tag als Release
 ├── CONTRIBUTING.md         # Arbeitsregeln, Best Practices, Glossar
 ├── CLAUDE.md               # Hinweise für Claude als Mitarbeiter
 └── LICENSE                 # Apache-2.0
@@ -68,6 +69,8 @@ Danach `http://<rechner>:8040` öffnen und als Erstes ein Passwort festlegen; da
 
 Für die App unterwegs braucht es einen Projekt-Server auf einem Rechner mit öffentlicher Domain (ein Container, siehe [relay/README.md](relay/README.md)). Seine Adresse bekommt Jarv-OS über `JARVOS_RELAY_URL`, z. B. `JARVOS_RELAY_URL=wss://relay.example.org docker compose up -d`. Gekoppelt wird in den Einstellungen unter „Apps koppeln“ per QR-Code.
 
+**iOS-App über SideStore:** In SideStore die Quelle `https://github.com/NikGro/jarv-os/releases/latest/download/sidestore-source.json` hinzufügen und Jarv-OS installieren, oder die `Jarv-OS.ipa` aus dem neuesten Release direkt in SideStore öffnen. Bis zum ersten Release liegt die `.ipa` als Artefakt am jeweils letzten Lauf des Workflows `iOS-App`. Ein Apple-Entwicklerkonto braucht es nicht. Danach in der App den QR-Code aus „Apps koppeln“ scannen. Zuhause redet die App direkt mit dem Gerät, unterwegs über den Projekt-Server. Benachrichtigungen holt sie beim Öffnen und im Hintergrund ab, wann genau, entscheidet iOS.
+
 ## Entwickeln
 
 Voraussetzungen: Node.js 22 (siehe `.nvmrc`), pnpm 10, Python 3 (für die Doku-Prüfung).
@@ -84,6 +87,8 @@ Der Core speichert seine Daten in `core/data/` (änderbar mit `JARVOS_DATA_DIR`)
 **Arbeitsplatz in der Entwicklung:** `pnpm dev:workspace` startet den Arbeitsplatz-Dienst auf `127.0.0.1:7070` mit dem Zuhause `workspace/data/zuhause`; danach den Core mit `JARVOS_WORKSPACE_URL=http://127.0.0.1:7070 pnpm dev` starten. Achtung: Ohne Container laufen die Befehle des Agenten als dein eigener Nutzer. Für echtes Arbeiten ist `docker compose` gedacht.
 
 **Projekt-Server in der Entwicklung:** `pnpm dev:relay` startet ihn auf `127.0.0.1:8080`; danach den Core mit `JARVOS_RELAY_URL=ws://127.0.0.1:8080 pnpm dev` starten.
+
+**iOS-App in der Entwicklung:** `pnpm dev:mobile` startet den Metro-Server von Expo; die App läuft dann in Expo Go oder einem eigenen Build (`pnpm --filter @jarvos/mobile ios` auf einem Mac mit Xcode). `pnpm --filter @jarvos/mobile bundle` prüft auch unter Linux, ob sich die App bündeln lässt. Die `.ipa` für SideStore baut der Workflow `iOS-App` auf GitHub.
 
 **Zugang zu Claude:** in der Web-GUI verbinden (leeres Gespräch oder Einstellungen). Alternativ liest der Core das Token aus `CLAUDE_CODE_OAUTH_TOKEN`; ein in der Web-GUI eingegebenes Token hat Vorrang.
 
