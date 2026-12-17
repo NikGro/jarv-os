@@ -4,6 +4,7 @@ import { SYNC_PATH } from '@jarvos/schema';
 import { ChatService } from './agent/chat.js';
 import { Access } from './access.js';
 import { ClaudeAccount } from './account.js';
+import { ClaudeLogin } from './claude-login.js';
 import { ClaudeProvider, verifyClaudeToken } from './agent/claude.js';
 import { createTools } from './agent/tools.js';
 import { createNotificationTools } from './agent/notification-tools.js';
@@ -61,6 +62,7 @@ access.changes.subscribe(adoptLegacyMemory);
 const account = new ClaudeAccount(join(config.dataDir, 'geheim'), (token) =>
   verifyClaudeToken(token, claude),
 );
+const login = new ClaudeLogin(account);
 const proactive = new Proactive({
   store,
   ready: () => ['unchecked', 'working'].includes(account.status().state),
@@ -107,6 +109,7 @@ const server = createCoreServer(store, access, {
     ...context,
     chat,
     account,
+    login,
     access,
     notifications,
     remote,
@@ -133,6 +136,7 @@ const shutdown = (): void => {
   proactive.stop();
   remote.close();
   chat.close();
+  login.cancel();
   server.close(() => {
     context.journal.close();
     store.close();

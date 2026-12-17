@@ -17,6 +17,7 @@ import {
 import { Access } from './access.js';
 import { ClaudeAccount } from './account.js';
 import { ChatService } from './agent/chat.js';
+import { ClaudeLogin } from './claude-login.js';
 import { Journal } from './journal.js';
 import { Knowledge } from './knowledge.js';
 import { Notebook } from './notebook.js';
@@ -87,6 +88,7 @@ async function startCore(relayUrl?: string): Promise<TestCore> {
       ...context,
       chat,
       account,
+      login: new ClaudeLogin(account),
       access,
       notifications: new Notifications(store, () => 'UTC'),
       remote,

@@ -72,6 +72,11 @@ export const rpcMethods = {
   'account.status': z.object({}),
   /** Prüft das Token mit einer kurzen Anfrage an Claude und speichert es nur, wenn es funktioniert. */
   'account.connect': z.object({ token: z.string().trim().min(1).max(1000) }),
+  /** Startet `claude setup-token` im Hintergrund und gibt den Anmelde-Link zurück. */
+  'account.login.start': z.object({}),
+  /** Gibt den Code aus dem Browser ein; das Token, das Claude daraufhin ausgibt, wird verbunden. */
+  'account.login.finish': z.object({ code: z.string().trim().min(1).max(1000) }),
+  'account.login.cancel': z.object({}),
   'account.check': z.object({}),
   'account.disconnect': z.object({}),
   /** Alle Konten; jede angemeldete Person darf weitere anlegen und entfernen. */
@@ -123,6 +128,9 @@ export interface RpcResults {
   'chat.retry': null;
   'account.status': AccountStatus;
   'account.connect': AccountStatus;
+  'account.login.start': { url: string };
+  'account.login.finish': AccountStatus;
+  'account.login.cancel': null;
   'account.check': AccountStatus;
   'account.disconnect': AccountStatus;
   'people.list': Person[];

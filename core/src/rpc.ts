@@ -4,6 +4,7 @@ import type { z } from 'zod';
 import type { Access } from './access.js';
 import type { ClaudeAccount } from './account.js';
 import type { ChatService } from './agent/chat.js';
+import type { ClaudeLogin } from './claude-login.js';
 import type { Journal } from './journal.js';
 import { pillars, type Knowledge } from './knowledge.js';
 import type { Notebook } from './notebook.js';
@@ -21,6 +22,7 @@ export interface RpcContext {
   notebook: Notebook;
   chat: ChatService;
   account: ClaudeAccount;
+  login: ClaudeLogin;
   access: Access;
   notifications: Notifications;
   remote: RemoteLink;
@@ -48,6 +50,7 @@ function createHandlers({
   notebook,
   chat,
   account,
+  login,
   access,
   notifications,
   remote,
@@ -92,6 +95,12 @@ function createHandlers({
     },
     'account.status': () => account.status(),
     'account.connect': ({ token }) => account.connect(token),
+    'account.login.start': async () => ({ url: await login.start() }),
+    'account.login.finish': ({ code }) => login.finish(code),
+    'account.login.cancel': () => {
+      login.cancel();
+      return null;
+    },
     'account.check': () => account.check(),
     'account.disconnect': () => account.disconnect(),
     'people.list': (_, { accountId }) => access.people(accountId),

@@ -80,7 +80,7 @@ Stand: ✅ erledigt · ⬜ offen
 - ✅ Chat in der Web-GUI als Vollbild mit mehreren Gesprächen: Live-Streaming, Markdown, Stoppen und Wiederholen
 - ✅ Widgets im Chat: angelegte und geänderte Objekte erscheinen als bedienbare Karten, Antwortmöglichkeiten als Knöpfe, benutzte Werkzeuge als Hinweise
 - ✅ Seite „Gedächtnis“ in der Web-GUI: Charakter, Nutzer, Journal, Notizbuch
-- ✅ Claude-Konto in der Web-GUI verbinden: Token einfügen, sofort prüfen, sicher speichern, Zustand live
+- ✅ Claude-Konto in der Web-GUI verbinden: per Knopf (Core führt `claude setup-token` im Hintergrund aus, Person fügt nur den Code von Claude ein) oder mit eigenem Token; sofort prüfen, sicher speichern, Zustand live
 - ✅ Proaktivität: Herzschlag alle 30 Minuten (Vorprüfung ohne Modell), Zeitpläne (einmal, täglich, im Abstand) und Webhooks als Objekte, Antworten im Hauptgespräch mit Ereigniskarte, stilles „Nichts zu melden“, Zeitzone und Ruhezeiten; Ansicht „Automationen“
 - ✅ Anmeldung mit gleichberechtigten Konten (Benutzername und Passwort): erstes Konto beim ersten Öffnen, weitere unter „Personen“; Sitzungen pro Gerät (Cookie im Browser, Token für Apps), Geräte abmelden, Passwort ändern
 - ✅ Profil je Person (Name, Geburtstag, Wohnort mit OpenStreetMap-Karte); Gespräche, Journal und Nutzerwissen je Person, Charakter für alle

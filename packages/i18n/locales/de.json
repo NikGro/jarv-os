@@ -268,9 +268,9 @@
   "account.last_ok": "Zuletzt erfolgreich: {time}",
   "account.onboarding_text": "Damit {name} antworten kann, braucht es Zugang zu deinem Claude-Abo. Das dauert eine Minute.",
   "account.onboarding_title": "Verbinde {name} mit Claude",
-  "account.privacy": "Das Token bleibt auf diesem Gerät. Der Agent selbst kann es nicht lesen.",
+  "account.privacy": "Dafür brauchst du ein Claude-Abo (Pro oder Max). Das Token gilt ein Jahr und bleibt auf diesem Gerät; der Agent selbst kann es nicht lesen.",
   "account.rejected_hint": "Claude hat das Token abgelehnt. Vielleicht ist es abgelaufen oder wurde widerrufen. Erzeuge ein neues und füge es hier ein.",
-  "account.replace": "Anderes Token verwenden",
+  "account.replace": "Neu anmelden",
   "account.show": "Token anzeigen",
   "account.source.env": "Das Token kommt aus der Umgebungsvariable {variable}.",
   "account.source.stored": "Das Token ist hier in Jarv-OS hinterlegt.",
@@ -428,5 +428,15 @@
   "people.remove": "Konto entfernen",
   "people.confirm_remove": "{name} wirklich entfernen?",
   "people.add": "Person hinzufügen",
-  "people.add_hint": "Leg ein Konto an und gib Benutzername und Passwort weiter. Den Rest trägt die Person selbst ein."
+  "people.add_hint": "Leg ein Konto an und gib Benutzername und Passwort weiter. Den Rest trägt die Person selbst ein.",
+  "account.login.start": "Mit Claude anmelden",
+  "account.login.starting": "Anmeldung wird vorbereitet …",
+  "account.login.step1": "Bei Claude anmelden und den Zugriff erlauben",
+  "account.login.open": "Claude öffnen",
+  "account.login.copy": "Link kopieren",
+  "account.login.step2": "Den Code, den Claude danach zeigt, hier einfügen",
+  "account.login.code": "Code von Claude",
+  "account.login.restart": "Neuen Link holen",
+  "account.manual": "Lieber ein Token von einem anderen Rechner einfügen",
+  "account.guided": "Zurück zur Anmeldung per Knopf"
 }

@@ -1,6 +1,6 @@
 import type { AccountState, AccountStatus } from '@jarvos/schema';
-import { useState, type SubmitEvent } from 'react';
-import { Eye, EyeOff, Unplug } from 'lucide-react';
+import { useEffect, useState, type SubmitEvent } from 'react';
+import { ExternalLink, Eye, EyeOff, Loader2, LogIn, RotateCcw, Unplug } from 'lucide-react';
 import { ConfirmButton } from '@/components/confirm-button';
 import { CopyButton } from '@/components/copy-button';
 import { ErrorNote } from '@/components/error-note';
@@ -40,8 +40,8 @@ export function AccountBadge({ state }: { state: AccountState }) {
   );
 }
 
-/** Anleitung und Eingabe für das Token aus `claude setup-token`. */
-export function ConnectForm({ onConnected }: { onConnected?: () => void }) {
+/** Fallback: das Token aus `claude setup-token` auf einem anderen Rechner selbst einfügen. */
+function TokenForm({ onConnected }: { onConnected?: (() => void) | undefined }) {
   const { t } = useI18n();
   const jarv = useClient();
   const { status } = useJarvState();
@@ -114,9 +114,169 @@ export function ConnectForm({ onConnected }: { onConnected?: () => void }) {
           {pending ? t('account.checking') : t('account.connect')}
         </Button>
       </div>
-      <p className="text-xs text-muted-foreground">{t('account.privacy')}</p>
       <ErrorNote error={error} />
     </form>
+  );
+}
+
+type LoginStep = { step: 'idle' } | { step: 'starting' } | { step: 'code'; url: string };
+
+/**
+ * Anmeldung per Knopf: Der Core startet `claude setup-token` im Hintergrund, die Person
+ * meldet sich bei Claude an und fügt den Code ein, den Claude danach zeigt.
+ */
+function LoginFlow({ onConnected }: { onConnected?: (() => void) | undefined }) {
+  const { t } = useI18n();
+  const jarv = useClient();
+  const { status } = useJarvState();
+  const [login, setLogin] = useState<LoginStep>({ step: 'idle' });
+  const [code, setCode] = useState('');
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const waiting = login.step === 'code';
+
+  // Eine offene Anmeldung endet, wenn die Ansicht verschwindet
+  useEffect(() => {
+    if (!waiting) return;
+    return () => {
+      void jarv.request('account.login.cancel', {}).catch(() => undefined);
+    };
+  }, [jarv, waiting]);
+
+  const start = () => {
+    setLogin({ step: 'starting' });
+    setError(null);
+    setCode('');
+    jarv
+      .request('account.login.start', {})
+      .then(({ url }) => {
+        setLogin({ step: 'code', url });
+      })
+      .catch((e: unknown) => {
+        setLogin({ step: 'idle' });
+        setError(e instanceof Error ? e.message : String(e));
+      });
+  };
+
+  const finish = (event: SubmitEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setPending(true);
+    setError(null);
+    jarv
+      .request('account.login.finish', { code })
+      .then(() => {
+        setLogin({ step: 'idle' });
+        onConnected?.();
+      })
+      .catch((e: unknown) => {
+        // Claude Code beendet sich nach einem Fehler; eine neue Anmeldung braucht einen neuen Link
+        setLogin({ step: 'idle' });
+        setError(e instanceof Error ? e.message : String(e));
+      })
+      .finally(() => {
+        setPending(false);
+      });
+  };
+
+  if (login.step !== 'code') {
+    return (
+      <div className="grid justify-items-start gap-3">
+        <Button
+          size="lg"
+          onClick={start}
+          disabled={login.step === 'starting' || status !== 'online'}
+        >
+          {login.step === 'starting' ? <Loader2 className="animate-spin" /> : <LogIn />}
+          {login.step === 'starting' ? t('account.login.starting') : t('account.login.start')}
+        </Button>
+        <ErrorNote error={error} />
+      </div>
+    );
+  }
+
+  return (
+    <form className="grid gap-4" onSubmit={finish}>
+      <ol className="grid gap-4">
+        <li className="grid gap-2">
+          <span className="flex items-center gap-2 text-sm font-medium">
+            <StepNumber value={1} />
+            {t('account.login.step1')}
+          </span>
+          <div className="flex flex-wrap items-center gap-2 pl-8">
+            <Button asChild>
+              <a href={login.url} target="_blank" rel="noreferrer">
+                <ExternalLink />
+                {t('account.login.open')}
+              </a>
+            </Button>
+            <CopyButton text={login.url} label={t('account.login.copy')} />
+          </div>
+        </li>
+        <li className="grid gap-2">
+          <span className="flex items-center gap-2 text-sm font-medium">
+            <StepNumber value={2} />
+            {t('account.login.step2')}
+          </span>
+          <div className="flex flex-wrap gap-2 pl-8">
+            <Input
+              className="min-w-0 flex-1 basis-56 font-mono"
+              aria-label={t('account.login.code')}
+              placeholder={t('account.login.code')}
+              value={code}
+              autoComplete="off"
+              spellCheck={false}
+              disabled={pending}
+              onChange={(e) => {
+                setCode(e.target.value);
+              }}
+            />
+            <Button type="submit" disabled={pending || !code.trim()}>
+              {pending ? t('account.checking') : t('account.connect')}
+            </Button>
+          </div>
+        </li>
+      </ol>
+      <Button
+        type="button"
+        variant="link"
+        className="h-auto justify-self-start p-0 text-muted-foreground"
+        onClick={start}
+      >
+        <RotateCcw />
+        {t('account.login.restart')}
+      </Button>
+      <ErrorNote error={error} />
+    </form>
+  );
+}
+
+function StepNumber({ value }: { value: number }) {
+  return (
+    <span className="grid size-6 shrink-0 place-items-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
+      {value}
+    </span>
+  );
+}
+
+/** Verbinden mit Claude: per Knopf, wahlweise mit einem selbst erzeugten Token. */
+export function ConnectForm({ onConnected }: { onConnected?: () => void }) {
+  const { t } = useI18n();
+  const [manual, setManual] = useState(false);
+  return (
+    <div className="grid gap-3">
+      {manual ? <TokenForm onConnected={onConnected} /> : <LoginFlow onConnected={onConnected} />}
+      <p className="text-xs text-muted-foreground">{t('account.privacy')}</p>
+      <Button
+        type="button"
+        variant="link"
+        className="h-auto justify-self-start p-0 text-xs"
+        onClick={() => {
+          setManual((m) => !m);
+        }}
+      >
+        {manual ? t('account.guided') : t('account.manual')}
+      </Button>
+    </div>
   );
 }
 

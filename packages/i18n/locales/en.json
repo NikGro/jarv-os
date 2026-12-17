@@ -268,9 +268,9 @@
   "account.last_ok": "Last successful: {time}",
   "account.onboarding_text": "{name} needs access to your Claude subscription to reply. It takes a minute.",
   "account.onboarding_title": "Connect {name} to Claude",
-  "account.privacy": "The token stays on this device. The agent itself cannot read it.",
+  "account.privacy": "You need a Claude subscription (Pro or Max). The token is valid for one year and stays on this device; the agent itself cannot read it.",
   "account.rejected_hint": "Claude rejected the token. It may have expired or been revoked. Create a new one and paste it here.",
-  "account.replace": "Use a different token",
+  "account.replace": "Sign in again",
   "account.show": "Show token",
   "account.source.env": "The token comes from the environment variable {variable}.",
   "account.source.stored": "The token is stored here in Jarv-OS.",
@@ -428,5 +428,15 @@
   "people.remove": "Remove account",
   "people.confirm_remove": "Really remove {name}?",
   "people.add": "Add person",
-  "people.add_hint": "Create an account and pass on username and password. The person fills in the rest."
+  "people.add_hint": "Create an account and pass on username and password. The person fills in the rest.",
+  "account.login.start": "Sign in with Claude",
+  "account.login.starting": "Preparing sign-in …",
+  "account.login.step1": "Sign in to Claude and allow access",
+  "account.login.open": "Open Claude",
+  "account.login.copy": "Copy link",
+  "account.login.step2": "Paste the code Claude shows you afterwards",
+  "account.login.code": "Code from Claude",
+  "account.login.restart": "Get a new link",
+  "account.manual": "Paste a token from another computer instead",
+  "account.guided": "Back to sign-in with a button"
 }
