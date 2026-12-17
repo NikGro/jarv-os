@@ -5,11 +5,13 @@ import { Access } from './access.js';
 import { ClaudeAccount } from './account.js';
 import { ClaudeProvider, verifyClaudeToken } from './agent/claude.js';
 import { createTools } from './agent/tools.js';
+import { createNotificationTools } from './agent/notification-tools.js';
 import { createWorkspaceTools } from './agent/workspace-tools.js';
 import { loadConfig } from './config.js';
 import { Journal } from './journal.js';
 import { Knowledge } from './knowledge.js';
 import { Notebook } from './notebook.js';
+import { Notifications } from './notifications.js';
 import { ensureSettings, Proactive } from './proactive.js';
 import { createRpcHandler } from './rpc.js';
 import { createCoreServer, ensureCreature } from './server.js';
@@ -52,11 +54,24 @@ const proactive = new Proactive({
   store,
   ready: () => ['unchecked', 'working'].includes(account.status().state),
 });
+const notifications = new Notifications(store, () => proactive.timeZone());
 const chat = new ChatService({
   ...context,
   timeZone: () => proactive.timeZone(),
+  onEventReply: ({ event, text, conversationId }) => {
+    notifications.notify({
+      title: event.title,
+      body: text,
+      source: event.source,
+      conversationId,
+    });
+  },
   provider: new ClaudeProvider({ ...claude, credentials: account }),
-  tools: [...createTools(context), ...(workspace ? createWorkspaceTools(workspace) : [])],
+  tools: [
+    ...createTools(context),
+    ...createNotificationTools(notifications),
+    ...(workspace ? createWorkspaceTools(workspace) : []),
+  ],
 });
 chat.ensureConversation();
 proactive.start();
@@ -65,7 +80,15 @@ const server = createCoreServer(store, access, {
   webDir: config.webDir,
   workspace,
   speech,
-  rpc: createRpcHandler({ ...context, chat, account, access, workspace, speech }),
+  rpc: createRpcHandler({
+    ...context,
+    chat,
+    account,
+    access,
+    notifications,
+    workspace,
+    speech,
+  }),
   webhook: (id, key, payload) => proactive.webhook(id, key, payload),
   topics: {
     memory: context.knowledge.changes,

@@ -339,5 +339,20 @@
   "speech.blocked.unsupported": "This browser cannot do that. Switch to Jarv-OS in Settings under “Dictation and reading aloud”.",
   "speech.status.online": "ready",
   "speech.status.offline": "unreachable",
-  "speech.status.missing": "not available"
+  "speech.status.missing": "not available",
+  "notifications.title": "Notifications",
+  "notifications.unread": "{count, plural, one {One unread notification} other {# unread notifications}}",
+  "notifications.read_all": "Mark all read",
+  "notifications.empty": "No notifications yet. Results from schedules, the heartbeat and webhooks show up here.",
+  "notifications.quiet": "during quiet hours",
+  "notifications.source.heartbeat": "Heartbeat",
+  "notifications.source.schedule": "Schedule",
+  "notifications.source.webhook": "Webhook",
+  "notifications.source.agent": "Message",
+  "settings.notifications.title": "Notifications on this device",
+  "settings.notifications.browser": "Browser notifications",
+  "settings.notifications.hint": "Shows new notifications through the browser while Jarv-OS is open in a tab you are not looking at. Quiet hours stay quiet unless something is urgent.",
+  "settings.notifications.blocked.insecure": "The browser only allows notifications over HTTPS or on localhost.",
+  "settings.notifications.blocked.unsupported": "This browser cannot show notifications.",
+  "settings.notifications.blocked.denied": "The browser blocked notifications for this site. Allow them in the site settings."
 }

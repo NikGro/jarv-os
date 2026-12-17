@@ -38,6 +38,7 @@ const paths = {
   save: 'M5 3h11l3 3v15H5zM8 3v6h8V3M8 21v-7h8v7',
   terminal: 'M3 5h18v14H3zM7 10l3 2-3 2M12 15h5',
   mic: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3',
+  bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4l2-2zM10 21h4',
   speaker: 'M4 9h4l5-4v14l-5-4H4zM16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12',
 } as const;
 

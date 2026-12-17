@@ -19,6 +19,14 @@ export interface ChatServiceOptions {
   now?: () => Date;
   /** Zeitzone von Jarv-OS, damit der Agent die Uhrzeit des Nutzers kennt. */
   timeZone?: () => string;
+  /** Meldet eine fertige Antwort auf ein Ereignis, die nicht still blieb. */
+  onEventReply?: (reply: EventReply) => void;
+}
+
+export interface EventReply {
+  event: NonNullable<ObjectData<'message'>['event']>;
+  text: string;
+  conversationId: string;
 }
 
 /** Wie lang ein automatisch vergebener Gesprächstitel höchstens wird. */
@@ -60,6 +68,7 @@ export class ChatService {
       flushIntervalMs: 100,
       now: () => new Date(),
       timeZone: () => 'UTC',
+      onEventReply: () => undefined,
       ...options,
     };
     this.#unsubscribe = this.#options.store.subscribe(({ event }) => {
@@ -279,6 +288,13 @@ export class ChatService {
               }
             } else {
               finish({ status: 'done' });
+              if (message.data.event) {
+                this.#options.onEventReply({
+                  event: message.data.event,
+                  text: reply.text,
+                  conversationId,
+                });
+              }
               journal.add({
                 channel: conversation.data.channel,
                 request: message.data.event

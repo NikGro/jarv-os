@@ -14,6 +14,7 @@ import { Journal } from './journal.js';
 import { Knowledge } from './knowledge.js';
 import { Notebook } from './notebook.js';
 import { Proactive } from './proactive.js';
+import { Notifications } from './notifications.js';
 import { createRpcHandler } from './rpc.js';
 import { createCoreServer, ensureCreature } from './server.js';
 import { Store } from './store.js';
@@ -65,7 +66,13 @@ async function startCore(): Promise<TestCore> {
   const proactive = new Proactive({ store, ready: () => true });
   const server = createCoreServer(store, access, {
     webhook: (id, key, payload) => proactive.webhook(id, key, payload),
-    rpc: createRpcHandler({ ...context, chat, account, access }),
+    rpc: createRpcHandler({
+      ...context,
+      chat,
+      account,
+      access,
+      notifications: new Notifications(store, () => 'UTC'),
+    }),
     topics: {
       memory: context.knowledge.changes,
       notebook: context.notebook.changes,

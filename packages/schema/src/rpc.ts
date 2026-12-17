@@ -81,6 +81,8 @@ export const rpcMethods = {
     current: z.string().min(1).max(200),
     next: z.string().min(1).max(200),
   }),
+  /** Markiert Benachrichtigungen als gelesen; ohne `ids` alle ungelesenen. */
+  'notifications.markRead': z.object({ ids: z.array(ObjectId).max(500).optional() }),
   'speech.status': z.object({}),
   'workspace.status': z.object({}),
   'workspace.list': z.object({ path: z.string().max(1000).default('') }),
@@ -115,6 +117,7 @@ export interface RpcResults {
   'access.sessions': SessionInfo[];
   'access.revoke': null;
   'access.changePassword': null;
+  'notifications.markRead': null;
   'speech.status': SpeechStatus;
   'workspace.status': WorkspaceStatus;
   'workspace.list': WorkspaceEntry[];

@@ -79,8 +79,8 @@ In der GUI ist offene Arbeit eine Liste mit Fortschritt. Man kann jeden Eintrag 
 
 ## Zustellung und Ruhezeiten
 
-- Antworten auf proaktive Ereignisse erscheinen im Hauptgespräch. War das zuletzt Telegram, kommt die Nachricht in Telegram, sonst in der App (mit Push).
-- **Ruhezeiten** (in den Einstellungen, Standard 22–7 Uhr, abschaltbar) gelten für Benachrichtigungen: Außer Dringendem wird nichts zugestellt, bis die Ruhezeit endet. Der Herzschlag wartet in dieser Zeit.
+- Antworten auf proaktive Ereignisse erscheinen im Hauptgespräch, und jede Antwort, die etwas zu sagen hat, wird zur [Benachrichtigung](05-oberflaeche-und-sync.md#benachrichtigungen) auf allen Geräten. Mit Telegram kommt die Nachricht dorthin, wenn das zuletzt der aktive Kanal war.
+- **Ruhezeiten** (in den Einstellungen, Standard 22–7 Uhr, abschaltbar) gelten für Benachrichtigungen: Außer Dringendem meldet kein Gerät etwas von sich aus; es wartet still in der Liste. Der Herzschlag wartet in dieser Zeit.
 
 ## Kontingent
 

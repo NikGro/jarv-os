@@ -28,6 +28,7 @@ import { useJarvState } from '../jarv.js';
 import { navigate } from '../router.js';
 import { useAutoRead } from '../speech/ReadAloud.js';
 import { useAction } from '../useAction.js';
+import { NotificationBell } from '../notifications/NotificationBell.js';
 
 const suggestions: MessageKey[] = [
   'chat.suggestion.plan',
@@ -171,6 +172,7 @@ export function Chat({ creatureName, param }: { creatureName: string; param: str
         <span className="mobile-only">
           <ConnectionBadge />
         </span>
+        <NotificationBell className="mobile-only" />
       </header>
 
       <Watcher name={creatureName} />

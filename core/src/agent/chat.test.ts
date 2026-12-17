@@ -7,7 +7,7 @@ import { Journal } from '../journal.js';
 import { Knowledge } from '../knowledge.js';
 import { Notebook } from '../notebook.js';
 import { ActionError, Store } from '../store.js';
-import { ChatService, TITLE_LENGTH } from './chat.js';
+import { ChatService, TITLE_LENGTH, type EventReply } from './chat.js';
 import { SILENT_REPLY } from './prompt.js';
 import type { AgentOutput, AgentProvider, AgentRunInput } from './provider.js';
 import { createTools } from './tools.js';
@@ -63,9 +63,13 @@ function setup(script: (input: AgentRunInput) => Step[], flushIntervalMs = 0) {
   };
   const { store, knowledge, journal } = context;
   const provider = new ScriptedProvider(script);
+  const eventReplies: EventReply[] = [];
   const chat = new ChatService({
     ...context,
     provider,
+    onEventReply: (reply) => {
+      eventReplies.push(reply);
+    },
     tools: createTools(context),
     flushIntervalMs,
   });
@@ -98,12 +102,23 @@ function setup(script: (input: AgentRunInput) => Step[], flushIntervalMs = 0) {
     );
     await chat.idle();
   };
-  return { store, knowledge, journal, provider, chat, conversationId, send, emit, messages };
+  return {
+    store,
+    knowledge,
+    journal,
+    provider,
+    chat,
+    conversationId,
+    send,
+    emit,
+    messages,
+    eventReplies,
+  };
 }
 
 describe('ChatService', () => {
   it('beantwortet Ereignisse im Gespräch und kennzeichnet sie für den Agenten', async () => {
-    const { emit, messages, provider, journal, store, conversationId } = setup(() => [
+    const { emit, messages, provider, journal, store, conversationId, eventReplies } = setup(() => [
       { type: 'text', delta: 'Guten Morgen!' },
       { type: 'done', sessionId: 's' },
     ]);
@@ -119,6 +134,9 @@ describe('ChatService', () => {
     expect(journal.recent(1)[0]?.request).toBe('[schedule] Briefing');
     // Ereignisse benennen das Gespräch nicht.
     expect(store.get(conversationId)?.data).toMatchObject({ title: '' });
+    expect(eventReplies).toMatchObject([
+      { event: { source: 'schedule', title: 'Briefing' }, text: 'Guten Morgen!', conversationId },
+    ]);
   });
 
   it('reicht mitgeschickte Daten eines Webhooks als nicht vertrauenswürdig weiter', async () => {
@@ -144,7 +162,7 @@ describe('ChatService', () => {
   });
 
   it('lässt Ereignis und Antwort verschwinden, wenn es nichts zu melden gibt', async () => {
-    const { emit, messages, journal } = setup(() => [
+    const { emit, messages, journal, eventReplies } = setup(() => [
       { type: 'text', delta: 'NOTHING_' },
       { type: 'text', delta: 'TO_REPORT' },
       { type: 'done', sessionId: 's' },
@@ -152,6 +170,7 @@ describe('ChatService', () => {
     await emit('Schau nach offener Arbeit.');
     expect(messages()).toEqual([]);
     expect(journal.recent(5)).toEqual([]);
+    expect(eventReplies).toEqual([]);
   });
 
   it('beantwortet Nachrichten live und merkt sich die Sitzung', async () => {

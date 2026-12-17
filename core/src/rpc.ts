@@ -6,6 +6,7 @@ import type { ChatService } from './agent/chat.js';
 import type { Journal } from './journal.js';
 import { pillars, type Knowledge } from './knowledge.js';
 import type { Notebook } from './notebook.js';
+import type { Notifications } from './notifications.js';
 import type { Speech } from './speech.js';
 import type { Workspace } from './workspace.js';
 
@@ -19,6 +20,7 @@ export interface RpcContext {
   chat: ChatService;
   account: ClaudeAccount;
   access: Access;
+  notifications: Notifications;
   /** Fehlt, wenn kein Arbeitsplatz eingerichtet ist. */
   workspace?: Workspace | undefined;
   speech?: Speech | undefined;
@@ -43,6 +45,7 @@ function createHandlers({
   chat,
   account,
   access,
+  notifications,
   workspace,
   speech,
 }: RpcContext): Handlers {
@@ -91,6 +94,10 @@ function createHandlers({
     },
     'access.changePassword': async ({ current, next }, { sessionId }) => {
       await access.changePassword(current, next, sessionId);
+      return null;
+    },
+    'notifications.markRead': ({ ids }) => {
+      notifications.markRead(ids);
       return null;
     },
     'speech.status': () => speech?.status() ?? { recognition: 'missing', synthesis: 'missing' },

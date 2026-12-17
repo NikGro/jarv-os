@@ -22,6 +22,7 @@ import { useI18n } from '../i18n.js';
 import { Icon } from '../icons.js';
 import { useThemePreference } from '../theme.js';
 import { useAction } from '../useAction.js';
+import { NotificationSettings } from '../notifications/NotificationSettings.js';
 
 const swatches = [
   '#f2780c',
@@ -371,6 +372,7 @@ export function Settings({ creature }: { creature: JarvObject<'creature'> | unde
         <AccessSettings />
         <TimeSettings />
         <SpeechSettings />
+        <NotificationSettings />
         <Card>
           <h2>{t('settings.appearance.title')}</h2>
           <Segmented

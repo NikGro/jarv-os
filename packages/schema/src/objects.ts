@@ -289,6 +289,26 @@ export const MessageData = z.object({
   gestures: z.array(Gesture).max(MAX_GESTURES).default([]),
 });
 
+/** Woher eine Benachrichtigung kommt: aus einem Ereignis oder direkt vom Agenten. */
+export const NotificationSource = z.enum(['heartbeat', 'schedule', 'webhook', 'agent']);
+export type NotificationSource = z.infer<typeof NotificationSource>;
+
+/**
+ * Eine Benachrichtigung an den Nutzer. Sie entsteht, wenn der Agent von sich aus etwas
+ * zu sagen hat. In den Ruhezeiten kommt sie still an (`quiet`), außer sie ist dringend.
+ */
+export const NotificationData = z.object({
+  /** Leer heißt: Die Oberfläche zeigt den Namen der Quelle in ihrer Sprache. */
+  title: z.string().trim().max(200).default(''),
+  body: z.string().max(1000).default(''),
+  source: NotificationSource,
+  /** Das Gespräch, in dem es weitergeht. */
+  conversationId: ObjectId.nullable().default(null),
+  urgent: z.boolean().default(false),
+  quiet: z.boolean().default(false),
+  readAt: z.iso.datetime({ offset: true }).nullable().default(null),
+});
+
 /** Alle Objektarten mit ihrem Inhalt. Neue Arten werden nur hier ergänzt. */
 export const objectKinds = {
   task: TaskData,
@@ -299,6 +319,7 @@ export const objectKinds = {
   schedule: ScheduleData,
   webhook: WebhookData,
   settings: SettingsData,
+  notification: NotificationData,
 } as const;
 
 export type ObjectKind = keyof typeof objectKinds;

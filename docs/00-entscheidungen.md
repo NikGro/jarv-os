@@ -42,6 +42,7 @@ Der **aktuelle Stand** aller Grundsatzentscheidungen. Ändert sich eine Entschei
 | **Arbeitsplätze** | **System-Container mit Incus**; Werkbänke optional als VM. Bis zum OS-Image läuft das Zuhause als eigener Docker-Container mit dem Arbeitsplatz-Dienst; dessen API bleibt beim Wechsel gleich. | [Kap. 2](02-architektur.md#der-arbeitsplatz-heute-ein-container-im-compose-betrieb) |
 | **Tresor** | Passwörter über maskiertes Feld (Web/Apps) bzw. Link (Messenger). Besteht der Nutzer auf dem Chat, übernimmt der Agent es und bittet, die Nachricht zu löschen. Das Claude-Token bleibt für den Agenten unerreichbar. | [Kap. 6](06-sicherheit-und-vertrauen.md#tresor) |
 | **Verbindung** | **Kein Tunnel.** Das Gerät hält eine ausgehende Verbindung zum Projekt-Server; der reicht Ende-zu-Ende-verschlüsselte Nachrichten und Pushes weiter. Kopplung per QR-Code. Zuhause direkt im WLAN. | [Kap. 5](05-oberflaeche-und-sync.md#verbindung-zwischen-jarv-os-und-dem-handy) |
+| **Benachrichtigungen** | Benachrichtigungen sind **Objekte**, die der Core bei jeder proaktiven Antwort mit Inhalt und auf Wunsch des Agenten anlegt. Jedes Gerät zeigt sie auf seine Art (Glocke, Browser, App); in den Ruhezeiten bleiben sie still, außer Dringendem. Gelesen gilt überall. | [Kap. 5](05-oberflaeche-und-sync.md#benachrichtigungen) |
 | **Bildschirm am Gerät** | Kein Kiosk-Modus. Ein angeschlossener Bildschirm zeigt nur QR-Code und Adresse der Web-GUI. | [Kap. 5](05-oberflaeche-und-sync.md#bildschirm-am-gerät) |
 
 ## Oberfläche & Kanäle

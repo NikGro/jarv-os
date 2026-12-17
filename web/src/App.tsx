@@ -7,6 +7,8 @@ import { Creature } from './creature/Creature.js';
 import { useMood } from './creature/useMood.js';
 import { useI18n } from './i18n.js';
 import { Icon, type IconName } from './icons.js';
+import { NotificationBell } from './notifications/NotificationBell.js';
+import { useNotificationEffects } from './notifications/useNotifications.js';
 import { useJarvState } from './jarv.js';
 import { routeHref, useRoute, views, type View } from './router.js';
 import { useThemePreference } from './theme.js';
@@ -58,6 +60,7 @@ export function App() {
     route.view === 'chat'
       ? (route.param ?? summarizeConversations(objects)[0]?.conversation.id ?? null)
       : null;
+  useNotificationEffects(activeConversation);
 
   const navLinks = views.map((view) => (
     <a
@@ -76,10 +79,11 @@ export function App() {
       <aside className="sidebar">
         <div className="brand">
           <Creature size={40} mood={mood} label={moodLabel} still={resting} />
-          <div>
+          <div className="brand-name">
             <strong>{name}</strong>
             <ConnectionBadge />
           </div>
+          <NotificationBell />
           <ThemeToggle />
         </div>
         <nav className="side-nav" aria-label={t('nav.label')}>
@@ -96,6 +100,7 @@ export function App() {
         <Creature size={34} mood={mood} label={moodLabel} still={resting} />
         <strong>{name}</strong>
         <ConnectionBadge />
+        <NotificationBell />
         <ThemeToggle />
       </header>
 

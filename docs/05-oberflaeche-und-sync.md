@@ -138,6 +138,16 @@ Auf dem Gerät heißt außerdem: kein zusätzliches Konto, keine Kosten, und Aud
 
 Im Sprachmodus bekommt der Agent das Kanalprofil „Sprache“: kurze Sätze, keine Listen mit 10 Punkten, Zahlen ausgeschrieben. Widgets erscheinen parallel auf dem Bildschirm, vorgelesen wird nur die Sprachfassung („Ich hab dir drei Fahrräder rausgesucht, das günstigste kostet 95 Euro.“).
 
+## Benachrichtigungen
+
+Meldet sich Jarv-OS von selbst, soll man es auch mitbekommen, wenn gerade keine Ansicht offen ist.
+
+- **Was eine Benachrichtigung auslöst:** jede Antwort auf Herzschlag, Zeitplan oder Webhook (außer „Nichts zu melden“) und das Werkzeug `notify_user`, mit dem der Agent selbst Bescheid gibt, etwa wenn eine lange Aufgabe fertig ist.
+- **Benachrichtigungen sind Objekte** (`notification`: Titel, kurzer Text ohne Markdown, Quelle, Gespräch, dringend, still, gelesen). Der Core legt sie an, sie erscheinen live auf allen Geräten, und jedes Gerät entscheidet selbst, wie es sie zeigt. Die 200 neuesten bleiben.
+- **Ruhezeiten:** Was in den Ruhezeiten entsteht, ist still. Kein Gerät meldet es von sich aus, es wartet in der Liste. Dringendes kommt trotzdem.
+- **Gelesen** ist eine Benachrichtigung, sobald man sie in der Liste öffnet, „Alle gelesen“ wählt oder ihr Gespräch offen und zu sehen ist. Das gilt auf allen Geräten (Anfrage `notifications.markRead`).
+- **Web:** Eine Glocke mit Zähler in Seitenleiste und Kopfzeile öffnet die Liste der 50 neuesten; ein Tipp öffnet das Gespräch. Browser-Benachrichtigungen schaltet man pro Gerät in den Einstellungen ein. Sie kommen, solange Jarv-OS in einem Tab offen ist, der gerade nicht zu sehen ist; ohne offenen Tab gibt es keine. Wie das Mikrofon gibt der Browser sie nur über HTTPS oder auf `localhost` frei.
+
 ## Gestaltung der Oberfläche
 
 Die Richtung (nach den Vorlagen des Nutzers): **warm, weich, mit einem lebendigen Wesen mittendrin**, im Dunkel- oder Hell-Modus.
@@ -285,7 +295,7 @@ Hauptoberfläche unter `http://jarv-os.local` und über Fernzugriff; als **PWA**
 - **Claude verbinden:** Ohne funktionierenden Zugang zeigt das leere Gespräch statt der Vorschläge eine Karte mit Anleitung und Eingabefeld für das Token. In den Einstellungen: Zustand (verbunden, nicht geprüft, abgelehnt), letzte erfolgreiche Anfrage, erneut prüfen, anderes Token verwenden, trennen.
 - **Anmeldung:** Beim ersten Öffnen legt man ein Passwort fest, danach meldet sich jedes Gerät damit an (siehe [Zugang zur Oberfläche](06-sicherheit-und-vertrauen.md#zugang-zur-oberfläche)). Wird ein Gerät abgemeldet, wechselt es sofort zur Anmeldung.
 - **Automationen:** Zeitpläne (anlegen mit Name, Auftrag und einmal, täglich an Wochentagen oder im Abstand; nächster Lauf, pausieren, löschen), Webhooks (Adresse mit Schlüssel zum Kopieren, letzter Aufruf, pausieren, löschen) und der Herzschlag mit letztem Schlag und Ruhezeiten. Weckt ein Ereignis den Agenten, steht im Chat eine kleine, aufklappbare Ereigniskarte über seiner Antwort.
-- **Einstellungen:** Aussehen des Wesens, Claude-Konto, Zugang (angemeldete Geräte, Passwort ändern), Zeit und Ruhezeiten, Diktat und Vorlesen, Darstellung und Sprache.
+- **Einstellungen:** Aussehen des Wesens, Claude-Konto, Zugang (angemeldete Geräte, Passwort ändern), Zeit und Ruhezeiten, Diktat und Vorlesen, Benachrichtigungen auf diesem Gerät, Darstellung und Sprache.
 
 ### iOS- und Android-Apps
 Gemeinsame Codebasis (React Native/Expo) mit **denselben Widget-Komponenten** wie im Web. Native Extras:

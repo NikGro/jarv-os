@@ -339,5 +339,20 @@
   "speech.blocked.unsupported": "Dieser Browser kann das nicht. Stell in den Einstellungen unter „Diktat und Vorlesen“ auf Jarv-OS um.",
   "speech.status.online": "bereit",
   "speech.status.offline": "nicht erreichbar",
-  "speech.status.missing": "nicht verfügbar"
+  "speech.status.missing": "nicht verfügbar",
+  "notifications.title": "Benachrichtigungen",
+  "notifications.unread": "{count, plural, one {Eine ungelesene Benachrichtigung} other {# ungelesene Benachrichtigungen}}",
+  "notifications.read_all": "Alle gelesen",
+  "notifications.empty": "Noch keine Benachrichtigungen. Hier landet, was Zeitpläne, Herzschlag und Webhooks ergeben.",
+  "notifications.quiet": "in der Ruhezeit",
+  "notifications.source.heartbeat": "Herzschlag",
+  "notifications.source.schedule": "Zeitplan",
+  "notifications.source.webhook": "Webhook",
+  "notifications.source.agent": "Nachricht",
+  "settings.notifications.title": "Benachrichtigungen auf diesem Gerät",
+  "settings.notifications.browser": "Browser-Benachrichtigungen",
+  "settings.notifications.hint": "Meldet neue Benachrichtigungen über den Browser, solange Jarv-OS in einem Tab offen ist, der gerade nicht zu sehen ist. In den Ruhezeiten bleibt es still, außer bei Dringendem.",
+  "settings.notifications.blocked.insecure": "Benachrichtigungen erlaubt der Browser nur über HTTPS oder auf localhost.",
+  "settings.notifications.blocked.unsupported": "Dieser Browser kann keine Benachrichtigungen zeigen.",
+  "settings.notifications.blocked.denied": "Der Browser hat Benachrichtigungen für diese Seite blockiert. Erlaube sie in den Website-Einstellungen."
 }
