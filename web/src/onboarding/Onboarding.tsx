@@ -264,7 +264,7 @@ function Flow({
         <ErrorNote error={error} className="text-center" />
       </div>
       {framed && (
-        <footer className="sticky bottom-0 border-t bg-background/85 backdrop-blur">
+        <footer className="sticky bottom-0 border-t bg-background/95">
           <div className="mx-auto flex w-full max-w-2xl items-center gap-2 px-4 py-3">
             <Button
               variant="ghost"

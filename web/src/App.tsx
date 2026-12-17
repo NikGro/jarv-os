@@ -132,7 +132,7 @@ export function App() {
         </main>
 
         <nav
-          className="flex shrink-0 border-t bg-background/90 px-1 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] backdrop-blur md:hidden"
+          className="flex shrink-0 border-t bg-background/95 px-1 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] md:hidden"
           aria-label={t('nav.label')}
         >
           {views.map((view) => (

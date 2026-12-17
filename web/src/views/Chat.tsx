@@ -208,7 +208,7 @@ export function Chat({ creatureName, param }: { creatureName: string; param: str
 
       <div
         ref={scroller}
-        className="min-h-0 flex-1 overflow-y-auto [mask-image:linear-gradient(to_bottom,transparent,black_2.5rem)] [scrollbar-gutter:stable]"
+        className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]"
         onScroll={(e) => {
           const el = e.currentTarget;
           const bottom = el.scrollHeight - el.scrollTop - el.clientHeight < BOTTOM_THRESHOLD;

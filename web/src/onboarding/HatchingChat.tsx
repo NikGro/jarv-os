@@ -41,13 +41,22 @@ export function HatchingChat({ name }: { name: string }) {
   const busy = all.some((m) => m.data.status === 'streaming');
   const last = messages.at(-1);
 
-  // Neues bleibt sichtbar: der Verlauf läuft mit, und das Eingabefeld rutscht nicht unter die Leiste.
+  /** Läuft der Verlauf mit? Nur solange die Person nicht selbst nach oben gescrollt hat. */
+  const follow = useRef(true);
+
+  // Wächst die Antwort, läuft der Verlauf mit, solange er unten stand.
   useLayoutEffect(() => {
-    log.current?.scrollTo({ top: log.current.scrollHeight });
-    input.current?.scrollIntoView({ block: 'nearest' });
-  }, [last?.data.text, last?.data.choices.length, messages.length]);
+    if (follow.current) log.current?.scrollTo({ top: log.current.scrollHeight });
+  }, [last?.data.text, messages.length]);
+
+  // Bei einer neuen Nachricht rutscht das Eingabefeld wieder über die Leiste, nicht bei jedem Wort.
+  useEffect(() => {
+    if (messages.length > 0)
+      input.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [messages.length]);
 
   const send = (text: string) => {
+    follow.current = true;
     if (conversationId) void run(sendAction(conversationId, text));
   };
 
@@ -56,7 +65,11 @@ export function HatchingChat({ name }: { name: string }) {
       <ol
         ref={log}
         aria-live="polite"
-        className="grid h-[max(16rem,calc(100dvh-28rem))] content-start gap-5 overflow-y-auto overscroll-contain rounded-3xl border bg-background/60 p-4"
+        className="grid h-[max(16rem,calc(100dvh-28rem))] content-start gap-5 overflow-y-auto rounded-3xl border bg-background/60 p-4"
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48;
+        }}
       >
         {messages.length === 0 && (
           <li className="text-sm text-muted-foreground">

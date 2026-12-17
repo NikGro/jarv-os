@@ -35,9 +35,13 @@ interface Entry {
 
 const FRAME_MS = 1000 / 30;
 
+/** Handys und Tablets: weniger Fell-Schichten, der Unterschied ist dort kaum zu sehen. */
+const TOUCH_SHELLS = 24;
+const touch = window.matchMedia('(pointer: coarse)').matches;
+
 /** Wie viele Fell-Schichten bei welcher Größe (CSS-Pixel). */
 function shellsFor(size: number): number {
-  if (size >= 96) return MAX_SHELLS;
+  if (size >= 96) return touch ? TOUCH_SHELLS : MAX_SHELLS;
   if (size >= 48) return 22;
   return 12;
 }
