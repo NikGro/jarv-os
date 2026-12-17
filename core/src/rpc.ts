@@ -110,10 +110,7 @@ function createHandlers({
     'account.connect': ({ token }) => account.connect(token),
     'account.login.start': async () => ({ url: await login.start() }),
     'account.login.finish': ({ code }) => login.finish(code),
-    'account.login.cancel': () => {
-      login.cancel();
-      return null;
-    },
+    'account.login.pending': () => ({ url: login.pending() }),
     'account.check': () => account.check(),
     'account.disconnect': () => account.disconnect(),
     'people.list': (_, { accountId }) => access.people(accountId),

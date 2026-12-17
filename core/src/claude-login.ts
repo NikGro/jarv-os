@@ -10,6 +10,11 @@ import { AccountError, type ClaudeAccount } from './account.js';
 const LOGIN_MS = 10 * 60 * 1000;
 /** So lange wartet der Core auf den Link und später auf das Token. */
 const STEP_MS = 60 * 1000;
+/**
+ * Pause zwischen Code und Enter. Kommen beide in einem Stück, hält Claude Code alles für
+ * eingefügten Text und schluckt das Enter; bei langen, echten Codes bliebe die Anmeldung hängen.
+ */
+const ENTER_DELAY_MS = 300;
 
 /* eslint-disable no-control-regex -- Die Ausgabe einer Konsole besteht aus Steuerzeichen */
 
@@ -65,6 +70,7 @@ export class ClaudeLogin {
   #child: ChildProcessWithoutNullStreams | null = null;
   #home: string | null = null;
   #output = '';
+  #url: string | null = null;
   #timer: ReturnType<typeof setTimeout> | undefined;
   #listeners = new Set<() => void>();
 
@@ -104,7 +110,8 @@ export class ClaudeLogin {
     }, LOGIN_MS);
     try {
       const match = await this.#waitFor(() => LINK.exec(this.#output));
-      return match[1] ?? match[2] ?? '';
+      this.#url = match[1] ?? match[2] ?? '';
+      return this.#url;
     } catch (error) {
       this.cancel();
       throw error;
@@ -116,8 +123,10 @@ export class ClaudeLogin {
     const child = this.#child;
     if (!child) throw new AccountError('Die Anmeldung ist abgelaufen. Bitte neu starten.');
     const before = this.#output.length;
-    child.stdin.write(`${code.trim()}\r`);
     try {
+      child.stdin.write(code.trim());
+      await new Promise((resolve) => setTimeout(resolve, ENTER_DELAY_MS));
+      child.stdin.write('\r');
       const match = await this.#waitFor(() => {
         const text = plain(this.#output.slice(before));
         return TOKEN.exec(text) ?? FAILURE.exec(text);
@@ -131,8 +140,14 @@ export class ClaudeLogin {
     }
   }
 
+  /** Der Link einer Anmeldung, die noch auf ihren Code wartet, etwa nach einem Neuladen der Seite. */
+  pending(): string | null {
+    return this.#child ? this.#url : null;
+  }
+
   /** Bricht eine offene Anmeldung ab und räumt auf. */
   cancel(): void {
+    this.#url = null;
     clearTimeout(this.#timer);
     this.#child?.kill();
     this.#child = null;

@@ -475,6 +475,7 @@
   "onboarding.about.name": "Hi! Wie darf ich dich nennen?",
   "onboarding.about.name_placeholder": "Dein Name",
   "onboarding.about.name_skip": "Sag ich dir später",
+  "onboarding.about.address": "Wie ich dich ansprechen soll: {answer}",
   "onboarding.about.tell": "Schön, dich kennenzulernen! Erzähl mir mal was über dich: was du so machst, was dir wichtig ist, wobei ich dir helfen kann. So viel oder so wenig, wie du magst.",
   "onboarding.about.tell_named": "Schön, dich kennenzulernen, {name}! Erzähl mir mal was über dich: was du so machst, was dir wichtig ist, wobei ich dir helfen kann. So viel oder so wenig, wie du magst.",
   "onboarding.about.placeholder": "Ich bin …",

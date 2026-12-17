@@ -133,15 +133,23 @@ function LoginFlow({ onConnected }: { onConnected?: (() => void) | undefined }) 
   const [code, setCode] = useState('');
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const waiting = login.step === 'code';
 
-  // Eine offene Anmeldung endet, wenn die Ansicht verschwindet
+  // Eine offene Anmeldung läuft im Core weiter, auch wenn die Seite neu lädt, etwa wenn das
+  // Handy beim Wechsel in den Browser den Tab verwirft. Hier geht es dann an derselben Stelle weiter.
   useEffect(() => {
-    if (!waiting) return;
+    if (status !== 'online') return;
+    let active = true;
+    jarv
+      .request('account.login.pending', {})
+      .then(({ url }) => {
+        if (active && url)
+          setLogin((current) => (current.step === 'idle' ? { step: 'code', url } : current));
+      })
+      .catch(() => undefined);
     return () => {
-      void jarv.request('account.login.cancel', {}).catch(() => undefined);
+      active = false;
     };
-  }, [jarv, waiting]);
+  }, [jarv, status]);
 
   const start = () => {
     setLogin({ step: 'starting' });

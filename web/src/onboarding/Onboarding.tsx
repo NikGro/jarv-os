@@ -21,7 +21,8 @@ import type { Mood } from '@/creature/mood';
 import { useI18n } from '@/i18n';
 import { useClient, useJarvState } from '@/jarv';
 import { cn } from '@/lib/utils';
-import { AboutChat, type About } from '@/onboarding/AboutChat';
+import { aboutNotes, plainName, type About } from '@/onboarding/about';
+import { AboutChat } from '@/onboarding/AboutChat';
 import { FollowingCreature } from '@/onboarding/FollowingCreature';
 import { PersonalityChat } from '@/onboarding/PersonalityChat';
 import { stepsFor, type OnboardingStep } from '@/onboarding/steps';
@@ -119,7 +120,7 @@ function Flow({
   const [step, setStep] = useState<OnboardingStep>(
     () => (localStorage.getItem(STEP_KEY) as OnboardingStep | null) ?? 'welcome',
   );
-  const [about, setAbout] = useState<About>({ firstName: '', text: '' });
+  const [about, setAbout] = useState<About>({ name: '', text: '' });
   /** Was schon im Nutzerwissen steht, damit Zurück und Weiter es nicht doppelt anhängen. */
   const told = useRef('');
   const [character, setCharacter] = useState<string | null>(null);
@@ -129,19 +130,21 @@ function Flow({
     setCharacter(text);
   }, []);
 
-  /** Übernimmt den Namen ins Profil und hängt die Erzählung an das Nutzerwissen an. */
+  /** Übernimmt einen bloßen Namen ins Profil und hängt alles andere an das Nutzerwissen an. */
   const saveAbout = async () => {
-    if (about.firstName && about.firstName !== person.profile.firstName) {
-      await jarv.request('profile.write', { ...person.profile, firstName: about.firstName });
+    const firstName = plainName(about.name);
+    if (firstName && firstName !== person.profile.firstName) {
+      await jarv.request('profile.write', { ...person.profile, firstName });
     }
-    if (!about.text || about.text === told.current) return;
+    const notes = aboutNotes(about, (answer) => t('onboarding.about.address', { answer }));
+    if (!notes || notes === told.current) return;
     const { content } = await jarv.request('memory.read', { pillar: 'user' });
     const known = content.trim();
     await jarv.request('memory.write', {
       pillar: 'user',
-      content: known ? `${known}\n\n${about.text}` : about.text,
+      content: known ? `${known}\n\n${notes}` : notes,
     });
-    told.current = about.text;
+    told.current = notes;
   };
 
   const index = Math.max(0, steps.indexOf(step));

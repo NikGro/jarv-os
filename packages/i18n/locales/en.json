@@ -475,6 +475,7 @@
   "onboarding.about.name": "Hi! What should I call you?",
   "onboarding.about.name_placeholder": "Your name",
   "onboarding.about.name_skip": "I'll tell you later",
+  "onboarding.about.address": "How to address me: {answer}",
   "onboarding.about.tell": "Nice to meet you! Tell me a bit about yourself: what you do, what matters to you, what I can help with. As much or as little as you like.",
   "onboarding.about.tell_named": "Nice to meet you, {name}! Tell me a bit about yourself: what you do, what matters to you, what I can help with. As much or as little as you like.",
   "onboarding.about.placeholder": "I'm …",

@@ -4,21 +4,13 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { useI18n } from '@/i18n';
+import { ABOUT_LIMIT, NAME_ANSWER_LIMIT, plainName, type About } from '@/onboarding/about';
 import { AgentBubble, TYPING_MS, Typing, UserBubble } from '@/onboarding/bubbles';
 
-/** Längste Erzählung über sich; der Rest des Nutzerwissens bleibt dem Agenten. */
-export const ABOUT_LIMIT = 1500;
-
-/** Was die Person im Kennenlernen erzählt hat. */
-export interface About {
-  firstName: string;
-  /** Freier Text über sich, leer, wenn die Person nichts erzählen wollte. */
-  text: string;
-}
-
 /**
- * Das Kennenlernen im Chat-Look: Das Wesen fragt nach dem Namen und lädt dann ein,
- * frei von sich zu erzählen, statt Felder abzufragen. Alles ist freiwillig.
+ * Das Kennenlernen im Chat-Look: Das Wesen fragt, wie es die Person nennen soll (gern
+ * auch mit Wunsch zur Anrede), und lädt dann ein, frei von sich zu erzählen, statt Felder
+ * abzufragen. Alles ist freiwillig.
  * `onChange` bekommt den aktuellen Stand nach jeder Antwort.
  */
 export function AboutChat({
@@ -41,7 +33,7 @@ export function AboutChat({
   const log = useRef<HTMLOListElement>(null);
 
   useEffect(() => {
-    onChange({ firstName: firstName ?? '', text: text ?? '' });
+    onChange({ name: firstName ?? '', text: text ?? '' });
   }, [firstName, text, onChange]);
 
   useEffect(() => {
@@ -85,8 +77,9 @@ export function AboutChat({
 
   const askingName = firstName === null;
   const askingText = !askingName && text === null;
-  const greeting = firstName
-    ? t('onboarding.about.tell_named', { name: firstName })
+  const named = firstName ? plainName(firstName) : null;
+  const greeting = named
+    ? t('onboarding.about.tell_named', { name: named })
     : t('onboarding.about.tell');
 
   return (
@@ -118,7 +111,7 @@ export function AboutChat({
         <form className="flex items-center gap-2" onSubmit={answerName}>
           <Input
             value={nameDraft}
-            maxLength={80}
+            maxLength={NAME_ANSWER_LIMIT}
             autoComplete="given-name"
             className="rounded-full px-4"
             placeholder={t('onboarding.about.name_placeholder')}

@@ -454,8 +454,8 @@ Wer ein Konto anlegt (die erste Person beim ersten Öffnen, alle weiteren unter 
 
 1. **Begrüßung:** Das Wesen stellt sich mit seinem Namen vor.
 2. **Aussehen der Oberfläche:** Dunkel/Hell und Sprache.
-3. **Erzähl mal von dir:** Statt eines Formulars ein kleiner Chat. Das Wesen fragt, wie es die Person nennen soll, und lädt dann ein, frei von sich zu erzählen. Der Name kommt ins Profil, die Erzählung ins eigene Nutzerwissen; beides ist freiwillig. Nachname, Geburtstag und Wohnort lassen sich später unter „Über dich“ ergänzen.
-4. **Mit Claude verbinden:** nur, wenn noch kein Claude-Konto verbunden ist; per Knopf oder später.
+3. **Mit Claude verbinden:** nur, wenn noch kein Claude-Konto verbunden ist; per Knopf oder später.
+4. **Erzähl mal von dir:** Statt eines Formulars ein kleiner Chat. Das Wesen fragt, wie es die Person nennen soll, und lädt dann ein, frei von sich zu erzählen. Ein bloßer Name kommt ins Profil; eine längere Antwort („Nenn mich gern Sir, aber ich heiße Niklas“) kommt wie die Erzählung ins eigene Nutzerwissen. Alles ist freiwillig. Nachname, Geburtstag und Wohnort lassen sich später unter „Über dich“ ergänzen.
 5. **Wie soll ich aussehen?** Name und Aussehen des Wesens im Baukasten, mit „Überrasch mich“.
 6. **Wie soll ich sein?** Der Charakter entsteht in einem kleinen Chat: Das Wesen fragt nach Anrede (du/Sie), Ton, Antwortlänge und Emojis, die Person tippt Antwort-Chips und kann frei etwas ergänzen. Daraus wird der Charakter geschrieben; er lässt sich unter „Gedächtnis“ jederzeit ändern.
 7. **Zeit:** Zeitzone und Ruhezeiten.

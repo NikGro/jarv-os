@@ -77,7 +77,8 @@ export const rpcMethods = {
   'account.login.start': z.object({}),
   /** Gibt den Code aus dem Browser ein; das Token, das Claude daraufhin ausgibt, wird verbunden. */
   'account.login.finish': z.object({ code: z.string().trim().min(1).max(1000) }),
-  'account.login.cancel': z.object({}),
+  /** Der Link einer offenen Anmeldung, damit sie nach einem Neuladen weitergeht. */
+  'account.login.pending': z.object({}),
   'account.check': z.object({}),
   'account.disconnect': z.object({}),
   /** Alle Konten; jede angemeldete Person darf weitere anlegen und entfernen. */
@@ -132,7 +133,7 @@ export interface RpcResults {
   'account.connect': AccountStatus;
   'account.login.start': { url: string };
   'account.login.finish': AccountStatus;
-  'account.login.cancel': null;
+  'account.login.pending': { url: string | null };
   'account.check': AccountStatus;
   'account.disconnect': AccountStatus;
   'people.list': Person[];
