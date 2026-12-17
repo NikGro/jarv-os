@@ -21,6 +21,8 @@ export default defineConfig({
             { name: 'three', test: /node_modules[\\/]three[\\/]/ },
             // xterm.js lädt erst mit dem ersten Terminal
             { name: 'xterm', test: /node_modules[\\/]@xterm[\\/]/ },
+            // Leaflet lädt erst mit der ersten Karte
+            { name: 'leaflet', test: /node_modules[\\/]leaflet[\\/]/ },
             { name: 'vendor', test: /node_modules[\\/]/ },
           ],
         },

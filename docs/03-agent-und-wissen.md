@@ -73,9 +73,9 @@ flowchart TB
 
 | Bereich | Inhalt | Beispiel | Wer schreibt | Im Prompt |
 |---------|--------|----------|--------------|-----------|
-| **🫀 Charakter** | Persönlichkeit, Ton, Werte, Grenzen | „Ich bin Nova, trocken-humorvoll, duze, fasse mich kurz.“ | Nutzer; Agent nur als Vorschlag | immer · **max. 2.000 Zeichen** |
-| **👤 Nutzer** | Das Wichtigste über den Menschen **und seine Welt**: Fakten, Präferenzen, Routinen, Menschen, Orte, generelle Freigaben | „Vegetarier“, „Rezepte für zwei Personen“, „Steuerberaterin: Frau Kaya“, „crontab ist für ihn okay“ | Agent (mit sichtbarem „Gelernt“-Hinweis), Nutzer | immer · **max. 3.000 Zeichen** |
-| **📓 Journal** | Chronik: was wann passiert ist, über alle Kanäle | „16.12., Telegram: Kinderfahrrad-Recherche, Nutzer wählte #2“ | nur das System | jüngste Einträge als „Lagebild“, Rest per Suche |
+| **🫀 Charakter** | Persönlichkeit, Ton, Werte, Grenzen; gilt für alle Personen | „Ich bin Nova, trocken-humorvoll, sieze, fasse mich kurz.“ | Nutzer, Agent auf Wunsch | immer · **max. 2.000 Zeichen** |
+| **👤 Nutzer** | Je Person das Wichtigste über den Menschen **und seine Welt**: Fakten, Präferenzen, Routinen, Menschen, Orte, generelle Freigaben | „Vegetarier“, „Rezepte für zwei Personen“, „Steuerberaterin: Frau Kaya“, „crontab ist für ihn okay“ | Agent (mit sichtbarem „Gelernt“-Hinweis), Nutzer | immer · **max. 3.000 Zeichen** |
+| **📓 Journal** | Chronik je Person: was wann passiert ist, über alle Kanäle | „16.12., Telegram: Kinderfahrrad-Recherche, Nutzer wählte #2“ | nur das System | jüngste Einträge als „Lagebild“, Rest per Suche |
 | **🗂️ Notizbuch** | Alles andere, frei strukturiert | `ortskunde/home-assistant.md`, `recherchen/fahrrad-2026/`, `projekte/umzug/index.md` | Agent (frei), Nutzer | per Suche & Inhaltsverzeichnis |
 
 **Warum so?**
@@ -88,20 +88,26 @@ flowchart TB
 
 ### Mehrere Personen
 
-Vorerst ganz einfach: **Eine Nutzer-Datei pro Person** (`nutzer/anna.md`, `nutzer/ben.md`), jede mit eigenem Zeichenlimit. Wer gerade spricht, ergibt sich aus der Kanal-Identität (App-Konto, Telegram-Konto). Geladen wird die Datei dieser Person. Alles Weitere regelt das Prompting: „Du sprichst gerade mit Ben. Persönliches von Anna gibst du nicht an Ben weiter.“ Das Notizbuch ist gemeinsam. Eine echte Rechtetrennung kann später kommen.
+Jede Person hat ein **eigenes Konto** (siehe [Zugang zur Oberfläche](06-sicherheit-und-vertrauen.md#zugang-zur-oberfläche)) und damit eine **eigene Nutzer-Datei** (`nutzer/<konto>.md`) mit eigenem Zeichenlimit. Jedes Gespräch gehört einer Person; wer spricht, ergibt sich daraus. In den Prompt kommen:
+
+- **Profil** der Person: Name, Geburtstag und Wohnort, so weit angegeben (alles freiwillig, in den Einstellungen unter „Über dich“),
+- **ihre Nutzer-Datei** und **ihre Journal-Einträge** samt denen aus Gesprächen für alle,
+- die Liste aller Personen mit Konto, damit der Agent weiß, wer zum Haushalt gehört.
+
+Der **Charakter ist gemeinsam**: Sagt eine Person „sieze bitte“, gilt das für alle. Dafür hat der Agent ein eigenes Werkzeug (`write_character`), getrennt von `write_user_memory`. Gespräche ohne Besitzer (heute die Ereignisse von Herzschlag, Zeitplänen und Webhooks, wenn noch niemand geschrieben hat) sehen alle; dort lädt der Agent kein persönliches Wissen. Das Notizbuch ist gemeinsam.
 
 ### Speicherort
 
 ```
 /data/agent/
   charakter.md               # fest, max. 2.000 Zeichen, immer geladen
-  nutzer.md                  # fest, max. 3.000 Zeichen, immer geladen
+  nutzer/<konto>.md          # je Person, max. 3.000 Zeichen, immer geladen
   notizbuch/                 # frei; der Agent organisiert selbst
   faehigkeiten/
     skills/{mitgeliefert,installiert,gelernt,eigene}/
 ```
 
-Das **Journal** liegt in der Datenbank, mit Volltextsuche (FTS5). Nach jedem abgeschlossenen Lauf schreibt das System einen Eintrag mit Zeit, Kanal, Anfrage und Antwort, beides gekürzt auf 300 Zeichen.
+Das **Journal** liegt in der Datenbank, mit Volltextsuche (FTS5). Nach jedem abgeschlossenen Lauf schreibt das System einen Eintrag mit Zeit, Kanal, Person, Anfrage und Antwort, beides gekürzt auf 300 Zeichen. Jede Person sieht und durchsucht nur ihre Einträge und die aus Gesprächen für alle.
 
 Alles ist **menschenlesbar und versioniert**. In der GUI („🧠 Gedächtnis“) sind Charakter, Nutzer und Journal eigene Seiten, das Notizbuch ein Datei-Browser mit Markdown-Vorschau und Suche.
 

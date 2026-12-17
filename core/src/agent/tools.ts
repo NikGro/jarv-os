@@ -155,11 +155,26 @@ export function createTools({ store, knowledge, journal, notebook }: ToolContext
     defineTool({
       name: 'write_user_memory',
       description:
-        'Replace the "User" memory: the most important facts, preferences, routines, people and places of the user. It is always in your context and limited to 3000 characters. Rewrite the whole text, keep it dense, never drop facts silently.',
+        'Replace the "User" memory of the person you are talking to: the most important facts, preferences, routines, people and places of this person. Every person with an account has their own. It is always in your context and limited to 3000 characters. Rewrite the whole text, keep it dense, never drop facts silently.',
+      input: { content: z.string() },
+      run: ({ content }, context) => {
+        if (!context.person) {
+          throw new Error(
+            'This conversation belongs to nobody in particular; there is no user memory to write.',
+          );
+        }
+        knowledge.write('user', content, context.person);
+        return 'User memory saved';
+      },
+    }),
+    defineTool({
+      name: 'write_character',
+      description:
+        'Replace your "Character" memory: your personality, tone and how you address people (e.g. formal or informal). It is shared: it applies to everyone in the household, not only the person you are talking to. It is always in your context and limited to 2000 characters. Rewrite the whole text and keep what still applies.',
       input: { content: z.string() },
       run: ({ content }) => {
-        knowledge.write('user', content);
-        return 'User memory saved';
+        knowledge.write('character', content);
+        return 'Character saved';
       },
     }),
     defineTool({
@@ -167,7 +182,7 @@ export function createTools({ store, knowledge, journal, notebook }: ToolContext
       description:
         'Full-text search in the journal, the chronicle of past conversations across all channels. Use it when the user refers to something earlier that is not in your context.',
       input: { query: z.string().min(1).describe('Words that must all appear') },
-      run: ({ query }) => JSON.stringify(journal.search(query)),
+      run: ({ query }, context) => JSON.stringify(journal.search(context.person, query)),
     }),
     defineTool({
       name: 'notebook_list',

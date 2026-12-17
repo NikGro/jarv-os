@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { SessionInfo } from './access.js';
+import { Profile, Username, type Person, type SessionInfo } from './access.js';
 import type { WorkspaceEntry, WorkspaceFile, WorkspaceStatus } from './workspace.js';
 import { WORKSPACE_TEXT_LIMIT } from './workspace.js';
 import type { SpeechStatus } from './speech.js';
@@ -74,6 +74,13 @@ export const rpcMethods = {
   'account.connect': z.object({ token: z.string().trim().min(1).max(1000) }),
   'account.check': z.object({}),
   'account.disconnect': z.object({}),
+  /** Alle Konten; jede angemeldete Person darf weitere anlegen und entfernen. */
+  'people.list': z.object({}),
+  'people.create': z.object({ username: Username, password: z.string().min(1).max(200) }),
+  /** Entfernt ein Konto mit seinen Gesprächen und dem Wissen über die Person. */
+  'people.remove': z.object({ id: z.string().min(1).max(100) }),
+  /** Speichert das eigene Profil. */
+  'profile.write': Profile,
   'access.sessions': z.object({}),
   /** Meldet ein Gerät ab; seine offenen Verbindungen werden getrennt. */
   'access.revoke': z.object({ id: z.string().min(1).max(100) }),
@@ -118,6 +125,10 @@ export interface RpcResults {
   'account.connect': AccountStatus;
   'account.check': AccountStatus;
   'account.disconnect': AccountStatus;
+  'people.list': Person[];
+  'people.create': Person;
+  'people.remove': null;
+  'profile.write': Person;
   'access.sessions': SessionInfo[];
   'access.revoke': null;
   'access.changePassword': null;

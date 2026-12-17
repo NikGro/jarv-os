@@ -11,7 +11,7 @@
 | **Core** | **TypeScript** (Node.js) auf Basis des **Claude Agent SDK** | **Gemeinsame Typen mit dem Frontend**: Objekt- und Widget-Schemas (zod) werden einmal definiert und in Core, Web, Apps und Tool-Definitionen genutzt. Das ist der stärkste Hebel für „Frontend und Backend synchron“ |
 | **Datenhaltung** | SQLite (WAL, eingebautes `node:sqlite`) + `sqlite-vec` für Embeddings + Volltextsuche (FTS5); Markdown-Dateien für Charakter, Nutzer, Notizbuch und Skills | Appliance-tauglich, ein File, einfaches Backup |
 | **Sync-Protokoll** | WebSocket, JSON-Patch, Revisions; später optional CRDT (Yjs) für Text | Einfach anzufangen, erweiterbar |
-| **Web-GUI** | React + Vite, Bausteine aus **shadcn/ui** (Radix + Tailwind CSS), Symbole von Lucide, Schrift Figtree; Farben aus `@jarvos/theme` als CSS-Variablen | Zugängliche, geprüfte Bausteine statt eigener; einheitliche Abstände und Höhen auf allen Seiten. Wiederverwendbar in PWA und Telegram Mini App |
+| **Web-GUI** | React + Vite, Bausteine aus **shadcn/ui** (Radix + Tailwind CSS), Symbole von Lucide, Schrift Figtree, Karten mit Leaflet und OpenStreetMap; Farben aus `@jarvos/theme` als CSS-Variablen | Zugängliche, geprüfte Bausteine statt eigener; einheitliche Abstände und Höhen auf allen Seiten. Wiederverwendbar in PWA und Telegram Mini App |
 | **Apps** | Expo / React Native, mit nativen Modulen für Live Activities, Widgets, Share-Extension | Ein Team, zwei Plattformen, geteilte Widget-Logik |
 | **Avatar** | Prozedurales 3D-Wesen in **three.js** (WebGL), Fell per Shell-Texturing; in den Apps über `expo-gl`; 2D-Figur (SVG) ohne WebGL | Keine Modelldateien und keine 3D-Artists nötig, Farbe und Stimmungen direkt im Code; gleiches Aussehen überall; vorgerenderte Clips für Widgets & Co. |
 | **Browser im Arbeitsplatz** | Chromium + CDP; Steuerung über eigene Tools (Snapshot/Accessibility-Tree + Screenshot); Stream via WebRTC (z. B. Neko/KasmVNC-artig) oder noVNC | Nativ, beobachtbar, übernehmbar |
@@ -82,9 +82,10 @@ Stand: ✅ erledigt · ⬜ offen
 - ✅ Seite „Gedächtnis“ in der Web-GUI: Charakter, Nutzer, Journal, Notizbuch
 - ✅ Claude-Konto in der Web-GUI verbinden: Token einfügen, sofort prüfen, sicher speichern, Zustand live
 - ✅ Proaktivität: Herzschlag alle 30 Minuten (Vorprüfung ohne Modell), Zeitpläne (einmal, täglich, im Abstand) und Webhooks als Objekte, Antworten im Hauptgespräch mit Ereigniskarte, stilles „Nichts zu melden“, Zeitzone und Ruhezeiten; Ansicht „Automationen“
-- ✅ Anmeldung: Passwort beim ersten Öffnen, Sitzungen pro Gerät (Cookie im Browser, Token für Apps), Geräte abmelden, Passwort ändern
+- ✅ Anmeldung mit gleichberechtigten Konten (Benutzername und Passwort): erstes Konto beim ersten Öffnen, weitere unter „Personen“; Sitzungen pro Gerät (Cookie im Browser, Token für Apps), Geräte abmelden, Passwort ändern
+- ✅ Profil je Person (Name, Geburtstag, Wohnort mit OpenStreetMap-Karte); Gespräche, Journal und Nutzerwissen je Person, Charakter für alle
 - ✅ Läuft per `docker compose up` auf jedem Linux: Core mit Web-GUI und Arbeitsplatz als zwei Container, Daten und Zuhause in Volumes
-- ✅ Charakter und Nutzer als Dateien mit Zeichenlimits
+- ✅ Charakter und Nutzer (je Person) als Dateien mit Zeichenlimits
 - ✅ Journal (Volltextsuche) und Notizbuch (Markdown-Ordner), mit Werkzeugen für den Agenten und Lagebild im Prompt
 - ✅ Ein Arbeitsplatz mit Shell und Dateien: eigener Debian-Container ohne Root-Rechte, Werkzeuge `run_command`, `list_files`, `read_file`, `write_file`; Ansicht „Arbeitsplatz“ mit Dateibrowser, Editor und Terminal (xterm.js über den Core). Im OS-Image tritt Incus an die Stelle des Containers.
 - ✅ Benachrichtigungen als Objekte: bei proaktiven Antworten und über das Werkzeug `notify_user`, still in den Ruhezeiten; im Web Glocke mit Liste und Browser-Benachrichtigungen pro Gerät

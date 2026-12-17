@@ -33,6 +33,7 @@ afterEach(async () => {
 });
 
 const PASSWORD = 'richtig-geheim';
+const USERNAME = 'anna';
 
 interface TestCore {
   /** Adresse des Syncs. */
@@ -61,7 +62,7 @@ async function startCore(relayUrl?: string): Promise<TestCore> {
     {},
   );
   const access = new Access(join(dir, 'geheim'));
-  const token = await access.setup(PASSWORD, { kind: 'app', name: 'Test' });
+  const token = await access.setup(USERNAME, PASSWORD, { kind: 'app', name: 'Test' });
   const chat = new ChatService({
     ...context,
     tools: [],
@@ -278,20 +279,20 @@ describe('Anmeldung', () => {
     expect(state.objects).toEqual({});
   });
 
-  it('richtet das Passwort nur einmal ein und meldet Browser per Cookie an', async () => {
+  it('richtet das erste Konto nur einmal ein und meldet Browser per Cookie an', async () => {
     const core = await startCore();
     expect(await (await fetch(`${core.origin}/auth/status`)).json()).toEqual({
       configured: true,
       authenticated: false,
     });
-    const again = await post(core, '/setup', { password: 'noch-ein-passwort' });
+    const again = await post(core, '/setup', { username: 'ben', password: 'noch-ein-passwort' });
     expect(again.status).toBe(400);
 
-    const wrong = await post(core, '/login', { password: 'falsch-falsch' });
+    const wrong = await post(core, '/login', { username: USERNAME, password: 'falsch-falsch' });
     expect(wrong.status).toBe(400);
     expect(((await wrong.json()) as { error: string }).error).toContain('stimmt nicht');
 
-    const response = await post(core, '/login', { password: PASSWORD });
+    const response = await post(core, '/login', { username: USERNAME, password: PASSWORD });
     expect(response.status).toBe(200);
     const cookie = response.headers.get('set-cookie') ?? '';
     expect(cookie).toContain('HttpOnly');
@@ -315,6 +316,7 @@ describe('Anmeldung', () => {
   it('gibt Apps ein Token und trennt abgemeldete Geräte sofort', async () => {
     const core = await startCore();
     const response = await post(core, '/login', {
+      username: USERNAME,
       password: PASSWORD,
       kind: 'app',
       name: 'iPhone',
@@ -339,7 +341,7 @@ describe('Anmeldung', () => {
 
   it('meldet beim Ändern des Passworts alle anderen Geräte ab', async () => {
     const core = await startCore();
-    const other = await core.access.login(PASSWORD, { kind: 'app', name: 'Tablet' }, 'x');
+    const other = await core.access.login(USERNAME, PASSWORD, { kind: 'app', name: 'Tablet' }, 'x');
     const tablet = connect(core, other);
     const admin = connect(core);
     await Promise.all([tablet, admin].map((c) => waitFor(c, (s) => s.status === 'online')));
@@ -353,7 +355,56 @@ describe('Anmeldung', () => {
     await admin.request('access.changePassword', { current: PASSWORD, next: 'neues-passwort' });
     await waitFor(tablet, (s) => s.status === 'unauthorized');
     expect(await admin.request('access.sessions', {})).toHaveLength(1);
-    expect((await post(core, '/login', { password: 'neues-passwort' })).status).toBe(200);
+    expect(
+      (await post(core, '/login', { username: USERNAME, password: 'neues-passwort' })).status,
+    ).toBe(200);
+  });
+});
+
+describe('Konten', () => {
+  it('zeigt jeder Person nur ihre eigenen Gespräche', async () => {
+    const core = await startCore();
+    const anna = connect(core);
+    await waitFor(anna, (s) => s.status === 'online');
+    const annaId = (await anna.request('people.list', {}))[0]?.id ?? '';
+    const ben = await anna.request('people.create', { username: 'Ben', password: 'passwort ben' });
+    expect(ben.username).toBe('ben');
+    const benClient = connect(
+      core,
+      await core.access.login('ben', 'passwort ben', { kind: 'app', name: 'Handy' }, 'x'),
+    );
+    await waitFor(benClient, (s) => s.status === 'online');
+
+    const own = await anna.dispatch({
+      type: 'object.create',
+      kind: 'conversation',
+      data: { owner: ben.id },
+    });
+    const task = await anna.dispatch({
+      type: 'object.create',
+      kind: 'task',
+      data: { title: 'Müll' },
+    });
+    const state = await waitFor(anna, (s) => s.objects[own] !== undefined);
+    // Wer ein Gespräch anlegt, dem gehört es, egal was mitgeschickt wird
+    expect(state.objects[own]?.data).toMatchObject({ owner: annaId });
+
+    await waitFor(benClient, (s) => s.objects[task] !== undefined);
+    expect(benClient.state.objects[own]).toBeUndefined();
+    await expect(
+      benClient.dispatch({
+        type: 'object.create',
+        kind: 'message',
+        data: { conversationId: own, role: 'user', text: 'Hallo' },
+      }),
+    ).rejects.toThrow('Gespräch nicht gefunden');
+    await expect(benClient.dispatch({ type: 'object.delete', id: own })).rejects.toThrow(
+      'nicht gefunden',
+    );
+
+    await anna.request('people.remove', { id: ben.id });
+    await waitFor(benClient, (s) => s.status === 'unauthorized');
+    await expect(anna.request('people.remove', { id: annaId })).rejects.toThrow('letzte Konto');
   });
 });
 
@@ -457,7 +508,8 @@ describe('Fernzugriff über den Projekt-Server', () => {
 
   it('koppelt im Heimnetz direkt über /auth/pair', async () => {
     const core = await startCore();
-    const { code } = core.access.createPairingCode();
+    const [person] = core.access.people();
+    const { code } = core.access.createPairingCode(person?.id ?? '');
     expect((await post(core, '/pair', { code: 'falsch', name: 'iPad' })).status).toBe(400);
     const response = await post(core, '/pair', { code, name: 'iPad' });
     expect(response.status).toBe(200);

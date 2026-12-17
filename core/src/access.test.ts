@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { Access, ThrottledError } from './access.js';
+import { Access, LEGACY_USERNAME, ThrottledError } from './access.js';
 import { deviceName } from './auth.js';
 
 const browser = { kind: 'browser', name: 'Firefox · Linux' } as const;
@@ -23,7 +23,7 @@ describe('Access', () => {
   it('speichert nur Hashes, nur für den Core lesbar', async () => {
     const { dir, access, open } = setup();
     expect(access.configured).toBe(false);
-    const token = await access.setup('ein langes passwort', browser);
+    const token = await access.setup('Anna', 'ein langes passwort', browser);
     expect(access.configured).toBe(true);
     const file = join(dir, 'zugang.json');
     const text = readFileSync(file, 'utf8');
@@ -31,37 +31,122 @@ describe('Access', () => {
     expect(text).not.toContain(token);
     expect(statSync(file).mode & 0o077).toBe(0);
     expect(open().authenticate(token)).toMatchObject({ kind: 'browser' });
+    expect(access.people().map((p) => p.username)).toEqual(['anna']);
   });
 
-  it('verlangt eine Mindestlänge und lässt sich nur einmal einrichten', async () => {
+  it('prüft Benutzername und Passwort und lässt sich nur einmal einrichten', async () => {
     const { access } = setup();
-    await expect(access.setup('kurz', browser)).rejects.toThrow('mindestens 8');
-    await access.setup('lang genug', browser);
-    await expect(access.setup('noch ein passwort', browser)).rejects.toThrow('schon');
+    await expect(access.setup('anna', 'kurz', browser)).rejects.toThrow('mindestens 8');
+    await expect(access.setup('a b', 'lang genug', browser)).rejects.toThrow('Benutzername');
+    await access.setup('anna', 'lang genug', browser);
+    await expect(access.setup('ben', 'noch ein passwort', browser)).rejects.toThrow('schon');
+  });
+
+  it('meldet Personen mit ihrem eigenen Passwort an', async () => {
+    const { access } = setup();
+    const first = await access.setup('anna', 'passwort anna', browser);
+    const anna = access.authenticate(first);
+    if (!anna) throw new Error('nicht angemeldet');
+    await access.createAccount('ben', 'passwort ben', anna.accountId);
+    await expect(access.createAccount('Ben', 'egal egal', anna.accountId)).rejects.toThrow(
+      'gibt es schon',
+    );
+    await expect(access.login('ben', 'passwort anna', browser, 'a')).rejects.toThrow(
+      'stimmt nicht',
+    );
+    await expect(access.login('niemand', 'passwort ben', browser, 'a')).rejects.toThrow(
+      'stimmt nicht',
+    );
+    const ben = access.authenticate(await access.login('BEN', 'passwort ben', browser, 'a'));
+    expect(ben?.accountId).not.toBe(anna.accountId);
+    expect(access.people(anna.accountId).map((p) => [p.username, p.current])).toEqual([
+      ['anna', true],
+      ['ben', false],
+    ]);
+  });
+
+  it('trennt Sitzungen und Passwörter je Konto', async () => {
+    const { access } = setup();
+    const anna = access.authenticate(await access.setup('anna', 'passwort anna', browser));
+    if (!anna) throw new Error('nicht angemeldet');
+    const benId = (await access.createAccount('ben', 'passwort ben', anna.accountId)).id;
+    const ben = access.authenticate(await access.login('ben', 'passwort ben', browser, 'a'));
+    if (!ben) throw new Error('nicht angemeldet');
+    expect(access.sessions(anna.accountId, anna.id)).toHaveLength(1);
+    expect(() => {
+      access.revoke(ben.id, anna.accountId);
+    }).toThrow('gibt es nicht');
+    await access.changePassword(anna.accountId, 'passwort anna', 'neu und lang', anna.id);
+    expect(access.isActive(ben.id)).toBe(true);
+    access.removeAccount(benId);
+    expect(access.isActive(ben.id)).toBe(false);
+    expect(() => {
+      access.removeAccount(anna.accountId);
+    }).toThrow('letzte Konto');
+  });
+
+  it('speichert das Profil', async () => {
+    const { access, open } = setup();
+    const anna = access.authenticate(await access.setup('anna', 'lang genug', browser));
+    if (!anna) throw new Error('nicht angemeldet');
+    access.updateProfile(anna.accountId, {
+      firstName: 'Anna',
+      lastName: 'Berg',
+      birthday: '1990-04-12',
+      home: { label: 'Kiel', lat: 54.32, lon: 10.13 },
+    });
+    expect(open().person(anna.accountId)?.profile).toMatchObject({ firstName: 'Anna' });
+  });
+
+  it('übernimmt einen Zugang aus der Zeit vor den Konten', () => {
+    const { dir } = setup();
+    writeFileSync(
+      join(dir, 'zugang.json'),
+      JSON.stringify({
+        password: { salt: 'c2FsdA==', hash: 'aGFzaA==', N: 1024, r: 8, p: 1 },
+        sessions: [
+          {
+            id: 's1',
+            kind: 'browser',
+            name: 'Firefox',
+            tokenHash: 'x',
+            createdAt: '2026-01-01T00:00:00.000Z',
+            lastUsedAt: '2026-01-01T00:00:00.000Z',
+          },
+        ],
+      }),
+    );
+    const access = new Access(dir, () => Date.parse('2026-01-01T00:00:00Z'));
+    const [person] = access.people();
+    expect(person?.username).toBe(LEGACY_USERNAME);
+    expect(access.sessions(person?.id ?? '', null)).toHaveLength(1);
   });
 
   it('bremst wiederholte Fehlversuche je Adresse', async () => {
     const { access, clock } = setup();
-    await access.setup('lang genug', browser);
+    await access.setup('anna', 'lang genug', browser);
     for (let i = 0; i < 5; i++) {
-      await expect(access.login('falsch', browser, 'a')).rejects.toThrow('stimmt nicht');
+      await expect(access.login('anna', 'falsch', browser, 'a')).rejects.toThrow('stimmt nicht');
     }
-    await expect(access.login('lang genug', browser, 'a')).rejects.toBeInstanceOf(ThrottledError);
-    expect(await access.login('lang genug', browser, 'b')).toBeTruthy();
+    await expect(access.login('anna', 'lang genug', browser, 'a')).rejects.toBeInstanceOf(
+      ThrottledError,
+    );
+    expect(await access.login('anna', 'lang genug', browser, 'b')).toBeTruthy();
     clock.advance(1000);
-    expect(await access.login('lang genug', browser, 'a')).toBeTruthy();
+    expect(await access.login('anna', 'lang genug', browser, 'a')).toBeTruthy();
   });
 
   it('lässt Sitzungen nach 90 Tagen ohne Nutzung verfallen', async () => {
     const { access, clock } = setup();
-    const token = await access.setup('lang genug', browser);
+    const token = await access.setup('anna', 'lang genug', browser);
+    const accountId = access.authenticate(token)?.accountId ?? '';
     clock.advance(89 * 24 * 3600 * 1000);
     expect(access.authenticate(token)).toBeDefined();
     clock.advance(89 * 24 * 3600 * 1000);
     expect(access.authenticate(token)).toBeDefined();
     clock.advance(91 * 24 * 3600 * 1000);
     expect(access.authenticate(token)).toBeUndefined();
-    expect(access.sessions(null)).toEqual([]);
+    expect(access.sessions(accountId, null)).toEqual([]);
   });
 
   it('richtet sich bei einer kaputten Datei nicht neu ein', () => {

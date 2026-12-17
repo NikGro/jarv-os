@@ -82,7 +82,7 @@ describe('Arbeitsplatz', () => {
     const { workspace } = await startWorkspace();
     const dir = mkdtempSync(join(tmpdir(), 'jarvos-'));
     const access = new Access(join(dir, 'geheim'));
-    const token = await access.setup('richtig-geheim', { kind: 'app', name: 'Test' });
+    const token = await access.setup('anna', 'richtig-geheim', { kind: 'app', name: 'Test' });
     const store = new Store(':memory:');
     cleanups.push(() => {
       store.close();

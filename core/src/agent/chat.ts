@@ -1,4 +1,10 @@
-import { MAX_GESTURES, type JarvObject, type ObjectData, type ReplyPhase } from '@jarvos/schema';
+import {
+  MAX_GESTURES,
+  type JarvObject,
+  type ObjectData,
+  type Person,
+  type ReplyPhase,
+} from '@jarvos/schema';
 import type { Journal } from '../journal.js';
 import { excerpt } from '../journal.js';
 import type { Knowledge } from '../knowledge.js';
@@ -21,6 +27,8 @@ export interface ChatServiceOptions {
   timeZone?: () => string;
   /** Meldet eine fertige Antwort auf ein Ereignis, die nicht still blieb. */
   onEventReply?: (reply: EventReply) => void;
+  /** Alle Personen mit Konto, damit der Agent weiß, mit wem er spricht. */
+  people?: () => Person[];
 }
 
 export interface EventReply {
@@ -69,6 +77,7 @@ export class ChatService {
       now: () => new Date(),
       timeZone: () => 'UTC',
       onEventReply: () => undefined,
+      people: () => [],
       ...options,
     };
     this.#unsubscribe = this.#options.store.subscribe(({ event }) => {
@@ -92,6 +101,19 @@ export class ChatService {
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
     if (existing) return existing.id;
     return store.dispatch({ type: 'object.create', kind: 'conversation', data: {} }, 'system').id;
+  }
+
+  /** Löscht die Gespräche einer Person, deren Konto entfernt wurde. */
+  forget(person: string): void {
+    const { store } = this.#options;
+    for (const conversation of Object.values(store.objects)) {
+      if (
+        conversation.kind === 'conversation' &&
+        (conversation as JarvObject<'conversation'>).data.owner === person
+      ) {
+        store.dispatch({ type: 'object.delete', id: conversation.id }, 'system');
+      }
+    }
   }
 
   /** Bricht den laufenden Lauf eines Gesprächs ab. Die Antwort bleibt als „gestoppt“ stehen. */
@@ -159,8 +181,18 @@ export class ChatService {
   }
 
   async #respond(message: Message): Promise<void> {
-    const { store, knowledge, journal, notebook, provider, tools, flushIntervalMs, now, timeZone } =
-      this.#options;
+    const {
+      store,
+      knowledge,
+      journal,
+      notebook,
+      provider,
+      tools,
+      flushIntervalMs,
+      now,
+      timeZone,
+      people,
+    } = this.#options;
     const { conversationId } = message.data;
     const conversation = store.get(conversationId) as JarvObject<'conversation'> | undefined;
     if (!conversation || this.#closed.signal.aborted) return;
@@ -208,7 +240,9 @@ export class ChatService {
       );
       lastFlush = Date.now();
     };
+    const { owner } = conversation.data;
     const context: RunContext = {
+      person: owner,
       attach: (id) => {
         if (!reply.attachments.includes(id)) reply.attachments.push(id);
         flush();
@@ -248,6 +282,8 @@ export class ChatService {
           notebook,
           now: now(),
           timeZone: timeZone(),
+          people: people(),
+          person: owner,
         }),
         sessionId: conversation.data.sessionId,
         tools,
@@ -297,6 +333,7 @@ export class ChatService {
               }
               journal.add({
                 channel: conversation.data.channel,
+                person: owner,
                 request: message.data.event
                   ? `[${message.data.event.source}] ${message.data.event.title || message.data.text}`
                   : message.data.text,

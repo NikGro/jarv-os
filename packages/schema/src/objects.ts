@@ -220,6 +220,8 @@ export const ConversationData = z.object({
   title: z.string().max(200).default(''),
   channel: Channel.default('web'),
   sessionId: z.string().nullable().default(null),
+  /** Das Konto, dem das Gespräch gehört; nur diese Person sieht es. Ohne: für alle. */
+  owner: z.string().nullable().default(null),
 });
 
 /** Warum eine Antwort des Agenten fehlgeschlagen ist. Die Oberfläche übersetzt den Code. */

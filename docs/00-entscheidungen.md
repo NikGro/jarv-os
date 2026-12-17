@@ -18,7 +18,7 @@ Der **aktuelle Stand** aller Grundsatzentscheidungen. Ändert sich eine Entschei
 
 | Thema | Entscheidung | Details |
 |-------|--------------|---------|
-| **Wissen** | Drei feste Säulen: **Charakter, Nutzer, Journal** (Nutzerprofil und Wissen sind eins). Alles darunter organisiert der Agent frei im **Notizbuch**. | [Kap. 3](03-agent-und-wissen.md#wissen-drei-feste-säulen-darunter-freiheit) |
+| **Wissen** | Drei feste Säulen: **Charakter** (einer für alle), **Nutzer** und **Journal** (je Person; Nutzerprofil und Wissen sind eins). Alles darunter organisiert der Agent frei im **Notizbuch**. | [Kap. 3](03-agent-und-wissen.md#wissen-drei-feste-säulen-darunter-freiheit) |
 | **Zeichenlimits** | Charakter max. 2.000, Nutzer max. 3.000 Zeichen; bei Überlauf muss der Agent verdichten oder ins Notizbuch auslagern. | [Kap. 3](03-agent-und-wissen.md#wissen-drei-feste-säulen-darunter-freiheit) |
 | **Mehrere Personen** | Vorerst per Prompting und **eine Nutzer-Datei pro Person**; die Kanal-Identität bestimmt, wer spricht. | [Kap. 3](03-agent-und-wissen.md#mehrere-personen) |
 | **Fähigkeiten** | Ein gemeinsamer Bereich mit strikter Trennung: **Skills** (wie ich etwas selbst mache) vs. **Werkzeuge** (wen ich frage, z. B. MCP). | [Kap. 3](03-agent-und-wissen.md#fähigkeiten-skills-und-werkzeuge) |
@@ -38,7 +38,8 @@ Der **aktuelle Stand** aller Grundsatzentscheidungen. Ändert sich eine Entschei
 
 | Thema | Entscheidung | Details |
 |-------|--------------|---------|
-| **Zugang** | **Ein Passwort**, festgelegt beim ersten Öffnen, schützt Web-GUI und Apps. Browser bekommen ein Sitzungs-Cookie, Apps ein Token; jedes Gerät lässt sich einzeln abmelden. | [Kap. 6](06-sicherheit-und-vertrauen.md#zugang-zur-oberfläche) |
+| **Zugang** | **Konten mit Benutzername und Passwort**, alle gleichberechtigt (keine Admins); das erste entsteht beim ersten Öffnen. Gespräche, Journal und Wissen über den Nutzer gehören je einer Person; Charakter, Aufgaben und Notizbuch teilen sich alle. Browser bekommen ein Sitzungs-Cookie, Apps ein Token; jedes Gerät lässt sich einzeln abmelden. | [Kap. 6](06-sicherheit-und-vertrauen.md#zugang-zur-oberfläche) |
+| **Profil** | Vorname, Nachname, Geburtstag und Wohnort, alles freiwillig. Den Wohnort wählt man per Adresssuche oder auf einer kleinen Karte (OpenStreetMap, lädt erst nach Zustimmung). Der Agent kennt das Profil der Person, mit der er spricht. | [Kap. 3](03-agent-und-wissen.md#mehrere-personen) |
 | **Arbeitsplätze** | **System-Container mit Incus**; Werkbänke optional als VM. Bis zum OS-Image läuft das Zuhause als eigener Docker-Container mit dem Arbeitsplatz-Dienst; dessen API bleibt beim Wechsel gleich. | [Kap. 2](02-architektur.md#der-arbeitsplatz-heute-ein-container-im-compose-betrieb) |
 | **Tresor** | Passwörter über maskiertes Feld (Web/Apps) bzw. Link (Messenger). Besteht der Nutzer auf dem Chat, übernimmt der Agent es und bittet, die Nachricht zu löschen. Das Claude-Token bleibt für den Agenten unerreichbar. | [Kap. 6](06-sicherheit-und-vertrauen.md#tresor) |
 | **Verbindung** | **Kein Tunnel.** Das Gerät hält eine ausgehende Verbindung zum Projekt-Server; der reicht Ende-zu-Ende-verschlüsselte Nachrichten weiter (X25519, ChaCha20-Poly1305, Geräteschlüssel aus dem QR-Code). Kopplung per QR-Code mit Einmal-Code statt Passwort. Zuhause direkt im WLAN. Der Server ist ein Container, den jeder selbst betreiben kann. | [Kap. 5](05-oberflaeche-und-sync.md#verbindung-zwischen-jarv-os-und-dem-handy) |

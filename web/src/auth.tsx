@@ -4,14 +4,14 @@ import {
   type LoginRequest,
   type SessionInfo,
 } from '@jarvos/schema';
-import { useEffect, useId, useState, type SubmitEvent } from 'react';
+import { useEffect, useState, type SubmitEvent } from 'react';
 import { LogOut, X } from 'lucide-react';
 import { ConfirmButton } from '@/components/confirm-button';
 import { ErrorNote } from '@/components/error-note';
+import { Field } from '@/components/field';
 import { Section } from '@/components/section';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Creature } from '@/creature/Creature';
 import { formatDateTime } from '@/format';
 import { useI18n } from '@/i18n';
@@ -31,7 +31,7 @@ async function authPost(path: 'setup' | 'login' | 'logout', body: object): Promi
 }
 
 /** Ein Passwortfeld mit Beschriftung. */
-function PasswordField({
+export function PasswordField({
   label,
   value,
   onChange,
@@ -46,39 +46,31 @@ function PasswordField({
   hint?: string;
   autoFocus?: boolean;
 }) {
-  const id = useId();
   return (
-    <div className="grid gap-1.5">
-      <Label htmlFor={id}>{label}</Label>
+    <Field label={label} hint={hint}>
       <Input
-        id={id}
         type="password"
         value={value}
         autoComplete={autoComplete}
         autoFocus={autoFocus}
         required
-        aria-describedby={hint ? `${id}-hint` : undefined}
         onChange={(e) => {
           onChange(e.target.value);
         }}
       />
-      {hint && (
-        <span id={`${id}-hint`} className="text-xs text-muted-foreground">
-          {hint}
-        </span>
-      )}
-    </div>
+    </Field>
   );
 }
 
 /**
- * Erster Start: Passwort festlegen. Danach: anmelden. Nach Erfolg setzt der Core das
+ * Erster Start: erstes Konto anlegen. Danach: mit Benutzername und Passwort anmelden. Nach Erfolg setzt der Core das
  * Sitzungs-Cookie, und der Client verbindet sich neu.
  */
 export function AuthScreen() {
   const { t } = useI18n();
   const jarv = useClient();
   const [status, setStatus] = useState<AuthStatus | null>(null);
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [repeat, setRepeat] = useState('');
   const [pending, setPending] = useState(false);
@@ -111,7 +103,7 @@ export function AuthScreen() {
     }
     setPending(true);
     setError(null);
-    authPost(setup ? 'setup' : 'login', { password } satisfies LoginRequest)
+    authPost(setup ? 'setup' : 'login', { username, password } satisfies LoginRequest)
       .then(() => {
         jarv.reconnect();
       })
@@ -139,12 +131,24 @@ export function AuthScreen() {
               </p>
             </div>
             <div className="grid w-full gap-3">
+              <Field label={t('auth.username')}>
+                <Input
+                  value={username}
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  required
+                  autoFocus
+                  onChange={(e) => {
+                    setUsername(e.target.value);
+                  }}
+                />
+              </Field>
               <PasswordField
                 label={t('auth.password')}
                 value={password}
                 onChange={setPassword}
                 autoComplete={setup ? 'new-password' : 'current-password'}
-                autoFocus
                 {...(setup ? { hint: t('auth.password_hint', { min: PASSWORD_MIN_LENGTH }) } : {})}
               />
               {setup && (
@@ -156,7 +160,12 @@ export function AuthScreen() {
                 />
               )}
             </div>
-            <Button type="submit" size="lg" className="w-full" disabled={pending || !password}>
+            <Button
+              type="submit"
+              size="lg"
+              className="w-full"
+              disabled={pending || !username || !password}
+            >
               {pending ? t('auth.pending') : t(setup ? 'auth.setup.submit' : 'auth.login.submit')}
             </Button>
           </>

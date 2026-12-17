@@ -51,6 +51,13 @@ const speech = new Speech({
 });
 const claude = { workDir: dir('zuhause'), configDir: dir('claude') };
 const access = new Access(join(config.dataDir, 'geheim'));
+// Was der Agent vor den Konten über den Nutzer wusste, gehört der ersten Person
+const adoptLegacyMemory = (): void => {
+  const first = access.people()[0];
+  if (first) context.knowledge.adoptLegacy(first.id);
+};
+adoptLegacyMemory();
+access.changes.subscribe(adoptLegacyMemory);
 const account = new ClaudeAccount(join(config.dataDir, 'geheim'), (token) =>
   verifyClaudeToken(token, claude),
 );
@@ -81,6 +88,7 @@ const chat = new ChatService({
       conversationId,
     });
   },
+  people: () => access.people(),
   provider: new ClaudeProvider({ ...claude, credentials: account }),
   tools: [
     ...createTools(context),

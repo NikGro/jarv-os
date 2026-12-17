@@ -18,6 +18,8 @@ import {
   Mic,
   PawPrint,
   ShieldCheck,
+  UserRound,
+  UsersRound,
   Smartphone,
   Sparkles,
   SunMoon,
@@ -26,6 +28,8 @@ import {
 import { useState, type ReactNode } from 'react';
 import { AccountSettings } from '@/account';
 import { AccessSettings } from '@/auth';
+import { PeopleSettings } from '@/profile/PeopleSettings';
+import { ProfileSettings } from '@/profile/ProfileSettings';
 import { ErrorNote } from '@/components/error-note';
 import { Field } from '@/components/field';
 import { Page } from '@/components/page';
@@ -393,9 +397,11 @@ function AppearanceSettings() {
 }
 
 const sections = [
+  'profile',
   'creature',
   'appearance',
   'claude',
+  'people',
   'access',
   'pairing',
   'notifications',
@@ -405,9 +411,11 @@ const sections = [
 type SettingsSection = (typeof sections)[number];
 
 const sectionIcons: Record<SettingsSection, LucideIcon> = {
+  profile: UserRound,
   creature: PawPrint,
   appearance: SunMoon,
   claude: KeyRound,
+  people: UsersRound,
   access: ShieldCheck,
   pairing: Smartphone,
   notifications: Bell,
@@ -459,7 +467,7 @@ export function Settings({
   const { t } = useI18n();
   const chosen = sections.find((section) => section === param) ?? null;
   // Am Desktop ist immer ein Bereich offen; am Handy zeigt `#settings` die Liste.
-  const active = chosen ?? 'creature';
+  const active = chosen ?? 'profile';
 
   return (
     <Page wide className="md:grid-cols-[15rem_minmax(0,1fr)] md:items-start md:gap-8">
@@ -480,9 +488,11 @@ export function Settings({
             {t(`settings.section.${active}`)}
           </h2>
         </header>
+        {active === 'profile' && <ProfileSettings />}
         {active === 'creature' && creature && <CreatureSettings creature={creature} />}
         {active === 'appearance' && <AppearanceSettings />}
         {active === 'claude' && <AccountSettings />}
+        {active === 'people' && <PeopleSettings />}
         {active === 'access' && <AccessSettings />}
         {active === 'pairing' && <PairingSettings />}
         {active === 'notifications' && <NotificationSettings />}

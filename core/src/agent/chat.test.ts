@@ -131,7 +131,7 @@ describe('ChatService', () => {
       { role: 'event', text: 'Fasse den Tag zusammen.' },
       { role: 'agent', text: 'Guten Morgen!', status: 'done' },
     ]);
-    expect(journal.recent(1)[0]?.request).toBe('[schedule] Briefing');
+    expect(journal.recent(null, 1)[0]?.request).toBe('[schedule] Briefing');
     // Ereignisse benennen das Gespräch nicht.
     expect(store.get(conversationId)?.data).toMatchObject({ title: '' });
     expect(eventReplies).toMatchObject([
@@ -169,7 +169,7 @@ describe('ChatService', () => {
     ]);
     await emit('Schau nach offener Arbeit.');
     expect(messages()).toEqual([]);
-    expect(journal.recent(5)).toEqual([]);
+    expect(journal.recent(null, 5)).toEqual([]);
     expect(eventReplies).toEqual([]);
   });
 
@@ -191,17 +191,25 @@ describe('ChatService', () => {
   });
 
   it('gibt dem Agenten Werkzeuge, die echte Objekte anlegen', async () => {
-    const { send, store, knowledge } = setup((input) => {
+    const { send, store, knowledge, conversationId } = setup((input) => {
       const createTask = input.tools.find((t) => t.name === 'create_task');
       const remember = input.tools.find((t) => t.name === 'write_user_memory');
+      const character = input.tools.find((t) => t.name === 'write_character');
       void createTask?.run({ title: 'Zählerstand melden', assignee: 'agent' }, input.context);
       void remember?.run({ content: 'Wohnt zur Miete.' }, input.context);
+      void character?.run({ content: 'Siezt alle.' }, input.context);
       return [{ type: 'done', sessionId: 's' }];
     });
+    // Das Gedächtnis über den Nutzer gehört der Person, der das Gespräch gehört
+    store.dispatch(
+      { type: 'object.update', id: conversationId, changes: { owner: 'anna' } },
+      'system',
+    );
     await send('Erinner mich an den Zählerstand');
     const task = Object.values(store.objects).find((o) => o.kind === 'task');
     expect(task?.data).toMatchObject({ title: 'Zählerstand melden', assignee: 'agent' });
-    expect(knowledge.read('user')).toBe('Wohnt zur Miete.');
+    expect(knowledge.read('user', 'anna')).toBe('Wohnt zur Miete.');
+    expect(knowledge.read('character')).toBe('Siezt alle.');
   });
 
   it('schreibt abgeschlossene Läufe ins Journal und zeigt sie im nächsten Prompt', async () => {
@@ -210,7 +218,7 @@ describe('ChatService', () => {
       { type: 'done', sessionId: 's' },
     ]);
     await send('Leg eine Aufgabe für die Steuer an');
-    expect(journal.recent(5)).toMatchObject([
+    expect(journal.recent(null, 5)).toMatchObject([
       { channel: 'web', request: 'Leg eine Aufgabe für die Steuer an', response: 'Erledigt.' },
     ]);
     await send('Danke');
@@ -220,7 +228,7 @@ describe('ChatService', () => {
   it('schreibt fehlgeschlagene Läufe nicht ins Journal', async () => {
     const { send, journal } = setup(() => [{ type: 'error', reason: 'failed', detail: 'x' }]);
     await send('Hallo?');
-    expect(journal.recent(5)).toEqual([]);
+    expect(journal.recent(null, 5)).toEqual([]);
   });
 
   it('meldet fehlenden Zugang als eigenen Fehler', async () => {
@@ -329,7 +337,7 @@ describe('ChatService', () => {
     chat.stop(conversationId);
     await chat.idle();
     expect(messages()[1]).toMatchObject({ text: 'Ich fange an', status: 'stopped', error: null });
-    expect(journal.recent(5)).toEqual([]);
+    expect(journal.recent(null, 5)).toEqual([]);
   });
 
   it('zeigt auch den letzten Text, wenn das Modell danach eine Pause macht', async () => {

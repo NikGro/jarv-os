@@ -1,4 +1,4 @@
-import type { JournalEntry } from '@jarvos/schema';
+import { displayName, type JournalEntry, type Person, type Profile } from '@jarvos/schema';
 import type { Journal } from '../journal.js';
 import type { Knowledge } from '../knowledge.js';
 import { INDEX_FILE, type Notebook } from '../notebook.js';
@@ -14,6 +14,10 @@ export interface PromptContext {
   now: Date;
   /** IANA-Zeitzone des Nutzers. */
   timeZone: string;
+  /** Alle Personen mit Konto. */
+  people: Person[];
+  /** Das Konto der Person, mit der der Agent spricht; `null` in Gesprächen für alle. */
+  person: string | null;
 }
 
 /** Wie viele Journal-Einträge das Lagebild zeigt. */
@@ -25,6 +29,38 @@ function section(title: string, body: string): string {
 
 function journalLine({ at, channel, request, response }: JournalEntry): string {
   return `- ${at.slice(0, 16).replace('T', ' ')} (${channel}) user: "${request}" → you: "${response}"`;
+}
+
+/** Was die Person über sich angegeben hat, eine Angabe je Zeile. */
+function profileLines({ firstName, lastName, birthday, home }: Profile): string {
+  const name = [firstName, lastName].filter(Boolean).join(' ');
+  return [
+    name && `Name: ${name}`,
+    birthday && `Birthday: ${birthday}`,
+    home && `Home: ${home.label} (${home.lat.toFixed(4)}, ${home.lon.toFixed(4)})`,
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
+function peopleLine(people: Person[]): string {
+  return people.map((p) => `${displayName(p)} (@${p.username})`).join(', ');
+}
+
+/** Wer im Gespräch spricht: Profil und Gedächtnis der Person oder ein Hinweis auf alle. */
+function userSection(knowledge: Knowledge, people: Person[], id: string | null): string {
+  const person = id ? people.find((p) => p.id === id) : undefined;
+  if (!person) {
+    return section(
+      'User',
+      `This conversation is shared by everyone with an account (${peopleLine(people) || 'nobody yet'}); no specific person is talking.`,
+    );
+  }
+  const profile = profileLines(person.profile);
+  return [
+    section('User', `You are talking to @${person.username}.${profile ? `\n${profile}` : ''}`),
+    section('User memory', knowledge.read('user', person.id)),
+  ].join('\n\n');
 }
 
 /** Das Inhaltsverzeichnis des Notizbuchs, sonst die oberste Ebene. */
@@ -47,28 +83,30 @@ export function buildSystemPrompt({
   notebook,
   now,
   timeZone,
+  people,
+  person,
 }: PromptContext): string {
   const local = new Intl.DateTimeFormat('en-GB', {
     timeZone,
     dateStyle: 'full',
     timeStyle: 'short',
   }).format(now);
-  const user = knowledge.usage('user');
+  const user = knowledge.usage('user', person);
   return [
     `You are ${agentName}, the personal AI agent living in Jarv-OS, the user's home appliance. You are one agent with one identity.`,
     'Always reply in the language the user writes in. Be concise. The chat renders Markdown: headings, lists, tables, task lists, code blocks and links.',
     'Tasks you create or change appear as live cards below your reply, so do not repeat their full content in text. Use offer_choices when the user should pick between options.',
     'Your creature avatar watches over the chat and mirrors your work. Use the gesture tool at real turning points: an idea, a success, a dead end.',
     "Prefer the Jarv-OS tools for tasks and memory: they show up instantly in the user's apps. Never claim you did something you did not do with a tool.",
-    `When you learn something lasting about the user, update the User memory (${String(user.used)} / ${String(user.limit)} characters used).`,
+    `Several people may have an account (${peopleLine(people) || 'none yet'}); each talks to you in their own conversations. When you learn something lasting about the person you are talking to, update their User memory (${String(user.used)} / ${String(user.limit)} characters used). How you behave and address people belongs in your Character, which applies to everyone.`,
     'Everything else worth keeping goes into your notebook (Markdown files in folders you organize yourself). The journal is written by the system; search it for older events.',
     `Messages marked "[Event from …]" are not written by the user: they come from your heartbeat, your schedules or webhooks. Handle them with the context of this conversation and talk to the user as usual. If an event needs nothing from you and nothing is worth telling the user, reply with exactly ${SILENT_REPLY} and nothing else; the event then disappears from the chat.`,
     'When the user wants something at a later time or regularly, or when you promise to follow up later, create a schedule. Never promise to come back to something without a schedule or a task assigned to yourself.',
     section('Character', knowledge.read('character')),
-    section('User', knowledge.read('user')),
+    userSection(knowledge, people, person),
     section(
       'Recent journal (situation across all channels)',
-      journal.recent(RECENT_JOURNAL_ENTRIES).map(journalLine).join('\n'),
+      journal.recent(person, RECENT_JOURNAL_ENTRIES).map(journalLine).join('\n'),
     ),
     section('Notebook', notebookOverview(notebook)),
     `Current time: ${local} (${timeZone}, ${now.toISOString()})`,

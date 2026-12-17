@@ -32,6 +32,7 @@ export interface RpcContext {
 /** Wer fragt: die Sitzung der Verbindung, über die die Anfrage kam. */
 export interface Caller {
   sessionId: string;
+  accountId: string;
 }
 
 type Handlers = {
@@ -58,16 +59,18 @@ function createHandlers({
     return workspace;
   };
   return {
-    'memory.read': ({ pillar }) => ({
-      content: knowledge.read(pillar),
+    // Den Charakter teilen sich alle; das Wissen über den Nutzer gehört der fragenden Person
+    'memory.read': ({ pillar }, { accountId }) => ({
+      content: knowledge.read(pillar, accountId),
       limit: pillars[pillar].limit,
     }),
-    'memory.write': ({ pillar, content }) => {
-      knowledge.write(pillar, content);
+    'memory.write': ({ pillar, content }, { accountId }) => {
+      knowledge.write(pillar, content, accountId);
       return null;
     },
-    'journal.list': ({ before, limit }) => journal.list({ before, limit }),
-    'journal.search': ({ query }) => journal.search(query, 50),
+    'journal.list': ({ before, limit }, { accountId }) =>
+      journal.list(accountId, { before, limit }),
+    'journal.search': ({ query }, { accountId }) => journal.search(accountId, query, 50),
     'notebook.list': () => notebook.list('', true),
     'notebook.read': ({ path }) => notebook.read(path),
     'notebook.write': ({ path, content }) => {
@@ -91,13 +94,23 @@ function createHandlers({
     'account.connect': ({ token }) => account.connect(token),
     'account.check': () => account.check(),
     'account.disconnect': () => account.disconnect(),
-    'access.sessions': (_, { sessionId }) => access.sessions(sessionId),
-    'access.revoke': ({ id }) => {
-      access.revoke(id);
+    'people.list': (_, { accountId }) => access.people(accountId),
+    'people.create': ({ username, password }, { accountId }) =>
+      access.createAccount(username, password, accountId),
+    'people.remove': ({ id }) => {
+      access.removeAccount(id);
+      knowledge.forget(id);
+      chat.forget(id);
       return null;
     },
-    'access.changePassword': async ({ current, next }, { sessionId }) => {
-      await access.changePassword(current, next, sessionId);
+    'profile.write': (profile, { accountId }) => access.updateProfile(accountId, profile),
+    'access.sessions': (_, { sessionId, accountId }) => access.sessions(accountId, sessionId),
+    'access.revoke': ({ id }, { accountId }) => {
+      access.revoke(id, accountId);
+      return null;
+    },
+    'access.changePassword': async ({ current, next }, { sessionId, accountId }) => {
+      await access.changePassword(accountId, current, next, sessionId);
       return null;
     },
     'notifications.markRead': ({ ids }) => {
@@ -105,12 +118,12 @@ function createHandlers({
       return null;
     },
     'remote.status': () => remote.status(),
-    'remote.invite': ({ local }) => {
+    'remote.invite': ({ local }, { accountId }) => {
       const { relay } = remote.status();
       if (!local && !relay) {
         throw new RpcError('Ohne Projekt-Server lässt sich die App nur im Heimnetz koppeln.');
       }
-      const { code, expiresAt } = access.createPairingCode();
+      const { code, expiresAt } = access.createPairingCode(accountId);
       return { link: encodeInvite({ publicKey: remote.publicKey, code, local, relay }), expiresAt };
     },
     'speech.status': () => speech?.status() ?? { recognition: 'missing', synthesis: 'missing' },

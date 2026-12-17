@@ -2,11 +2,12 @@ import {
   ClientMessage,
   SYNC_PROTOCOL,
   UNAUTHORIZED_CLOSE_CODE,
+  type PatchOperation,
   type ServerMessage,
   type Topic,
 } from '@jarvos/schema';
 import { WebSocketServer, type WebSocket } from 'ws';
-import { AccessError, type Access } from './access.js';
+import { AccessError, type Access, type Session } from './access.js';
 import { AccountError } from './account.js';
 import { authenticate } from './auth.js';
 import type { Emitter } from './emitter.js';
@@ -15,6 +16,7 @@ import { NotebookError } from './notebook.js';
 import { RpcError, type RpcHandler } from './rpc.js';
 import { ActionError, type Store } from './store.js';
 import { SpeechError } from './speech.js';
+import { isVisible, ownAction, visibleOps } from './visibility.js';
 import { WorkspaceError } from './workspace.js';
 
 /** Nimmt das Sync-Protokoll an; der Anmelde-Token kann als zweites Protokoll mitkommen. */
@@ -60,7 +62,9 @@ export function createGateway(
   { rpc, topics = {} }: GatewayOptions = {},
 ): WebSocketServer {
   const wss = new WebSocketServer({ noServer: true, handleProtocols: syncProtocol });
-  const sessions = new WeakMap<WebSocket, string>();
+  const sessions = new WeakMap<WebSocket, Session>();
+  /** Die Objekte, die eine Verbindung kennt. */
+  const known = new WeakMap<WebSocket, Set<string>>();
 
   const send = (socket: WebSocket, message: ServerMessage): void => {
     // Antworten auf Anfragen können eintreffen, nachdem der Client gegangen ist.
@@ -74,10 +78,21 @@ export function createGateway(
     }
   };
 
+  /** Jede Verbindung bekommt nur die Änderungen an Objekten, die ihre Person sehen darf. */
+  const broadcastPatch = (seq: number, ops: PatchOperation[]): void => {
+    for (const client of wss.clients) {
+      const session = sessions.get(client);
+      const ids = known.get(client);
+      if (client.readyState !== client.OPEN || !session || !ids) continue;
+      const visible = visibleOps(store, ops, session.accountId, ids);
+      if (visible.length > 0) send(client, { type: 'patch', seq, ops: visible });
+    }
+  };
+
   /** Trennt Verbindungen, deren Sitzung abgemeldet wurde oder verfallen ist. */
   const dropRevoked = (): void => {
     for (const client of wss.clients) {
-      const id = sessions.get(client);
+      const id = sessions.get(client)?.id;
       if (id && !access.isActive(id)) {
         sessions.delete(client);
         client.close(UNAUTHORIZED_CLOSE_CODE, 'Abgemeldet');
@@ -87,7 +102,7 @@ export function createGateway(
 
   const unsubscribers = [
     store.subscribe(({ event, ops }) => {
-      broadcast({ type: 'patch', seq: event.seq, ops });
+      broadcastPatch(event.seq, ops);
     }),
     ...Object.entries(topics).map(([topic, emitter]) =>
       emitter.subscribe(() => {
@@ -106,8 +121,14 @@ export function createGateway(
       socket.close(UNAUTHORIZED_CLOSE_CODE, 'Nicht angemeldet');
       return;
     }
-    sessions.set(socket, session.id);
-    send(socket, { type: 'snapshot', seq: store.seq, objects: store.objects });
+    sessions.set(socket, session);
+    const objects = Object.fromEntries(
+      Object.entries(store.objects).filter(([, object]) =>
+        isVisible(store, object, session.accountId),
+      ),
+    );
+    known.set(socket, new Set(Object.keys(objects)));
+    send(socket, { type: 'snapshot', seq: store.seq, objects });
 
     socket.on('message', (raw, isBinary) => {
       if (isBinary || !Buffer.isBuffer(raw)) {
@@ -128,7 +149,8 @@ export function createGateway(
       const message = parsed.data;
       if (message.type === 'action') {
         try {
-          const { id } = store.dispatch(message.action, 'user');
+          const action = ownAction(store, message.action, session.accountId);
+          const { id } = store.dispatch(action, 'user');
           send(socket, { type: 'result', requestId: message.requestId, ok: true, id });
         } catch (error) {
           send(socket, {
@@ -144,7 +166,10 @@ export function createGateway(
       void (async () => {
         try {
           if (!rpc) throw new RpcError('Anfragen werden nicht unterstützt');
-          const result = await rpc(method, params, { sessionId: session.id });
+          const result = await rpc(method, params, {
+            sessionId: session.id,
+            accountId: session.accountId,
+          });
           send(socket, { type: 'response', requestId, ok: true, result });
         } catch (error) {
           send(socket, { type: 'response', requestId, ok: false, error: errorMessage(error) });
