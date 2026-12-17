@@ -1,8 +1,7 @@
-import { z } from 'zod';
 import { fromBase64Url, toBase64Url } from './bytes.js';
 
-/** Das Schema der Kopplungs-Links; die App öffnet sie. */
-export const INVITE_SCHEME = 'jarvos:';
+/** Der Anfang der Kopplungs-Links; die App öffnet sie. */
+export const INVITE_PREFIX = 'jarvos://pair?';
 
 /** Was der QR-Code der Kopplung enthält. */
 export interface Invite {
@@ -16,29 +15,38 @@ export interface Invite {
   relay: string | null;
 }
 
-const Url = z.url({ protocol: /^(https?|wss?)$/ });
+// Bewusst ohne `URL`: In React Native fehlen Teile davon.
+const LOCAL = /^https?:\/\/[^\s/?#]+$/;
+const RELAY = /^wss?:\/\/[^\s/?#]+(\/[^\s?#]*)?$/;
 
 export function encodeInvite(invite: Invite): string {
-  const params = new URLSearchParams({ k: toBase64Url(invite.publicKey), c: invite.code });
-  if (invite.local) params.set('l', invite.local);
-  if (invite.relay) params.set('r', invite.relay);
-  return `${INVITE_SCHEME}//pair?${params.toString()}`;
+  const params: [string, string][] = [
+    ['k', toBase64Url(invite.publicKey)],
+    ['c', invite.code],
+  ];
+  if (invite.local) params.push(['l', invite.local]);
+  if (invite.relay) params.push(['r', invite.relay]);
+  return INVITE_PREFIX + params.map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
 }
 
 /** Liest einen Kopplungs-Link; `null`, wenn er nicht passt. */
 export function decodeInvite(link: string): Invite | null {
+  if (!link.startsWith(INVITE_PREFIX)) return null;
+  const params = new Map<string, string>();
   try {
-    const url = new URL(link);
-    if (url.protocol !== INVITE_SCHEME || url.host !== 'pair') return null;
-    const key = url.searchParams.get('k');
-    const code = url.searchParams.get('c');
-    const local = url.searchParams.get('l');
-    const relay = url.searchParams.get('r');
+    for (const pair of link.slice(INVITE_PREFIX.length).split('&')) {
+      const index = pair.indexOf('=');
+      if (index > 0) params.set(pair.slice(0, index), decodeURIComponent(pair.slice(index + 1)));
+    }
+    const key = params.get('k');
+    const code = params.get('c');
+    const local = params.get('l') ?? null;
+    const relay = params.get('r') ?? null;
     if (!key || !code) return null;
     const publicKey = fromBase64Url(key);
     if (publicKey.length !== 32) return null;
-    if (local !== null && !Url.safeParse(local).success) return null;
-    if (relay !== null && !Url.safeParse(relay).success) return null;
+    if (local !== null && !LOCAL.test(local)) return null;
+    if (relay !== null && !RELAY.test(relay)) return null;
     if (local === null && relay === null) return null;
     return { publicKey, code, local, relay };
   } catch {

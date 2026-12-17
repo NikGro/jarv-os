@@ -1,4 +1,10 @@
-import type { RpcMethod, RpcParams, RpcResults, Topic } from '@jarvos/schema';
+import {
+  SYNC_PATH,
+  type RpcMethod,
+  type RpcParams,
+  type RpcResults,
+  type Topic,
+} from '@jarvos/schema';
 import { JarvClient, type ClientState } from '@jarvos/sdk';
 import {
   createContext,
@@ -15,7 +21,7 @@ const JarvContext = createContext<JarvClient | null>(null);
 
 function syncUrl(): string {
   const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
-  return `${protocol}//${location.host}/sync`;
+  return `${protocol}//${location.host}${SYNC_PATH}`;
 }
 
 const client = new JarvClient(syncUrl());

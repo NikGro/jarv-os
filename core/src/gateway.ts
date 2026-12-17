@@ -17,8 +17,6 @@ import { ActionError, type Store } from './store.js';
 import { SpeechError } from './speech.js';
 import { WorkspaceError } from './workspace.js';
 
-export const SYNC_PATH = '/sync';
-
 /** Nimmt das Sync-Protokoll an; der Anmelde-Token kann als zweites Protokoll mitkommen. */
 export function syncProtocol(protocols: Set<string>): string | false {
   return protocols.has(SYNC_PROTOCOL) ? SYNC_PROTOCOL : false;

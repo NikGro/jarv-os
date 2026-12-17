@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import WebSocket from 'ws';
-import { SESSION_COOKIE, UNAUTHORIZED_CLOSE_CODE } from '@jarvos/schema';
+import { SESSION_COOKIE, SYNC_PATH, UNAUTHORIZED_CLOSE_CODE } from '@jarvos/schema';
 import { createRelayServer } from '@jarvos/relay/server';
 import { JarvClient, objectsOfKind, type ClientState } from '@jarvos/sdk';
 import {
@@ -17,7 +17,6 @@ import {
 import { Access } from './access.js';
 import { ClaudeAccount } from './account.js';
 import { ChatService } from './agent/chat.js';
-import { SYNC_PATH } from './gateway.js';
 import { Journal } from './journal.js';
 import { Knowledge } from './knowledge.js';
 import { Notebook } from './notebook.js';

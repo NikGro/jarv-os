@@ -9,6 +9,9 @@ export const SESSION_COOKIE = 'jarvos_session';
 /** Schließcode, mit dem der Core eine Verbindung ohne gültige Sitzung beendet. */
 export const UNAUTHORIZED_CLOSE_CODE = 4401;
 
+/** Pfad des Syncs (WebSocket). */
+export const SYNC_PATH = '/sync';
+
 /** Unterprotokoll des Syncs; Apps hängen ihr Token als `jarvos.token.<token>` an. */
 export const SYNC_PROTOCOL = 'jarvos';
 export const TOKEN_PROTOCOL_PREFIX = 'jarvos.token.';

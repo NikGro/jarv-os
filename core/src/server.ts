@@ -1,9 +1,9 @@
 import { createServer, type Server } from 'node:http';
-import { TERMINAL_PATH } from '@jarvos/schema';
+import { SYNC_PATH, TERMINAL_PATH } from '@jarvos/schema';
 import { defaultCreatureColor } from '@jarvos/theme';
 import type { Access } from './access.js';
 import { handleAuth } from './auth.js';
-import { createGateway, SYNC_PATH, type GatewayOptions } from './gateway.js';
+import { createGateway, type GatewayOptions } from './gateway.js';
 import { handleHooks, type WebhookHandler } from './hooks.js';
 import { serveStatic } from './static.js';
 import { handleSpeech } from './speech-http.js';
