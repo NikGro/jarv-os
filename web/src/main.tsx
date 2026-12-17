@@ -24,6 +24,14 @@ function Gate() {
   return <App />;
 }
 
+// Safari übergeht user-scalable=no; das Zoomen mit zwei Fingern endet deshalb hier.
+const stopZoom = (event: Event) => {
+  event.preventDefault();
+};
+for (const gesture of ['gesturestart', 'gesturechange']) {
+  document.addEventListener(gesture, stopZoom, { passive: false });
+}
+
 const root = document.getElementById('root');
 if (!root) throw new Error('#root fehlt');
 

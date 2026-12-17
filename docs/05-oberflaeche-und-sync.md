@@ -438,6 +438,7 @@ Bei „reduzierter Bewegung“ steht das Wesen still in der Haltung seiner Stimm
 - **Fell:** Echtzeit-Fell mit **Shell-Texturing**: eine deckende Haut und bis zu 36 durchscheinende Schichten darüber (auf Touch-Geräten höchstens 24), als Instanzen in einem Aufruf gezeichnet. Ein Shader formt daraus einzelne Härchen, die sich mit Schwerkraft und Wind biegen. Kleine Figuren bekommen weniger Schichten.
 - **Ein Renderer für alle Figuren auf der Seite:** Ein gemeinsamer WebGL-Kontext zeichnet jedes sichtbare Wesen nacheinander und kopiert das Bild in dessen eigenes Canvas. So reichen auch viele Wesen im Verlauf für einen einzigen Kontext.
 - **Leistung:** höchstens 30 Bilder pro Sekunde; unsichtbare Figuren (außerhalb des Bildausschnitts, Tab im Hintergrund) werden nicht gezeichnet; ältere Antworten zeigen ein ruhendes Wesen. three.js wird erst nachgeladen, wenn ein Wesen erscheint, und liegt in einem eigenen Paket. Die Oberfläche verzichtet auf Hintergrund-Weichzeichner und Masken über scrollenden Flächen, weil Handys sie beim Scrollen über dem animierten Wesen bei jedem Bild neu berechnen müssten.
+- **Wie eine App:** Die Seite selbst lässt sich nicht zoomen und nicht verschieben; scrollen können nur ihre Bereiche (Verlauf, Listen, Onboarding).
 - **Apps:** Die Apps nutzen dieselbe Szene über `expo-gl`, auf dem three.js läuft. So sieht das Wesen überall gleich aus.
 - **Wo kein Echtzeit-3D möglich ist** (Homescreen-Widgets, Live Activities, Benachrichtigungen, Telegram-Sticker): **vorgerenderte Bilder und kurze Clips** des persönlichen Wesens je Zustand. Sie werden nach jeder Änderung am Aussehen einmal auf dem Jarv-OS-Gerät neu gerendert.
 - **Barrierefreiheit:** Text-Label je Zustand („Jarv · denkt“), reduzierte Bewegung wird respektiert.
@@ -450,7 +451,7 @@ Einen Kiosk-Modus gibt es vorerst nicht. Wird an das Jarv-OS-Gerät ein Bildschi
 
 ## Onboarding (Ziel: unter 10 Minuten)
 
-Wer ein Konto anlegt (die erste Person beim ersten Öffnen, alle weiteren unter „Personen“), landet nach der Anmeldung einmal im **Onboarding**. Jarv-OS merkt sich pro Konto, ob es abgeschlossen ist; der aktuelle Schritt bleibt im Browser gespeichert, ein Neuladen fängt also nicht von vorn an. Das Wesen steht über jedem Schritt, bleibt an seinem Platz und **dreht Kopf und Blick zum Mauszeiger**, leicht in seine Richtung geneigt (bei „Bewegung reduzieren“ still).
+Wer ein Konto anlegt (die erste Person beim ersten Öffnen, alle weiteren unter „Personen“), landet nach der Anmeldung einmal im **Onboarding**. Jarv-OS merkt sich pro Konto, ob es abgeschlossen ist; der aktuelle Schritt bleibt im Browser gespeichert, ein Neuladen fängt also nicht von vorn an. Das Wesen steht über jedem Schritt, bleibt an seinem Platz und **dreht Kopf und Blick zum Mauszeiger** (bei „Bewegung reduzieren“ still).
 
 1. **Begrüßung:** Das Wesen stellt sich mit seinem Namen vor.
 2. **Aussehen der Oberfläche:** Dunkel/Hell und Sprache.

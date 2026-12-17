@@ -59,6 +59,12 @@
     @apply h-full;
   }
 
+  /* Die Seite selbst lässt sich weder zoomen noch verschieben, nur ihre Bereiche scrollen. */
+  html {
+    @apply overflow-hidden overscroll-none;
+    touch-action: pan-x pan-y;
+  }
+
   body {
     @apply overflow-hidden bg-background font-sans text-[15px] leading-normal text-foreground antialiased;
     background-image: radial-gradient(

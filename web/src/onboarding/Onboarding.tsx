@@ -16,12 +16,12 @@ import { ConnectForm, needsConnection, useAccount } from '@/account';
 import { ErrorNote } from '@/components/error-note';
 import { Section } from '@/components/section';
 import { Button } from '@/components/ui/button';
+import { Creature } from '@/creature/Creature';
 import { CreatureLookEditor, CreatureNameRow } from '@/creature/CreatureBuilder';
 import type { Mood } from '@/creature/mood';
 import { useI18n } from '@/i18n';
 import { useClient, useJarvState } from '@/jarv';
 import { cn } from '@/lib/utils';
-import { FollowingCreature } from '@/onboarding/FollowingCreature';
 import { HatchingChat } from '@/onboarding/HatchingChat';
 import { stepsFor, type OnboardingStep } from '@/onboarding/steps';
 import { navigate } from '@/router';
@@ -246,7 +246,7 @@ function Flow({
 
   const framed = current !== 'welcome' && current !== 'done';
   return (
-    <main className="flex min-h-dvh flex-col bg-[radial-gradient(ellipse_at_top,var(--glow),transparent_55%)]">
+    <main className="flex h-dvh flex-col overflow-y-auto overscroll-contain bg-[radial-gradient(ellipse_at_top,var(--glow),transparent_55%)]">
       <header className="mx-auto flex w-full max-w-2xl items-center justify-between gap-3 px-4 pt-5">
         <Progress steps={steps} index={index} />
         <span className="text-xs text-muted-foreground">
@@ -254,11 +254,13 @@ function Flow({
         </span>
       </header>
       <div className="mx-auto grid w-full max-w-2xl flex-1 grid-cols-[minmax(0,1fr)] content-start gap-6 px-4 pt-6 pb-10">
-        <FollowingCreature
-          size={current === 'hatching' ? 80 : framed ? 112 : 180}
-          mood={mood}
-          label={name}
-        />
+        <div className="flex justify-center">
+          <Creature
+            size={current === 'hatching' ? 80 : framed ? 112 : 180}
+            mood={mood}
+            label={name}
+          />
+        </div>
         {framed && <Heading title={t(texts[current][0])} text={t(texts[current][1], { name })} />}
         {body}
         <ErrorNote error={error} className="text-center" />
