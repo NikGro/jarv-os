@@ -6,7 +6,6 @@ import { useI18n } from '../i18n.js';
 import { Icon, type IconName } from '../icons.js';
 import { useJarvState } from '../jarv.js';
 import { Markdown } from '../markdown.js';
-import { ListCard } from '../widgets/ListCard.js';
 import { TaskItem } from '../widgets/TaskItem.js';
 import { ReadAloudButton } from '../speech/ReadAloud.js';
 import type { Message } from '@jarvos/sdk';
@@ -53,11 +52,6 @@ const toolKeys: Record<string, MessageKey | null> = {
   gesture: null,
   create_task: 'chat.tool.create_task',
   update_task: 'chat.tool.update_task',
-  create_list: 'chat.tool.create_list',
-  rename_list: 'chat.tool.update_list',
-  add_list_items: 'chat.tool.update_list',
-  update_list_item: 'chat.tool.update_list',
-  remove_list_items: 'chat.tool.update_list',
   delete_object: 'chat.tool.delete_object',
   create_schedule: 'chat.tool.schedule',
   update_schedule: 'chat.tool.schedule',
@@ -90,9 +84,6 @@ function Attachment({ id, creatureName }: { id: string; creatureName: string }) 
   const { t } = useI18n();
   const { objects } = useJarvState();
   const object = objects[id];
-  if (object?.kind === 'list') {
-    return <ListCard list={object as Parameters<typeof ListCard>[0]['list']} embedded />;
-  }
   if (object?.kind === 'task') {
     return (
       <ul className="task-list embedded">

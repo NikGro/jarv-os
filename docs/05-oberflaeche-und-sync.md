@@ -24,7 +24,7 @@ type JObject = {
 - Der **Agent ändert Objekte über dieselben Tools**, die auch die GUI nutzt. Es gibt keine Hintertür.
 - **Clients abonnieren** Objekte und Abfragen und bekommen **Patches** (JSON-Patch) in Echtzeit über WebSocket.
 - **Anfragen neben den Aktionen:** Was keine Objekte sind (Charakter, Nutzer, Journal, Notizbuch) und Steuerbefehle wie „Antwort stoppen“ laufen als Anfrage mit Antwort über dieselbe Verbindung (`request`/`response`, Methoden und Parameter als zod-Schemas in `@jarvos/schema`). Ändert sich etwas davon, schickt der Core eine kurze Benachrichtigung (`notify` mit Thema `memory`, `journal` oder `notebook`), und offene Ansichten laden neu.
-- **Konflikte:** optimistisch mit `rev`, Merge auf Feldebene. Für gemeinsam bearbeitete Listen und Texte später ggf. CRDT (Yjs).
+- **Konflikte:** optimistisch mit `rev`, Merge auf Feldebene. Für gemeinsam bearbeitete Texte später ggf. CRDT (Yjs).
 - **Offline** in den Apps: lokaler Cache + Event-Replay ab der letzten bekannten Revision
 
 ### Widgets referenzieren Objekte
@@ -35,7 +35,7 @@ Ein Widget im Chat ist **kein eingefrorenes Bild**, sondern eine Ansicht auf Obj
 { "kind": "widget", "component": "checklist", "bind": { "object": "list:einkauf" }, "props": { "groupBy": "aisle" } }
 ```
 
-Hakt der Nutzer „Milch“ in der Listen-Ansicht ab, ist es sofort im Chat-Widget, auf dem Handy-Homescreen **und für den Agenten** abgehakt. Fragt der Nutzer in Telegram „Was steht noch auf der Einkaufsliste?“, liest der Agent dasselbe Objekt und antwortet als Text.
+Hakt der Nutzer eine Aufgabe in der Aufgaben-Ansicht ab, ist sie sofort im Chat-Widget, auf dem Handy **und für den Agenten** erledigt. Fragt der Nutzer in Telegram „Was ist noch offen?“, liest der Agent dieselben Objekte und antwortet als Text.
 
 ## Kanäle: getrennte Gespräche, gemeinsames Gedächtnis
 
@@ -46,7 +46,7 @@ Hakt der Nutzer „Milch“ in der Listen-Ansicht ab, ist es sofort im Chat-Widg
 | Gesprächsverlauf | ✅ | |
 | Art der Darstellung (Widgets vs. Text) | ✅ | |
 | Charakter, Nutzer, Journal, Notizbuch | | ✅ |
-| Aufgaben, Listen, Automationen, offene Arbeit (Objekte) | | ✅ |
+| Aufgaben, Automationen, offene Arbeit (Objekte) | | ✅ |
 | Laufende Arbeit (Subagenten, Werkbänke) | | ✅ |
 
 **Wie kennt der Agent den Stand aus anderen Kanälen?** Jede Unterhaltung landet als Kurzfassung im **Journal**. Das **Lagebild** im Kontext enthält die jüngsten Journal-Einträge aller Kanäle. Sagt der Nutzer in Telegram „Wie weit bist du mit dem Fahrrad?“, weiß der Agent, dass die Recherche in der Web-GUI gestartet wurde und gerade läuft.
@@ -70,12 +70,12 @@ In der eigenen Web-GUI und den Apps arbeitet der Chat **reichhaltig**, ähnlich 
 
 Kleine, antippbare Elemente mitten im Satz:
 
-> Dein Termin mit **[📅 Frau Kaya · Do 14:00]** ist bestätigt. Die Bahn **[🚆 RE 5 · +12 min]** fährt ab **[📍 Hbf, Gl. 4]**. Ich habe **[✅ Unterlagen mitnehmen]** auf deine Liste gesetzt und **[💡 Wohnzimmer]** gedimmt.
+> Dein Termin mit **[📅 Frau Kaya · Do 14:00]** ist bestätigt. Die Bahn **[🚆 RE 5 · +12 min]** fährt ab **[📍 Hbf, Gl. 4]**. Ich habe **[✅ Unterlagen mitnehmen]** als Aufgabe angelegt und **[💡 Wohnzimmer]** gedimmt.
 
 | Element | Darstellung | Antippen öffnet |
 |---------|-------------|-----------------|
 | Termin, Person, Ort | Chip mit Icon | Detail-Popover, Kalender, Karte |
-| Aufgabe, Listeneintrag | Chip mit Häkchen | direkt abhakbar |
+| Aufgabe | Chip mit Häkchen | direkt abhakbar |
 | Gerät (HA-Entität) | Chip mit Zustand | Mini-Steuerung (Schalter, Dimmer) |
 | Datei, Link | Chip mit Vorschau | Vorschau |
 | Preis, Zahl, Status | farbige Plakette | – |
@@ -91,7 +91,7 @@ Kleine, antippbare Elemente mitten im Satz:
 | **Medien** | Bild, Bildvergleich, Video, Audio, PDF-Vorschau, Datei-Karte |
 | **Orte** | Karte mit Pins, Route |
 | **Interaktion** | Knöpfe, Vorschlags-Chips („Weitere Ideen?“), Formular, Auswahl, Slider, Datum/Zeit, Freigabe-Karte |
-| **System-Objekte** | Aufgabe, Liste, Zeitplan, Ereignis-Auslöser, Skill, offene Arbeit, Subagent-Lauf (live), Live-Browser-Vorschau, Code/Diff |
+| **System-Objekte** | Aufgabe, Zeitplan, Ereignis-Auslöser, Skill, offene Arbeit, Subagent-Lauf (live), Live-Browser-Vorschau, Code/Diff |
 | **Integrationen** | HA-Entität, HA-Raum, Kamera-Snapshot; erweiterbar über Widget-Packs |
 
 **Regeln:**
@@ -213,7 +213,6 @@ Die Grundfarbe, die man dem Wesen im Onboarding oder später gibt, wird zur **Ak
 │ 💬 Chat        │   Hauptbereich                                      │
 │ ⚙️ Hintergrund │                                                     │
 │ ✅ Aufgaben    │                                                     │
-│ 📋 Listen      │                                                     │
 │ ⏰ Automationen│                                                     │
 │ 🧰 Fähigkeiten │   (Skills · Werkzeuge)                              │
 │ 🧠 Gedächtnis  │   (Charakter · Nutzer · Journal · Notizbuch)        │
@@ -228,7 +227,7 @@ Die Grundfarbe, die man dem Wesen im Onboarding oder später gibt, wird zur **Ak
 | **🏠 Heute** | Wesen, Nachrichten des Agenten, offene Arbeit, Termine und Aufgaben, angepinnte Widgets |
 | **💬 Chat** | Gespräche in Web/App (Telegram-Verläufe sind lesbar, aber getrennt), Widgets, Anhänge, Sprache. Optionales Kontext-Panel: welche Skills, Werkzeuge und Notizen benutzt wurden |
 | **⚙️ Hintergrund** | Eigenes Fenster für alles, was im Hintergrund läuft (siehe unten) |
-| **✅ Aufgaben / 📋 Listen** | Vollwertige Todo- und Listen-Apps, gemeinsam mit dem Agenten. Aufgaben können ihm zugewiesen werden |
+| **✅ Aufgaben** | Aufgaben, gemeinsam mit dem Agenten; sie können ihm zugewiesen werden. Einkaufs- und andere Listen verwaltet Jarv-OS bewusst nicht |
 | **⏰ Automationen** | Herzschlag (🔒, nur Verlauf), Zeitpläne und Ereignis-Auslöser als Karten, grafischer Editor „Wenn … dann …“, Verbrauch pro Auslöser |
 | **🧰 Fähigkeiten** | Zwei Reiter: **📘 Skills** (Bibliothek, Versionen, was der Lern-Wächter neu angelegt hat) und **🔧 Werkzeuge** (native Tools, Integrationen, MCP-Server, Berechtigungen) |
 | **🧠 Gedächtnis** | Charakter bearbeiten, Nutzer (durchsuchbare Einträge), Journal (Chronik über alle Kanäle), Notizbuch (Datei-Browser) |
@@ -289,9 +288,8 @@ Hauptoberfläche unter `http://jarv-os.local` und über Fernzugriff; als **PWA**
 **Umgesetzt** (Phase 0):
 
 - **Aufbau:** Seitenleiste mit Navigation und Gesprächsliste am Desktop; auf dem Handy Kopfzeile, untere Navigation und die Gespräche in einer Schublade. Adressen per Hash (`#chat/<id>`, `#memory/notebook/<pfad>`), damit Zurück und Lesezeichen funktionieren.
-- **Chat:** mehrere Gespräche (neu, umbenennen, löschen; Titel automatisch aus der ersten Nachricht). Antworten werden live gestreamt und als Markdown dargestellt (Tabellen, Code mit Kopieren-Knopf, Checklisten, Links). Während der Arbeit zeigt die Antwort, welche Werkzeuge der Agent benutzt. Objekte, die er anlegt oder ändert, erscheinen als **lebende Widgets** (Aufgabe, Liste) direkt unter der Antwort und lassen sich dort bedienen. Bietet er Antwortmöglichkeiten an, erscheinen sie als Knöpfe. Stoppen, Wiederholen, Kopieren, Tagestrenner, Vorschläge im leeren Gespräch, „Nach unten“-Knopf. Enter sendet, Umschalt+Enter macht eine neue Zeile.
+- **Chat:** mehrere Gespräche (neu, umbenennen, löschen; Titel automatisch aus der ersten Nachricht). Antworten werden live gestreamt und als Markdown dargestellt (Tabellen, Code mit Kopieren-Knopf, Checklisten, Links). Während der Arbeit zeigt die Antwort, welche Werkzeuge der Agent benutzt. Objekte, die er anlegt oder ändert, erscheinen als **lebende Widgets** (Aufgabe) direkt unter der Antwort und lassen sich dort bedienen. Bietet er Antwortmöglichkeiten an, erscheinen sie als Knöpfe. Stoppen, Wiederholen, Kopieren, Tagestrenner, Vorschläge im leeren Gespräch, „Nach unten“-Knopf. Enter sendet, Umschalt+Enter macht eine neue Zeile.
 - **Aufgaben:** gruppiert nach Überfällig, Heute, Diese Woche, Später, Ohne Datum; Details mit Notizen, Fälligkeit, Zuständigkeit (ich oder der Agent); Erledigte einklappbar und aufräumbar.
-- **Listen:** Kacheln mit Fortschritt, Einträge abhaken, bearbeiten, entfernen, Erledigte aufräumen, Liste umbenennen.
 - **Gedächtnis:** Charakter und Nutzer bearbeiten (Zeichenzähler, Speichern mit Strg+S), Journal mit Suche und Nachladen älterer Einträge, Notizbuch als Ordnerbaum mit Suche, Lesen, Bearbeiten, Anlegen und Löschen.
 - **Claude verbinden:** Ohne funktionierenden Zugang zeigt das leere Gespräch statt der Vorschläge eine Karte mit Anleitung und Eingabefeld für das Token. In den Einstellungen: Zustand (verbunden, nicht geprüft, abgelehnt), letzte erfolgreiche Anfrage, erneut prüfen, anderes Token verwenden, trennen.
 - **Anmeldung:** Beim ersten Öffnen legt man ein Passwort fest, danach meldet sich jedes Gerät damit an (siehe [Zugang zur Oberfläche](06-sicherheit-und-vertrauen.md#zugang-zur-oberfläche)). Wird ein Gerät abgemeldet, wechselt es sofort zur Anmeldung.
@@ -314,7 +312,7 @@ Gemeinsame Codebasis mit React Native/Expo in `apps/mobile`, komplett nativ. Syn
 - **Android-App** aus derselben Codebasis
 - **Widgets** im Chat wie in der Web-GUI, mehrere Gespräche, Gedächtnis
 - **Aktionen in Mitteilungen** (Freigeben/Ablehnen direkt aus der Mitteilung)
-- **Homescreen-Widgets:** das Wesen, die Heute-Karte, eine angepinnte Liste
+- **Homescreen-Widgets:** das Wesen, die Heute-Karte
 - **Live Activities / Dynamic Island** (iOS) bzw. Laufzeit-Benachrichtigung (Android), solange der Agent arbeitet
 - **Teilen-Erweiterung:** „An Nova senden“ aus jeder App
 - **Sprache:** Diktat, Gesprächsmodus, Kurzbefehl/Assistent-Taste

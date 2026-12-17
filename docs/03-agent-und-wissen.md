@@ -43,7 +43,7 @@ Ereignis → Kontext bauen → Modell → [Tool-Aufrufe → Berechtigung → Aus
 
 **Runtime-Empfehlung:** Weil Jarv-OS zum Start ausschließlich **Claude über ein Abo** nutzt (siehe [Modelle](#modelle-nur-claude-fest-vorgegeben)), bauen wir auf dem **Claude Agent SDK** (TypeScript) auf. Es bringt Subagenten, MCP, Skills, Hooks und Kontext-Kompaktierung bereits mit. Jarv-OS ergänzt darüber, was spezifisch ist: Objekte, Widgets, Kanäle, Proaktivität und Rechte. Die Anbindung kapseln wir hinter einer eigenen Schnittstelle (`provider`), damit später API-Keys oder weitere Anbieter möglich sind.
 
-- **Werkzeuge:** Der Agent bekommt die Jarv-OS-Werkzeuge als MCP-Server im selben Prozess. Jedes Werkzeug ändert Objekte nur über Aktionen, also steht jede Änderung im Event-Log und erscheint sofort auf allen Geräten. Vorhanden sind: Objekte lesen; Aufgaben anlegen und ändern (mit Notizen und Zuständigkeit); Listen anlegen, umbenennen, Einträge hinzufügen, ändern und entfernen; Aufgaben und Listen löschen; Nutzer-Datei schreiben; Journal durchsuchen; Notizbuch auflisten, lesen, schreiben, löschen, durchsuchen.
+- **Werkzeuge:** Der Agent bekommt die Jarv-OS-Werkzeuge als MCP-Server im selben Prozess. Jedes Werkzeug ändert Objekte nur über Aktionen, also steht jede Änderung im Event-Log und erscheint sofort auf allen Geräten. Vorhanden sind: Objekte lesen; Aufgaben anlegen und ändern (mit Notizen und Zuständigkeit); Aufgaben löschen; Nutzer-Datei schreiben; Journal durchsuchen; Notizbuch auflisten, lesen, schreiben, löschen, durchsuchen.
 - **Widgets aus Werkzeugen:** Jeder Lauf hat einen Kontext. Werkzeuge, die ein Objekt anlegen oder ändern, hängen es an die Antwort, und die Web-GUI zeigt es dort als lebendes Widget. Mit `show_objects` zeigt der Agent bestehende Objekte, mit `offer_choices` bietet er bis zu sechs Antwortmöglichkeiten als Knöpfe an. Mit `gesture` lässt er das Wesen an Wendepunkten reagieren (Idee, Nicken, Kopfschütteln, Stirnrunzeln, siehe [Kapitel 5](05-oberflaeche-und-sync.md#stand-in-der-web-gui)).
 - **Gesprächssteuerung:** Pro Gespräch läuft immer nur eine Antwort. Sie lässt sich stoppen (der Lauf wird abgebrochen, die Antwort bleibt als „gestoppt“ stehen) und wiederholen. Wird ein Gespräch gelöscht, endet ein laufender Lauf, und seine Nachrichten werden mitgelöscht. Ins Journal kommt nur, was vollständig beantwortet wurde.
 - **Eingebaute Werkzeuge von Claude Code** (Shell, Dateien, Web) sind abgeschaltet, bis die abgeschotteten Arbeitsplätze da sind. Der Agent soll nie direkt auf dem Host arbeiten.
@@ -74,7 +74,7 @@ flowchart TB
 | Bereich | Inhalt | Beispiel | Wer schreibt | Im Prompt |
 |---------|--------|----------|--------------|-----------|
 | **🫀 Charakter** | Persönlichkeit, Ton, Werte, Grenzen | „Ich bin Nova, trocken-humorvoll, duze, fasse mich kurz.“ | Nutzer; Agent nur als Vorschlag | immer · **max. 2.000 Zeichen** |
-| **👤 Nutzer** | Das Wichtigste über den Menschen **und seine Welt**: Fakten, Präferenzen, Routinen, Menschen, Orte, generelle Freigaben | „Vegetarier“, „Einkaufslisten nach Gang sortieren“, „Steuerberaterin: Frau Kaya“, „crontab ist für ihn okay“ | Agent (mit sichtbarem „Gelernt“-Hinweis), Nutzer | immer · **max. 3.000 Zeichen** |
+| **👤 Nutzer** | Das Wichtigste über den Menschen **und seine Welt**: Fakten, Präferenzen, Routinen, Menschen, Orte, generelle Freigaben | „Vegetarier“, „Rezepte für zwei Personen“, „Steuerberaterin: Frau Kaya“, „crontab ist für ihn okay“ | Agent (mit sichtbarem „Gelernt“-Hinweis), Nutzer | immer · **max. 3.000 Zeichen** |
 | **📓 Journal** | Chronik: was wann passiert ist, über alle Kanäle | „16.12., Telegram: Kinderfahrrad-Recherche, Nutzer wählte #2“ | nur das System | jüngste Einträge als „Lagebild“, Rest per Suche |
 | **🗂️ Notizbuch** | Alles andere, frei strukturiert | `ortskunde/home-assistant.md`, `recherchen/fahrrad-2026/`, `projekte/umzug/index.md` | Agent (frei), Nutzer | per Suche & Inhaltsverzeichnis |
 
@@ -88,7 +88,7 @@ flowchart TB
 
 ### Mehrere Personen
 
-Vorerst ganz einfach: **Eine Nutzer-Datei pro Person** (`nutzer/anna.md`, `nutzer/ben.md`), jede mit eigenem Zeichenlimit. Wer gerade spricht, ergibt sich aus der Kanal-Identität (App-Konto, Telegram-Konto). Geladen wird die Datei dieser Person. Alles Weitere regelt das Prompting: „Du sprichst gerade mit Ben. Persönliches von Anna gibst du nicht an Ben weiter.“ Notizbuch und Listen sind gemeinsam. Eine echte Rechtetrennung kann später kommen.
+Vorerst ganz einfach: **Eine Nutzer-Datei pro Person** (`nutzer/anna.md`, `nutzer/ben.md`), jede mit eigenem Zeichenlimit. Wer gerade spricht, ergibt sich aus der Kanal-Identität (App-Konto, Telegram-Konto). Geladen wird die Datei dieser Person. Alles Weitere regelt das Prompting: „Du sprichst gerade mit Ben. Persönliches von Anna gibst du nicht an Ben weiter.“ Das Notizbuch ist gemeinsam. Eine echte Rechtetrennung kann später kommen.
 
 ### Speicherort
 

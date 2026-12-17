@@ -3,6 +3,7 @@ import {
   Action,
   createId,
   diff,
+  objectKinds,
   parseObjectData,
   pointer,
   type Actor,
@@ -87,6 +88,7 @@ export class Store {
     this.#db = new DatabaseSync(path);
     this.#db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
     this.#db.exec(SCHEMA);
+    this.#dropRetiredKinds();
     this.#now = now;
   }
 
@@ -143,6 +145,17 @@ export class Store {
     this.#db.close();
   }
 
+  /**
+   * Objektarten, die es nicht mehr gibt (z. B. Listen), verschwinden aus dem Zustand.
+   * Das Event-Log behält ihre Geschichte.
+   */
+  #dropRetiredKinds(): void {
+    const kinds = Object.keys(objectKinds);
+    this.#db
+      .prepare(`DELETE FROM objects WHERE kind NOT IN (${kinds.map(() => '?').join(', ')})`)
+      .run(...kinds);
+  }
+
   #apply(action: Action, actor: Actor): DispatchResult {
     const at = this.#now().toISOString();
     switch (action.type) {
@@ -169,30 +182,6 @@ export class Store {
           throw new ActionError(`Konflikt: Objekt hat Revision ${String(current.rev)}`);
         }
         return this.#update(current, { ...current.data, ...action.changes }, at, actor);
-      }
-      case 'list.item.add': {
-        const list = this.#requireList(action.listId);
-        const items = [...list.data.items, { id: createId(), text: action.text, done: false }];
-        return this.#update(list, { ...list.data, items }, at, actor);
-      }
-      case 'list.item.update': {
-        const list = this.#requireList(action.listId);
-        const items = list.data.items.map((item) =>
-          item.id === action.itemId ? { ...item, ...action.changes } : item,
-        );
-        this.#requireItem(list, action.itemId);
-        return this.#update(list, { ...list.data, items }, at, actor);
-      }
-      case 'list.item.remove': {
-        const list = this.#requireList(action.listId);
-        this.#requireItem(list, action.itemId);
-        const items = list.data.items.filter((item) => item.id !== action.itemId);
-        return this.#update(list, { ...list.data, items }, at, actor);
-      }
-      case 'list.item.removeDone': {
-        const list = this.#requireList(action.listId);
-        const items = list.data.items.filter((item) => !item.done);
-        return this.#update(list, { ...list.data, items }, at, actor);
       }
       case 'object.delete': {
         const object = this.#require(action.id);
@@ -230,18 +219,6 @@ export class Store {
     this.#write(object);
     const event = this.#log({ at, actor, type: 'object.updated', object });
     return { event, id: object.id, ops: diff(current, object, [object.id]) };
-  }
-
-  #requireList(id: string): JarvObject<'list'> {
-    const object = this.#require(id);
-    if (object.kind !== 'list') throw new ActionError(`Keine Liste: ${id}`);
-    return object as JarvObject<'list'>;
-  }
-
-  #requireItem(list: JarvObject<'list'>, itemId: string): void {
-    if (!list.data.items.some((item) => item.id === itemId)) {
-      throw new ActionError(`Eintrag nicht gefunden: ${itemId}`);
-    }
   }
 
   #validate(kind: ObjectKind, data: unknown): JarvObject['data'] {

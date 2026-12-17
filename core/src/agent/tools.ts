@@ -27,12 +27,12 @@ export function createTools({ store, knowledge, journal, notebook }: ToolContext
     defineTool({
       name: 'read_objects',
       description:
-        'List Jarv-OS objects (tasks, lists and schedules) with their ids. Call this before changing existing objects.',
+        'List Jarv-OS objects (tasks and schedules) with their ids. Call this before changing existing objects.',
       input: {
-        kind: z.enum(['task', 'list', 'schedule']).optional().describe('Only objects of this kind'),
+        kind: z.enum(['task', 'schedule']).optional().describe('Only objects of this kind'),
       },
       run: ({ kind }) => {
-        const readable = new Set(kind ? [kind] : ['task', 'list', 'schedule']);
+        const readable = new Set(kind ? [kind] : ['task', 'schedule']);
         const objects = Object.values(store.objects)
           .filter((o) => readable.has(o.kind))
           .map(({ id, kind: k, data }) => ({ id, kind: k, data }));
@@ -42,7 +42,7 @@ export function createTools({ store, knowledge, journal, notebook }: ToolContext
     defineTool({
       name: 'show_objects',
       description:
-        'Show tasks or lists as live, interactive cards below your reply, e.g. when the user asks to see their shopping list. Objects you create or change are shown automatically.',
+        'Show tasks as live, interactive cards below your reply, e.g. when the user asks what is open. Objects you create or change are shown automatically.',
       input: { ids: z.array(z.string()).min(1).max(10) },
       run: ({ ids }, context) => {
         for (const id of ids) {
@@ -107,67 +107,6 @@ export function createTools({ store, knowledge, journal, notebook }: ToolContext
       },
     }),
     defineTool({
-      name: 'create_list',
-      description: 'Create a list such as a shopping list, optionally with initial items.',
-      input: { title: z.string(), items: z.array(z.string()).optional() },
-      run: ({ title, items = [] }, context) => {
-        const listId = dispatch({ type: 'object.create', kind: 'list', data: { title } });
-        for (const text of items) dispatch({ type: 'list.item.add', listId, text });
-        context.attach(listId);
-        return `Created list ${listId}`;
-      },
-    }),
-    defineTool({
-      name: 'rename_list',
-      description: 'Rename a list.',
-      input: { listId: z.string(), title: z.string() },
-      run: ({ listId, title }, context) => {
-        dispatch({ type: 'object.update', id: listId, changes: { title } });
-        context.attach(listId);
-        return 'List renamed';
-      },
-    }),
-    defineTool({
-      name: 'add_list_items',
-      description: 'Add items to an existing list.',
-      input: { listId: z.string(), items: z.array(z.string()).min(1) },
-      run: ({ listId, items }, context) => {
-        for (const text of items) dispatch({ type: 'list.item.add', listId, text });
-        context.attach(listId);
-        return `Added ${String(items.length)} item(s)`;
-      },
-    }),
-    defineTool({
-      name: 'update_list_item',
-      description: 'Check off, uncheck or rename a list item.',
-      input: {
-        listId: z.string(),
-        itemId: z.string(),
-        done: z.boolean().optional(),
-        text: z.string().optional(),
-      },
-      run: ({ listId, itemId, ...changes }, context) => {
-        dispatch({ type: 'list.item.update', listId, itemId, changes });
-        context.attach(listId);
-        return 'Item updated';
-      },
-    }),
-    defineTool({
-      name: 'remove_list_items',
-      description: 'Remove items from a list, or all checked-off items at once.',
-      input: {
-        listId: z.string(),
-        itemIds: z.array(z.string()).optional(),
-        checkedOff: z.boolean().optional().describe('true removes all checked-off items'),
-      },
-      run: ({ listId, itemIds = [], checkedOff }, context) => {
-        if (checkedOff) dispatch({ type: 'list.item.removeDone', listId });
-        for (const itemId of itemIds) dispatch({ type: 'list.item.remove', listId, itemId });
-        context.attach(listId);
-        return 'Items removed';
-      },
-    }),
-    defineTool({
       name: 'create_schedule',
       description:
         'Schedule yourself: at the given time the instruction arrives as an event in the main conversation and you act on it with the context at hand. Use it for reminders, briefings, recurring checks and every follow-up you promise. Times are in the user\'s time zone; "once" takes an ISO date-time with offset.',
@@ -202,12 +141,12 @@ export function createTools({ store, knowledge, journal, notebook }: ToolContext
     defineTool({
       name: 'delete_object',
       description:
-        'Delete a task, a whole list or a schedule. Only when the user clearly wants it gone or a schedule is no longer needed.',
+        'Delete a task or a schedule. Only when the user clearly wants it gone or a schedule is no longer needed.',
       input: { id: z.string() },
       run: ({ id }) => {
         const kind = store.get(id)?.kind;
-        if (kind !== 'task' && kind !== 'list' && kind !== 'schedule') {
-          throw new Error(`No task, list or schedule with id ${id}`);
+        if (kind !== 'task' && kind !== 'schedule') {
+          throw new Error(`No task or schedule with id ${id}`);
         }
         dispatch({ type: 'object.delete', id });
         return 'Deleted';

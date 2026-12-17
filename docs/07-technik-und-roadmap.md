@@ -10,7 +10,7 @@
 | **Supervisor** | **Rust** | Klein, sicher, langlebig; harte Sicherheitsgrenze |
 | **Core** | **TypeScript** (Node.js) auf Basis des **Claude Agent SDK** | **Gemeinsame Typen mit dem Frontend**: Objekt- und Widget-Schemas (zod) werden einmal definiert und in Core, Web, Apps und Tool-Definitionen genutzt. Das ist der stärkste Hebel für „Frontend und Backend synchron“ |
 | **Datenhaltung** | SQLite (WAL, eingebautes `node:sqlite`) + `sqlite-vec` für Embeddings + Volltextsuche (FTS5); Markdown-Dateien für Charakter, Nutzer, Notizbuch und Skills | Appliance-tauglich, ein File, einfaches Backup |
-| **Sync-Protokoll** | WebSocket, JSON-Patch, Revisions; später optional CRDT (Yjs) für Listen/Text | Einfach anzufangen, erweiterbar |
+| **Sync-Protokoll** | WebSocket, JSON-Patch, Revisions; später optional CRDT (Yjs) für Text | Einfach anzufangen, erweiterbar |
 | **Web-GUI** | React + Vite; Design-Tokens in `@jarvos/theme`, Widgets als Paket `@jarvos/widgets` | Wiederverwendbar in PWA, Telegram Mini App, React Native (über geteilte Logik + plattformspezifische Renderer) |
 | **Apps** | Expo / React Native, mit nativen Modulen für Live Activities, Widgets, Share-Extension | Ein Team, zwei Plattformen, geteilte Widget-Logik |
 | **Avatar** | Prozedurales 3D-Wesen in **three.js** (WebGL), Fell per Shell-Texturing; in den Apps über `expo-gl`; 2D-Figur (SVG) ohne WebGL | Keine Modelldateien und keine 3D-Artists nötig, Farbe und Stimmungen direkt im Code; gleiches Aussehen überall; vorgerenderte Clips für Widgets & Co. |
@@ -71,12 +71,12 @@ Stand: ✅ erledigt · ⬜ offen
 
 - ✅ Monorepo mit Format-, Lint-, Typ- und Testprüfung in der CI
 - ✅ Objektmodell + Event-Log (SQLite) + WebSocket-Sync mit JSON-Patches
-- ✅ Web-GUI: Aufgaben- und Listen-Ansicht, live synchron zwischen allen Clients
+- ✅ Web-GUI: Aufgaben-Ansicht, live synchron zwischen allen Clients
 - ✅ Gestaltung: Akzentfarbe aus der Farbe des Wesens, Dunkel-/Hell-Modus umschaltbar
 - ✅ Das Wesen in der Web-GUI als 3D-Figur mit Fell: wacht oben über den Chat, neun Stimmungen nach dem Geschehen (nachdenken, arbeiten, schreiben …) und Gesten des Modells an Wendepunkten (2D-Figur ohne WebGL)
 - ✅ Aussehen des Wesens im Baukasten mit Bild-Kacheln: Farbe, zwölf Formen, Augen, Brille, Oberfläche, Extras; weiches Plüschwesen ohne Mund
 - ✅ Mehrsprachigkeit: alle Texte über Übersetzungsschlüssel, Deutsch und Englisch
-- ✅ Agent im Core: Claude Code im Hintergrund über das Claude Agent SDK, Modellrollen Opus/Sonnet/Haiku 5.5, Jarv-OS-Werkzeuge für Aufgaben, Listen und Gedächtnis
+- ✅ Agent im Core: Claude Code im Hintergrund über das Claude Agent SDK, Modellrollen Opus/Sonnet/Haiku 5.5, Jarv-OS-Werkzeuge für Aufgaben und Gedächtnis
 - ✅ Chat in der Web-GUI als Vollbild mit mehreren Gesprächen: Live-Streaming, Markdown, Stoppen und Wiederholen
 - ✅ Widgets im Chat: angelegte und geänderte Objekte erscheinen als bedienbare Karten, Antwortmöglichkeiten als Knöpfe, benutzte Werkzeuge als Hinweise
 - ✅ Seite „Gedächtnis“ in der Web-GUI: Charakter, Nutzer, Journal, Notizbuch

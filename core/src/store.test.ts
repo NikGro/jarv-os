@@ -78,7 +78,7 @@ describe('Store', () => {
   it('löscht Objekte und hält alles im Event-Log fest', () => {
     const store = createStore();
     const { id } = store.dispatch(
-      { type: 'object.create', kind: 'list', data: { title: 'Einkauf' } },
+      { type: 'object.create', kind: 'task', data: { title: 'Steuer' } },
       'user',
     );
     store.dispatch({ type: 'object.delete', id }, 'user');
@@ -86,45 +86,17 @@ describe('Store', () => {
     expect(store.eventsSince(0).map((e) => e.type)).toEqual(['object.created', 'object.deleted']);
   });
 
-  it('führt gleichzeitige Änderungen an Listeneinträgen ohne Konflikt zusammen', () => {
-    const store = createStore();
-    const { id: listId } = store.dispatch(
-      { type: 'object.create', kind: 'list', data: { title: 'Einkauf' } },
-      'user',
-    );
-    store.dispatch({ type: 'list.item.add', listId, text: 'Milch' }, 'user');
-    store.dispatch({ type: 'list.item.add', listId, text: 'Brot' }, 'agent');
-    const [milk] = (store.get(listId)?.data as { items: { id: string }[] }).items;
-    store.dispatch(
-      { type: 'list.item.update', listId, itemId: milk?.id ?? '', changes: { done: true } },
-      'user',
-    );
-    expect(store.get(listId)?.data).toMatchObject({
-      items: [
-        { text: 'Milch', done: true },
-        { text: 'Brot', done: false },
-      ],
-    });
-    expect(() =>
-      store.dispatch({ type: 'list.item.remove', listId, itemId: 'fehlt' }, 'user'),
-    ).toThrow(ActionError);
-  });
-
-  it('räumt erledigte Listeneinträge auf einmal ab', () => {
-    const store = createStore();
-    const { id: listId } = store.dispatch(
-      { type: 'object.create', kind: 'list', data: { title: 'Einkauf' } },
-      'user',
-    );
-    store.dispatch({ type: 'list.item.add', listId, text: 'Milch' }, 'user');
-    store.dispatch({ type: 'list.item.add', listId, text: 'Brot' }, 'user');
-    const [milk] = (store.get(listId)?.data as { items: { id: string }[] }).items;
-    store.dispatch(
-      { type: 'list.item.update', listId, itemId: milk?.id ?? '', changes: { done: true } },
-      'user',
-    );
-    store.dispatch({ type: 'list.item.removeDone', listId }, 'user');
-    expect(store.get(listId)?.data).toMatchObject({ items: [{ text: 'Brot' }] });
+  it('entfernt beim Öffnen Objekte von Arten, die es nicht mehr gibt', () => {
+    const path = join(mkdtempSync(join(tmpdir(), 'jarvos-store-')), 'jarvos.db');
+    const old = new DatabaseSync(path);
+    new Store(path).close();
+    old
+      .prepare(
+        "INSERT INTO objects VALUES ('alt', 'list', 1, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z', '{}')",
+      )
+      .run();
+    old.close();
+    expect(new Store(path).objects).toEqual({});
   });
 
   it('löscht mit einem Gespräch auch dessen Nachrichten, und nur diese', () => {

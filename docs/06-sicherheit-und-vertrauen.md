@@ -21,7 +21,7 @@ Jedes Tool (nativ, Integration, MCP) hat eine **Risikoklasse** und eine **Standa
 
 | Stufe | Bedeutung | Typische Beispiele |
 |-------|-----------|-------------------|
-| 🟢 **Frei** | ohne Nachfrage | lesen, suchen, Listen bearbeiten, im Zuhause arbeiten, Browser bedienen, neue Netzwerkziele, gelernte Skripte ausführen |
+| 🟢 **Frei** | ohne Nachfrage | lesen, suchen, Aufgaben bearbeiten, im Zuhause arbeiten, Browser bedienen, neue Netzwerkziele, gelernte Skripte ausführen |
 | 🟡 **Ankündigen** | wird ausgeführt, aber sichtbar gemeldet; Undo-Fenster | Licht und Geräte schalten, Dateien überschreiben, Termine eintragen, Nachrichten an bekannte Kontakte, Formulare ohne Kosten |
 | 🟠 **Nachfragen** | Freigabe-Karte (Chat/Push/Telegram) | Geld ausgeben, Unumkehrbares (endgültig löschen, Verträge, Kündigungen), Nachrichten an neue Empfänger, Türschloss/Alarmanlage |
 | 🔴 **Verboten** | nie | Supervisor-Funktionen, Claude-Token, Löschen von Backups |
@@ -84,7 +84,7 @@ Der Tresor speichert Passwörter, Keys und Logins verschlüsselt im Supervisor. 
 ## Umkehrbarkeit
 
 - **Snapshots** des Zuhauses: automatisch vor riskanten Operationen, stündlich/täglich rollierend; Wiederherstellung per GUI (ganz oder einzelne Dateien)
-- **Objekt-Historie:** Jede Änderung an Aufgaben, Listen, Triggern, Skills und Gedächtnis ist im Event-Log und kann zurückgedreht werden („Was hat der Agent heute geändert? → Rückgängig“)
+- **Objekt-Historie:** Jede Änderung an Aufgaben, Triggern, Skills und Gedächtnis ist im Event-Log und kann zurückgedreht werden („Was hat der Agent heute geändert? → Rückgängig“)
 - **Undo-Fenster** für 🟡-Aktionen (z. B. 10 s, bevor die E-Mail wirklich rausgeht, wenn sie freigegeben ist)
 
 ## Transparenz

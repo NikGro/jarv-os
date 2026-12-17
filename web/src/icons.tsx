@@ -4,7 +4,6 @@ import type { SVGProps } from 'react';
 const paths = {
   chat: 'M4 5h16v11H9l-5 4V5z',
   tasks: 'M9 11l3 3 8-8M20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9',
-  lists: 'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01',
   memory:
     'M12 4a3 3 0 0 0-3 3 3 3 0 0 0-3 3c0 1 .5 2 1.3 2.5A3 3 0 0 0 9 18a3 3 0 0 0 3 2V4zM12 4a3 3 0 0 1 3 3 3 3 0 0 1 3 3c0 1-.5 2-1.3 2.5A3 3 0 0 1 15 18a3 3 0 0 1-3 2',
   settings:

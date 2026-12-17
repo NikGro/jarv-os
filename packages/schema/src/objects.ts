@@ -14,19 +14,6 @@ export const TaskData = z.object({
   notes: z.string().max(5000).default(''),
 });
 
-/** Ein Eintrag einer Liste. */
-export const ListItem = z.object({
-  id: ObjectId,
-  text: z.string().trim().min(1).max(500),
-  done: z.boolean().default(false),
-});
-
-/** Inhalt einer Liste (z. B. Einkaufsliste). */
-export const ListData = z.object({
-  title: z.string().trim().min(1).max(200),
-  items: z.array(ListItem).default([]),
-});
-
 /** Körperform des Wesens: eine weiche, aufgeblasene Silhouette. */
 export const CreatureShape = z.enum([
   'round',
@@ -312,7 +299,6 @@ export const NotificationData = z.object({
 /** Alle Objektarten mit ihrem Inhalt. Neue Arten werden nur hier ergänzt. */
 export const objectKinds = {
   task: TaskData,
-  list: ListData,
   creature: CreatureData,
   conversation: ConversationData,
   message: MessageData,

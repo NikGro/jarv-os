@@ -34,7 +34,7 @@ Home Assistant hat für die Hausautomatisierung gezeigt, wie die Lösung aussieh
 Diese Prinzipien sind Entscheidungsregeln. Wenn zwei Lösungen konkurrieren, gewinnt die, die besser zu ihnen passt.
 
 ### P1 · Grafik zuerst, Chat gleichberechtigt
-Jedes Konzept (Aufgabe, Liste, Trigger, Skill, Subagent, offene Arbeit, Verbindung) ist ein **Objekt mit eigener Oberfläche**. Der Chat ist *ein* Weg, diese Objekte zu erzeugen und zu verändern, aber nicht der einzige. Was im Chat entsteht, ist sofort auch in der GUI sichtbar, und umgekehrt.
+Jedes Konzept (Aufgabe, Trigger, Skill, Subagent, offene Arbeit, Verbindung) ist ein **Objekt mit eigener Oberfläche**. Der Chat ist *ein* Weg, diese Objekte zu erzeugen und zu verändern, aber nicht der einzige. Was im Chat entsteht, ist sofort auch in der GUI sichtbar, und umgekehrt.
 
 ### P2 · Eine Wahrheit, viele Ansichten
 Es gibt genau einen Zustand im Backend. Web-GUI, Apps und der Agent selbst sind nur **Projektionen** darauf. Frontend und Backend können nicht auseinanderlaufen, weil das Frontend keinen eigenen Zustand besitzt, sondern nur abonniert. **Gespräche** dagegen gehören dem Kanal: Der Agent antwortet dort, wo er gefragt wird, mit demselben Gedächtnis und Stand der Dinge, wie ein echter Assistent (Details in [Kapitel 5](05-oberflaeche-und-sync.md)).
@@ -43,7 +43,7 @@ Es gibt genau einen Zustand im Backend. Web-GUI, Apps und der Agent selbst sind 
 In Web-GUI und Apps sind Antworten **reich an kleinen UI-Elementen**: Chips, Karten, Listen, Knöpfe. In Telegram & Co. schreibt der Agent so, wie man dort eben schreibt. Sprache ist überall ein vollwertiger Weg hinein und hinaus.
 
 ### P3 · Jarv-OS-Werkzeuge zuerst, ohne Zwang
-Der Agent nutzt **von sich aus** die Werkzeuge von Jarv-OS (Automationen, Browser, Tresor, Listen …). Will der Nutzer es anders, macht er es anders, ohne Sperren und ohne Belehrung (siehe [Kapitel 2](02-architektur.md#jarv-os-werkzeuge-zuerst)).
+Der Agent nutzt **von sich aus** die Werkzeuge von Jarv-OS (Automationen, Browser, Tresor, Aufgaben …). Will der Nutzer es anders, macht er es anders, ohne Sperren und ohne Belehrung (siehe [Kapitel 2](02-architektur.md#jarv-os-werkzeuge-zuerst)).
 
 ### P4 · Ein Agent, eine Identität
 Es gibt genau einen Hauptagenten mit Namen (vom Nutzer vergeben), Charakter und Gedächtnis. Subagenten sind seine **Hände**, keine eigenen Persönlichkeiten. Wechselt der Agent den Arbeitsplatz, bleibt er derselbe.
@@ -80,6 +80,6 @@ Der Agent lebt auf demselben Gerät, aber in eigenen System-Containern. Der Kern
 >
 > **13:05** Eine E-Mail vom Vermieter kommt rein. Ein E-Mail-Auslöser weckt den Agenten. Er legt eine Aufgabe „Zählerstand bis 20.12. melden“ an und schickt eine kurze Nachricht: *„Der Vermieter will den Zählerstand bis 20.12. Schick mir ein Foto vom Zähler, dann trag ich ihn ein.“*
 >
-> **18:30** Der Nutzer korrigiert: *„Bei Einkaufslisten bitte immer nach Supermarkt-Gang sortieren.“* Der Agent speichert das unter **Nutzer**, nicht als Skill, und zeigt es kurz als „Gelernt“-Chip an.
+> **18:30** Der Nutzer korrigiert: *„Bei Rezepten bitte immer die Mengen für zwei Personen angeben.“* Der Agent speichert das unter **Nutzer**, nicht als Skill, und zeigt es kurz als „Gelernt“-Chip an.
 >
 > **22:00** Ruhezeit. Das Wesen schläft. Der Herzschlag läuft weiter: Die offene Arbeit „Fahrrad kaufen“ wartet noch auf eine Antwort des Verkäufers. Der Agent schickt keine Pushs. Nach der dritten Kleinanzeigen-Suche hat der **Lern-Wächter** daraus einen Skill „Gebrauchtkauf-Recherche“ gemacht, und am Morgen steht kurz dabei: „📘 Neuer Skill: Gebrauchtkauf-Recherche“.

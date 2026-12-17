@@ -93,7 +93,7 @@ Ein Container, in dem der Agent „denkt“. Er enthält:
 
 - **Gateway & Sync-API:** WebSocket-API für alle Clients, Benachrichtigungen, Authentifizierung der Clients, Verbindung zum Projekt-Server
 - **Agent-Runtime:** auf Basis des Claude Agent SDK; Hauptagent und Subagenten, Kontextverwaltung, Tool-Routing, Modellrollen (Opus/Sonnet/Haiku 5.5)
-- **Objekt-Store & Event-Log:** die eine Wahrheit (Aufgaben, Listen, Trigger, Läufe, Widgets …)
+- **Objekt-Store & Event-Log:** die eine Wahrheit (Aufgaben, Trigger, Läufe, Widgets …)
 - **Wissen:** Charakter, Nutzer, Journal, Notizbuch, Skills (siehe [Kapitel 3](03-agent-und-wissen.md))
 - **Event-Bus, Herzschlag, Zeitpläne, Ereignis-Auslöser & offene Arbeit:** alles, was den Agenten proaktiv macht; Antworten entstehen im Hauptgespräch
 - **Wächter:** Lern-Wächter und Wege-Wächter als unabhängige Hintergrundprüfer (siehe [Kapitel 4](04-proaktivitaet.md))
@@ -204,7 +204,7 @@ Wie Home Assistant Geräte findet, findet Jarv-OS **Dienste im Heimnetz** (Home 
 
 ## Jarv-OS-Werkzeuge zuerst
 
-Einfache Regel: **Der Agent nutzt von sich aus die Werkzeuge von Jarv-OS**, also Automationen statt crontab, den eingebauten Browser statt eines selbst installierten, Aufgaben und Listen statt `todo.md`, den Tresor für Passwörter. Das steht in seinen Anweisungen und Tool-Beschreibungen und wird mit Evals geprüft.
+Einfache Regel: **Der Agent nutzt von sich aus die Werkzeuge von Jarv-OS**, also Automationen statt crontab, den eingebauten Browser statt eines selbst installierten, Aufgaben statt `todo.md`, den Tresor für Passwörter. Das steht in seinen Anweisungen und Tool-Beschreibungen und wird mit Evals geprüft.
 
 **Will der Nutzer es ausdrücklich anders, macht der Agent es so.** Es gibt keine Sperren, keine Umleitungen und keine Belehrungen.
 

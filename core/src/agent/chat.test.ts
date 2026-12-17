@@ -209,12 +209,12 @@ describe('ChatService', () => {
       { type: 'text', delta: 'Erledigt.' },
       { type: 'done', sessionId: 's' },
     ]);
-    await send('Setz Milch auf die Einkaufsliste');
+    await send('Leg eine Aufgabe für die Steuer an');
     expect(journal.recent(5)).toMatchObject([
-      { channel: 'web', request: 'Setz Milch auf die Einkaufsliste', response: 'Erledigt.' },
+      { channel: 'web', request: 'Leg eine Aufgabe für die Steuer an', response: 'Erledigt.' },
     ]);
     await send('Danke');
-    expect(provider.runs[1]?.systemPrompt).toContain('Setz Milch auf die Einkaufsliste');
+    expect(provider.runs[1]?.systemPrompt).toContain('Leg eine Aufgabe für die Steuer an');
   });
 
   it('schreibt fehlgeschlagene Läufe nicht ins Journal', async () => {
@@ -265,21 +265,21 @@ describe('ChatService', () => {
 
   it('zeigt benutzte Werkzeuge, angehängte Objekte und Auswahlknöpfe an der Antwort', async () => {
     const { send, messages, store } = setup((input) => {
-      const createList = input.tools.find((t) => t.name === 'create_list');
+      const createTask = input.tools.find((t) => t.name === 'create_task');
       const choices = input.tools.find((t) => t.name === 'offer_choices');
-      void createList?.run({ title: 'Einkauf', items: ['Milch'] }, input.context);
+      void createTask?.run({ title: 'Steuer machen' }, input.context);
       void choices?.run({ choices: ['Ja', 'Nein'] }, input.context);
       return [
-        { type: 'tool', name: 'create_list' },
-        { type: 'text', delta: 'Liste steht. Noch Brot?' },
+        { type: 'tool', name: 'create_task' },
+        { type: 'text', delta: 'Steht drin. Bis wann?' },
         { type: 'done', sessionId: 's' },
       ];
     });
-    await send('Einkaufsliste mit Milch');
-    const list = Object.values(store.objects).find((o) => o.kind === 'list');
+    await send('Erinner mich an die Steuer');
+    const task = Object.values(store.objects).find((o) => o.kind === 'task');
     expect(messages()[1]).toMatchObject({
-      tools: ['create_list'],
-      attachments: [list?.id],
+      tools: ['create_task'],
+      attachments: [task?.id],
       choices: ['Ja', 'Nein'],
       status: 'done',
     });
