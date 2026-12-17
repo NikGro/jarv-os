@@ -1,0 +1,8 @@
+**/node_modules
+**/dist
+core/data
+.git
+.github
+docs
+*.md
+!README.md

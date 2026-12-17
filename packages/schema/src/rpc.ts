@@ -1,0 +1,148 @@
+import { z } from 'zod';
+import type { SessionInfo } from './access.js';
+import type { WorkspaceEntry, WorkspaceFile, WorkspaceStatus } from './workspace.js';
+import { WORKSPACE_TEXT_LIMIT } from './workspace.js';
+import type { SpeechStatus } from './speech.js';
+import type { PairingInvite, RemoteStatus } from './remote.js';
+import { Channel, ObjectId } from './objects.js';
+
+/** Die festen Wissensbereiche, die in jedem Gespräch mitgeladen werden. */
+export const Pillar = z.enum(['character', 'user']);
+export type Pillar = z.infer<typeof Pillar>;
+
+/** Ein Eintrag im Journal, der Chronik über alle Kanäle. */
+export interface JournalEntry {
+  id: number;
+  at: string;
+  channel: Channel;
+  /** Worum der Nutzer gebeten hat, gekürzt. */
+  request: string;
+  /** Was der Agent geantwortet hat, gekürzt. */
+  response: string;
+}
+
+export interface NotebookEntry {
+  path: string;
+  type: 'file' | 'folder';
+}
+
+export interface NotebookMatch {
+  path: string;
+  line: number;
+  text: string;
+}
+
+/**
+ * Zustand des Zugangs zu Claude. `missing`: kein Token; `unchecked`: Token da, aber noch
+ * nicht benutzt; `working`: die letzte Anfrage ging durch; `rejected`: Claude hat das Token abgelehnt.
+ */
+export const AccountState = z.enum(['missing', 'unchecked', 'working', 'rejected']);
+export type AccountState = z.infer<typeof AccountState>;
+
+export interface AccountStatus {
+  state: AccountState;
+  /** Woher das Token kommt: in der Oberfläche eingegeben oder per Umgebungsvariable. */
+  source: 'stored' | 'env' | null;
+  /** Zeitpunkt der letzten erfolgreichen Anfrage. */
+  lastOkAt: string | null;
+}
+
+const NotebookPath = z.string().min(1).max(500);
+
+/**
+ * Anfragen, die keine Objekte verändern: Gedächtnis lesen und pflegen, Läufe steuern.
+ * Jede Methode hat ein Schema für ihre Parameter; die Ergebnistypen stehen in `RpcResults`.
+ */
+export const rpcMethods = {
+  'memory.read': z.object({ pillar: Pillar }),
+  'memory.write': z.object({ pillar: Pillar, content: z.string() }),
+  'journal.list': z.object({
+    /** Nur Einträge vor dieser Kennung (zum Nachladen älterer Einträge). */
+    before: z.number().int().positive().optional(),
+    limit: z.number().int().min(1).max(200).default(50),
+  }),
+  'journal.search': z.object({ query: z.string().max(500) }),
+  'notebook.list': z.object({}),
+  'notebook.read': z.object({ path: NotebookPath }),
+  'notebook.write': z.object({ path: NotebookPath, content: z.string().max(1_000_000) }),
+  'notebook.delete': z.object({ path: NotebookPath }),
+  'notebook.search': z.object({ query: z.string().max(500) }),
+  'chat.stop': z.object({ conversationId: ObjectId }),
+  'chat.retry': z.object({ messageId: ObjectId }),
+  'account.status': z.object({}),
+  /** Prüft das Token mit einer kurzen Anfrage an Claude und speichert es nur, wenn es funktioniert. */
+  'account.connect': z.object({ token: z.string().trim().min(1).max(1000) }),
+  'account.check': z.object({}),
+  'account.disconnect': z.object({}),
+  'access.sessions': z.object({}),
+  /** Meldet ein Gerät ab; seine offenen Verbindungen werden getrennt. */
+  'access.revoke': z.object({ id: z.string().min(1).max(100) }),
+  /** Ändert das Passwort und meldet alle anderen Geräte ab. */
+  'access.changePassword': z.object({
+    current: z.string().min(1).max(200),
+    next: z.string().min(1).max(200),
+  }),
+  /** Markiert Benachrichtigungen als gelesen; ohne `ids` alle ungelesenen. */
+  'notifications.markRead': z.object({ ids: z.array(ObjectId).max(500).optional() }),
+  'speech.status': z.object({}),
+  'remote.status': z.object({}),
+  /** Erzeugt einen Kopplungs-Link für die App; `local` ist die Adresse im Heimnetz. */
+  'remote.invite': z.object({ local: z.url({ protocol: /^https?$/ }).nullable() }),
+  'workspace.status': z.object({}),
+  'workspace.list': z.object({ path: z.string().max(1000).default('') }),
+  'workspace.read': z.object({ path: z.string().min(1).max(1000) }),
+  'workspace.write': z.object({
+    path: z.string().min(1).max(1000),
+    content: z.string().max(WORKSPACE_TEXT_LIMIT),
+  }),
+  'workspace.mkdir': z.object({ path: z.string().min(1).max(1000) }),
+  'workspace.delete': z.object({ path: z.string().min(1).max(1000) }),
+} as const;
+
+export type RpcMethod = keyof typeof rpcMethods;
+export type RpcParams<M extends RpcMethod> = z.input<(typeof rpcMethods)[M]>;
+
+export interface RpcResults {
+  'memory.read': { content: string; limit: number };
+  'memory.write': null;
+  'journal.list': JournalEntry[];
+  'journal.search': JournalEntry[];
+  'notebook.list': NotebookEntry[];
+  'notebook.read': string;
+  'notebook.write': null;
+  'notebook.delete': null;
+  'notebook.search': NotebookMatch[];
+  'chat.stop': null;
+  'chat.retry': null;
+  'account.status': AccountStatus;
+  'account.connect': AccountStatus;
+  'account.check': AccountStatus;
+  'account.disconnect': AccountStatus;
+  'access.sessions': SessionInfo[];
+  'access.revoke': null;
+  'access.changePassword': null;
+  'notifications.markRead': null;
+  'speech.status': SpeechStatus;
+  'remote.status': RemoteStatus;
+  'remote.invite': PairingInvite;
+  'workspace.status': WorkspaceStatus;
+  'workspace.list': WorkspaceEntry[];
+  'workspace.read': WorkspaceFile;
+  'workspace.write': null;
+  'workspace.mkdir': null;
+  'workspace.delete': null;
+}
+
+export const RpcMethodSchema = z.enum(Object.keys(rpcMethods) as [RpcMethod, ...RpcMethod[]]);
+
+/** Bereiche außerhalb der Objekte, deren Änderung der Core allen Clients meldet. */
+export const Topic = z.enum([
+  'memory',
+  'journal',
+  'notebook',
+  'account',
+  'access',
+  'workspace',
+  'remote',
+]);
+export type Topic = z.infer<typeof Topic>;

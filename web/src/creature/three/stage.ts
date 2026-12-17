@@ -1,0 +1,246 @@
+import {
+  DirectionalLight,
+  HemisphereLight,
+  PerspectiveCamera,
+  Scene,
+  SRGBColorSpace,
+  WebGLRenderer,
+} from 'three';
+import type { GestureCue } from '../gesture.js';
+import type { Mood } from '../mood.js';
+import { createPoseState, updatePose, type PoseState } from './animate.js';
+import { MAX_SHELLS } from './fur.js';
+import { defaultLook, type RigLook } from './look.js';
+import { createRig, type Rig } from './rig.js';
+
+/** Was eine Stelle in der Oberfläche vom Wesen zeigen will. */
+export interface CreatureView {
+  canvas: HTMLCanvasElement;
+  mood: Mood;
+  /** Ohne Bewegung: wird einmal gezeichnet und erst bei Änderungen wieder. */
+  still: boolean;
+  /** Die Augen folgen dem Zeiger. */
+  follow: boolean;
+  /** Geste, die gerade läuft. */
+  cue: GestureCue | null;
+}
+
+interface Entry {
+  view: CreatureView;
+  pose: PoseState;
+  visible: boolean;
+  dirty: boolean;
+  last: number;
+}
+
+const FRAME_MS = 1000 / 30;
+
+/** Wie viele Fell-Schichten bei welcher Größe (CSS-Pixel). */
+function shellsFor(size: number): number {
+  if (size >= 96) return MAX_SHELLS;
+  if (size >= 48) return 22;
+  return 12;
+}
+
+/**
+ * Ein einziger WebGL-Kontext für alle Wesen auf der Seite: Jede Darstellung wird
+ * nacheinander gezeichnet und in ihre eigene Leinwand kopiert. So gibt es kein
+ * Limit an Kontexten, und unsichtbare oder ruhende Wesen kosten nichts.
+ */
+class Stage {
+  readonly #renderer: WebGLRenderer;
+  readonly #scene = new Scene();
+  readonly #camera = new PerspectiveCamera(30, 1, 0.1, 50);
+  #rig: Rig;
+  #look = JSON.stringify(defaultLook);
+  readonly #entries = new Map<HTMLCanvasElement, Entry>();
+  readonly #observer: IntersectionObserver;
+  readonly #motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  #frame = 0;
+  #pointer: { x: number; y: number } | null = null;
+  #color = '';
+  #lastFrame = 0;
+
+  constructor() {
+    this.#renderer = new WebGLRenderer({
+      antialias: true,
+      alpha: true,
+      preserveDrawingBuffer: true,
+      powerPreference: 'low-power',
+    });
+    this.#renderer.outputColorSpace = SRGBColorSpace;
+    this.#renderer.setClearColor(0x000000, 0);
+    this.#rig = createRig();
+    this.#scene.add(this.#rig.root);
+    const key = new DirectionalLight('#ffffff', 2.2);
+    key.position.set(2, 4, 5);
+    this.#scene.add(key, new HemisphereLight('#fff4e8', '#6d5a52', 1.4));
+    this.#camera.position.set(0, 0.5, 6.3);
+    this.#camera.lookAt(0, 0.3, 0);
+
+    this.#observer = new IntersectionObserver((records) => {
+      for (const record of records) {
+        const entry = this.#entries.get(record.target as HTMLCanvasElement);
+        if (!entry) continue;
+        entry.visible = record.isIntersecting;
+        entry.dirty = true;
+      }
+      this.#schedule();
+    });
+    window.addEventListener(
+      'pointermove',
+      (event) => {
+        this.#pointer = { x: event.clientX, y: event.clientY };
+      },
+      { passive: true },
+    );
+    document.addEventListener('visibilitychange', () => {
+      this.#schedule();
+    });
+    this.#renderer.domElement.addEventListener('webglcontextrestored', () => {
+      for (const entry of this.#entries.values()) entry.dirty = true;
+      this.#schedule();
+    });
+  }
+
+  add(view: CreatureView): void {
+    const now = performance.now();
+    this.#entries.set(view.canvas, {
+      view,
+      pose: createPoseState(view.mood, now),
+      visible: false,
+      dirty: true,
+      last: now,
+    });
+    this.#observer.observe(view.canvas);
+  }
+
+  update(view: CreatureView): void {
+    const entry = this.#entries.get(view.canvas);
+    if (!entry) return;
+    entry.view = view;
+    entry.dirty = true;
+    this.#schedule();
+  }
+
+  remove(canvas: HTMLCanvasElement): void {
+    this.#entries.delete(canvas);
+    this.#observer.unobserve(canvas);
+  }
+
+  /** Baut das Wesen neu, wenn sich sein Aussehen geändert hat. */
+  setLook(look: RigLook): void {
+    const key = JSON.stringify(look);
+    if (key === this.#look) return;
+    this.#look = key;
+    let rig: Rig;
+    try {
+      rig = createRig(look);
+    } catch (error) {
+      // Ein unbekanntes Aussehen (z. B. von einem neueren Core) lässt das bisherige Wesen stehen
+      console.warn('Aussehen nicht darstellbar', error);
+      return;
+    }
+    this.#scene.remove(this.#rig.root);
+    this.#rig.dispose();
+    this.#rig = rig;
+    if (this.#color) this.#rig.setColor(this.#color);
+    this.#scene.add(this.#rig.root);
+    for (const entry of this.#entries.values()) entry.dirty = true;
+    this.#schedule();
+  }
+
+  setColor(color: string): void {
+    if (color === this.#color) return;
+    this.#color = color;
+    this.#rig.setColor(color);
+    for (const entry of this.#entries.values()) entry.dirty = true;
+    this.#schedule();
+  }
+
+  #animated(entry: Entry): boolean {
+    return entry.visible && !entry.view.still && !this.#motion.matches;
+  }
+
+  #schedule(): void {
+    if (this.#frame || document.hidden) return;
+    const needed = [...this.#entries.values()].some(
+      (entry) => entry.visible && (entry.dirty || this.#animated(entry)),
+    );
+    if (needed) this.#frame = requestAnimationFrame(this.#render);
+  }
+
+  #render = (now: number): void => {
+    this.#frame = 0;
+    // Bewegung läuft mit höchstens 30 Bildern pro Sekunde, das schont den Akku
+    const settled = [...this.#entries.values()].every((entry) => !entry.dirty);
+    if (settled && now - this.#lastFrame < FRAME_MS) {
+      this.#schedule();
+      return;
+    }
+    this.#lastFrame = now;
+    for (const entry of this.#entries.values()) {
+      if (!entry.visible || !(entry.dirty || this.#animated(entry))) continue;
+      this.#draw(entry, now);
+    }
+    this.#schedule();
+  };
+
+  #draw(entry: Entry, now: number): void {
+    const { canvas, mood, still, follow, cue } = entry.view;
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width === 0) return;
+    const ratio = Math.min(window.devicePixelRatio || 1, 2);
+    const pixels = Math.round(rect.width * ratio);
+    if (canvas.width !== pixels || canvas.height !== pixels) {
+      canvas.width = canvas.height = pixels;
+    }
+    const target = this.#renderer.domElement;
+    if (target.width < pixels || target.height < pixels) {
+      this.#renderer.setSize(
+        Math.max(pixels, target.width),
+        Math.max(pixels, target.height),
+        false,
+      );
+    }
+
+    const motion = !still && !this.#motion.matches;
+    let look: { x: number; y: number } | null = null;
+    if (follow && motion && this.#pointer) {
+      const dx = this.#pointer.x - (rect.left + rect.width / 2);
+      const dy = this.#pointer.y - (rect.top + rect.height / 2);
+      const reach = Math.max(window.innerWidth, window.innerHeight) / 2;
+      look = { x: Math.max(-1, Math.min(1, dx / reach)), y: Math.max(-1, Math.min(1, dy / reach)) };
+    }
+    const dt = Math.min((now - entry.last) / 1000, 0.1);
+    entry.last = now;
+    updatePose(entry.pose, this.#rig, { mood, now, dt, look, motion, cue });
+    this.#rig.setShells(shellsFor(rect.width));
+
+    this.#renderer.setViewport(0, 0, pixels, pixels);
+    this.#renderer.setScissor(0, 0, pixels, pixels);
+    this.#renderer.setScissorTest(true);
+    this.#renderer.render(this.#scene, this.#camera);
+    const context = canvas.getContext('2d');
+    if (!context) return;
+    context.clearRect(0, 0, pixels, pixels);
+    context.drawImage(target, 0, target.height - pixels, pixels, pixels, 0, 0, pixels, pixels);
+    entry.dirty = false;
+  }
+}
+
+let stage: Stage | null | undefined;
+
+/** Der gemeinsame Renderer, oder `null`, wenn der Browser kein WebGL kann. */
+export function getStage(): Stage | null {
+  if (stage !== undefined) return stage;
+  try {
+    stage = new Stage();
+  } catch (error) {
+    console.warn('Kein WebGL, das Wesen wird in 2D gezeigt', error);
+    stage = null;
+  }
+  return stage;
+}
+
+export type { Stage };

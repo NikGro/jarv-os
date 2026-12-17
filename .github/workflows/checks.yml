@@ -1,0 +1,115 @@
+name: Prüfungen
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pnpm install --frozen-lockfile
+      - name: Format, Lint, Typen, Tests, Doku-Links
+        run: pnpm check
+      - name: Web-GUI bauen
+        run: pnpm build
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Docker Hub begrenzt anonyme Abrufe von geteilten Runnern; der offizielle Spiegel
+      # von Google liefert dieselben Images ohne dieses Limit.
+      - uses: docker/setup-buildx-action@v3
+        with:
+          driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
+          buildkitd-config-inline: |
+            [registry."docker.io"]
+              mirrors = ["mirror.gcr.io"]
+      - name: Core-Image bauen
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: jarv-os:latest
+          cache-from: type=gha,scope=core
+          cache-to: type=gha,mode=max,scope=core
+      - name: Arbeitsplatz-Image bauen
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: workspace
+          load: true
+          tags: jarv-os-workspace:latest
+          cache-from: |
+            type=gha,scope=workspace
+            type=gha,scope=core
+          cache-to: type=gha,mode=max,scope=workspace
+      - name: Projekt-Server-Image bauen
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: relay
+          load: true
+          tags: jarv-os-relay:latest
+          cache-from: |
+            type=gha,scope=relay
+            type=gha,scope=core
+          cache-to: type=gha,mode=max,scope=relay
+      - name: Compose startet Core, Web-GUI und Arbeitsplatz
+        run: |
+          # Whisper und Piper laden große Modelle; für die Prüfung reichen Core und Arbeitsplatz.
+          docker compose up -d --no-build jarvos workspace
+          for i in $(seq 1 30); do
+            curl -fs http://localhost:8040/health && break
+            sleep 1
+          done
+          curl -fs http://localhost:8040/ | grep -q '<div id="root">'
+          curl -fs http://localhost:8040/auth/status | grep -q '"configured":false'
+          # Der Core legt den gemeinsamen Schlüssel an; mit ihm führt der Arbeitsplatz Befehle
+          # als Nutzer jarv aus, ohne ihn lehnt er ab.
+          docker compose exec -T workspace node -e "
+            const key = require('fs').readFileSync('/run/jarvos/arbeitsplatz-schluessel', 'utf8');
+            const run = (auth) => fetch('http://127.0.0.1:7070/exec', { method: 'POST',
+              headers: { authorization: auth, 'content-type': 'application/json' },
+              body: JSON.stringify({ command: 'whoami && test -w ~' }) });
+            Promise.all([run('Bearer ' + key), run('Bearer falsch')]).then(async ([ok, bad]) => {
+              const { result } = await ok.json();
+              console.log(result.stdout, bad.status);
+              process.exit(result.stdout.trim() === 'jarv' && bad.status === 401 ? 0 : 1);
+            });"
+          docker compose logs jarvos workspace
+      - name: Gerät meldet sich beim Projekt-Server an
+        run: |
+          network=$(docker inspect -f '{{range $name, $_ := .NetworkSettings.Networks}}{{$name}}{{end}}' "$(docker compose ps -q jarvos)")
+          docker run -d --name relay --network "$network" jarv-os-relay:latest
+          JARVOS_RELAY_URL=ws://relay:8080 docker compose up -d --no-build jarvos
+          for i in $(seq 1 30); do
+            id=$(docker compose logs jarvos | sed -n 's/.*Projekt-Server verbunden, Gerät \([A-Za-z0-9_-]*\).*/\1/p' | tail -1)
+            test -n "$id" && break
+            sleep 1
+          done
+          test -n "$id"
+          # Ist das Gerät angemeldet, nimmt der Projekt-Server Apps für seine Kennung an,
+          # statt sie mit 4404 (Gerät nicht verbunden) abzuweisen.
+          docker exec relay node -e "
+            const open = (id) => new Promise((resolve) => {
+              const ws = new WebSocket('ws://127.0.0.1:8080/connect/' + id);
+              // Fehlt das Gerät, schließt der Projekt-Server gleich nach dem Öffnen mit 4404.
+              ws.onopen = () => setTimeout(() => { resolve('offen'); ws.close(); }, 500);
+              ws.onclose = (e) => resolve(e.code);
+            });
+            Promise.all([open('$id'), open('unbekannt')]).then(([known, unknown]) => {
+              console.log(known, unknown);
+              process.exit(known === 'offen' && unknown === 4404 ? 0 : 1);
+            });"
+          docker logs relay

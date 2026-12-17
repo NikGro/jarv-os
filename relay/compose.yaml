@@ -1,0 +1,23 @@
+# Der Projekt-Server auf einem eigenen Server mit öffentlicher Domain. Caddy holt das
+# Zertifikat und reicht WebSockets an den Projekt-Server weiter:
+#   JARVOS_RELAY_DOMAIN=relay.example.org docker compose up -d
+services:
+  relay:
+    build:
+      context: ..
+      target: relay
+    image: jarv-os-relay:latest
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    command: caddy reverse-proxy --from ${JARVOS_RELAY_DOMAIN:?Domain fehlt} --to relay:8080
+    ports:
+      - '80:80'
+      - '443:443'
+    volumes:
+      - caddy-data:/data
+
+volumes:
+  caddy-data:

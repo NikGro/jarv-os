@@ -1,0 +1,193 @@
+import type { JarvObject } from '@jarvos/schema';
+import { afterEach, describe, expect, it } from 'vitest';
+import { ensureSettings, HEARTBEAT_MS, Proactive } from './proactive.js';
+import { Store } from './store.js';
+
+const stores: Store[] = [];
+const runs: Proactive[] = [];
+afterEach(() => {
+  for (const p of runs.splice(0)) p.stop();
+  for (const s of stores.splice(0)) s.close();
+});
+
+function setup(start = '2026-12-16T09:00:00Z', ready = true) {
+  let now = new Date(start);
+  const store = new Store(':memory:', () => now);
+  stores.push(store);
+  ensureSettings(store);
+  const settings = Object.values(store.objects).find((o) => o.kind === 'settings');
+  store.dispatch(
+    { type: 'object.update', id: settings?.id ?? '', changes: { timezone: 'Europe/Berlin' } },
+    'user',
+  );
+  const proactive = new Proactive({ store, ready: () => ready, now: () => now });
+  runs.push(proactive);
+  return {
+    store,
+    proactive,
+    advance: (ms: number) => {
+      now = new Date(now.getTime() + ms);
+    },
+    events: () =>
+      Object.values(store.objects)
+        .filter((o): o is JarvObject<'message'> => o.kind === 'message')
+        .filter((m) => m.data.role === 'event'),
+    settings: () =>
+      Object.values(store.objects).find(
+        (o): o is JarvObject<'settings'> => o.kind === 'settings',
+      ) as JarvObject<'settings'>,
+  };
+}
+
+const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+describe('Proaktivität', () => {
+  it('plant Zeitpläne, führt sie im Hauptgespräch aus und schaltet einmalige ab', async () => {
+    const { store, proactive, advance, events } = setup();
+    const conversation = store.dispatch(
+      { type: 'object.create', kind: 'conversation', data: {} },
+      'user',
+    ).id;
+    store.dispatch(
+      {
+        type: 'object.create',
+        kind: 'message',
+        data: { conversationId: conversation, role: 'user', text: 'Hallo' },
+      },
+      'user',
+    );
+    proactive.start();
+    const id = store.dispatch(
+      {
+        type: 'object.create',
+        kind: 'schedule',
+        data: {
+          title: 'Zählerstand',
+          instruction: 'Erinnere an den Zählerstand.',
+          repeat: { type: 'once', at: '2026-12-16T11:00:00+01:00' },
+        },
+      },
+      'agent',
+    ).id;
+    await flush();
+    const schedule = () => store.get(id) as JarvObject<'schedule'>;
+    expect(schedule().data.nextRunAt).toBe('2026-12-16T10:00:00.000Z');
+
+    advance(30 * 60_000);
+    proactive.tick();
+    expect(events()).toHaveLength(0);
+    advance(31 * 60_000);
+    proactive.tick();
+    const [event] = events();
+    expect(event?.data).toMatchObject({
+      conversationId: conversation,
+      text: 'Erinnere an den Zählerstand.',
+      event: { source: 'schedule', title: 'Zählerstand', sourceId: id },
+    });
+    expect(schedule().data).toMatchObject({ enabled: false, nextRunAt: null });
+    proactive.tick();
+    expect(events()).toHaveLength(1);
+  });
+
+  it('wiederholt tägliche Zeitpläne und überspringt lange verpasste Läufe', async () => {
+    const { store, proactive, advance, events } = setup('2026-12-16T05:00:00Z');
+    proactive.start();
+    const id = store.dispatch(
+      {
+        type: 'object.create',
+        kind: 'schedule',
+        data: {
+          title: 'Briefing',
+          instruction: 'Morgenbriefing',
+          repeat: { type: 'daily', time: '07:00' },
+        },
+      },
+      'user',
+    ).id;
+    await flush();
+    const next = () => (store.get(id) as JarvObject<'schedule'>).data.nextRunAt;
+    expect(next()).toBe('2026-12-16T06:00:00.000Z');
+    advance(60 * 60_000);
+    proactive.tick();
+    expect(events()).toHaveLength(1);
+    expect(next()).toBe('2026-12-17T06:00:00.000Z');
+    // Der Core war zwei Tage aus: kein Nachholen, sondern der nächste Termin.
+    advance(2 * 24 * 60 * 60_000);
+    proactive.tick();
+    await flush();
+    expect(events()).toHaveLength(1);
+    expect(next()).toBe('2026-12-19T06:00:00.000Z');
+  });
+
+  it('weckt beim Herzschlag nur bei neuer offener Arbeit und nie in den Ruhezeiten', () => {
+    const { store, proactive, advance, events, settings } = setup('2026-12-16T09:00:00Z');
+    proactive.tick();
+    expect(events()).toHaveLength(0);
+    expect(settings().data.heartbeat.lastRunAt).toBe('2026-12-16T09:00:00.000Z');
+
+    store.dispatch(
+      { type: 'object.create', kind: 'task', data: { title: 'Fahrrad finden', assignee: 'agent' } },
+      'agent',
+    );
+    advance(HEARTBEAT_MS - 1000);
+    proactive.tick();
+    expect(events()).toHaveLength(0);
+    advance(1000);
+    proactive.tick();
+    expect(events()).toHaveLength(1);
+    expect(events()[0]?.data.text).toContain('Fahrrad finden');
+
+    // Unverändert: still.
+    advance(HEARTBEAT_MS);
+    proactive.tick();
+    expect(events()).toHaveLength(1);
+
+    // Neue fällige Aufgabe in den Ruhezeiten (23:00 Berlin): erst danach.
+    store.dispatch(
+      { type: 'object.create', kind: 'task', data: { title: 'Müll', due: '2026-12-17' } },
+      'user',
+    );
+    advance(13 * 60 * 60_000);
+    proactive.tick();
+    expect(events()).toHaveLength(1);
+    advance(8 * 60 * 60_000);
+    proactive.tick();
+    expect(events()).toHaveLength(2);
+    expect(events()[1]?.data.text).toContain('Müll');
+  });
+
+  it('schweigt beim Herzschlag, solange Claude nicht verbunden ist', () => {
+    const { store, proactive, events } = setup('2026-12-16T09:00:00Z', false);
+    store.dispatch(
+      { type: 'object.create', kind: 'task', data: { title: 'x', assignee: 'agent' } },
+      'agent',
+    );
+    proactive.tick();
+    expect(events()).toHaveLength(0);
+  });
+
+  it('nimmt Webhooks nur mit Schlüssel an und bremst schnelle Wiederholungen', () => {
+    const { store, proactive, advance, events } = setup();
+    const id = store.dispatch(
+      {
+        type: 'object.create',
+        kind: 'webhook',
+        data: { title: 'Paket', instruction: 'Sag Bescheid, wenn das Paket da ist.' },
+      },
+      'user',
+    ).id;
+    const { key } = (store.get(id) as JarvObject<'webhook'>).data;
+    expect(key.length).toBeGreaterThanOrEqual(16);
+    expect(proactive.webhook(id, 'falsch', '')).toBe('not_found');
+    expect(proactive.webhook('gibt-es-nicht', key, '')).toBe('not_found');
+    expect(proactive.webhook(id, key, '{"status":"zugestellt"}')).toBe('ok');
+    expect(proactive.webhook(id, key, '')).toBe('too_soon');
+    expect(events()[0]?.data).toMatchObject({
+      text: 'Sag Bescheid, wenn das Paket da ist.',
+      event: { source: 'webhook', payload: '{"status":"zugestellt"}' },
+    });
+    store.dispatch({ type: 'object.update', id, changes: { enabled: false } }, 'user');
+    advance(60_000);
+    expect(proactive.webhook(id, key, '')).toBe('disabled');
+  });
+});

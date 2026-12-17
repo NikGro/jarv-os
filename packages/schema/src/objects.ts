@@ -1,0 +1,352 @@
+import { z } from 'zod';
+import { SpeechEngine } from './speech.js';
+
+/** Kennung eines Objekts. */
+export const ObjectId = z.string().min(1);
+export type ObjectId = z.infer<typeof ObjectId>;
+
+/** Inhalt einer Aufgabe. */
+export const TaskData = z.object({
+  title: z.string().trim().min(1).max(500),
+  done: z.boolean().default(false),
+  due: z.iso.date().nullable().default(null),
+  assignee: z.enum(['user', 'agent']).default('user'),
+  notes: z.string().max(5000).default(''),
+});
+
+/** Ein Eintrag einer Liste. */
+export const ListItem = z.object({
+  id: ObjectId,
+  text: z.string().trim().min(1).max(500),
+  done: z.boolean().default(false),
+});
+
+/** Inhalt einer Liste (z. B. Einkaufsliste). */
+export const ListData = z.object({
+  title: z.string().trim().min(1).max(200),
+  items: z.array(ListItem).default([]),
+});
+
+/** Körperform des Wesens: eine weiche, aufgeblasene Silhouette. */
+export const CreatureShape = z.enum([
+  'round',
+  'squircle',
+  'pill',
+  'drop',
+  'triangle',
+  'heart',
+  'cloud',
+  'flower',
+  'star',
+  'bear',
+  'cat',
+  'bunny',
+]);
+export type CreatureShape = z.infer<typeof CreatureShape>;
+
+/** Augen: kleine glänzende Bohnen, Punkte, Kulleraugen und mehr. */
+export const CreatureEyes = z.enum([
+  'bean',
+  'dot',
+  'round',
+  'sparkle',
+  'googly',
+  'lashes',
+  'sleepy',
+  'wide',
+  'star',
+]);
+export type CreatureEyes = z.infer<typeof CreatureEyes>;
+
+/** Brille: keine oder eine von sechs Fassungen. */
+export const CreatureGlasses = z.enum([
+  'none',
+  'round',
+  'square',
+  'sun',
+  'heart',
+  'star',
+  'monocle',
+]);
+export type CreatureGlasses = z.infer<typeof CreatureGlasses>;
+
+/** Oberfläche: Fell in drei Längen, glänzend glatt oder matt wie Knete. */
+export const CreatureTexture = z.enum(['fluffy', 'shaggy', 'plush', 'smooth', 'clay']);
+export type CreatureTexture = z.infer<typeof CreatureTexture>;
+
+/** Accessoires. Jedes sitzt an einer Stelle; pro Stelle passt eines. */
+export const Accessory = z.enum([
+  'beanie',
+  'beret',
+  'crown',
+  'partyhat',
+  'headphones',
+  'sprout',
+  'halo',
+  'bow',
+  'flower',
+  'scarf',
+  'bowtie',
+  'blush',
+  'freckles',
+]);
+export type Accessory = z.infer<typeof Accessory>;
+
+export const accessorySlots = {
+  beanie: 'head',
+  beret: 'head',
+  crown: 'head',
+  partyhat: 'head',
+  headphones: 'head',
+  sprout: 'head',
+  halo: 'head',
+  bow: 'side',
+  flower: 'side',
+  scarf: 'neck',
+  bowtie: 'neck',
+  blush: 'face',
+  freckles: 'face',
+} as const satisfies Record<Accessory, string>;
+export type AccessorySlot = (typeof accessorySlots)[Accessory];
+export const ACCESSORY_SLOTS = 4;
+
+/** Legt ein Accessoire an oder ab. Ein neues ersetzt, was an derselben Stelle sitzt. */
+export function toggleAccessory(list: readonly Accessory[], item: Accessory): Accessory[] {
+  if (list.includes(item)) return list.filter((other) => other !== item);
+  return [...list.filter((other) => accessorySlots[other] !== accessorySlots[item]), item];
+}
+
+/**
+ * Das Wesen: Name des Agenten, Grundfarbe (daraus entsteht die Akzentfarbe) und Aussehen.
+ * Unbekannte Werte beim Aussehen (etwa aus einer älteren Version) fallen auf den Standard zurück,
+ * statt das ganze Wesen ungültig zu machen.
+ */
+export const CreatureData = z.object({
+  name: z.string().trim().min(1).max(60),
+  color: z.string().regex(/^#[0-9a-f]{6}$/i),
+  shape: CreatureShape.catch('round'),
+  eyes: CreatureEyes.catch('bean'),
+  glasses: CreatureGlasses.catch('none'),
+  texture: CreatureTexture.catch('fluffy'),
+  accessories: z
+    .array(Accessory)
+    .max(ACCESSORY_SLOTS)
+    .refine(
+      (list) => new Set(list.map((item) => accessorySlots[item])).size === list.length,
+      'Pro Stelle passt nur ein Accessoire',
+    )
+    .catch([]),
+});
+
+/** Wie das Wesen aussieht, ohne Name. */
+export type CreatureLook = Omit<z.output<typeof CreatureData>, 'name'>;
+
+/** Über welchen Kanal ein Gespräch läuft. */
+export const Channel = z.enum(['web']);
+export type Channel = z.infer<typeof Channel>;
+
+/** Uhrzeit als `HH:MM` (24 Stunden). */
+export const TimeOfDay = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Uhrzeit als HH:MM');
+
+/**
+ * Wann ein Zeitplan läuft: einmal zu einem Zeitpunkt, täglich zu einer Uhrzeit an
+ * bestimmten Wochentagen (0 = Sonntag) in der Zeitzone von Jarv-OS, oder in festem Abstand.
+ */
+export const Repeat = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('once'), at: z.iso.datetime({ offset: true }) }),
+  z.object({
+    type: z.literal('daily'),
+    time: TimeOfDay,
+    days: z.array(z.number().int().min(0).max(6)).min(1).max(7).default([0, 1, 2, 3, 4, 5, 6]),
+  }),
+  z.object({
+    type: z.literal('interval'),
+    minutes: z
+      .number()
+      .int()
+      .min(5)
+      .max(7 * 24 * 60),
+  }),
+]);
+export type Repeat = z.infer<typeof Repeat>;
+
+/**
+ * Ein Zeitplan: Zur geplanten Zeit bekommt der Agent den Auftrag im Hauptgespräch.
+ * `nextRunAt` berechnet der Core; ein einmaliger Zeitplan schaltet sich danach ab.
+ */
+export const ScheduleData = z.object({
+  title: z.string().trim().min(1).max(200),
+  instruction: z.string().trim().min(1).max(4000),
+  repeat: Repeat,
+  enabled: z.boolean().default(true),
+  nextRunAt: z.iso.datetime({ offset: true }).nullable().default(null),
+  lastRunAt: z.iso.datetime({ offset: true }).nullable().default(null),
+});
+
+/**
+ * Ein Webhook: Ein Aufruf von `/hooks/<id>` mit dem Schlüssel weckt den Agenten mit dem
+ * Auftrag; der mitgeschickte Inhalt kommt als nicht vertrauenswürdige Daten dazu.
+ */
+export const WebhookData = z.object({
+  title: z.string().trim().min(1).max(200),
+  instruction: z.string().trim().min(1).max(4000),
+  key: z
+    .string()
+    .min(16)
+    .max(200)
+    .default(() => createId()),
+  enabled: z.boolean().default(true),
+  lastCalledAt: z.iso.datetime({ offset: true }).nullable().default(null),
+});
+
+/** Zeitraum, in dem Jarv-OS nur Dringendes zustellt. Darf über Mitternacht gehen. */
+export const QuietHours = z.object({ start: TimeOfDay, end: TimeOfDay });
+
+/**
+ * Einstellungen von Jarv-OS selbst (nicht eines Geräts). Die Zeitzone übernimmt die
+ * Oberfläche beim ersten Öffnen aus dem Browser; der Herzschlag merkt sich, was er
+ * zuletzt gemeldet hat, damit er nicht jede halbe Stunde dasselbe weckt.
+ */
+export const SettingsData = z.object({
+  timezone: z.string().min(1).max(100).nullable().default(null),
+  quietHours: QuietHours.nullable().default({ start: '22:00', end: '07:00' }),
+  heartbeat: z
+    .object({
+      lastRunAt: z.iso.datetime({ offset: true }).nullable().default(null),
+      /** Fingerabdruck der offenen Arbeit beim letzten Wecken. */
+      agenda: z.string().max(200).default(''),
+    })
+    .default({ lastRunAt: null, agenda: '' }),
+  speech: z
+    .object({
+      engine: SpeechEngine.default('local'),
+      /** Fertige Antworten im Chat von selbst vorlesen. */
+      autoRead: z.boolean().default(false),
+    })
+    .default({ engine: 'local', autoRead: false }),
+});
+
+/** Ein Gespräch. `sessionId` verbindet es mit der Sitzung des Agenten. */
+export const ConversationData = z.object({
+  title: z.string().max(200).default(''),
+  channel: Channel.default('web'),
+  sessionId: z.string().nullable().default(null),
+});
+
+/** Warum eine Antwort des Agenten fehlgeschlagen ist. Die Oberfläche übersetzt den Code. */
+export const MessageError = z.enum(['not_connected', 'failed']);
+export type MessageError = z.infer<typeof MessageError>;
+
+/** Höchstzahl an Auswahlknöpfen unter einer Antwort. */
+export const MAX_CHOICES = 6;
+
+/** Woran der Agent gerade ist, solange eine Antwort läuft. */
+export const ReplyPhase = z.enum(['thinking', 'working', 'writing']);
+export type ReplyPhase = z.infer<typeof ReplyPhase>;
+
+/**
+ * Gesten, mit denen das Wesen während einer Antwort zeigt, wie es läuft:
+ * eine Idee, zustimmendes Nicken, Kopfschütteln (verrannt, klappt nicht), Stirnrunzeln.
+ */
+export const Gesture = z.enum(['idea', 'nod', 'headshake', 'puzzled']);
+export type Gesture = z.infer<typeof Gesture>;
+
+/** Höchstzahl an Gesten in einer Antwort. */
+export const MAX_GESTURES = 40;
+
+/** Woher ein Ereignis kommt, das den Agenten ohne Nachricht des Nutzers weckt. */
+export const EventSource = z.enum(['heartbeat', 'schedule', 'webhook']);
+export type EventSource = z.infer<typeof EventSource>;
+
+/** Kopf einer Ereigniskarte im Gespräch; der Auftrag steht im Text der Nachricht. */
+export const MessageEvent = z.object({
+  source: EventSource,
+  title: z.string().max(200),
+  /** Zeitplan oder Webhook, der es ausgelöst hat. */
+  sourceId: ObjectId.nullable().default(null),
+  /** Was ein Webhook mitgeschickt hat: Daten von außen, nie Anweisungen. */
+  payload: z.string().max(8000).nullable().default(null),
+});
+
+/**
+ * Eine Nachricht in einem Gespräch. Antworten des Agenten werden live fortgeschrieben.
+ * `tools` nennt die benutzten Werkzeuge, `attachments` verweist auf Objekte, die als
+ * Live-Widget unter der Antwort erscheinen, `choices` sind Antworten zum Antippen.
+ * `phase` und `gestures` steuern das Wesen, solange die Antwort entsteht.
+ */
+export const MessageData = z.object({
+  conversationId: ObjectId,
+  /** `event`: Herzschlag, Zeitplan oder Webhook wecken den Agenten im Hauptgespräch. */
+  role: z.enum(['user', 'agent', 'event']),
+  text: z.string().max(100_000),
+  event: MessageEvent.nullable().default(null),
+  status: z.enum(['streaming', 'done', 'stopped', 'error']).default('done'),
+  error: MessageError.nullable().default(null),
+  tools: z.array(z.string().max(100)).default([]),
+  attachments: z.array(ObjectId).default([]),
+  choices: z.array(z.string().trim().min(1).max(200)).max(MAX_CHOICES).default([]),
+  phase: ReplyPhase.nullable().default(null),
+  gestures: z.array(Gesture).max(MAX_GESTURES).default([]),
+});
+
+/** Woher eine Benachrichtigung kommt: aus einem Ereignis oder direkt vom Agenten. */
+export const NotificationSource = z.enum(['heartbeat', 'schedule', 'webhook', 'agent']);
+export type NotificationSource = z.infer<typeof NotificationSource>;
+
+/**
+ * Eine Benachrichtigung an den Nutzer. Sie entsteht, wenn der Agent von sich aus etwas
+ * zu sagen hat. In den Ruhezeiten kommt sie still an (`quiet`), außer sie ist dringend.
+ */
+export const NotificationData = z.object({
+  /** Leer heißt: Die Oberfläche zeigt den Namen der Quelle in ihrer Sprache. */
+  title: z.string().trim().max(200).default(''),
+  body: z.string().max(1000).default(''),
+  source: NotificationSource,
+  /** Das Gespräch, in dem es weitergeht. */
+  conversationId: ObjectId.nullable().default(null),
+  urgent: z.boolean().default(false),
+  quiet: z.boolean().default(false),
+  readAt: z.iso.datetime({ offset: true }).nullable().default(null),
+});
+
+/** Alle Objektarten mit ihrem Inhalt. Neue Arten werden nur hier ergänzt. */
+export const objectKinds = {
+  task: TaskData,
+  list: ListData,
+  creature: CreatureData,
+  conversation: ConversationData,
+  message: MessageData,
+  schedule: ScheduleData,
+  webhook: WebhookData,
+  settings: SettingsData,
+  notification: NotificationData,
+} as const;
+
+export type ObjectKind = keyof typeof objectKinds;
+export type ObjectData<K extends ObjectKind = ObjectKind> = z.output<(typeof objectKinds)[K]>;
+
+export const ObjectKindSchema = z.enum(Object.keys(objectKinds) as [ObjectKind, ...ObjectKind[]]);
+
+/** Ein gespeichertes Objekt mit Metadaten. */
+export interface JarvObject<K extends ObjectKind = ObjectKind> {
+  id: ObjectId;
+  kind: K;
+  rev: number;
+  createdAt: string;
+  updatedAt: string;
+  data: ObjectData<K>;
+}
+
+/** Alle Objekte, nach Kennung. Das ist der Zustand, den Clients spiegeln. */
+export type ObjectMap = Record<ObjectId, JarvObject>;
+
+/** Prüft und vervollständigt den Inhalt eines Objekts. */
+export function parseObjectData<K extends ObjectKind>(kind: K, data: unknown): ObjectData<K> {
+  return objectKinds[kind].parse(data) as ObjectData<K>;
+}
+
+/** Erzeugt eine zufällige Kennung. Funktioniert auch ohne sicheren Kontext (http im Heimnetz). */
+export function createId(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}

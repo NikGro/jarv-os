@@ -1,0 +1,69 @@
+import type { Repeat } from '@jarvos/schema';
+import { describe, expect, it } from 'vitest';
+import { fromWallClock, inQuietHours, nextRun, wallClock } from './time.js';
+
+const berlin = 'Europe/Berlin';
+const at = (iso: string) => new Date(iso);
+
+describe('Zeitrechnung', () => {
+  it('rechnet zwischen Uhrzeit in einer Zeitzone und UTC um, auch über die Zeitumstellung', () => {
+    expect(fromWallClock(2026, 1, 15, 7, 0, berlin).toISOString()).toBe('2026-01-15T06:00:00.000Z');
+    expect(fromWallClock(2026, 7, 15, 7, 0, berlin).toISOString()).toBe('2026-07-15T05:00:00.000Z');
+    // 2:30 gibt es am 29. März 2026 in Berlin nicht; es gilt die Zeit danach.
+    expect(fromWallClock(2026, 3, 29, 2, 30, berlin).toISOString()).toBe(
+      '2026-03-29T01:30:00.000Z',
+    );
+    expect(wallClock(at('2026-12-16T23:30:00Z'), berlin)).toMatchObject({
+      day: 17,
+      hour: 0,
+      minute: 30,
+      weekday: 4,
+    });
+  });
+
+  it('findet den nächsten täglichen Lauf an den gewählten Wochentagen', () => {
+    const weekdays: Repeat = { type: 'daily', time: '07:00', days: [1, 2, 3, 4, 5] };
+    // Mittwoch, 16.12.2026, 08:00 in Berlin → Donnerstag 07:00
+    expect(nextRun(weekdays, at('2026-12-16T07:00:00Z'), berlin, null)?.toISOString()).toBe(
+      '2026-12-17T06:00:00.000Z',
+    );
+    // Freitag nach dem Lauf → Montag
+    expect(nextRun(weekdays, at('2026-12-18T06:00:00Z'), berlin, null)?.toISOString()).toBe(
+      '2026-12-21T06:00:00.000Z',
+    );
+    // Vor der Uhrzeit am selben Tag → heute
+    expect(nextRun(weekdays, at('2026-12-16T05:00:00Z'), berlin, null)?.toISOString()).toBe(
+      '2026-12-16T06:00:00.000Z',
+    );
+  });
+
+  it('läuft einmalige Zeitpläne nur einmal und Abstände ab dem letzten Lauf', () => {
+    const once = { type: 'once', at: '2026-12-20T09:00:00+01:00' } as const;
+    expect(nextRun(once, at('2026-12-16T00:00:00Z'), berlin, null)?.toISOString()).toBe(
+      '2026-12-20T08:00:00.000Z',
+    );
+    expect(nextRun(once, at('2026-12-21T00:00:00Z'), berlin, at('2026-12-20T08:00:00Z'))).toBe(
+      null,
+    );
+    const interval = { type: 'interval', minutes: 30 } as const;
+    expect(
+      nextRun(
+        interval,
+        at('2026-12-16T10:05:00Z'),
+        berlin,
+        at('2026-12-16T10:00:00Z'),
+      )?.toISOString(),
+    ).toBe('2026-12-16T10:30:00.000Z');
+  });
+
+  it('erkennt Ruhezeiten, auch über Mitternacht', () => {
+    const quiet = { start: '22:00', end: '07:00' };
+    expect(inQuietHours(at('2026-12-16T22:30:00Z'), berlin, quiet)).toBe(true);
+    expect(inQuietHours(at('2026-12-16T05:59:00Z'), berlin, quiet)).toBe(true);
+    expect(inQuietHours(at('2026-12-16T06:00:00Z'), berlin, quiet)).toBe(false);
+    expect(inQuietHours(at('2026-12-16T11:30:00Z'), berlin, { start: '12:00', end: '13:00' })).toBe(
+      true,
+    );
+    expect(inQuietHours(at('2026-12-16T12:00:00Z'), berlin, null)).toBe(false);
+  });
+});

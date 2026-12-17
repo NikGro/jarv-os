@@ -1,0 +1,54 @@
+# Jarv-OS auf jedem Linux mit Docker: docker compose up -d, dann http://<rechner>:8040 öffnen.
+services:
+  jarvos:
+    build: .
+    image: jarv-os:latest
+    restart: unless-stopped
+    ports:
+      - '8040:8040'
+    environment:
+      JARVOS_WORKSPACE_URL: http://workspace:7070
+      JARVOS_WORKSPACE_KEY_FILE: /run/jarvos/arbeitsplatz-schluessel
+      JARVOS_STT_URL: tcp://whisper:10300
+      JARVOS_TTS_URL: tcp://piper:10200
+      # Projekt-Server für die App unterwegs, z. B. wss://relay.example.org (siehe relay/README.md).
+      JARVOS_RELAY_URL: ${JARVOS_RELAY_URL:-}
+    volumes:
+      - jarvos-data:/data
+      - jarvos-schluessel:/run/jarvos
+    stop_grace_period: 20s
+
+  # Der Arbeitsplatz des Agenten. Er ist nur im internen Netz erreichbar und kennt
+  # weder die Daten noch die Zugangsdaten des Cores, nur den gemeinsamen Schlüssel.
+  workspace:
+    build:
+      context: .
+      target: workspace
+    image: jarv-os-workspace:latest
+    restart: unless-stopped
+    volumes:
+      - jarvos-home:/home/jarv
+      - jarvos-schluessel:/run/jarvos:ro
+    stop_grace_period: 5s
+
+  # Sprach-Pipeline auf dem Gerät (Wyoming-Protokoll von Home Assistant). Modelle und
+  # Stimmen lädt jeder Dienst beim ersten Start herunter; danach bleibt Audio im Haus.
+  whisper:
+    image: rhasspy/wyoming-whisper:3.13.0
+    restart: unless-stopped
+    volumes:
+      - jarvos-whisper:/data
+
+  piper:
+    image: rhasspy/wyoming-piper:2.5.7
+    restart: unless-stopped
+    command: ['--voice', 'de_DE-thorsten-medium']
+    volumes:
+      - jarvos-piper:/data
+
+volumes:
+  jarvos-data:
+  jarvos-home:
+  jarvos-schluessel:
+  jarvos-whisper:
+  jarvos-piper:

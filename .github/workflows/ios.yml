@@ -1,0 +1,67 @@
+name: iOS-App
+
+# Baut die App unsigniert als .ipa; SideStore signiert sie beim Installieren mit
+# der Apple-ID des Nutzers. Ein Tag v* veröffentlicht .ipa und SideStore-Quelle.
+# Für Tags wertet GitHub die Pfadfilter nicht aus, sie bauen also immer.
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+    paths:
+      - apps/mobile/**
+      - packages/**
+      - pnpm-lock.yaml
+      - scripts/sidestore_source.py
+      - .github/workflows/ios.yml
+  workflow_dispatch:
+
+jobs:
+  ipa:
+    runs-on: macos-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Xcode-Projekt erzeugen
+        working-directory: apps/mobile
+        env:
+          CI: '1'
+        run: pnpm exec expo prebuild --platform ios
+      - name: App bauen (ohne Signatur)
+        working-directory: apps/mobile/ios
+        run: |
+          xcodebuild -workspace JarvOS.xcworkspace -scheme JarvOS \
+            -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build | tail -n 50
+          test "${PIPESTATUS[0]}" -eq 0
+      - name: Als .ipa verpacken
+        working-directory: apps/mobile/ios
+        run: |
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/JarvOS.app Payload/
+          zip -qry "$GITHUB_WORKSPACE/Jarv-OS.ipa" Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Jarv-OS-ipa
+          path: Jarv-OS.ipa
+      - name: Veröffentlichen
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 scripts/sidestore_source.py Jarv-OS.ipa "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME" > sidestore-source.json
+          # Wer das Tag mit einem Release auf GitHub anlegt, bekommt die Dateien dort angehängt.
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" Jarv-OS.ipa sidestore-source.json --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" Jarv-OS.ipa sidestore-source.json \
+              --title "Jarv-OS $GITHUB_REF_NAME" --generate-notes
+          fi

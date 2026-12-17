@@ -1,0 +1,87 @@
+# 4 · Proaktivität
+
+## Grundsatz: Alles landet im Hauptgespräch
+
+Proaktive Nachrichten wirken oft „dumm“, wenn sie in einer frischen, leeren Sitzung entstehen: Der Agent weiß dann nicht, worüber man gerade gesprochen hat. Deshalb gilt in Jarv-OS:
+
+> **Herzschlag, Zeitpläne und Ereignis-Auslöser lösen ihre Antwort im Hauptgespräch aus**, mit dem aktuellen, frischen Kontext.
+
+- **Hauptgespräch** ist das Gespräch, in dem der Nutzer **zuletzt aktiv** war (Web/App oder Telegram). Ist das länger als ein paar Stunden her, ist es das Standardgespräch in Web/App.
+- Ein Auslöser erscheint dort als kleine **Ereigniskarte** (z. B. `⏰ Zeitplan: Morgenbriefing` oder `✉️ Neue Mail von Stadtwerke`), und der Agent antwortet direkt darunter, so als hätte man ihm gerade etwas gesagt.
+- **Läuft gerade ein Gespräch**, wartet das Ereignis, bis der Agent seine aktuelle Antwort fertig hat, und kommt dann dran. Dringendes (z. B. Wasseralarm) darf sofort dazwischen.
+- **Größere Arbeit** (eine lange Recherche, ein Bericht) erledigt ein **Subagent im Hintergrund**. Sein Ergebnis kommt als Ereignis zurück ins Hauptgespräch, und der Hauptagent formuliert die Nachricht mit dem aktuellen Kontext. Kurz gesagt: Die Arbeit läuft im Hintergrund, die Antwort kommt im Hauptgespräch.
+- Mit Ereignissen, die nichts Neues bringen, bleibt der Agent still: Er antwortet nur mit `NOTHING_TO_REPORT`, und Ereigniskarte und Antwort verschwinden wieder, damit das Gespräch nicht zugemüllt wird.
+
+**Umgesetzt:** Der Core legt für jedes Ereignis eine Nachricht mit der Rolle `event` im Hauptgespräch an (Herkunft, Titel, Auftrag, bei Webhooks der mitgeschickte Inhalt). Der Chat-Dienst beantwortet sie wie eine Nachricht des Nutzers, in derselben Warteschlange; im Prompt ist sie als „nicht vom Nutzer geschrieben“ markiert. In der Web-GUI erscheint sie als kleine, aufklappbare Karte über der Antwort.
+
+## Die Auslöser
+
+### Herzschlag: fest und erzwungen
+
+- Fester Rhythmus: **alle 30 Minuten**, nicht einstellbar, nicht abschaltbar.
+- **Erster Blick ohne Modell:** Der Core stellt die offene Arbeit zusammen, also Aufgaben, die der Agent übernommen hat, sowie heute fällige und überfällige Aufgaben. Gibt es welche und haben sie sich seit dem letzten Wecken geändert, weckt er den Agenten im Hauptgespräch mit dieser Liste. Sonst kostet der Herzschlag nichts.
+- Der Agent macht weiter, was er selbst erledigen kann, erinnert an das, was heute zählt, und bleibt still, wenn nichts ansteht.
+- In den **Ruhezeiten** wartet der Herzschlag; was dabei anstand, weckt ihn danach. Ist Claude nicht verbunden, schweigt er.
+- Sobald es [offene Arbeit](#offene-arbeit-dranbleiben-bis-es-erledigt-ist) als eigenes Objekt gibt, kommt sie in diese Zusammenstellung, und ein erster Blick mit **Haiku 5.5** entscheidet, ob es etwas zu tun gibt.
+
+### Zeitpläne
+
+Einmalig oder wiederkehrend („Werktags 7:00 Morgenbriefing“, „In 2 Stunden“, „Alle 30 Minuten“). Der Agent legt sie selbst an (`create_schedule`), wenn er gebeten wird oder etwas für später zusagt; seine Anweisungen verbieten ihm, ein Wiederkommen zu versprechen, ohne einen Zeitplan oder eine eigene Aufgabe dafür anzulegen. Alle stehen in „Automationen“, wo man sie auch selbst anlegt, pausiert und löscht.
+
+- **Arten:** einmal zu einem Zeitpunkt; täglich zu einer Uhrzeit an gewählten Wochentagen; in festem Abstand (ab 5 Minuten).
+- **Zeitzone:** Uhrzeiten gelten in der Zeitzone von Jarv-OS. Die übernimmt die Web-GUI beim ersten Öffnen aus dem Browser; ändern lässt sie sich in den Einstellungen. Die Sommerzeit wird beachtet.
+- **Nächster Lauf:** Den berechnet der Core und speichert ihn am Zeitplan, damit alle Geräte ihn zeigen. Ein einmaliger Zeitplan schaltet sich nach dem Lauf ab. Abstände zählen ab der Erstellung, damit ein Neustart sie nicht verschiebt.
+- **Verpasst:** War der Core aus, wird ein Lauf nachgeholt, wenn er höchstens eine Stunde her ist. Ältere werden übersprungen, damit nach einem langen Ausfall nicht alles auf einmal kommt.
+- Zeitpläne laufen auch in den Ruhezeiten: Wer sie bewusst auf 6 Uhr legt, will sie dann haben. Ruhezeiten gelten für die Zustellung von Benachrichtigungen.
+
+Später kann ein Zeitplan auch nur ein Skript ausführen, ohne Modell, und dessen Ausgabe zustellen.
+
+### Ereignis-Auslöser
+
+- **Webhooks** mit eigener Adresse und Geheimschlüssel (**umgesetzt**): `POST /hooks/<id>`, der Schlüssel als `Authorization: Bearer`, Kopfzeile `X-Jarvos-Key` oder `?key=`. Unbekannte Webhooks und falsche Schlüssel sehen gleich aus (404); pausierte antworten mit 409, Aufrufe im Abstand unter 10 Sekunden mit 429. Mitgeschickter Inhalt (bis 4000 Zeichen) kommt als nicht vertrauenswürdige Daten zum Auftrag, nie als Anweisung.
+- **Konnektoren**, die Ereignisse liefern: E-Mail (IMAP), Home Assistant, Kalender, RSS
+- **Filter ohne Modell** vor dem Wecken (Absender, `grep` auf den Betreff, Grenzwerte)
+- **Skript-Auslöser:** Ein kleines Prüfskript weckt den Agenten nur bei einem Treffer.
+
+```yaml
+name: Rechnungen ablegen
+quelle: email
+filter: { from: "*@stadtwerke.de", subject_grep: "(?i)rechnung" }
+auftrag: "PDF ablegen unter Dokumente/Rechnungen und Aufgabe 'Bezahlen' mit Frist anlegen."
+```
+
+## Offene Arbeit: dranbleiben, bis es erledigt ist
+
+Das wichtigste Versprechen: **Der Agent sagt nie „ich mache das“ und tut dann nichts.** Dafür gibt es drei Mechanismen, die ineinandergreifen.
+
+### 1. Jede übernommene Aufgabe wird zu offener Arbeit
+
+Sobald der Agent etwas übernimmt, das nicht in derselben Antwort fertig wird, entsteht ein Eintrag **„Offene Arbeit“** (intern: ein Ziel). Er hat einen Auftrag, einen Status und eine Liste von Schritten.
+
+- Die offene Arbeit steht **immer im Kontext** des Hauptagenten („Du arbeitest gerade an: 1. Fahrrad finden – wartet auf Antwort des Verkäufers. 2. Steuerunterlagen sortieren – 3 von 7 Ordnern.“).
+- Sie wird **nur geschlossen**, wenn ein **unabhängiger Prüfer** (Haiku 5.5, ohne Charakter) bestätigt, dass sie erledigt ist, oder wenn der Nutzer sie abbricht. Der Agent selbst kann sie nicht einfach als erledigt erklären.
+
+### 2. Kein Gesprächsende mit leerem Versprechen
+
+Bevor eine Antwort des Agenten abgeschlossen wird, prüft das System (Haiku 5.5):
+
+> Kündigt die Antwort Arbeit an („ich schau mal nach“, „ich mach mich gleich dran“, „ich melde mich“), ohne dass etwas Echtes dahintersteht, also kein laufender Subagent, keine offene Arbeit, kein Zeitplan?
+
+Wenn ja, **darf die Antwort nicht enden**. Der Agent bekommt sofort den Auftrag zurück: „Du hast angekündigt, X zu tun, aber nichts gestartet. Tu es jetzt, oder lege offene Arbeit bzw. einen Zeitplan dafür an.“ Technisch ist das ein Hook am Ende jeder Antwort (das Claude Agent SDK bietet dafür einen Stop-Hook).
+
+### 3. Weiterarbeiten, bis der Prüfer zufrieden ist
+
+- Nach jedem Arbeitsschritt fragt der Prüfer: „Ist es erledigt?“ Wenn nicht und nichts im Weg steht, arbeitet der Agent **automatisch weiter**.
+- Muss er warten (Mail-Antwort, Lieferung, Rückfrage beim Nutzer), bleibt die Arbeit offen, und der **Herzschlag** stößt sie wieder an, sobald es weitergehen kann.
+- Eine Höchstzahl an Schritten pro Durchgang verhindert Endlosschleifen. Danach meldet sich der Agent mit dem Stand und fragt, wie es weitergehen soll.
+
+In der GUI ist offene Arbeit eine Liste mit Fortschritt. Man kann jeden Eintrag pausieren, abbrechen oder dem Agenten einen Schubs geben.
+
+## Zustellung und Ruhezeiten
+
+- Antworten auf proaktive Ereignisse erscheinen im Hauptgespräch, und jede Antwort, die etwas zu sagen hat, wird zur [Benachrichtigung](05-oberflaeche-und-sync.md#benachrichtigungen) auf allen Geräten. Mit Telegram kommt die Nachricht dorthin, wenn das zuletzt der aktive Kanal war.
+- **Ruhezeiten** (in den Einstellungen, Standard 22–7 Uhr, abschaltbar) gelten für Benachrichtigungen: Außer Dringendem meldet kein Gerät etwas von sich aus; es wartet still in der Liste. Der Herzschlag wartet in dieser Zeit.
+
+## Kontingent
+
+Ein fester Anteil des Abo-Kontingents bleibt für direkte Gespräche reserviert. Prüfer, Herzschlag-Vorprüfung und Filter laufen mit Haiku oder ohne Modell. Weil proaktive Antworten im Hauptgespräch entstehen, wächst dessen Kontext schneller. Die Kompaktierung des SDK fasst ältere Teile zusammen, und Prompt-Caching hält die Kosten niedrig.

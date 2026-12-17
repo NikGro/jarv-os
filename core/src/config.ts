@@ -1,0 +1,44 @@
+import { existsSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+/** Die gebaute Web-GUI im Repository, relativ zu dieser Datei. */
+const bundledWebDir = resolve(fileURLToPath(import.meta.url), '../../../web/dist');
+
+export interface Config {
+  port: number;
+  host: string;
+  dataDir: string;
+  /** Gebaute Web-GUI, die der Core selbst ausliefert; fehlt sie, nur die API. */
+  webDir: string | undefined;
+  /** Adresse des Arbeitsplatz-Dienstes; ohne gibt es keinen Arbeitsplatz. */
+  workspaceUrl: string | undefined;
+  /** Gemeinsamer Schlüssel mit dem Arbeitsplatz; der Core legt ihn an. */
+  workspaceKeyFile: string;
+  /** Whisper und Piper im Wyoming-Protokoll, z. B. `tcp://whisper:10300`. */
+  speechRecognitionUrl: string | undefined;
+  speechSynthesisUrl: string | undefined;
+  /** Projekt-Server für den Zugriff von unterwegs, z. B. `wss://relay.example.org`. */
+  relayUrl: string | undefined;
+}
+
+/** Liest die Konfiguration aus Umgebungsvariablen, mit Standardwerten für den Betrieb ohne Einrichtung. */
+export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
+  const port = Number(env.JARVOS_PORT ?? 8040);
+  if (!Number.isInteger(port) || port < 0 || port > 65535) {
+    throw new Error(`Ungültiger Port: ${String(env.JARVOS_PORT)}`);
+  }
+  const dataDir = env.JARVOS_DATA_DIR ?? join(process.cwd(), 'data');
+  return {
+    port,
+    host: env.JARVOS_HOST ?? '0.0.0.0',
+    dataDir,
+    webDir: env.JARVOS_WEB_DIR ?? (existsSync(bundledWebDir) ? bundledWebDir : undefined),
+    workspaceUrl: env.JARVOS_WORKSPACE_URL || undefined,
+    workspaceKeyFile:
+      env.JARVOS_WORKSPACE_KEY_FILE ?? join(dataDir, 'geheim', 'arbeitsplatz-schluessel'),
+    speechRecognitionUrl: env.JARVOS_STT_URL || undefined,
+    speechSynthesisUrl: env.JARVOS_TTS_URL || undefined,
+    relayUrl: env.JARVOS_RELAY_URL || undefined,
+  };
+}

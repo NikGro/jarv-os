@@ -1,0 +1,451 @@
+# 5 · Oberfläche, Widgets, Sprache & Sync
+
+## Das Kernproblem: Frontend und Backend synchron halten
+
+Bei vielen Agenten entsteht UI als „Nebenprodukt“ des Chats: Der Agent schreibt Markdown, und das Frontend versucht, etwas Hübsches daraus zu machen. Ändert man danach etwas in einer anderen Ansicht, weiß der Chat nichts davon.
+
+**Jarv-OS dreht das um:** Es gibt ein **zentrales Objektmodell**. Chat-Widgets und GUI-Ansichten sind Darstellungen davon.
+
+### Alles ist ein Objekt
+
+Inspiriert vom Entitäten-/Zustands-Modell von Home Assistant:
+
+```ts
+type JObject = {
+  id: string;              // "task:7f3a", "list:einkauf", "trigger:morgen", "run:2026-12-16-a1"
+  type: ObjectType;        // task | list | list_item | trigger | watcher | run | skill | file | widget | approval | …
+  rev: number;             // monotone Revision, für Konflikte & Sync
+  data: Record<string, unknown>;  // typisiert pro ObjectType (zod/JSON-Schema)
+  meta: { createdBy: "user" | "agent" | "system" | "integration:ha" | …; createdAt; updatedAt; channel? };
+};
+```
+
+- **Jede Änderung** ist ein **Event** im Event-Log (`object.created`, `object.patched`, `object.deleted`) mit Urheber.
+- Der **Agent ändert Objekte über dieselben Tools**, die auch die GUI nutzt. Es gibt keine Hintertür.
+- **Clients abonnieren** Objekte und Abfragen und bekommen **Patches** (JSON-Patch) in Echtzeit über WebSocket.
+- **Anfragen neben den Aktionen:** Was keine Objekte sind (Charakter, Nutzer, Journal, Notizbuch) und Steuerbefehle wie „Antwort stoppen“ laufen als Anfrage mit Antwort über dieselbe Verbindung (`request`/`response`, Methoden und Parameter als zod-Schemas in `@jarvos/schema`). Ändert sich etwas davon, schickt der Core eine kurze Benachrichtigung (`notify` mit Thema `memory`, `journal` oder `notebook`), und offene Ansichten laden neu.
+- **Konflikte:** optimistisch mit `rev`, Merge auf Feldebene. Für gemeinsam bearbeitete Listen und Texte später ggf. CRDT (Yjs).
+- **Offline** in den Apps: lokaler Cache + Event-Replay ab der letzten bekannten Revision
+
+### Widgets referenzieren Objekte
+
+Ein Widget im Chat ist **kein eingefrorenes Bild**, sondern eine Ansicht auf Objekte:
+
+```json
+{ "kind": "widget", "component": "checklist", "bind": { "object": "list:einkauf" }, "props": { "groupBy": "aisle" } }
+```
+
+Hakt der Nutzer „Milch“ in der Listen-Ansicht ab, ist es sofort im Chat-Widget, auf dem Handy-Homescreen **und für den Agenten** abgehakt. Fragt der Nutzer in Telegram „Was steht noch auf der Einkaufsliste?“, liest der Agent dasselbe Objekt und antwortet als Text.
+
+## Kanäle: getrennte Gespräche, gemeinsames Gedächtnis
+
+**Grundsatz:** Der Agent verhält sich wie ein echter Assistent. Er **antwortet dort, wo er gefragt wird**, und versucht nicht, alle Kanäle gleich zu halten. Aber er hat überall **dasselbe Gedächtnis und denselben Stand der Dinge**.
+
+| Was | Pro Kanal getrennt | Überall gemeinsam |
+|-----|:------------------:|:-----------------:|
+| Gesprächsverlauf | ✅ | |
+| Art der Darstellung (Widgets vs. Text) | ✅ | |
+| Charakter, Nutzer, Journal, Notizbuch | | ✅ |
+| Aufgaben, Listen, Automationen, offene Arbeit (Objekte) | | ✅ |
+| Laufende Arbeit (Subagenten, Werkbänke) | | ✅ |
+
+**Wie kennt der Agent den Stand aus anderen Kanälen?** Jede Unterhaltung landet als Kurzfassung im **Journal**. Das **Lagebild** im Kontext enthält die jüngsten Journal-Einträge aller Kanäle. Sagt der Nutzer in Telegram „Wie weit bist du mit dem Fahrrad?“, weiß der Agent, dass die Recherche in der Web-GUI gestartet wurde und gerade läuft.
+
+**Kanalprofil:** Der Agent bekommt im Lagebild das **Profil des aktuellen Kanals** und schreibt seine Antwort dafür, statt ein Widget nachträglich herunterzurechnen:
+
+| Kanal | Möglichkeiten | Stil |
+|-------|---------------|------|
+| **Web-GUI / Apps** | volle Widgets, Inline-Elemente, Sprache | üppig, visuell (siehe unten) |
+| **Telegram** | Text mit Formatierung, Bilder, Sprachnachrichten, Inline-Knöpfe | knapp, wie ein guter Messenger-Kontakt; Knöpfe nur, wo sie echt helfen (Ja/Nein, Auswahl) |
+| **E-Mail** (später) | Text, Anhänge | Briefstil |
+| **Sprache** | nur Audio | gesprochen, kurz, ohne Aufzählungszeichen |
+
+Wenn etwas in einem schlichten Kanal schlecht darstellbar ist (eine Karte, eine große Tabelle), darf der Agent einen **Link in die App** mitschicken („Die Vergleichstabelle hab ich dir in die App gelegt“). Das ist aber ein Angebot, keine Pflicht.
+
+## Generative UI in Web und Apps
+
+In der eigenen Web-GUI und den Apps arbeitet der Chat **reichhaltig**, ähnlich wie ChatGPT. Dröger Text wird durch kleine UI-Elemente lebendig. Es gibt zwei Ebenen:
+
+### 1. Inline-Elemente (im Fließtext)
+
+Kleine, antippbare Elemente mitten im Satz:
+
+> Dein Termin mit **[📅 Frau Kaya · Do 14:00]** ist bestätigt. Die Bahn **[🚆 RE 5 · +12 min]** fährt ab **[📍 Hbf, Gl. 4]**. Ich habe **[✅ Unterlagen mitnehmen]** auf deine Liste gesetzt und **[💡 Wohnzimmer]** gedimmt.
+
+| Element | Darstellung | Antippen öffnet |
+|---------|-------------|-----------------|
+| Termin, Person, Ort | Chip mit Icon | Detail-Popover, Kalender, Karte |
+| Aufgabe, Listeneintrag | Chip mit Häkchen | direkt abhakbar |
+| Gerät (HA-Entität) | Chip mit Zustand | Mini-Steuerung (Schalter, Dimmer) |
+| Datei, Link | Chip mit Vorschau | Vorschau |
+| Preis, Zahl, Status | farbige Plakette | – |
+| Skill, Werkzeug, Notiz | dezenter Chip „📘 benutzt: Zählerstand melden“ | Detail |
+
+### 2. Block-Widgets (zwischen Absätzen)
+
+| Gruppe | Komponenten |
+|--------|-------------|
+| **Struktur** | Callout, Zitat, Akkordeon, Tabs, Schritt-für-Schritt |
+| **Sammlungen** | Liste, Checkliste, Tabelle, Kachel-Galerie, Karussell, Kanban |
+| **Daten** | Kennzahl, Diagramm, Fortschritt, Zeitleiste, Kalender-Ausschnitt, Wetter |
+| **Medien** | Bild, Bildvergleich, Video, Audio, PDF-Vorschau, Datei-Karte |
+| **Orte** | Karte mit Pins, Route |
+| **Interaktion** | Knöpfe, Vorschlags-Chips („Weitere Ideen?“), Formular, Auswahl, Slider, Datum/Zeit, Freigabe-Karte |
+| **System-Objekte** | Aufgabe, Liste, Zeitplan, Ereignis-Auslöser, Skill, offene Arbeit, Subagent-Lauf (live), Live-Browser-Vorschau, Code/Diff |
+| **Integrationen** | HA-Entität, HA-Raum, Kamera-Snapshot; erweiterbar über Widget-Packs |
+
+**Regeln:**
+
+- **Aus einem Katalog, nicht frei erfunden.** Der Agent erzeugt typisierte Komponenten, kein freies HTML. Das ist sicher, sieht konsistent aus und läuft nativ in den Apps.
+- **Aktionen sind Tool-Aufrufe.** „Als bezahlt markieren“ ist intern `task.update({id, done:true})` und wird ohne LLM ausgeführt. Knöpfe, die Denken erfordern („Finde Alternativen“), schicken eine strukturierte Nachricht an den Agenten.
+- **Streaming:** Widgets erscheinen mit Platzhaltern und füllen sich.
+- **Proaktive Widgets:** Der Agent kann Widgets ohne Chat in den Feed oder die Heute-Ansicht legen und fortschreiben (z. B. „Paketverfolgung“).
+- **Sprachfassung:** Jede Komponente hat eine Text- bzw. Vorlesefassung (für Sprache, Benachrichtigungen, Screenreader).
+- **Eval-Ziel:** Der Agent soll Widgets *großzügig* einsetzen, aber nicht als Selbstzweck. Eine Ja/Nein-Antwort braucht keine Karte.
+
+**Standards:** Intern ein eigener, schlanker Katalog. Nach außen Unterstützung für **MCP-Apps** (UI-Ressourcen von Drittanbieter-MCP-Servern, sandboxed), damit externe Werkzeuge eigene Oberflächen mitbringen können.
+
+## Sprache: zuhören und vorlesen
+
+Spracheingabe und Vorlesen sind **fester Teil des OS**, kein Add-on.
+
+### Bausteine
+
+| Baustein | Standard | Alternative |
+|----------|----------|-------------|
+| **Spracherkennung (STT)** | Whisper (`faster-whisper` bzw. `whisper.cpp`) auf dem Jarv-OS-Gerät, Modellgröße je nach Hardware | Sprach-Schnittstelle von Anthropic, sobald es eine gibt |
+| **Sprachausgabe (TTS)** | Piper auf dem Gerät (gute deutsche Stimmen) | Sprach-Schnittstelle von Anthropic, sobald es eine gibt |
+| **Sprachaktivität** | VAD (z. B. Silero) für automatisches Satzende | Push-to-Talk |
+
+**Eine Pipeline für alles:** Web, Apps, Telegram-Sprachnachrichten und später Satelliten schicken ihr Audio an **dieselbe** Pipeline auf dem Gerät. So klingt und versteht der Agent überall gleich, und es gibt nur eine Stelle zum Verbessern.
+
+**Wählbar in den Einstellungen:** Unter „Diktat und Vorlesen“ stellt man ein, wer zuhört und vorliest. Standard ist **Jarv-OS** (Whisper und Piper auf dem Gerät). Die Alternative ist **dieses Gerät**: Browser oder Handy erkennen und sprechen selbst. Das braucht keine Sprachdienste, hängt aber vom Gerät ab und kann Audio an dessen Hersteller schicken. Die Wahl gilt für alle Geräte; die Einstellungen zeigen, ob die Dienste bereit sind.
+
+**So ist es umgesetzt:** Whisper (`rhasspy/wyoming-whisper`) und Piper (`rhasspy/wyoming-piper`) laufen im Compose-Betrieb als eigene Container und sprechen das **Wyoming-Protokoll** von Home Assistant. Der Core spricht mit ihnen und bietet zwei Endpunkte an, die eine Sitzung verlangen: `POST /speech/transcribe` (PCM mit 16 kHz, 16 Bit, mono; höchstens fünf Minuten) und `POST /speech/synthesize` (Text, Antwort als WAV). Die Stimme folgt der Sprache (Deutsch: Thorsten, Englisch: Lessac). Browser geben das Mikrofon nur über **HTTPS oder auf localhost** frei; im Heimnetz über HTTP geht deshalb nur das Vorlesen, bis die Verbindung über den Projekt-Server oder die App läuft.
+
+**Warum nicht die Pipeline des KI-Anbieters?** Das wäre die erste Wahl. Anthropic bietet aber nach aktuellem Stand keine öffentliche Schnittstelle für Spracherkennung oder Sprachausgabe an; der Sprachmodus gibt es nur in den Claude-Apps selbst. Die Pipeline ist deshalb austauschbar gebaut (`speech-provider`): Sobald Anthropic so etwas anbietet, wechseln wir dorthin, für alle Kanäle auf einmal.
+
+Auf dem Gerät heißt außerdem: kein zusätzliches Konto, keine Kosten, und Audio verlässt das Haus nicht. Auf einem Raspberry Pi 5 läuft ein kleineres Whisper-Modell; ein Mini-PC ist für Sprache die bessere Wahl. Die Stimme gehört zum **Charakter** und wird im Onboarding mit ausgewählt.
+
+### Wo Sprache auftaucht
+
+- **Web & Apps:** Mikrofon-Knopf im Chat (Diktat; das Wesen hört dabei zu) und später ein **Gesprächsmodus** (freihändig, Wesen im Vollbild, Antwort wird gestreamt vorgelesen, sobald der erste Satz steht)
+- **Vorlesen-Knopf** an jeder Antwort; optional „Antworten vorlesen“ für neue Antworten im offenen Gespräch. Vorgelesen wird eine Sprachfassung ohne Code, Tabellen und Auszeichnungen
+- **Telegram:** Sprachnachrichten werden transkribiert. Wer per Sprachnachricht fragt, bekommt optional eine Sprachnachricht zurück (einstellbar).
+- **Später:** Sprach-Satelliten im Haus, z. B. kompatibel zum **Wyoming-Protokoll** von Home Assistant, damit vorhandene HA-Voice-Hardware mit Jarv-OS sprechen kann
+
+### Gesprochene Antworten
+
+Im Sprachmodus bekommt der Agent das Kanalprofil „Sprache“: kurze Sätze, keine Listen mit 10 Punkten, Zahlen ausgeschrieben. Widgets erscheinen parallel auf dem Bildschirm, vorgelesen wird nur die Sprachfassung („Ich hab dir drei Fahrräder rausgesucht, das günstigste kostet 95 Euro.“).
+
+## Benachrichtigungen
+
+Meldet sich Jarv-OS von selbst, soll man es auch mitbekommen, wenn gerade keine Ansicht offen ist.
+
+- **Was eine Benachrichtigung auslöst:** jede Antwort auf Herzschlag, Zeitplan oder Webhook (außer „Nichts zu melden“) und das Werkzeug `notify_user`, mit dem der Agent selbst Bescheid gibt, etwa wenn eine lange Aufgabe fertig ist.
+- **Benachrichtigungen sind Objekte** (`notification`: Titel, kurzer Text ohne Markdown, Quelle, Gespräch, dringend, still, gelesen). Der Core legt sie an, sie erscheinen live auf allen Geräten, und jedes Gerät entscheidet selbst, wie es sie zeigt. Die 200 neuesten bleiben.
+- **Ruhezeiten:** Was in den Ruhezeiten entsteht, ist still. Kein Gerät meldet es von sich aus, es wartet in der Liste. Dringendes kommt trotzdem.
+- **Gelesen** ist eine Benachrichtigung, sobald man sie in der Liste öffnet, „Alle gelesen“ wählt oder ihr Gespräch offen und zu sehen ist. Das gilt auf allen Geräten (Anfrage `notifications.markRead`).
+- **Web:** Eine Glocke mit Zähler in Seitenleiste und Kopfzeile öffnet die Liste der 50 neuesten; ein Tipp öffnet das Gespräch. Browser-Benachrichtigungen schaltet man pro Gerät in den Einstellungen ein. Sie kommen, solange Jarv-OS in einem Tab offen ist, der gerade nicht zu sehen ist; ohne offenen Tab gibt es keine. Wie das Mikrofon gibt der Browser sie nur über HTTPS oder auf `localhost` frei.
+- **iOS-App:** Liste mit „Alle gelesen“ und Zähler im Reiter; neue Benachrichtigungen kommen beim Öffnen und im Hintergrundabruf als Mitteilungen des Handys (siehe [Apps](#ios--und-android-apps)).
+
+## Gestaltung der Oberfläche
+
+Die Richtung (nach den Vorlagen des Nutzers): **warm, weich, mit einem lebendigen Wesen mittendrin**, im Dunkel- oder Hell-Modus.
+
+| Element | Gestaltung |
+|---------|------------|
+| **Grundfläche** | Dunkel: fast schwarz; Hell: warmes Off-White. Jeweils mit einem dezenten Farbverlauf im Hintergrund, abgeleitet aus der Akzentfarbe. Leuchten wird sparsam eingesetzt |
+| **Akzent** | **Folgt der Farbe des Wesens** (siehe unten). Wird für Hauptaktionen, aktive Zustände und das Glühen im Gesprächsmodus genutzt. Ohne gestaltetes Wesen ist der Standard ein leuchtendes Orange |
+| **Karten** | große Radien, leicht durchscheinend mit Glas-Effekt (Hintergrund-Unschärfe), feine helle Kanten statt harter Rahmen |
+| **Chat** | Vollbild ohne umgebende Karte: Verlauf in einer ruhigen Lesespalte, Eingabefeld unten angedockt. Nachrichten des Nutzers als Sprechblase, Antworten des Agenten frei mit kleinem Orb |
+| **Chips** | Pill-förmige Vorschläge unter dem Eingabefeld („Ideen sammeln“, „Zusammenfassen“), wischbar |
+| **Typografie** | große, ruhige Begrüßung („Woran arbeiten wir heute?“), sonst klare, gut lesbare Grotesk-Schrift |
+| **Navigation (Apps)** | schwebende **Pill-Leiste unten** mit wenigen Zielen; daneben ein runder **Mikrofon-Knopf** bzw. „+“ als Hauptaktion |
+| **Gesprächsmodus** | Vollbild: das Wesen (oder ein glühender Orb in der schlichten Variante) in der Mitte, gesprochener Text groß darunter, Mikrofon unten |
+| **Das Wesen in der Oberfläche** | Es sitzt nicht nur in einem Kasten, sondern **lebt in der UI**: lugt über den Rand einer Karte, liegt neben der Aufgabenliste, winkt auf dem Startbildschirm, schläft in Ruhezeiten in der Ecke. Immer zurückhaltend, nie im Weg |
+
+Die Gestaltung wird als Design-Tokens im Paket `@jarvos/theme` festgelegt und gilt gleich für Web, Apps und Widgets.
+
+### Akzentfarbe aus dem Wesen
+
+Die Grundfarbe, die man dem Wesen im Onboarding oder später gibt, wird zur **Akzentfarbe der ganzen Oberfläche**. Ändert man die Farbe des Wesens, färbt sich sofort alles mit: Web-GUI, Apps, Homescreen-Widgets und das App-Icon (wo das System alternative Icons erlaubt).
+
+- **Eine Farbe rein, eine Palette raus:** Aus der Wesen-Farbe wird automatisch eine Palette erzeugt (z. B. im OKLCH-Farbraum): Akzent, gedämpfte Varianten für Flächen und Verläufe, Hover- und Gedrückt-Zustände, das Glühen.
+- **Immer lesbar:** Helligkeit und Sättigung werden für den Dunkel- und den Hell-Modus getrennt angepasst, so dass Text auf Akzentflächen den Kontrast nach WCAG AA erfüllt. Ein sehr dunkles Fell ergibt im Dunkel-Modus also einen aufgehellten Akzent, ein sehr helles Fell im Hell-Modus einen kräftigeren.
+- **Bedeutungsfarben bleiben fest:** Rot für Fehler, Grün für Erfolg, Gelb für Warnungen und die Farben der Berechtigungsstufen ändern sich nicht mit dem Wesen, damit sie immer eindeutig sind.
+- **Mehrfarbige Wesen:** Maßgeblich ist die Grundfarbe; die Zweitfarbe darf für Verläufe im Hintergrund genutzt werden.
+
+### Dunkel- und Hell-Modus
+
+- **Umschaltbar:** ein Schalter in der Kopfzeile bzw. in den App-Einstellungen, dazu „Wie das System“ (folgt Handy bzw. Browser, auch automatisch am Abend). Standard ist „Wie das System“.
+- Die Einstellung gilt pro Gerät, damit z. B. das Handy dunkel und der Laptop hell sein kann.
+- Umschalten wirkt **sofort** und weich überblendet, ohne Neuladen.
+- **Das Wesen passt sich an:** Licht und Umgebung der 3D-Szene wechseln mit (im Dunkel-Modus warmes Abendlicht mit Glühen, im Hell-Modus weiches Tageslicht). Das Wesen selbst behält seine Farben.
+
+## Mehrsprachigkeit
+
+**Kein fester Text im Code.** Jeder Text, den Jarv-OS selbst anzeigt, wird über einen **Übersetzungsschlüssel** referenziert (`hintergrund.abbrechen`, `freigabe.knopf.erlauben`). Zum Start gibt es **Deutsch und Englisch**. Eine weitere Sprache ist nur eine neue Übersetzungsdatei, ohne Codeänderung.
+
+| Was | Wie |
+|-----|-----|
+| **Feste Texte** (Menüs, Knöpfe, Fehlermeldungen, Onboarding) | Schlüssel in gemeinsamen Übersetzungsdateien (`packages/i18n/de.json`, `en.json`) im **ICU-MessageFormat** (Plural, Geschlecht, Platzhalter: „{anzahl, plural, one {# Aufgabe} other {# Aufgaben}}“) |
+| **Wo sie gelten** | überall dieselben Dateien: Web-GUI, Apps, Widgets, Push-Texte, Telegram-Knöpfe, Bildschirm am Gerät, Supervisor-Meldungen |
+| **Datum, Uhrzeit, Zahlen, Währung** | nie selbst formatieren, sondern über die Sprach-/Regionseinstellung (`Intl`), z. B. „16.12.2026“ vs. „12/16/2026“ |
+| **Widgets** | Inhalte schreibt der Agent in der Sprache des Nutzers; feste Teile (Knöpfe wie „Freigeben“, Statusnamen) kommen aus den Schlüsseln |
+| **Antworten des Agenten** | in der eingestellten Sprache. Schreibt der Nutzer in einer anderen Sprache, antwortet der Agent in dieser |
+| **Sprache (Stimme)** | Whisper erkennt viele Sprachen; Piper-Stimme passend zur Sprache, im Onboarding auswählbar |
+| **Interne Prompts** | System-Prompts, Wächter und Prüfer sind einsprachig (Englisch) und werden nicht übersetzt. Sie weisen das Modell an, in der Sprache des Nutzers zu antworten |
+| **Mitgelieferte Skills und Katalog** | Beschreibungen mit Übersetzungen; Skills selbst sind Anweisungen ans Modell und funktionieren sprachunabhängig |
+
+- **Umstellen:** In den Einstellungen, sofort und ohne Neuladen. Standard ist die Sprache von Browser bzw. Handy. Bei mehreren Personen hat jede ihre eigene Sprache.
+- **Fehlende Übersetzung:** Es wird der englische Text angezeigt, nie der rohe Schlüssel. Ein Prüfschritt im Build meldet fehlende oder überzählige Schlüssel.
+- **Weitere Sprachen:** später gemeinsam mit der Community über eine Übersetzungsplattform (z. B. Weblate), wie bei Home Assistant.
+- **Layout:** Texte dürfen länger werden (Deutsch ist oft 30 % länger als Englisch), und das Layout ist auf Rechts-nach-links-Sprachen vorbereitet (logische CSS-Eigenschaften statt links/rechts).
+
+## Ansichten der Web-GUI (und Apps)
+
+```
+┌─────────────────────────────────────────────────────────────────────┐
+│ [🫧 Nova · arbeitet…]                          🎙️  🔔 3   ⚙️   👤  │
+├───────────────┬─────────────────────────────────────────────────────┤
+│ 🏠 Heute       │                                                     │
+│ 💬 Chat        │   Hauptbereich                                      │
+│ ⚙️ Hintergrund │                                                     │
+│ ✅ Aufgaben    │                                                     │
+│ 📋 Listen      │                                                     │
+│ ⏰ Automationen│                                                     │
+│ 🧰 Fähigkeiten │   (Skills · Werkzeuge)                              │
+│ 🧠 Gedächtnis  │   (Charakter · Nutzer · Journal · Notizbuch)        │
+│ 🔌 Verbindungen│                                                     │
+│ 🖥️ Arbeitsplatz│                                                     │
+│ 📁 Dateien     │                                                     │
+└───────────────┴─────────────────────────────────────────────────────┘
+```
+
+| Ansicht | Zweck |
+|---------|-------|
+| **🏠 Heute** | Wesen, Nachrichten des Agenten, offene Arbeit, Termine und Aufgaben, angepinnte Widgets |
+| **💬 Chat** | Gespräche in Web/App (Telegram-Verläufe sind lesbar, aber getrennt), Widgets, Anhänge, Sprache. Optionales Kontext-Panel: welche Skills, Werkzeuge und Notizen benutzt wurden |
+| **⚙️ Hintergrund** | Eigenes Fenster für alles, was im Hintergrund läuft (siehe unten) |
+| **✅ Aufgaben / 📋 Listen** | Vollwertige Todo- und Listen-Apps, gemeinsam mit dem Agenten. Aufgaben können ihm zugewiesen werden |
+| **⏰ Automationen** | Herzschlag (🔒, nur Verlauf), Zeitpläne und Ereignis-Auslöser als Karten, grafischer Editor „Wenn … dann …“, Verbrauch pro Auslöser |
+| **🧰 Fähigkeiten** | Zwei Reiter: **📘 Skills** (Bibliothek, Versionen, was der Lern-Wächter neu angelegt hat) und **🔧 Werkzeuge** (native Tools, Integrationen, MCP-Server, Berechtigungen) |
+| **🧠 Gedächtnis** | Charakter bearbeiten, Nutzer (durchsuchbare Einträge), Journal (Chronik über alle Kanäle), Notizbuch (Datei-Browser) |
+| **🔌 Verbindungen** | Integrationen, MCP-Katalog, Kanäle, Discovery-Vorschläge, Claude-Konto & Kontingent |
+| **🖥️ Arbeitsplatz** | Dateien im Zuhause (ansehen, bearbeiten, anlegen, löschen) und ein Terminal mit Zusatztasten für Touch-Geräte; später Live-Stream von Desktop/Browser, Werkbänke als Kacheln, Snapshots, Übernehmen-Modus |
+| **📁 Dateien** | `~/Dokumente` mit Vorschau, Upload, Teilen |
+
+## Hintergrundarbeit und Gedanken sichtbar machen
+
+Alles, was der Agent im Hintergrund tut, soll man sehen können, ohne danach suchen zu müssen.
+
+### Das Hintergrund-Fenster
+
+Hintergrundarbeit hat ein **eigenes Menü bzw. Fenster** („⚙️ Hintergrund“). Man erreicht es über die Seitenleiste oder ein Symbol mit Zähler oben in der Kopfzeile (z. B. `⚙️ 3`), in den Apps als eigener Bildschirm.
+
+```
+┌─ ⚙️ Hintergrund ────────────────────────────────────────────────────────┐
+│ Läuft jetzt                     │  🔎 Recherche eBay  · Subagent        │
+│ ▶ 🔎 Recherche eBay     01:10   │  Auftrag: 20-Zoll-Kinderfahrrad <150€ │
+│   🔎 Recherche Kleinanz. 00:51  │  Schritt 7/~12 · Werkbank #4          │
+│   📌 Steuerunterlagen   3/7     │  ─────────────────────────────────── │
+│   📚 Lern-Wächter       läuft   │  14:02 browser.open  ebay.de/…        │
+│                                  │  14:02 browser.read  Seite 3          │
+│ Wartet                           │  14:03 💭 „Zwei Angebote zu weit…“   │
+│   📌 Fahrrad kaufen  (Antwort)   │  [🖥️ Live zuschauen]                  │
+│                                  │                                       │
+│ Verlauf (heute)                  │  [⏸ Pausieren]   [✖ Abbrechen]        │
+│   ✓ 💓 Herzschlag 13:30 still    │                                       │
+│   ✓ ⏰ Morgenbriefing 07:00      │                                       │
+└──────────────────────────────────────────────────────────────────────────┘
+```
+
+- **Links die Liste**, gruppiert nach *Läuft jetzt* (Subagenten, offene Arbeit in Bearbeitung, Wächter, Auslöser-Läufe), *Wartet* (offene Arbeit, die auf etwas wartet) und *Verlauf*.
+- **Rechts die Details** zum ausgewählten Eintrag: Auftrag, Fortschritt, Schritte und Tool-Aufrufe live mitlaufend, Gedanken (falls eingeschaltet), Screenshots, Verbrauch. Bei Browser-Arbeit führt **„Live zuschauen“** in die Live-Ansicht.
+- **Eingreifen:** pausieren, abbrechen, bei offener Arbeit auch „Weitermachen“. Wird abgebrochen, erfährt der Hauptagent davon und erwähnt es nicht weiter als offen.
+- Im Chat bleibt nur ein kleiner Hinweis, z. B. das Symbol mit Zähler. Das Gespräch selbst bleibt aufgeräumt.
+
+In den Apps zeigt zusätzlich die **Live Activity** (iOS) bzw. die Laufzeit-Benachrichtigung (Android), dass gerade gearbeitet wird. Ein Tipp darauf öffnet das Hintergrund-Fenster.
+
+### Gedanken auf Wunsch
+
+Claude kann vor der Antwort „nachdenken“ (Extended Thinking). Jarv-OS zeigt diese Gedanken **auf Wunsch**:
+
+- An jeder Antwort sitzt ein eingeklappter Bereich **„💭 Gedanken“**, der aufklappbar ist. Er erscheint auch in den Details im Hintergrund-Fenster.
+- Einstellung: **aus · einklappbar (Standard) · immer offen**
+- Die Gedanken kommen so, wie die Claude-API sie liefert. Je nach Modell können das Zusammenfassungen des Denkprozesses sein, nicht der vollständige Wortlaut.
+- In Telegram & Co. werden keine Gedanken angezeigt.
+
+### Auch das Wesen zeigt es
+
+Arbeitet der Agent im Hintergrund, zeigt das Wesen den Zustand `arbeitet`, mit kleinen „Helferlein“ für laufende Subagenten.
+
+## Clients
+
+### Web-GUI
+Hauptoberfläche unter `http://jarv-os.local` und über Fernzugriff; als **PWA** installierbar.
+
+**Umgesetzt** (Phase 0):
+
+- **Aufbau:** Seitenleiste mit Navigation und Gesprächsliste am Desktop; auf dem Handy Kopfzeile, untere Navigation und die Gespräche in einer Schublade. Adressen per Hash (`#chat/<id>`, `#memory/notebook/<pfad>`), damit Zurück und Lesezeichen funktionieren.
+- **Chat:** mehrere Gespräche (neu, umbenennen, löschen; Titel automatisch aus der ersten Nachricht). Antworten werden live gestreamt und als Markdown dargestellt (Tabellen, Code mit Kopieren-Knopf, Checklisten, Links). Während der Arbeit zeigt die Antwort, welche Werkzeuge der Agent benutzt. Objekte, die er anlegt oder ändert, erscheinen als **lebende Widgets** (Aufgabe, Liste) direkt unter der Antwort und lassen sich dort bedienen. Bietet er Antwortmöglichkeiten an, erscheinen sie als Knöpfe. Stoppen, Wiederholen, Kopieren, Tagestrenner, Vorschläge im leeren Gespräch, „Nach unten“-Knopf. Enter sendet, Umschalt+Enter macht eine neue Zeile.
+- **Aufgaben:** gruppiert nach Überfällig, Heute, Diese Woche, Später, Ohne Datum; Details mit Notizen, Fälligkeit, Zuständigkeit (ich oder der Agent); Erledigte einklappbar und aufräumbar.
+- **Listen:** Kacheln mit Fortschritt, Einträge abhaken, bearbeiten, entfernen, Erledigte aufräumen, Liste umbenennen.
+- **Gedächtnis:** Charakter und Nutzer bearbeiten (Zeichenzähler, Speichern mit Strg+S), Journal mit Suche und Nachladen älterer Einträge, Notizbuch als Ordnerbaum mit Suche, Lesen, Bearbeiten, Anlegen und Löschen.
+- **Claude verbinden:** Ohne funktionierenden Zugang zeigt das leere Gespräch statt der Vorschläge eine Karte mit Anleitung und Eingabefeld für das Token. In den Einstellungen: Zustand (verbunden, nicht geprüft, abgelehnt), letzte erfolgreiche Anfrage, erneut prüfen, anderes Token verwenden, trennen.
+- **Anmeldung:** Beim ersten Öffnen legt man ein Passwort fest, danach meldet sich jedes Gerät damit an (siehe [Zugang zur Oberfläche](06-sicherheit-und-vertrauen.md#zugang-zur-oberfläche)). Wird ein Gerät abgemeldet, wechselt es sofort zur Anmeldung.
+- **Automationen:** Zeitpläne (anlegen mit Name, Auftrag und einmal, täglich an Wochentagen oder im Abstand; nächster Lauf, pausieren, löschen), Webhooks (Adresse mit Schlüssel zum Kopieren, letzter Aufruf, pausieren, löschen) und der Herzschlag mit letztem Schlag und Ruhezeiten. Weckt ein Ereignis den Agenten, steht im Chat eine kleine, aufklappbare Ereigniskarte über seiner Antwort.
+- **Einstellungen:** Aussehen des Wesens, Claude-Konto, Zugang (angemeldete Geräte, Passwort ändern), Zeit und Ruhezeiten, Diktat und Vorlesen, Benachrichtigungen auf diesem Gerät, Apps koppeln (QR-Code, Zustand des Projekt-Servers), Darstellung und Sprache.
+
+### iOS- und Android-Apps
+Gemeinsame Codebasis mit React Native/Expo in `apps/mobile`, komplett nativ. Sync-Client, Gesprächs- und Benachrichtigungshelfer (`@jarvos/sdk`), Übersetzungen (`@jarvos/i18n`), Farben (`@jarvos/theme`) und Tunnel (`@jarvos/tunnel`) sind dieselben Pakete wie in der Web-GUI.
+
+**Umgesetzt** (iOS, Phase 0):
+
+- **Koppeln:** QR-Code aus „Apps koppeln“ mit der Kamera scannen, den Link einfügen oder ihn auf dem Handy antippen (`jarvos://pair?…`). Die App holt sich dafür ein eigenes Sitzungs-Token und legt es mit dem Geräteschlüssel in der Schlüsselbund-Ablage des Handys ab. Entkoppeln löscht beides.
+- **Weg zum Gerät:** Beim Start und jedes Mal, wenn die App nach vorne kommt, prüft sie, ob das Gerät im Heimnetz antwortet. Wenn ja, redet sie direkt mit ihm, sonst durch den verschlüsselten Tunnel über den Projekt-Server. Die Kopfzeile zeigt, welcher Weg gerade gilt.
+- **Chat** mit dem zuletzt aktiven Gespräch, Antworten erscheinen live; **Aufgaben** anlegen und abhaken; **Benachrichtigungen** als Liste (antippen öffnet das Gespräch und markiert sie gelesen); **Einstellungen** mit Verbindung, Benachrichtigungen und Entkoppeln. Farben folgen dem Wesen, Hell und Dunkel folgen dem Handy, die Sprache der Systemsprache.
+- **Mitteilungen ohne Apple-Pushes:** Die App fragt beim Öffnen und im Hintergrundabruf von iOS (frühestens alle 15 Minuten, wann genau, entscheidet iOS) nach neuen Benachrichtigungen und zeigt sie als Mitteilungen des Handys. Stille Benachrichtigungen aus den Ruhezeiten zeigt sie nicht.
+- **Installation über SideStore:** Die CI baut die App unsigniert als `Jarv-OS.ipa` (Workflow `iOS-App`); SideStore signiert sie beim Installieren mit der eigenen Apple-ID. Ein Tag `v*` veröffentlicht `.ipa` und SideStore-Quelle (`sidestore-source.json`, erzeugt von `scripts/sidestore_source.py`). Die Push-Berechtigung wird beim Bauen entfernt, weil SideStore sie nicht signieren kann.
+
+**Geplant:**
+
+- **Android-App** aus derselben Codebasis
+- **Widgets** im Chat wie in der Web-GUI, mehrere Gespräche, Gedächtnis
+- **Aktionen in Mitteilungen** (Freigeben/Ablehnen direkt aus der Mitteilung)
+- **Homescreen-Widgets:** das Wesen, die Heute-Karte, eine angepinnte Liste
+- **Live Activities / Dynamic Island** (iOS) bzw. Laufzeit-Benachrichtigung (Android), solange der Agent arbeitet
+- **Teilen-Erweiterung:** „An Nova senden“ aus jeder App
+- **Sprache:** Diktat, Gesprächsmodus, Kurzbefehl/Assistent-Taste
+- **Kontextquellen** (opt-in): Standort, Fokus-Modus, Kalender des Telefons
+
+### Telegram & weitere Kanäle
+Siehe [Kanäle](#kanäle-getrennte-gespräche-gemeinsames-gedächtnis). Jeder Kanal-Account wird einmalig mit dem Nutzer verknüpft (Code im Onboarding). Nachrichten von Unbekannten landen in einer Quarantäne-Ansicht.
+
+### Verbindung zwischen Jarv-OS und dem Handy
+
+**Zuhause im WLAN** finden sich App und Gerät direkt (mDNS, `jarv-os.local`). Dafür braucht es nichts.
+
+**Unterwegs** muss das Handy das Gerät zuhause erreichen, das meist hinter einem Router ohne Portfreigabe sitzt, oft sogar hinter Carrier-NAT. Dafür gibt es **einen kleinen Server des Projekts**, und zwar **ohne Tunnel**:
+
+```
+ 📱 App ──── verschlüsselt ───► ☁️ Jarv-OS-Server ◄─── ausgehende Verbindung ─── 🏠 Jarv-OS
+                                (reicht nur weiter,
+                                 kann nichts lesen)
+```
+
+- **Das Gerät hält eine ausgehende Verbindung** (WebSocket) zum Projekt-Server. Keine Portfreigabe, kein DynDNS, keine Domain, funktioniert auch hinter Carrier-NAT. Beim Verbinden weist es sich mit seinem Schlüssel aus (Ed25519, unterschreibt eine Herausforderung); seine Kennung beim Server ist ein Hash dieses Schlüssels. Fällt die Verbindung, versucht es das Gerät mit wachsendem Abstand erneut.
+- **Die App spricht unterwegs mit dem Server**, der die Nachrichten an das Gerät weiterreicht. Zuhause im WLAN redet die App direkt mit dem Gerät.
+- **Kopplung per QR-Code** in den Einstellungen unter „Apps koppeln“: Der QR-Code enthält den öffentlichen Schlüssel des Geräts, einen Einmal-Code (zehn Minuten gültig), die Adresse im Heimnetz und die des Projekt-Servers. Gegen den Code bekommt die App ein Sitzungs-Token, ohne Passwort; im Heimnetz über `/auth/pair`, unterwegs durch den Tunnel.
+- **Ende-zu-Ende-verschlüsselt:** Jede Verbindung der App beginnt mit einem Handschlag. Aus zwei X25519-Werten (flüchtiger Schlüssel der App gegen den Geräteschlüssel und gegen einen flüchtigen des Geräts) entsteht je Richtung ein ChaCha20-Poly1305-Schlüssel. Weil die App den Geräteschlüssel aus dem QR-Code kennt, kann sich niemand dazwischenschalten, auch nicht der Server; alte Mitschnitte bleiben unlesbar, selbst wenn der Geräteschlüssel später bekannt würde. Im Tunnel meldet sich die App mit ihrem Token beim normalen Sync an, als säße sie im Heimnetz; der Tunnel verhält sich für den Sync-Client (`@jarvos/sdk`) wie ein WebSocket, Web-GUI und App teilen also denselben Client. Der Server sieht nur Bytes und speichert nichts.
+- **Benachrichtigungen unterwegs:** Die iOS-App kommt über SideStore aufs Handy und kann deshalb keine Pushes von Apple empfangen. Sie holt [Benachrichtigungen](#benachrichtigungen) beim Öffnen und im Hintergrundabruf über denselben Weg und zeigt sie als Mitteilungen des Handys.
+- **Derselbe Server** soll später auch den [Katalog](03-agent-und-wissen.md#skills-teilen-der-katalog) beherbergen.
+
+Technisch ist der Projekt-Server das Paket `relay/` (ein Container, Betrieb siehe [relay/README.md](../relay/README.md)); Schlüssel, Handschlag und Protokoll liegen in `@jarvos/tunnel` und werden von Core, Server und App gemeinsam genutzt.
+
+**Warum kein Tunnel?** Ein Tunnel (direkte Verbindung per Hole Punching, z. B. iroh) hätte nur Bandbreite gespart. Die ist bei Chat-Nachrichten, Objekt-Änderungen und Sprache aber gering. Ein einfacher Weiterleitungs-Server ist deutlich leichter zu bauen und zu betreiben. Nur große Datenströme (Live-Ansicht des Browsers, große Dateien) fallen dabei ins Gewicht; die Live-Ansicht wird unterwegs deshalb mit niedrigerer Bildrate übertragen.
+
+**Was das kostet:** Nur einen kleinen Server (einige Euro im Monat, wächst langsam mit der Nutzerzahl). Das trägt das Projekt; ein Abo ist dafür nicht nötig. Ohne Apple-Pushes braucht es auch kein Apple-Entwicklerkonto.
+
+**Ohne unseren Server:** Den Server-Teil kann man selbst betreiben (Open Source, ein Container). Telegram funktioniert immer, weil der Bot die Verbindung zu Telegram selbst aufbaut.
+
+## Das Wesen (Avatar)
+
+Ein **echtes, 3D-gerendertes Wesen**, das auf Geschehnisse reagiert. Es ist die sichtbare Gestalt des Agenten und wird im Onboarding gemeinsam mit Name und Charakter gestaltet.
+
+### Gestaltung
+
+Das Wesen ist ein **weiches, aufgeblasenes Plüschwesen ohne Mund**: eine runde Silhouette, zwei kleine glänzende Augen, sonst nichts, was menschlich wirkt. Gefühle zeigt es über Augen, Blick und Körper. So bleibt es freundlich und wirkt nie unheimlich.
+
+Das Aussehen wird in den Einstellungen in einem **Baukasten** zusammengestellt und gehört zum Objekt `creature`. Oben steht groß das Wesen, darunter Reiter (Form, Augen, Brille, Extras, Oberfläche) mit **Bild-Kacheln** statt Textknöpfen; der Name jeder Möglichkeit steht als Tooltip und für Screenreader daran. Jede Änderung erscheint sofort an allen Stellen und auf allen Geräten. „Überrasch mich“ würfelt ein stimmiges Aussehen. Unbekannte Werte (etwa aus einer älteren Version) fallen beim Laden auf den Standard zurück.
+
+| Was | Auswahl | im Schema |
+|-----|---------|-----------|
+| **Farbe** | 16 Farben in der Palette (auch Weiß, Grau, Schwarz) oder frei gewählt; daraus entsteht die Akzentfarbe der Oberfläche. Iris und Stoffe (Mützen, Schal) nehmen die Gegenfarbe, auf sehr dunklem Fell werden die Augen hell | `color` |
+| **Form** | Kugel, Kissen, Bohne, Tropfen, Dreieck, Herz, Wolke, Blüte, Stern, Bär, Katze, Hase | `shape` |
+| **Augen** | Bohnen, Pünktchen, Kulleraugen, funkelnd mit farbiger Iris, Wackelaugen, mit Wimpern, verschlafen, weit auseinander, Sterne | `eyes` |
+| **Brille** | keine, rund, eckig, Sonnenbrille, Herzbrille, Sternbrille, Monokel | `glasses` |
+| **Oberfläche** | flauschig, zottelig, kurzer Plüsch, glänzend glatt, matt wie Knete | `texture` |
+| **Extras** | je eines am Kopf (Mütze, Baskenmütze, Krone, Partyhut, Kopfhörer, Spross, Heiligenschein), an der Seite (Schleife, Blume), am Hals (Schal, Fliege) und im Gesicht (rosige Wangen, Sommersprossen) | `accessories` |
+| **Stimme** | passend zum Charakter, siehe Sprache | – |
+
+Später kommen weitere Bausteine dazu: Muster (Flecken, Streifen), Zweitfarbe, Antennen und Hörner, und Extras, die mit der Zeit dazukommen, etwa für gelernte Skill-Kategorien.
+
+### Zustände (deterministisch, vom Event-Bus gesteuert)
+
+| Zustand | Auslöser | Darstellung (Beispiel) |
+|---------|----------|------------------------|
+| `schlaeft` | Ruhezeit, lange inaktiv | eingerollt, Augen zu, langsames Atmen |
+| `wach` | Standard | blinzelt, schaut sich um, Fell bewegt sich leicht |
+| `hoert_zu` | Nutzer tippt oder spricht | neigt den Kopf, Augen groß, reagiert auf Lautstärke |
+| `denkt` | Modell-Aufruf läuft | Blick wandert nach oben, Denkblasen |
+| `spricht` | Sprachausgabe läuft | der Körper federt im Takt der Sprache |
+| `arbeitet` | Hintergrundarbeit läuft | Werkzeug in der Hand je nach Tätigkeit (🔎, 🔧, 🏠); Subagenten als kleine Helferlein |
+| `wartet` | Freigabe/Rückfrage offen | schaut den Nutzer direkt an |
+| `freut_sich` | Erfolg, Lob | Hüpfer, Fell plustert sich |
+| `besorgt` | Fehler, Kontingent knapp | duckt sich, Brauen hoch |
+| `lernt` | Lern-Wächter hat etwas abgelegt | „Aha“-Geste |
+
+Die Grundzustände bleiben deterministisch. Dazu kommen **Gesten**, die das Modell an Wendepunkten seiner Arbeit selbst setzt (siehe unten).
+
+### Stand in der Web-GUI
+
+In der Web-GUI lebt das Wesen als **Echtzeit-3D-Figur** in der gewählten Form, Farbe und Oberfläche, mit kleinen glänzenden Augen und ohne Mund. Im Chat **wacht es oben über das Gespräch**, groß und mittig, mit Name und Stimmung darunter. An den einzelnen Nachrichten hängt es nicht. Außerhalb des Chats sitzt es klein in der Seitenleiste, dazu als Vorschau in den Einstellungen. Ab mittlerer Größe schaut es dem Mauszeiger nach.
+
+Die Stimmung folgt deterministisch dem Geschehen (im Code mit englischen Namen):
+
+| Stimmung | Wann | Darstellung |
+|----------|------|-------------|
+| `awake` (wach) | Standard | atmet, blinzelt, Fell weht leicht |
+| `listening` (hört zu) | im Eingabefeld steht Text | neigt den Kopf, Augen groß |
+| `thinking` (denkt nach) | das Modell denkt nach | Augen wandern nach oben, Denkblasen |
+| `working` (arbeitet) | ein Werkzeug läuft | schmale Augen, die hin und her wandern, gesenkte Brauen, emsiges Wippen |
+| `speaking` (spricht) | die Antwort wird geschrieben | der Körper federt im Takt |
+| `waiting` (wartet) | Antwortknöpfe offen oder Claude-Konto fehlt | schaut her, wippt |
+| `happy` (freut sich) | kurz nach einer fertigen Antwort | Hüpfer, lachende Augen, Funken |
+| `worried` (besorgt) | Fehler in der letzten Antwort, keine Verbindung zum Core | kleine Augen, Brauen hoch, Schweißtropfen |
+| `sleeping` (schläft) | fünf Minuten ohne Bedienung | Augen zu, tiefer Atem, Zz |
+
+Woran der Agent gerade ist, steht als `phase` (`thinking`, `working`, `writing`) an der laufenden Antwort. Der Core setzt sie aus dem Strom des Modells: Ein Denkblock heißt nachdenken, ein Werkzeugaufruf heißt arbeiten, Text heißt schreiben.
+
+**Gesten** legen sich für knapp zwei Sekunden über die Stimmung und stehen als `gestures` an der Antwort:
+
+| Geste | Wann | Darstellung |
+|-------|------|-------------|
+| `idea` | eine gute Idee, die Lösung gefunden | Augen groß, kleiner Hüpfer, Glühbirne |
+| `nod` | etwas hat geklappt, Zustimmung | nickt mit lachenden Augen |
+| `headshake` | verrannt, etwas klappt nicht | schüttelt den Kopf, Augen zugekniffen, Brauen hoch |
+| `puzzled` | etwas ist unklar oder überraschend | legt den Kopf schief, Fragezeichen |
+
+Das Modell setzt Gesten mit dem Werkzeug `gesture`, an echten Wendepunkten und möglichst zusammen mit anderen Werkzeugaufrufen. Das Werkzeug erscheint nicht unter den benutzten Werkzeugen der Antwort. Schlägt ein Werkzeug fehl, schüttelt das Wesen von selbst den Kopf. Die Oberfläche spielt nur neue Gesten ab, nacheinander. Stauen sie sich, verfallen die älteren, damit das Wesen nicht hinterherhinkt.
+
+Bei „reduzierter Bewegung“ steht das Wesen still in der Haltung seiner Stimmung, ohne Gesten. Ohne WebGL (oder solange der 3D-Teil lädt) zeigt die Oberfläche eine **gezeichnete 2D-Figur** (SVG) mit demselben Umriss, denselben Stimmungen und Gesten.
+
+### Technik
+
+- **Renderer: three.js (WebGL).** Das Wesen wird **prozedural** aufgebaut, ohne Modelldateien. Jede Form ist ein 2D-Umriss als Abstandsfeld (Kreise, Dreiecke, Herz, weich verschmolzen). Daraus wird ein Kissen aufgeblasen: Wie dick der Körper an einer Stelle ist, hängt vom (weichgezeichneten) Abstand zum Rand ab, so wölben sich auch Ohren rund und ohne Falten. Derselbe Umriss zeichnet die 2D-Figur und die Kacheln im Baukasten. Die Stimmungen sind Haltungen, zwischen denen weich überblendet wird, plus Augen, Lider, Brauen, Blickrichtung und kleine Effekte (Denkblasen, Funken, Zz).
+- **Fell:** Echtzeit-Fell mit **Shell-Texturing**: eine deckende Haut und bis zu 36 durchscheinende Schichten darüber, als Instanzen in einem Aufruf gezeichnet. Ein Shader formt daraus einzelne Härchen, die sich mit Schwerkraft und Wind biegen. Kleine Figuren bekommen weniger Schichten.
+- **Ein Renderer für alle Figuren auf der Seite:** Ein gemeinsamer WebGL-Kontext zeichnet jedes sichtbare Wesen nacheinander und kopiert das Bild in dessen eigenes Canvas. So reichen auch viele Wesen im Verlauf für einen einzigen Kontext.
+- **Leistung:** höchstens 30 Bilder pro Sekunde; unsichtbare Figuren (außerhalb des Bildausschnitts, Tab im Hintergrund) werden nicht gezeichnet; ältere Antworten zeigen ein ruhendes Wesen. three.js wird erst nachgeladen, wenn ein Wesen erscheint, und liegt in einem eigenen Paket.
+- **Apps:** Die Apps nutzen dieselbe Szene über `expo-gl`, auf dem three.js läuft. So sieht das Wesen überall gleich aus.
+- **Wo kein Echtzeit-3D möglich ist** (Homescreen-Widgets, Live Activities, Benachrichtigungen, Telegram-Sticker): **vorgerenderte Bilder und kurze Clips** des persönlichen Wesens je Zustand. Sie werden nach jeder Änderung am Aussehen einmal auf dem Jarv-OS-Gerät neu gerendert.
+- **Barrierefreiheit:** Text-Label je Zustand („Jarv · denkt“), reduzierte Bewegung wird respektiert.
+- **Baukasten:** Form, Augen, Brille, Oberfläche und Extras sind prozedurale Bausteine; Extras sitzen auf dem Fell und richten sich nach dem Umriss (Scheitel, Seite, Hals). Ändert sich das Aussehen, baut der gemeinsame Renderer das Modell einmal neu und gibt das alte frei. Ein Aussehen, das er nicht darstellen kann, lässt das bisherige Wesen stehen. Fällt der 3D-Teil ganz aus, übernimmt die 2D-Figur. Sie zeigt Farbe, Form, Augen, Stimmungen und Gesten, aber keine Brille, Oberfläche und Extras.
+- Die Wesen sind **eigene Figuren** von Jarv-OS, keine Nachbildungen bekannter Charaktere.
+
+## Bildschirm am Gerät
+
+Einen Kiosk-Modus gibt es vorerst nicht. Wird an das Jarv-OS-Gerät ein Bildschirm angeschlossen, zeigt er nur einen ruhigen Startbildschirm: **QR-Code und Adresse der Web-GUI** (`http://jarv-os.local` bzw. die IP-Adresse), dazu den Status (läuft / Update / Fehler). Vor dem Onboarding führt der QR-Code direkt zur Einrichtung.
+
+## Onboarding (Ziel: unter 10 Minuten)
+
+1. Image flashen / VM starten → `jarv-os.local` öffnen
+2. **Passwort festlegen** (schützt Web-GUI und Apps), Sprache, Zeitzone
+3. **Mit Claude verbinden:** Token aus `claude setup-token` einfügen, Jarv-OS prüft es sofort mit einer echten Anfrage; Hinweis zum Kontingent
+4. **Dein Agent wird geboren:** Name, Wesen gestalten, Stimme wählen (Hörprobe), Charakter (Regler + Freitext)
+5. **Über dich** (optional, kurz)
+6. **Gefundene Dienste:** Discovery-Karten (Home Assistant, NAS …)
+7. **Erreichbarkeit:** App per QR-Code koppeln (damit ist auch der Zugriff von unterwegs eingerichtet), Telegram verbinden
+8. **Ruhezeiten** festlegen
+9. **Erstes Gespräch**, gern per Sprache: Der Agent stellt sich vor und schlägt drei Startideen als Kacheln vor
