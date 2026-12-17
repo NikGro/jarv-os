@@ -58,5 +58,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           python3 scripts/sidestore_source.py Jarv-OS.ipa "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME" > sidestore-source.json
-          gh release create "$GITHUB_REF_NAME" Jarv-OS.ipa sidestore-source.json \
-            --title "Jarv-OS $GITHUB_REF_NAME" --generate-notes
+          # Wer das Tag mit einem Release auf GitHub anlegt, bekommt die Dateien dort angehängt.
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" Jarv-OS.ipa sidestore-source.json --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" Jarv-OS.ipa sidestore-source.json \
+              --title "Jarv-OS $GITHUB_REF_NAME" --generate-notes
+          fi
