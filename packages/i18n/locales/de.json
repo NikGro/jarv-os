@@ -559,5 +559,20 @@
   "tools.group.chat": "Gespräch",
   "tools.group.chat.text": "Antworten zum Antippen, Gesten des Wesens, Unterchats vorschlagen.",
   "tools.group.other": "Weitere",
-  "tools.group.other.text": "Werkzeuge ohne eigene Gruppe."
+  "tools.group.other.text": "Werkzeuge ohne eigene Gruppe.",
+  "chat.tool.subagent": "Helfer beauftragt",
+  "chat.tool.background": "Im Hintergrund gestartet",
+  "chat.event.process": "Hintergrundprozess",
+  "jobs.title": "Im Hintergrund",
+  "jobs.hint": "Helfer, die {name} Teilaufgaben abnehmen, und Befehle, die länger laufen. Beendetes bleibt einen Tag sichtbar.",
+  "jobs.open": "Im Hintergrund ({count} aktiv)",
+  "jobs.type.agent": "Helfer",
+  "jobs.type.process": "Prozess",
+  "jobs.state.running": "Läuft",
+  "jobs.state.done": "Fertig",
+  "jobs.state.failed": "Fehlgeschlagen",
+  "jobs.state.stopped": "Gestoppt",
+  "jobs.detail.agent": "Auftrag",
+  "jobs.detail.process": "Befehl",
+  "jobs.stop": "Stoppen"
 }

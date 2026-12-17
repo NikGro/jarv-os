@@ -4,6 +4,7 @@ import type { z } from 'zod';
 import type { Access } from './access.js';
 import type { ClaudeAccount } from './account.js';
 import type { Approvals } from './approvals.js';
+import type { Jobs } from './jobs.js';
 import type { ChatService } from './agent/chat.js';
 import type { ClaudeLogin } from './claude-login.js';
 import { hatchingAgenda, startHatching } from './hatching.js';
@@ -25,6 +26,7 @@ export interface RpcContext {
   journal: Journal;
   skills: Skills;
   approvals: Approvals;
+  jobs: Jobs;
   /** Die Werkzeuge des Agenten. */
   tools: readonly { name: string }[];
   chat: ChatService;
@@ -56,6 +58,7 @@ function createHandlers({
   journal,
   skills,
   approvals,
+  jobs,
   tools,
   chat,
   account,
@@ -100,6 +103,11 @@ function createHandlers({
     'approvals.decide': ({ id, decision }, { accountId }) => {
       requireVisible(id, accountId);
       approvals.decide(id, decision);
+      return null;
+    },
+    'jobs.stop': ({ id }, { accountId }) => {
+      requireVisible(id, accountId);
+      jobs.stop(id);
       return null;
     },
     'chat.stop': ({ conversationId }, { accountId }) => {

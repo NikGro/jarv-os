@@ -11,6 +11,7 @@ import { Access } from './access.js';
 import type { RunContext } from './agent/provider.js';
 import { createWorkspaceTools } from './agent/workspace-tools.js';
 import { Approvals } from './approvals.js';
+import { Jobs } from './jobs.js';
 import { ensureSettings } from './proactive.js';
 import { createCoreServer } from './server.js';
 import { Store } from './store.js';
@@ -65,7 +66,10 @@ describe('Arbeitsplatz', () => {
     ensureSettings(store);
     const approvals = new Approvals({ store, timeZone: () => 'Europe/Berlin' });
     const tools = Object.fromEntries(
-      createWorkspaceTools(workspace, approvals).map((t) => [t.name, t]),
+      createWorkspaceTools(workspace, approvals, new Jobs({ store, open: null })).map((t) => [
+        t.name,
+        t,
+      ]),
     );
     const context: RunContext = {
       person: null,

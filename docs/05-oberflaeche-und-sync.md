@@ -276,6 +276,8 @@ Hintergrundarbeit hat ein **eigenes Menü bzw. Fenster** („⚙️ Hintergrund�
 - **Eingreifen:** pausieren, abbrechen, bei offener Arbeit auch „Weitermachen“. Wird abgebrochen, erfährt der Hauptagent davon und erwähnt es nicht weiter als offen.
 - Im Chat bleibt nur ein kleiner Hinweis, z. B. das Symbol mit Zähler. Das Gespräch selbst bleibt aufgeräumt.
 
+**Umgesetzt (erste Stufe):** Im Chat-Kopf erscheint ein Symbol mit der Zahl der laufenden Helfer und Prozesse des Gesprächs, sobald es welche gibt. Es öffnet ein Seitenfenster „Im Hintergrund“: Laufendes steht oben, darunter das Neueste. Jeder Eintrag zeigt Art, Startzeit und Zustand und lässt sich aufklappen: Auftrag oder Befehl, woran ein Helfer gerade ist, die letzten Zeilen eines Prozesses und am Ende das Ergebnis. Prozesse lassen sich dort stoppen; Helfer enden mit der Antwort, die man im Chat stoppt. Beendetes bleibt einen Tag sichtbar.
+
 In den Apps zeigt zusätzlich die **Live Activity** (iOS) bzw. die Laufzeit-Benachrichtigung (Android), dass gerade gearbeitet wird. Ein Tipp darauf öffnet das Hintergrund-Fenster.
 
 ### Gedanken auf Wunsch

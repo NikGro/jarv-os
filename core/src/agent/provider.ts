@@ -46,6 +46,10 @@ export type AgentOutput =
   | { type: 'tool'; name: string }
   /** Werkzeuge haben geantwortet; `ok` ist falsch, wenn eines fehlgeschlagen ist. */
   | { type: 'tool_result'; ok: boolean }
+  /** Ein Subagent übernimmt einen Teil der Arbeit, meldet, woran er ist, und endet. */
+  | { type: 'subagent_started'; id: string; title: string; prompt: string }
+  | { type: 'subagent_progress'; id: string; text: string }
+  | { type: 'subagent_ended'; id: string; state: 'done' | 'failed' | 'stopped'; summary: string }
   | { type: 'done'; sessionId: string }
   | { type: 'error'; reason: MessageError; detail: string };
 

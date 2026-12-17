@@ -22,6 +22,7 @@ import { Journal } from './journal.js';
 import { Knowledge } from './knowledge.js';
 import { Skills } from './skills.js';
 import { Approvals } from './approvals.js';
+import { Jobs } from './jobs.js';
 import { Proactive } from './proactive.js';
 import { RemoteLink } from './remote.js';
 import { createRpcHandler } from './rpc.js';
@@ -58,6 +59,7 @@ async function startCore(relayUrl?: string): Promise<TestCore> {
     journal: new Journal(':memory:'),
     skills: new Skills(join(dir, 'skills')),
     approvals: new Approvals({ store, timeZone: () => 'Europe/Berlin' }),
+    jobs: new Jobs({ store, open: null }),
   };
   const account = new ClaudeAccount(
     join(dir, 'geheim'),

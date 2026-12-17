@@ -14,9 +14,10 @@ export interface WatchHandlers {
 /**
  * Startet einen Beobachter: Der Befehl läuft in einer Login-Shell mit Zeilenpuffer, seine
  * Ausgabe und Fehler gehen gemeinsam durch `grep -E`. `grep` prüft den Filter ohne
- * Rückverfolgung, ein ungünstiger Ausdruck legt also nichts lahm. Endet der Befehl, nennt
- * der Beobachter seinen Exit-Code und die letzten Zeilen, auch ungefilterte. Gibt zurück,
- * wie man ihn beendet; dabei endet die ganze Prozessgruppe des Befehls.
+ * Rückverfolgung, ein ungünstiger Ausdruck legt also nichts lahm; ein leerer Filter lässt jede
+ * Zeile durch. Endet der Befehl, nennt der Beobachter seinen Exit-Code und die letzten
+ * Zeilen, auch ungefilterte. Gibt zurück, wie man ihn beendet; dabei endet die ganze
+ * Prozessgruppe des Befehls.
  */
 export function watch(
   { command, pattern, ignoreCase }: WatchStart,

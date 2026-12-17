@@ -559,5 +559,20 @@
   "tools.group.chat": "Conversation",
   "tools.group.chat.text": "Answers to tap, creature gestures, subchat suggestions.",
   "tools.group.other": "Other",
-  "tools.group.other.text": "Tools without a group of their own."
+  "tools.group.other.text": "Tools without a group of their own.",
+  "chat.tool.subagent": "Helper assigned",
+  "chat.tool.background": "Started in the background",
+  "chat.event.process": "Background process",
+  "jobs.title": "In the background",
+  "jobs.hint": "Helpers taking parts of the work off {name}, and commands that run longer. Finished items stay visible for a day.",
+  "jobs.open": "In the background ({count} active)",
+  "jobs.type.agent": "Helper",
+  "jobs.type.process": "Process",
+  "jobs.state.running": "Running",
+  "jobs.state.done": "Done",
+  "jobs.state.failed": "Failed",
+  "jobs.state.stopped": "Stopped",
+  "jobs.detail.agent": "Task",
+  "jobs.detail.process": "Command",
+  "jobs.stop": "Stop"
 }

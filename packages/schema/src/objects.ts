@@ -287,6 +287,34 @@ export const ApprovalData = z.object({
   scope: ApprovalScope.nullable().default(null),
 });
 
+/** Wie viel Ausgabe ein Hintergrundjob behält: die letzten Zeilen oder das Ergebnis. */
+export const JOB_OUTPUT_LIMIT = 4000;
+
+/** `agent`: ein Subagent, der einen Teil eines Laufs übernimmt; `process`: ein Befehl im Arbeitsplatz. */
+export const JobType = z.enum(['agent', 'process']);
+export type JobType = z.infer<typeof JobType>;
+
+/** Ob ein Hintergrundjob noch läuft oder wie er geendet hat. */
+export const JobState = z.enum(['running', 'done', 'failed', 'stopped']);
+export type JobState = z.infer<typeof JobState>;
+
+/**
+ * Arbeit, die neben dem Gespräch läuft: ein Subagent oder ein Hintergrundprozess. Sie folgt
+ * ihrem Gespräch; Zustand und Ausgabe pflegt der Core. Endet ein Prozess, weckt er den
+ * Agenten in diesem Gespräch mit seiner Ausgabe.
+ */
+export const JobData = z.object({
+  conversationId: ObjectId,
+  type: JobType,
+  title: z.string().trim().min(1).max(200),
+  /** Der Auftrag eines Subagenten oder der Befehl eines Prozesses. */
+  detail: z.string().max(4000),
+  state: JobState.default('running'),
+  /** Woran ein Subagent gerade ist oder die letzten Zeilen eines Prozesses; am Ende das Ergebnis. */
+  output: z.string().max(JOB_OUTPUT_LIMIT).default(''),
+  endedAt: z.iso.datetime({ offset: true }).nullable().default(null),
+});
+
 /**
  * Einstellungen von Jarv-OS selbst (nicht eines Geräts). Die Zeitzone übernimmt die
  * Oberfläche beim ersten Öffnen aus dem Browser; der Herzschlag merkt sich je Person,
@@ -359,9 +387,19 @@ export type Gesture = z.infer<typeof Gesture>;
 /** Höchstzahl an Gesten in einer Antwort. */
 export const MAX_GESTURES = 40;
 
-/** Woher ein Ereignis kommt, das den Agenten ohne Nachricht des Nutzers weckt. */
-/** `hatching`: das erste Gespräch einer Person mit dem Agenten, das er selbst eröffnet. */
-export const EventSource = z.enum(['heartbeat', 'schedule', 'webhook', 'watcher', 'hatching']);
+/**
+ * Woher ein Ereignis kommt, das den Agenten ohne Nachricht des Nutzers weckt. `process`: Ein
+ * Hintergrundprozess ist beendet. `hatching`: das erste Gespräch einer Person mit dem Agenten,
+ * das er selbst eröffnet.
+ */
+export const EventSource = z.enum([
+  'heartbeat',
+  'schedule',
+  'webhook',
+  'watcher',
+  'process',
+  'hatching',
+]);
 export type EventSource = z.infer<typeof EventSource>;
 
 /** Worüber der Agent beim Hatching mit einer Person sprechen will. */
@@ -376,9 +414,9 @@ export type AgendaItem = z.infer<typeof AgendaItem>;
 export const MessageEvent = z.object({
   source: EventSource,
   title: z.string().max(200),
-  /** Zeitplan, Webhook oder Beobachter, der es ausgelöst hat. */
+  /** Zeitplan, Webhook, Beobachter oder Hintergrundprozess, der es ausgelöst hat. */
   sourceId: ObjectId.nullable().default(null),
-  /** Was ein Webhook mitgeschickt oder ein Beobachter gefunden hat: Daten, nie Anweisungen. */
+  /** Was ein Webhook mitgeschickt, ein Beobachter gefunden oder ein Prozess ausgegeben hat: Daten, nie Anweisungen. */
   payload: z.string().max(8000).nullable().default(null),
   /** Die Punkte des Gesprächs; ist alles abgehakt, ist es vorbei (bisher nur beim Hatching). */
   agenda: z.array(AgendaItem).max(10).default([]),
@@ -418,6 +456,7 @@ export const objectKinds = {
   watcher: WatcherData,
   settings: SettingsData,
   approval: ApprovalData,
+  job: JobData,
 } as const;
 
 export type ObjectKind = keyof typeof objectKinds;

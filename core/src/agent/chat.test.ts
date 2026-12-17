@@ -8,6 +8,7 @@ import { Knowledge } from '../knowledge.js';
 import { Skills } from '../skills.js';
 import { ActionError, Store } from '../store.js';
 import { Approvals } from '../approvals.js';
+import { Jobs } from '../jobs.js';
 import { ensureSettings } from '../proactive.js';
 import { ChatService, TITLE_LENGTH, type EventReply } from './chat.js';
 import { SILENT_REPLY } from './prompt.js';
@@ -64,6 +65,7 @@ function setup(script: (input: AgentRunInput) => Step[], flushIntervalMs = 0) {
     knowledge: new Knowledge(dir),
     journal: new Journal(':memory:'),
     skills: new Skills(join(dir, 'skills')),
+    jobs: new Jobs({ store, open: null }),
     approvals: new Approvals({ store, timeZone: () => 'Europe/Berlin' }),
   };
   const { knowledge, journal } = context;
@@ -382,6 +384,25 @@ describe('ChatService', () => {
       gestures: ['idea', 'headshake'],
       phase: null,
     });
+  });
+
+  it('führt Buch über die Subagenten eines Laufs', async () => {
+    const { send, store } = setup(() => [
+      { type: 'subagent_started', id: 't1', title: 'Recherche', prompt: 'Suche …' },
+      { type: 'subagent_started', id: 't2', title: 'Rechnen', prompt: '' },
+      { type: 'subagent_progress', id: 't1', text: 'search_journal' },
+      { type: 'subagent_ended', id: 't1', state: 'done', summary: 'Gefunden.' },
+      { type: 'done', sessionId: 's' },
+    ]);
+    await send('Mach mal');
+    const jobs = Object.values(store.objects)
+      .filter((o): o is JarvObject<'job'> => o.kind === 'job')
+      .map((o) => [o.data.title, o.data.state, o.data.output]);
+    // Was mit dem Lauf nicht fertig wurde, ist gestoppt.
+    expect(jobs).toEqual([
+      ['Recherche', 'done', 'Gefunden.'],
+      ['Rechnen', 'stopped', ''],
+    ]);
   });
 
   it('stoppt einen Lauf auf Wunsch und behält den bisherigen Text', async () => {

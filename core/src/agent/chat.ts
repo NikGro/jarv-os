@@ -5,6 +5,7 @@ import {
   type Person,
   type ReplyPhase,
 } from '@jarvos/schema';
+import type { Jobs } from '../jobs.js';
 import type { Journal } from '../journal.js';
 import { excerpt } from '../journal.js';
 import type { Knowledge } from '../knowledge.js';
@@ -18,6 +19,8 @@ export interface ChatServiceOptions {
   knowledge: Knowledge;
   journal: Journal;
   skills: Skills;
+  /** Führt Buch über die Subagenten der Läufe. */
+  jobs: Jobs;
   provider: AgentProvider;
   tools: readonly AgentTool[];
   /** Wie oft eine wachsende Antwort höchstens gespeichert und verteilt wird. */
@@ -46,6 +49,7 @@ const eventLabels = {
   schedule: 'Schedule',
   webhook: 'Webhook',
   watcher: 'Watcher',
+  process: 'Background process',
   hatching: 'Onboarding',
 } as const;
 
@@ -205,6 +209,7 @@ export class ChatService {
       knowledge,
       journal,
       skills,
+      jobs,
       provider,
       tools,
       flushIntervalMs,
@@ -278,6 +283,8 @@ export class ChatService {
         flush();
       },
     };
+    /** Die Subagenten dieses Laufs; was am Ende noch läuft, ist gestoppt. */
+    const subagents = new Set<string>();
     const setPhase = (phase: ReplyPhase) => {
       if (reply.phase === phase) return;
       reply.phase = phase;
@@ -338,6 +345,16 @@ export class ChatService {
             if (!output.ok) context.gesture('headshake');
             setPhase('thinking');
             break;
+          case 'subagent_started':
+            subagents.add(output.id);
+            jobs.agentStarted(conversationId, output.id, output.title, output.prompt);
+            break;
+          case 'subagent_progress':
+            jobs.agentProgress(output.id, output.text);
+            break;
+          case 'subagent_ended':
+            jobs.agentEnded(output.id, output.state, output.summary);
+            break;
           case 'done':
             if (message.data.role === 'event' && reply.text.trim() === SILENT_REPLY) {
               // Nichts Neues: Das Gespräch bleibt, wie es war.
@@ -387,6 +404,7 @@ export class ChatService {
       finish({ status: 'error', error: 'failed' });
     } finally {
       clearTimeout(pending);
+      jobs.runEnded(subagents);
       this.#closed.signal.removeEventListener('abort', onClose);
       if (this.#running.get(conversationId) === abort) this.#running.delete(conversationId);
     }

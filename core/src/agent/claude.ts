@@ -11,6 +11,28 @@ import type {
 
 const SERVER_NAME = 'jarvos';
 const TOOL_PREFIX = `mcp__${SERVER_NAME}__`;
+/** Das eingebaute Werkzeug von Claude Code, mit dem der Agent Subagenten startet. */
+const AGENT_TOOL = 'Agent';
+
+const toolName = (name: string) =>
+  name.startsWith(TOOL_PREFIX) ? name.slice(TOOL_PREFIX.length) : name;
+
+/**
+ * Der Helfer, an den der Agent Teilaufgaben abgibt. Er arbeitet mit dem Arbeitsmodell und
+ * denselben Jarv-OS-Werkzeugen, startet aber selbst keine weiteren Subagenten.
+ */
+const subagents = {
+  helper: {
+    description:
+      'A helper for a self-contained part of the work: research, reading or processing files, or a step that can run in parallel with others. Give it everything it needs in the prompt; it reports back a summary.',
+    prompt:
+      'You are a helper of a personal assistant. Do the task you are given with the tools you have, then reply with a short summary of what you did and found. You do not talk to the user directly.',
+    model: models.worker,
+    disallowedTools: [AGENT_TOOL],
+  },
+};
+
+const taskStates = { completed: 'done', failed: 'failed', stopped: 'stopped' } as const;
 
 /** Fehlercodes des SDK, die bedeuten: Es gibt keinen gültigen Zugang zu Claude. */
 const authErrors = new Set([
@@ -36,6 +58,8 @@ function claudeEnv(token: string, configDir: string): NodeJS.ProcessEnv {
     CLAUDE_CONFIG_DIR: configDir,
     [TOKEN_ENV]: token,
     CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: String(COMPACT_AT_PERCENT),
+    // Subagenten enden mit dem Lauf, der sie startet; Hintergrundarbeit verwaltet Jarv-OS selbst.
+    CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1',
   };
   for (const name of foreignAuth) env[name] = undefined;
   return env;
@@ -58,11 +82,7 @@ export function mapSdkMessage(message: SDKMessage): AgentOutput | null {
         return { type: 'thinking' };
       }
       if (event.type === 'content_block_start' && event.content_block.type === 'tool_use') {
-        const { name } = event.content_block;
-        return {
-          type: 'tool',
-          name: name.startsWith(TOOL_PREFIX) ? name.slice(TOOL_PREFIX.length) : name,
-        };
+        return { type: 'tool', name: toolName(event.content_block.name) };
       }
       return null;
     }
@@ -84,6 +104,31 @@ export function mapSdkMessage(message: SDKMessage): AgentOutput | null {
         return { type: 'error', reason: 'not_connected', detail: message.error };
       }
       return null;
+    case 'system':
+      switch (message.subtype) {
+        case 'task_started':
+          return {
+            type: 'subagent_started',
+            id: message.task_id,
+            title: message.description,
+            prompt: message.prompt ?? '',
+          };
+        case 'task_progress': {
+          const text = message.summary ?? message.last_tool_name;
+          return text
+            ? { type: 'subagent_progress', id: message.task_id, text: toolName(text) }
+            : null;
+        }
+        case 'task_notification':
+          return {
+            type: 'subagent_ended',
+            id: message.task_id,
+            state: taskStates[message.status],
+            summary: message.summary,
+          };
+        default:
+          return null;
+      }
     case 'result':
       if (message.subtype === 'success' && !message.is_error) {
         return { type: 'done', sessionId: message.session_id };
@@ -160,8 +205,8 @@ export async function verifyClaudeToken(
 /**
  * Claude über Claude Code im Hintergrund, gesteuert vom Agent SDK.
  * Der Zugang kommt aus dem verbundenen Claude-Konto des Nutzers.
- * Eingebaute Werkzeuge sind aus: Der Agent arbeitet nur mit Jarv-OS-Werkzeugen,
- * bis die abgeschotteten Arbeitsplätze da sind.
+ * Von den eingebauten Werkzeugen ist nur das Starten von Subagenten an; sonst arbeitet der
+ * Agent mit Jarv-OS-Werkzeugen.
  */
 export class ClaudeProvider implements AgentProvider {
   constructor(private readonly options: ClaudeProviderOptions) {}
@@ -187,9 +232,10 @@ export class ClaudeProvider implements AgentProvider {
       options: {
         model: models.main,
         systemPrompt: input.systemPrompt,
-        tools: [],
+        tools: [AGENT_TOOL],
+        agents: subagents,
         mcpServers: { [SERVER_NAME]: server },
-        allowedTools: input.tools.map((t) => `${TOOL_PREFIX}${t.name}`),
+        allowedTools: [AGENT_TOOL, ...input.tools.map((t) => `${TOOL_PREFIX}${t.name}`)],
         permissionMode: 'dontAsk',
         settingSources: [],
         includePartialMessages: true,

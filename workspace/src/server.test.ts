@@ -132,6 +132,26 @@ describe('Arbeitsplatz', () => {
     ]);
   });
 
+  it('meldet ohne Filter jede Zeile, wie bei einem Hintergrundprozess', async () => {
+    const socket = new WebSocket(`ws://${origin}/watch`, {
+      headers: { authorization: `Bearer ${KEY}` },
+    });
+    const messages: unknown[] = [];
+    socket.on('message', (data: Buffer) => {
+      messages.push(JSON.parse(data.toString('utf8')));
+    });
+    await new Promise((resolve) => socket.on('open', resolve));
+    socket.send(JSON.stringify({ command: 'echo eins; echo zwei >&2' }));
+    await expect.poll(() => messages.length, { timeout: 5000 }).toBe(3);
+    expect(messages).toEqual(
+      expect.arrayContaining([
+        { type: 'line', text: 'eins' },
+        { type: 'line', text: 'zwei' },
+        { type: 'exit', code: 0, error: '' },
+      ]),
+    );
+  });
+
   it('beendet einen Beobachter mit der Verbindung und meldet kaputte Filter', async () => {
     const open = async (start: unknown) => {
       const socket = new WebSocket(`ws://${origin}/watch`, {

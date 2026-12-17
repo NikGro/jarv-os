@@ -10,6 +10,7 @@ import {
   Link,
   LoaderCircle,
   RotateCcw,
+  SquareTerminal,
   Wrench,
   type LucideIcon,
 } from 'lucide-react';
@@ -38,6 +39,7 @@ const eventIcons: Record<EventSource, LucideIcon> = {
   schedule: Clock,
   webhook: Link,
   watcher: Eye,
+  process: SquareTerminal,
   hatching: Egg,
 };
 
@@ -99,6 +101,9 @@ const toolKeys: Record<string, MessageKey | null> = {
   write_skill: 'chat.tool.write_skill',
   delete_skill: 'chat.tool.write_skill',
   run_command: 'chat.tool.run_command',
+  start_background_process: 'chat.tool.background',
+  stop_background_process: 'chat.tool.run_command',
+  Agent: 'chat.tool.subagent',
   list_files: 'chat.tool.workspace_read',
   read_file: 'chat.tool.workspace_read',
   write_file: 'chat.tool.workspace_write',

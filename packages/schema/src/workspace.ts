@@ -58,10 +58,13 @@ export type TerminalInput = z.infer<typeof TerminalInput>;
 /** Pfad, unter dem der Core im Arbeitsplatz einen Beobachter startet. */
 export const WATCH_PATH = '/watch';
 
-/** Erste Nachricht an `WATCH_PATH`: welcher Befehl durch welchen Filter läuft. */
+/**
+ * Erste Nachricht an `WATCH_PATH`: welcher Befehl durch welchen Filter läuft. Ohne Filter kommt
+ * jede Zeile an, so laufen auch Hintergrundprozesse.
+ */
 export const WatchStart = z.object({
   command: z.string().min(1).max(2000),
-  pattern: z.string().min(1).max(500),
+  pattern: z.string().max(500).default(''),
   ignoreCase: z.boolean().default(false),
 });
 export type WatchStart = z.infer<typeof WatchStart>;

@@ -10,6 +10,7 @@ import { createProfileTools } from './agent/profile-tools.js';
 import { createTools } from './agent/tools.js';
 import { createWorkspaceTools } from './agent/workspace-tools.js';
 import { loadConfig } from './config.js';
+import { Jobs } from './jobs.js';
 import { Journal } from './journal.js';
 import { Knowledge } from './knowledge.js';
 import { moveNotebook } from './legacy-notebook.js';
@@ -40,18 +41,23 @@ const store = new Store(database);
 ensureCreature(store);
 ensureSettings(store);
 
-const approvals = new Approvals({ store, timeZone: () => proactive.timeZone() });
-const context = {
-  store,
-  approvals,
-  knowledge: new Knowledge(dir('wissen')),
-  journal: new Journal(database),
-  skills: new Skills(dir('wissen/skills')),
-};
 const workspace =
   config.workspaceUrl === undefined
     ? undefined
     : new Workspace(config.workspaceUrl, ensureWorkspaceKey(config.workspaceKeyFile));
+const approvals = new Approvals({ store, timeZone: () => proactive.timeZone() });
+const jobs = new Jobs({
+  store,
+  open: workspace ? (start, on) => workspace.watch(start, on) : null,
+});
+const context = {
+  store,
+  approvals,
+  jobs,
+  knowledge: new Knowledge(dir('wissen')),
+  journal: new Journal(database),
+  skills: new Skills(dir('wissen/skills')),
+};
 const speech = new Speech({
   recognitionUrl: config.speechRecognitionUrl,
   synthesisUrl: config.speechSynthesisUrl,
@@ -85,7 +91,7 @@ remote.changes.subscribe(() => {
 const tools = [
   ...createTools(context),
   ...createProfileTools(access),
-  ...(workspace ? createWorkspaceTools(workspace, approvals) : []),
+  ...(workspace ? createWorkspaceTools(workspace, approvals, jobs) : []),
 ];
 const chat = new ChatService({
   ...context,
@@ -168,6 +174,7 @@ server.listen(config.port, config.host, () => {
 const shutdown = (): void => {
   proactive.stop();
   watchers.stop();
+  jobs.close();
   remote.close();
   chat.close();
   login.cancel();

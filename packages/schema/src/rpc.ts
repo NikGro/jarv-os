@@ -101,6 +101,8 @@ export const rpcMethods = {
     current: z.string().min(1).max(200),
     next: z.string().min(1).max(200),
   }),
+  /** Stoppt einen Hintergrundprozess. */
+  'jobs.stop': z.object({ id: ObjectId }),
   /** Beantwortet eine Rückfrage des Agenten vor einem Befehl. */
   'approvals.decide': z.object({
     id: ObjectId,
@@ -130,6 +132,7 @@ export interface RpcResults {
   'journal.list': JournalEntry[];
   'journal.search': JournalEntry[];
   'approvals.decide': null;
+  'jobs.stop': null;
   'skills.list': SkillSummary[];
   'skills.read': Skill;
   'skills.write': null;

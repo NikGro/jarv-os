@@ -32,6 +32,8 @@ Subagenten sind **Delegationen**, keine Persönlichkeiten:
 
 Jeder Knoten lässt sich aufklappen (Tool-Aufrufe, Screenshots, Verbrauch), anhalten oder abbrechen. Für den Browser gibt es zusätzlich einen „Zuschauen“-Knopf.
 
+**Umgesetzt:** Der Hauptagent hat einen **Helfer** (`helper`), den er über das eingebaute Werkzeug `Agent` von Claude Code beauftragt: Sonnet 5.5, dieselben Jarv-OS-Werkzeuge, aber keine eigenen Helfer. Mehrere Helfer laufen parallel. Sie gehören zur Antwort, die sie startet, und enden spätestens mit ihr; Hintergrundaufgaben von Claude Code selbst sind abgeschaltet. Für Befehle, die lange dauern, startet der Agent stattdessen einen **Hintergrundprozess** im Arbeitsplatz (`start_background_process`, `stop_background_process`). Der läuft über die Antwort hinaus, und wenn er endet, weckt er den Agenten im selben Gespräch mit Exit-Code und letzten Zeilen. Helfer und Prozesse sind Objekte der Art `job`, die ihrem Gespräch folgen; der Core pflegt Zustand und Ausgabe. Sichtbar sind sie unter „Im Hintergrund“ (siehe [Kapitel 5](05-oberflaeche-und-sync.md#das-hintergrund-fenster)); der Baum mit Werkbänken, Verbrauch und Anhalten folgt.
+
 ### Agenten-Loop (vereinfacht)
 
 ```

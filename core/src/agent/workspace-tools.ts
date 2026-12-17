@@ -1,6 +1,7 @@
 import type { CommandResult } from '@jarvos/schema';
 import { z } from 'zod';
 import type { Approvals } from '../approvals.js';
+import type { Jobs } from '../jobs.js';
 import type { Workspace } from '../workspace.js';
 import { approve } from './approve.js';
 import { defineTool, type AgentTool } from './provider.js';
@@ -19,11 +20,15 @@ export function formatCommandResult(result: CommandResult): string {
 }
 
 /**
- * Werkzeuge für den Arbeitsplatz: Shell und Dateien in einem eigenen Linux-Container.
- * Was dort passiert, betrifft nur den Arbeitsplatz, nie den Core. Befehle laufen erst nach
- * der Freigabe, die der eingestellte Modus verlangt.
+ * Werkzeuge für den Arbeitsplatz: Shell, Hintergrundprozesse und Dateien in einem eigenen
+ * Linux-Container. Was dort passiert, betrifft nur den Arbeitsplatz, nie den Core. Befehle
+ * laufen erst nach der Freigabe, die der eingestellte Modus verlangt.
  */
-export function createWorkspaceTools(workspace: Workspace, approvals: Approvals): AgentTool[] {
+export function createWorkspaceTools(
+  workspace: Workspace,
+  approvals: Approvals,
+  jobs: Jobs,
+): AgentTool[] {
   return [
     defineTool({
       name: 'run_command',
@@ -42,6 +47,30 @@ export function createWorkspaceTools(workspace: Workspace, approvals: Approvals)
             ...(timeoutSeconds ? { timeoutMs: timeoutSeconds * 1000 } : {}),
           }),
         ),
+    }),
+    defineTool({
+      name: 'start_background_process',
+      description:
+        'Start a long-running shell command (bash) in your workspace in the background, e.g. a build, a download or a server. You can keep talking meanwhile; the user sees it under "In the background". When it ends, you are woken in this conversation with its exit code and last output lines.',
+      input: {
+        title: z.string().trim().min(1).max(200).describe('Short name the user sees'),
+        command: z.string().min(1).max(2000),
+      },
+      run: async ({ title, command }, context) => {
+        const refusal = await approve(approvals, command, context);
+        if (refusal) return refusal;
+        const job = jobs.startProcess(context.conversationId, title, command);
+        return `Started background process ${job.id}.`;
+      },
+    }),
+    defineTool({
+      name: 'stop_background_process',
+      description: 'Stop one of your running background processes.',
+      input: { id: z.string() },
+      run: ({ id }) => {
+        jobs.stop(id);
+        return `Stopped ${id}.`;
+      },
     }),
     defineTool({
       name: 'list_files',

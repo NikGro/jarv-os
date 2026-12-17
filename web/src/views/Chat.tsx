@@ -26,6 +26,7 @@ import { useGesture, useMood } from '@/creature/useMood';
 import { formatDay, groupByDay } from '@/format';
 import { useI18n } from '@/i18n';
 import { useJarvState } from '@/jarv';
+import { Jobs } from '@/jobs/Jobs';
 import { Plan } from '@/plan/Plan';
 import { navigate } from '@/router';
 import { useAutoRead } from '@/speech/ReadAloud';
@@ -181,6 +182,7 @@ export function Chat({ creatureName, param }: { creatureName: string; param: str
             ? t('chat.main')
             : conversation?.data.title || t('chat.untitled')}
         </h1>
+        {conversation && <Jobs conversationId={conversation.id} creatureName={creatureName} />}
         <Plan creatureName={creatureName} />
         <ConnectionBadge className="md:hidden" />
       </header>
