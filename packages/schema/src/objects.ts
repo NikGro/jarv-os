@@ -53,6 +53,8 @@ export const CreatureGlasses = z.enum([
   'sun',
   'heart',
   'star',
+  'aviator',
+  'reading',
   'monocle',
 ]);
 export type CreatureGlasses = z.infer<typeof CreatureGlasses>;

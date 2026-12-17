@@ -13,8 +13,9 @@ function spriteTexture(draw: (ctx: CanvasRenderingContext2D, size: number) => vo
 export function shadowTexture() {
   return spriteTexture((ctx, size) => {
     const gradient = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
-    gradient.addColorStop(0, 'rgba(0,0,0,0.55)');
-    gradient.addColorStop(1, 'rgba(0,0,0,0)');
+    // Weiß, damit die Farbe des Materials den Ton bestimmt (dunkel bei Tag, hell bei Nacht)
+    gradient.addColorStop(0, 'rgba(255,255,255,1)');
+    gradient.addColorStop(1, 'rgba(255,255,255,0)');
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, size, size);
   });

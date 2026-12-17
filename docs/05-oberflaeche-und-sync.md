@@ -363,7 +363,7 @@ Das Aussehen wird in den Einstellungen in einem **Baukasten** zusammengestellt u
 | **Farbe** | 15 Farben in der Palette (auch Weiß, Grau, Schwarz), mit dem freien Farbwähler zusammen zwei volle Reihen, oder frei gewählt; daraus entsteht die Akzentfarbe der Oberfläche. Iris und Stoffe (Mützen, Schal) nehmen die Gegenfarbe, auf sehr dunklem Fell werden die Augen hell | `color` |
 | **Form** | Kugel, Kissen, Bohne, Tropfen, Dreieck, Herz, Wolke, Blüte, Stern, Bär, Katze, Hase | `shape` |
 | **Augen** | Bohnen, Pünktchen, Kulleraugen, funkelnd mit farbiger Iris, Wackelaugen, mit Wimpern, verschlafen, weit auseinander, Sterne | `eyes` |
-| **Brille** | keine, rund, eckig, Sonnenbrille, Herzbrille, Sternbrille, Monokel | `glasses` |
+| **Brille** | keine, rund, eckig, Sonnenbrille, Herzbrille, Sternbrille, Pilotenbrille, Lesebrille, Monokel | `glasses` |
 | **Oberfläche** | flauschig, zottelig, kurzer Plüsch, glänzend glatt, matt wie Knete | `texture` |
 | **Extras** | je eines am Kopf (Mütze, Baskenmütze, Krone, Partyhut, Kopfhörer, Spross, Heiligenschein), an der Seite (Schleife, Blume), am Hals (Schal, Fliege) und im Gesicht (rosige Wangen, Sommersprossen) | `accessories` |
 | **Stimme** | passend zum Charakter, siehe Sprache | – |
@@ -389,7 +389,7 @@ Die Grundzustände bleiben deterministisch. Dazu kommen **Gesten**, die das Mode
 
 ### Stand in der Web-GUI
 
-In der Web-GUI lebt das Wesen als **Echtzeit-3D-Figur** in der gewählten Form, Farbe und Oberfläche, mit kleinen glänzenden Augen und ohne Mund. Im Chat **wacht es oben über das Gespräch**, groß und mittig, mit Name und Stimmung darunter; ohne harte Kante, der Verlauf blendet darunter weich aus. An den einzelnen Nachrichten hängt es nicht. Außerhalb des Chats sitzt es klein in der Seitenleiste, dazu als Vorschau in den Einstellungen. Ab mittlerer Größe schaut es dem Mauszeiger nach.
+In der Web-GUI lebt das Wesen als **Echtzeit-3D-Figur** in der gewählten Form, Farbe und Oberfläche, mit kleinen Augen, auf denen nur ein leiser Schimmer liegt, und ohne Mund. Unter ihm liegt bei Tag ein weicher Schatten, im Dunkelmodus ein heller Schimmer. Im Chat **wacht es oben über das Gespräch**, groß und mittig, mit Name und Stimmung darunter; ohne harte Kante, der Verlauf blendet darunter weich aus. An den einzelnen Nachrichten hängt es nicht. Außerhalb des Chats sitzt es klein in der Seitenleiste, dazu als Vorschau in den Einstellungen. Ab mittlerer Größe schaut es dem Mauszeiger nach.
 
 Die Stimmung folgt deterministisch dem Geschehen (im Code mit englischen Namen):
 

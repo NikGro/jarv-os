@@ -235,7 +235,8 @@ export function createEyes(kind: CreatureEyes, surface: Surface): Eyes {
   const design = eyeDesigns[kind];
   const materials: EyeMaterials = {
     dark: glossy(kind === 'sparkle' ? '#1d1530' : '#120c0a'),
-    shine: new MeshBasicMaterial({ color: '#ffffff' }),
+    // Nur ein leiser Schimmer statt weißer Glanzpunkte
+    shine: new MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.28 }),
     white: glossy('#fbfbf8'),
     iris: material('#4fb3a9', 0.3),
   };
@@ -290,9 +291,19 @@ const glassesDesigns: Record<Exclude<CreatureGlasses, 'none'>, GlassesDesign> = 
     frame: '#e9b308',
     lens: { color: '#ffd84d', opacity: 0.4 },
   },
+  aviator: {
+    outline: outlines.shades(LENS * 1.25, LENS * 1.0),
+    frame: '#c9a227',
+    lens: { color: '#5b4a2e', opacity: 0.6 },
+  },
+  reading: {
+    outline: outlines.rounded(LENS * 1.15, LENS * 0.62),
+    frame: '#7a2e2e',
+    lens: { color: '#ffffff', opacity: 0.12 },
+  },
   monocle: {
     outline: outlines.circle(LENS * 1.1),
-    frame: '#c9a227',
+    frame: '#141318',
     lens: { color: '#ffffff', opacity: 0.12 },
     single: true,
   },
