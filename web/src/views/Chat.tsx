@@ -36,7 +36,7 @@ const suggestions: MessageKey[] = [
   'chat.suggestion.plan',
   'chat.suggestion.remember',
   'chat.suggestion.workspace',
-  'chat.suggestion.notebook',
+  'chat.suggestion.skills',
 ];
 
 /** Ab diesem Abstand vom Ende gilt der Verlauf als „hochgescrollt“. */

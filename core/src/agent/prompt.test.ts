@@ -5,7 +5,7 @@ import type { Person } from '@jarvos/schema';
 import { describe, expect, it } from 'vitest';
 import { Journal } from '../journal.js';
 import { Knowledge } from '../knowledge.js';
-import { Notebook } from '../notebook.js';
+import { Skills } from '../skills.js';
 import { buildSystemPrompt } from './prompt.js';
 
 const anna: Person = {
@@ -39,11 +39,17 @@ function prompt(
   const dir = join(mkdtempSync(join(tmpdir(), 'jarvos-')), 'wissen');
   const knowledge = new Knowledge(dir);
   knowledge.write('user', 'Trinkt keinen Kaffee.', anna.id);
+  const skills = new Skills(join(dir, 'skills'));
+  skills.write(
+    'zaehlerstand-melden',
+    'Wenn der Stromzähler gemeldet werden soll.',
+    'Geheim: Schritte',
+  );
   return buildSystemPrompt({
     agentName: 'Jarv',
     knowledge,
     journal: new Journal(':memory:'),
-    notebook: new Notebook(join(dir, 'notizbuch')),
+    skills,
     now: new Date('2026-05-01T08:00:00Z'),
     timeZone: 'Europe/Berlin',
     people: [anna, ben],
@@ -61,6 +67,12 @@ describe('buildSystemPrompt', () => {
     expect(text).toContain('Home: Holstenstraße 1, Kiel');
     expect(text).toContain('Trinkt keinen Kaffee.');
     expect(text).toContain('Anna (@anna), ben (@ben)');
+  });
+
+  it('listet Skills nur mit Name und Beschreibung', () => {
+    const text = prompt(anna.id);
+    expect(text).toContain('- zaehlerstand-melden: Wenn der Stromzähler gemeldet werden soll.');
+    expect(text).not.toContain('Geheim: Schritte');
   });
 
   it('zeigt in Gesprächen für alle kein persönliches Gedächtnis', () => {

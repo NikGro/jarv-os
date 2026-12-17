@@ -10,8 +10,8 @@ describe('Router', () => {
   });
 
   it('erzeugt Links, die wieder genauso gelesen werden', () => {
-    const href = routeHref('memory', 'notebook');
-    expect(parseHash(href)).toEqual({ view: 'memory', param: 'notebook' });
+    const href = routeHref('skills', 'zaehlerstand-melden');
+    expect(parseHash(href)).toEqual({ view: 'skills', param: 'zaehlerstand-melden' });
     expect(parseHash(routeHref('chat', 'a/b c'))).toEqual({ view: 'chat', param: 'a/b c' });
   });
 });

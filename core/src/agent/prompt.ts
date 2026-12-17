@@ -7,7 +7,7 @@ import {
 } from '@jarvos/schema';
 import type { Journal } from '../journal.js';
 import type { Knowledge } from '../knowledge.js';
-import { INDEX_FILE, type Notebook } from '../notebook.js';
+import type { Skills } from '../skills.js';
 
 /** Antwortet der Agent auf ein Ereignis nur damit, verschwinden Ereignis und Antwort wieder. */
 export const SILENT_REPLY = 'NOTHING_TO_REPORT';
@@ -16,7 +16,7 @@ export interface PromptContext {
   agentName: string;
   knowledge: Knowledge;
   journal: Journal;
-  notebook: Notebook;
+  skills: Skills;
   now: Date;
   /** IANA-Zeitzone des Nutzers. */
   timeZone: string;
@@ -85,13 +85,11 @@ function conversationSection({ kind, title, brief }: PromptContext['conversation
   );
 }
 
-/** Das Inhaltsverzeichnis des Notizbuchs, sonst die oberste Ebene. */
-function notebookOverview(notebook: Notebook): string {
-  if (notebook.list().some((entry) => entry.path === INDEX_FILE)) return notebook.read(INDEX_FILE);
-  return notebook
-    .list()
-    .map(({ path, type }) => `- ${path}${type === 'folder' ? '/' : ''}`)
-    .join('\n');
+/** Die Skills als Liste: nur Name und Beschreibung, die Anleitung liest der Agent bei Bedarf. */
+function skillsOverview(skills: Skills): string {
+  const list = skills.list();
+  if (list.length === 0) return 'No skills yet.';
+  return list.map(({ name, description }) => `- ${name}: ${description}`).join('\n');
 }
 
 /**
@@ -102,7 +100,7 @@ export function buildSystemPrompt({
   agentName,
   knowledge,
   journal,
-  notebook,
+  skills,
   now,
   timeZone,
   people,
@@ -122,7 +120,7 @@ export function buildSystemPrompt({
     'Your creature avatar watches over the chat and mirrors your work. Use the gesture tool at real turning points: an idea, a success, a dead end.',
     "Prefer the Jarv-OS tools for tasks and memory: they show up instantly in the user's apps. Never claim you did something you did not do with a tool.",
     `Several people may have an account (${peopleLine(people) || 'none yet'}); each talks to you in their own conversations. When you learn something lasting about the person you are talking to, update their User memory (${String(user.used)} / ${String(user.limit)} characters used). How you behave and address people belongs in your Character, which applies to everyone.`,
-    'Everything else worth keeping goes into your notebook (Markdown files in folders you organize yourself). The journal is written by the system; search it for older events.',
+    'Skills are your know-how for recurring tasks, listed below with when to use them. Before a task that a skill covers, read it with read_skill and follow it. When you work out how to do something that will come up again, or the user teaches you a procedure, save it with write_skill; when you learn a pitfall, improve the skill. Notes, research and project files go into your workspace home. The journal is written by the system; search it for older events.',
     `Messages marked "[Event from …]" are not written by the user: they come from your heartbeat, your schedules, webhooks or watchers. Handle them with the context of this conversation and talk to the user as usual. If an event needs nothing from you and nothing is worth telling the user, reply with exactly ${SILENT_REPLY} and nothing else; the event then disappears from the chat.`,
     'When the user wants something at a later time or regularly, or when you promise to follow up later, create a schedule. Never promise to come back to something without a schedule or a task assigned to yourself.',
     section('Character', knowledge.read('character')),
@@ -132,7 +130,7 @@ export function buildSystemPrompt({
       'Recent journal (situation across all channels)',
       journal.recent(person, RECENT_JOURNAL_ENTRIES).map(journalLine).join('\n'),
     ),
-    section('Notebook', notebookOverview(notebook)),
+    section('Skills', skillsOverview(skills)),
     `Current time: ${local} (${timeZone}, ${now.toISOString()})`,
   ].join('\n\n');
 }

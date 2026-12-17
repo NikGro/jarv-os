@@ -7,9 +7,9 @@ import type { ChatService } from './agent/chat.js';
 import type { ClaudeLogin } from './claude-login.js';
 import type { Journal } from './journal.js';
 import { pillars, type Knowledge } from './knowledge.js';
-import type { Notebook } from './notebook.js';
 import type { Notifications } from './notifications.js';
 import type { RemoteLink } from './remote.js';
+import type { Skills } from './skills.js';
 import type { Speech } from './speech.js';
 import type { Store } from './store.js';
 import { isVisible, removeOwned } from './visibility.js';
@@ -22,7 +22,9 @@ export interface RpcContext {
   store: Store;
   knowledge: Knowledge;
   journal: Journal;
-  notebook: Notebook;
+  skills: Skills;
+  /** Die Werkzeuge des Agenten. */
+  tools: readonly { name: string }[];
   chat: ChatService;
   account: ClaudeAccount;
   login: ClaudeLogin;
@@ -51,7 +53,8 @@ function createHandlers({
   store,
   knowledge,
   journal,
-  notebook,
+  skills,
+  tools,
   chat,
   account,
   login,
@@ -82,17 +85,17 @@ function createHandlers({
     'journal.list': ({ before, limit }, { accountId }) =>
       journal.list(accountId, { before, limit }),
     'journal.search': ({ query }, { accountId }) => journal.search(accountId, query, 50),
-    'notebook.list': () => notebook.list('', true),
-    'notebook.read': ({ path }) => notebook.read(path),
-    'notebook.write': ({ path, content }) => {
-      notebook.write(path, content);
+    'skills.list': () => skills.list(),
+    'skills.read': ({ name }) => skills.read(name),
+    'skills.write': ({ name, description, body }) => {
+      skills.write(name, description, body);
       return null;
     },
-    'notebook.delete': ({ path }) => {
-      notebook.delete(path);
+    'skills.delete': ({ name }) => {
+      skills.delete(name);
       return null;
     },
-    'notebook.search': ({ query }) => notebook.search(query, 100),
+    'tools.list': () => tools.map(({ name }) => ({ name })),
     'chat.stop': ({ conversationId }, { accountId }) => {
       requireVisible(conversationId, accountId);
       chat.stop(conversationId);

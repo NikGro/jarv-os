@@ -3,33 +3,24 @@ import { Page, PageHeader } from '@/components/page';
 import { TabLinks } from '@/components/tab-links';
 import { useI18n } from '@/i18n';
 import { JournalView } from '@/memory/JournalView';
-import { NotebookView } from '@/memory/NotebookView';
 import { PillarEditor } from '@/memory/PillarEditor';
 import { routeHref } from '@/router';
 
-const tabs = ['character', 'user', 'journal', 'notebook'] as const;
+const tabs = ['character', 'user', 'journal'] as const;
 type Tab = (typeof tabs)[number];
 const tabKeys: Record<Tab, MessageKey> = {
   character: 'memory.tab.character',
   user: 'memory.tab.user',
   journal: 'memory.tab.journal',
-  notebook: 'memory.tab.notebook',
 };
 
-/** Unterpfad `notebook/<datei>` wählt Reiter und Datei. */
-function parseParam(param: string | null): { tab: Tab; rest: string | null } {
-  const [first = '', ...rest] = (param ?? '').split('/');
-  const tab = tabs.find((t) => t === first) ?? 'character';
-  return { tab, rest: rest.length > 0 ? rest.join('/') : null };
-}
-
-/** Das Gedächtnis des Agenten: Charakter, Nutzer, Journal und Notizbuch. */
+/** Das Gedächtnis des Agenten: Charakter, Nutzer und Journal. */
 export function Memory({ param }: { param: string | null }) {
   const { t } = useI18n();
-  const { tab, rest } = parseParam(param);
+  const tab = tabs.find((value) => value === param) ?? 'character';
 
   return (
-    <Page wide={tab === 'notebook'}>
+    <Page>
       <PageHeader title={t('memory.title')} />
       <TabLinks
         label={t('memory.title')}
@@ -42,7 +33,6 @@ export function Memory({ param }: { param: string | null }) {
       {tab === 'character' && <PillarEditor key="character" pillar="character" />}
       {tab === 'user' && <PillarEditor key="user" pillar="user" />}
       {tab === 'journal' && <JournalView />}
-      {tab === 'notebook' && <NotebookView path={rest} />}
     </Page>
   );
 }

@@ -22,7 +22,7 @@ flowchart TB
             RT[Agent-Runtime<br/>Hauptagent + Subagenten]
             BUS[Event-Bus & Trigger-Engine]
             STORE[(Objekt-Store<br/>+ Event-Log)]
-            KNOW[(Wissen<br/>Charakter · Nutzer · Journal · Notizbuch · Skills)]
+            KNOW[(Wissen<br/>Charakter · Nutzer · Journal · Skills)]
         end
 
         subgraph WS["Arbeitsplätze (Incus)"]
@@ -94,7 +94,7 @@ Ein Container, in dem der Agent „denkt“. Er enthält:
 - **Gateway & Sync-API:** WebSocket-API für alle Clients, Benachrichtigungen, Authentifizierung der Clients, Verbindung zum Projekt-Server
 - **Agent-Runtime:** auf Basis des Claude Agent SDK; Hauptagent und Subagenten, Kontextverwaltung, Tool-Routing, Modellrollen (Opus/Sonnet/Haiku 5.5)
 - **Objekt-Store & Event-Log:** die eine Wahrheit (Aufgaben, Trigger, Läufe, Widgets …)
-- **Wissen:** Charakter, Nutzer, Journal, Notizbuch, Skills (siehe [Kapitel 3](03-agent-und-wissen.md))
+- **Wissen:** Charakter, Nutzer, Journal, Skills (siehe [Kapitel 3](03-agent-und-wissen.md))
 - **Event-Bus, Herzschlag, Zeitpläne, Ereignis-Auslöser & offene Arbeit:** alles, was den Agenten proaktiv macht; Antworten entstehen im Hauptchat der Person
 - **Wächter:** Lern-Wächter und Wege-Wächter als unabhängige Hintergrundprüfer (siehe [Kapitel 4](04-proaktivitaet.md))
 - **Sprachdienst:** lokale Spracherkennung und Sprachausgabe (siehe [Kapitel 5](05-oberflaeche-und-sync.md#sprache-zuhören-und-vorlesen)); kann als eigener Container laufen

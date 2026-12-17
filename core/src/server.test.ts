@@ -20,7 +20,7 @@ import { ChatService } from './agent/chat.js';
 import { ClaudeLogin } from './claude-login.js';
 import { Journal } from './journal.js';
 import { Knowledge } from './knowledge.js';
-import { Notebook } from './notebook.js';
+import { Skills } from './skills.js';
 import { Proactive } from './proactive.js';
 import { Notifications } from './notifications.js';
 import { RemoteLink } from './remote.js';
@@ -56,7 +56,7 @@ async function startCore(relayUrl?: string): Promise<TestCore> {
     store,
     knowledge: new Knowledge(join(dir, 'wissen')),
     journal: new Journal(':memory:'),
-    notebook: new Notebook(join(dir, 'notizbuch')),
+    skills: new Skills(join(dir, 'skills')),
   };
   const account = new ClaudeAccount(
     join(dir, 'geheim'),
@@ -91,6 +91,7 @@ async function startCore(relayUrl?: string): Promise<TestCore> {
     webhook: (id, key, payload) => proactive.webhook(id, key, payload),
     rpc: createRpcHandler({
       ...context,
+      tools: [],
       chat,
       account,
       login: new ClaudeLogin(account),
@@ -100,7 +101,7 @@ async function startCore(relayUrl?: string): Promise<TestCore> {
     }),
     topics: {
       memory: context.knowledge.changes,
-      notebook: context.notebook.changes,
+      skills: context.skills.changes,
       account: account.changes,
       access: access.changes,
     },
@@ -196,7 +197,7 @@ describe('Sync zwischen Core und Clients', () => {
     ).rejects.toThrow('Objekt nicht gefunden');
   });
 
-  it('beantwortet Anfragen und meldet Änderungen am Notizbuch an alle Clients', async () => {
+  it('beantwortet Anfragen und meldet Änderungen an Skills an alle Clients', async () => {
     const core = await startCore();
     const a = connect(core);
     const b = connect(core);
@@ -205,20 +206,25 @@ describe('Sync zwischen Core und Clients', () => {
     const notified = new Promise<string>((resolve) => {
       b.onNotify(resolve);
     });
-    await a.request('notebook.write', { path: 'projekte/umzug.md', content: '# Umzug' });
-    expect(await notified).toBe('notebook');
-    expect(await b.request('notebook.read', { path: 'projekte/umzug.md' })).toBe('# Umzug\n');
-    expect(await b.request('notebook.list', {})).toContainEqual({
-      path: 'projekte/umzug.md',
-      type: 'file',
+    await a.request('skills.write', {
+      name: 'umzug-planen',
+      description: 'Wenn ein Umzug ansteht.',
+      body: '1. Kartons',
     });
+    expect(await notified).toBe('skills');
+    expect(await b.request('skills.read', { name: 'umzug-planen' })).toMatchObject({
+      description: 'Wenn ein Umzug ansteht.',
+      body: '1. Kartons',
+    });
+    expect(await b.request('skills.list', {})).toMatchObject([{ name: 'umzug-planen' }]);
+    expect(await b.request('tools.list', {})).toEqual([]);
   });
 
   it('gibt verständliche Fehler bei ungültigen Anfragen', async () => {
     const client = connect(await startCore());
     await waitFor(client, (s) => s.status === 'online');
-    await expect(client.request('notebook.read', { path: '../geheim.md' })).rejects.toThrow(
-      'außerhalb',
+    await expect(client.request('skills.read', { name: '../geheim' })).rejects.toThrow(
+      'Kleinbuchstaben',
     );
     await expect(
       client.request('memory.write', { pillar: 'user', content: 'x'.repeat(5000) }),

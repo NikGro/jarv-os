@@ -8,7 +8,7 @@ import {
 import type { Journal } from '../journal.js';
 import { excerpt } from '../journal.js';
 import type { Knowledge } from '../knowledge.js';
-import type { Notebook } from '../notebook.js';
+import type { Skills } from '../skills.js';
 import { ActionError, type Store } from '../store.js';
 import { buildSystemPrompt, SILENT_REPLY } from './prompt.js';
 import type { AgentProvider, AgentTool, RunContext } from './provider.js';
@@ -17,7 +17,7 @@ export interface ChatServiceOptions {
   store: Store;
   knowledge: Knowledge;
   journal: Journal;
-  notebook: Notebook;
+  skills: Skills;
   provider: AgentProvider;
   tools: readonly AgentTool[];
   /** Wie oft eine wachsende Antwort höchstens gespeichert und verteilt wird. */
@@ -202,7 +202,7 @@ export class ChatService {
       store,
       knowledge,
       journal,
-      notebook,
+      skills,
       provider,
       tools,
       flushIntervalMs,
@@ -296,7 +296,7 @@ export class ChatService {
           agentName,
           knowledge,
           journal,
-          notebook,
+          skills,
           now: now(),
           timeZone: timeZone(),
           people: people(),

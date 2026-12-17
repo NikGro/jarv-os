@@ -5,7 +5,7 @@ import type { JarvObject } from '@jarvos/schema';
 import { describe, expect, it } from 'vitest';
 import { Journal } from '../journal.js';
 import { Knowledge } from '../knowledge.js';
-import { Notebook } from '../notebook.js';
+import { Skills } from '../skills.js';
 import { ActionError, Store } from '../store.js';
 import { ChatService, TITLE_LENGTH, type EventReply } from './chat.js';
 import { SILENT_REPLY } from './prompt.js';
@@ -59,7 +59,7 @@ function setup(script: (input: AgentRunInput) => Step[], flushIntervalMs = 0) {
     store: new Store(':memory:'),
     knowledge: new Knowledge(dir),
     journal: new Journal(':memory:'),
-    notebook: new Notebook(join(dir, 'notizbuch')),
+    skills: new Skills(join(dir, 'skills')),
   };
   const { store, knowledge, journal } = context;
   const provider = new ScriptedProvider(script);

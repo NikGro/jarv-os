@@ -12,7 +12,8 @@ import { createWorkspaceTools } from './agent/workspace-tools.js';
 import { loadConfig } from './config.js';
 import { Journal } from './journal.js';
 import { Knowledge } from './knowledge.js';
-import { Notebook } from './notebook.js';
+import { moveNotebook } from './legacy-notebook.js';
+import { Skills } from './skills.js';
 import { Notifications } from './notifications.js';
 import { ensureSettings, Proactive } from './proactive.js';
 import { loadDeviceKey, RemoteLink } from './remote.js';
@@ -42,7 +43,7 @@ const context = {
   store,
   knowledge: new Knowledge(dir('wissen')),
   journal: new Journal(database),
-  notebook: new Notebook(dir('wissen/notizbuch')),
+  skills: new Skills(dir('wissen/skills')),
 };
 const workspace =
   config.workspaceUrl === undefined
@@ -78,6 +79,11 @@ remote.changes.subscribe(() => {
     console.log(`Projekt-Server verbunden, Gerät ${deviceId} über ${String(relay)}`);
 });
 const notifications = new Notifications(store, () => proactive.timeZone());
+const tools = [
+  ...createTools(context),
+  ...createNotificationTools(notifications),
+  ...(workspace ? createWorkspaceTools(workspace) : []),
+];
 const chat = new ChatService({
   ...context,
   timeZone: () => proactive.timeZone(),
@@ -91,11 +97,7 @@ const chat = new ChatService({
   },
   people: () => access.people(),
   provider: new ClaudeProvider({ ...claude, credentials: account }),
-  tools: [
-    ...createTools(context),
-    ...createNotificationTools(notifications),
-    ...(workspace ? createWorkspaceTools(workspace) : []),
-  ],
+  tools,
 });
 /**
  * Hält die Konten und ihre Daten beisammen: Was aus der Zeit vor den Konten stammt, gehört
@@ -121,6 +123,16 @@ const watchers = new Watchers({
   },
 });
 watchers.start();
+if (workspace) {
+  moveNotebook(join(config.dataDir, 'wissen', 'notizbuch'), workspace).then(
+    (count) => {
+      if (count > 0) console.log(`Notizbuch mit ${String(count)} Dateien ins Zuhause übertragen`);
+    },
+    (error: unknown) => {
+      console.warn('Notizbuch nicht übertragen, nächster Versuch beim Start:', error);
+    },
+  );
+}
 
 const server = createCoreServer(store, access, {
   webDir: config.webDir,
@@ -128,6 +140,7 @@ const server = createCoreServer(store, access, {
   speech,
   rpc: createRpcHandler({
     ...context,
+    tools,
     chat,
     account,
     login,
@@ -141,7 +154,7 @@ const server = createCoreServer(store, access, {
   topics: {
     memory: context.knowledge.changes,
     journal: context.journal.changes,
-    notebook: context.notebook.changes,
+    skills: context.skills.changes,
     account: account.changes,
     access: access.changes,
     remote: remote.changes,

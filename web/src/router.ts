@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-export const views = ['chat', 'triggers', 'workspace', 'memory', 'settings'] as const;
+export const views = ['chat', 'triggers', 'skills', 'workspace', 'memory', 'settings'] as const;
 export type View = (typeof views)[number];
 
 /** Wo die Oberfläche gerade ist: Ansicht und optional ein Unterpfad, z. B. `#chat/<id>`. */

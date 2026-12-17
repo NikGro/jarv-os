@@ -12,7 +12,7 @@ import { AccountError } from './account.js';
 import { authenticate } from './auth.js';
 import type { Emitter } from './emitter.js';
 import { LimitError } from './knowledge.js';
-import { NotebookError } from './notebook.js';
+import { SkillsError } from './skills.js';
 import { RpcError, type RpcHandler } from './rpc.js';
 import { ActionError, type Store } from './store.js';
 import { SpeechError } from './speech.js';
@@ -36,7 +36,7 @@ const userErrors = [
   ActionError,
   RpcError,
   LimitError,
-  NotebookError,
+  SkillsError,
   AccountError,
   AccessError,
   WorkspaceError,

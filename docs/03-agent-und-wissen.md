@@ -43,12 +43,12 @@ Ereignis → Kontext bauen → Modell → [Tool-Aufrufe → Berechtigung → Aus
 
 **Runtime-Empfehlung:** Weil Jarv-OS zum Start ausschließlich **Claude über ein Abo** nutzt (siehe [Modelle](#modelle-nur-claude-fest-vorgegeben)), bauen wir auf dem **Claude Agent SDK** (TypeScript) auf. Es bringt Subagenten, MCP, Skills, Hooks und Kontext-Kompaktierung bereits mit. Jarv-OS ergänzt darüber, was spezifisch ist: Objekte, Widgets, Kanäle, Proaktivität und Rechte. Die Anbindung kapseln wir hinter einer eigenen Schnittstelle (`provider`), damit später API-Keys oder weitere Anbieter möglich sind.
 
-- **Werkzeuge:** Der Agent bekommt die Jarv-OS-Werkzeuge als MCP-Server im selben Prozess. Jedes Werkzeug ändert Objekte nur über Aktionen, also steht jede Änderung im Event-Log und erscheint sofort auf allen Geräten. Vorhanden sind: Objekte lesen; Aufgaben anlegen und ändern (mit Notizen und Zuständigkeit); Zeitpläne anlegen und ändern; Aufgaben und Zeitpläne löschen; Unterchats vorschlagen (`suggest_subchat`); Nutzer-Datei und Charakter schreiben; Journal durchsuchen; Notizbuch auflisten, lesen, schreiben, löschen, durchsuchen. Jedes Werkzeug sieht nur die Objekte der Person, mit der der Agent gerade spricht, und was es anlegt, gehört ihr.
+- **Werkzeuge:** Der Agent bekommt die Jarv-OS-Werkzeuge als MCP-Server im selben Prozess. Jedes Werkzeug ändert Objekte nur über Aktionen, also steht jede Änderung im Event-Log und erscheint sofort auf allen Geräten. Vorhanden sind: Objekte lesen; Aufgaben anlegen und ändern (mit Notizen und Zuständigkeit); Zeitpläne anlegen und ändern; Aufgaben und Zeitpläne löschen; Beobachter anlegen und ändern; Unterchats vorschlagen (`suggest_subchat`); Nutzer-Datei und Charakter schreiben; Journal durchsuchen; Skills lesen (samt Zusatzdateien), schreiben und löschen. Dazu kommen die Werkzeuge des Arbeitsplatzes (Befehle, Dateien) und `notify_user`. Jedes Werkzeug sieht nur die Objekte der Person, mit der der Agent gerade spricht, und was es anlegt, gehört ihr.
 - **Widgets aus Werkzeugen:** Jeder Lauf hat einen Kontext. Werkzeuge, die ein Objekt anlegen oder ändern, hängen es an die Antwort, und die Web-GUI zeigt es dort als lebendes Widget. Mit `show_objects` zeigt der Agent bestehende Objekte, mit `offer_choices` bietet er bis zu sechs Antwortmöglichkeiten als Knöpfe an. Mit `gesture` lässt er das Wesen an Wendepunkten reagieren (Idee, Nicken, Kopfschütteln, Stirnrunzeln, siehe [Kapitel 5](05-oberflaeche-und-sync.md#stand-in-der-web-gui)).
 - **Gesprächssteuerung:** Pro Gespräch läuft immer nur eine Antwort. Sie lässt sich stoppen (der Lauf wird abgebrochen, die Antwort bleibt als „gestoppt“ stehen) und wiederholen. Wird ein Gespräch gelöscht, endet ein laufender Lauf, und seine Nachrichten werden mitgelöscht. Ins Journal kommt nur, was vollständig beantwortet wurde.
 - **Eingebaute Werkzeuge von Claude Code** (Shell, Dateien, Web) sind abgeschaltet, bis die abgeschotteten Arbeitsplätze da sind. Der Agent soll nie direkt auf dem Host arbeiten.
 - **Sprache intern:** System-Prompt und Werkzeugbeschreibungen sind englisch und gelten für alle Sprachen. Der Agent antwortet in der Sprache des Nutzers.
-- **Wissen im Prompt:** Charakter, Nutzer, die letzten zehn Journal-Einträge als Lagebild und das Inhaltsverzeichnis des Notizbuchs (`index.md`, sonst die oberste Ebene). Für alles Weitere hat der Agent Werkzeuge: Journal durchsuchen sowie Notizbuch auflisten, lesen, schreiben, löschen und durchsuchen. Das Notizbuch nimmt nur Markdown an und lässt keine Pfade außerhalb zu.
+- **Wissen im Prompt:** Charakter, Nutzer, die letzten zehn Journal-Einträge als Lagebild und die Liste der Skills (nur Name und Beschreibung). Für alles Weitere hat der Agent Werkzeuge: Journal durchsuchen, Skills lesen. Notizen, Recherchen und Projektdateien legt er als Dateien in seinem Zuhause im Arbeitsplatz ab.
 - **Sitzungen:** Jedes Gespräch merkt sich die Sitzung von Claude Code und setzt sie fort. Die Daten von Claude Code liegen im Datenverzeichnis von Jarv-OS, nicht im Home-Verzeichnis.
 
 ## Wissen: drei feste Säulen, darunter Freiheit
@@ -63,9 +63,9 @@ flowchart TB
         JOURNAL["📓 <b>Journal</b><br/>Was ist passiert?"]
     end
     subgraph Frei["Vom Agenten frei organisiert"]
-        NOTIZ["🗂️ <b>Notizbuch</b><br/>Ordner, Verzeichnisse, Inhaltsübersichten<br/>z. B. Ortskunde/Home-Assistant, Projekte, Recherchen"]
+        ZUHAUSE["🏠 <b>Zuhause</b><br/>Dateien im Arbeitsplatz<br/>z. B. Notizen, Projekte, Recherchen"]
     end
-    subgraph Faeh["Fähigkeiten (eigener Bereich)"]
+    subgraph Faeh["Skills & Tools (eigener Bereich)"]
         SKILLS["📘 <b>Skills</b><br/>Wie ich etwas selbst mache"]
         TOOLS["🔧 <b>Werkzeuge</b><br/>Wen ich fragen kann"]
     end
@@ -76,15 +76,15 @@ flowchart TB
 | **🫀 Charakter** | Persönlichkeit, Ton, Werte, Grenzen; gilt für alle Personen | „Ich bin Nova, trocken-humorvoll, sieze, fasse mich kurz.“ | Nutzer, Agent auf Wunsch | immer · **max. 2.000 Zeichen** |
 | **👤 Nutzer** | Je Person das Wichtigste über den Menschen **und seine Welt**: Fakten, Präferenzen, Routinen, Menschen, Orte, generelle Freigaben | „Vegetarier“, „Rezepte für zwei Personen“, „Steuerberaterin: Frau Kaya“, „crontab ist für ihn okay“ | Agent (mit sichtbarem „Gelernt“-Hinweis), Nutzer | immer · **max. 3.000 Zeichen** |
 | **📓 Journal** | Chronik je Person: was wann passiert ist, über alle Kanäle | „16.12., Telegram: Kinderfahrrad-Recherche, Nutzer wählte #2“ | nur das System | jüngste Einträge als „Lagebild“, Rest per Suche |
-| **🗂️ Notizbuch** | Alles andere, frei strukturiert | `ortskunde/home-assistant.md`, `recherchen/fahrrad-2026/`, `projekte/umzug/index.md` | Agent (frei), Nutzer | per Suche & Inhaltsverzeichnis |
+| **🏠 Zuhause** | Alles andere, frei strukturiert, als Dateien im Arbeitsplatz | `notizen/home-assistant.md`, `recherchen/fahrrad-2026/`, `projekte/umzug/` | Agent (frei), Nutzer | nur auf Abruf, über die Werkzeuge des Arbeitsplatzes |
 
 **Warum so?**
 
-- Die Frage „Wo gehört das hin?“ hat fast immer eine offensichtliche Antwort: Geht es um mich (Charakter), um den Nutzer und sein Leben (Nutzer) oder ist es Arbeitsmaterial (Notizbuch)?
+- Die Frage „Wo gehört das hin?“ hat fast immer eine offensichtliche Antwort: Geht es um mich (Charakter), um den Nutzer und sein Leben (Nutzer) oder ist es Arbeitsmaterial (Zuhause)? Und wie man etwas Wiederkehrendes macht, ist ein Skill.
 - Nutzerprofil und Weltwissen sind **eins**. Die Trennung von „Präferenz“ und „Fakt“ hätte mehr verwirrt als geholfen.
-- Das Notizbuch ist ein **echtes Dateisystem** mit Markdown-Dateien. Der Agent darf Ordner anlegen, Inhaltsverzeichnisse (`index.md`) pflegen, umstrukturieren und aufräumen. Er nutzt also seine natürliche Stärke im Umgang mit Dateien, statt in ein starres Schema gezwungen zu werden.
-- **Zeichenlimits** (wie bei Hermes) halten Charakter und Nutzer kurz und scharf. Sie werden in jedem Gespräch komplett mitgeladen, also müssen sie klein bleiben. Ist das Limit erreicht, schlägt ein Schreibversuch fehl, und der Agent muss zusammenfassen, streichen oder Details ins Notizbuch auslagern. Es wird nie still etwas abgeschnitten. Die Anzeige im Prompt zeigt die Auslastung („Nutzer: 2.410 / 3.000 Zeichen“). Journal und Notizbuch haben kein Limit, weil sie nur per Suche geladen werden.
-- Ein paar **Leitplanken per Skill** (mitgeliefert, nicht erzwungen) helfen: „Halte für jeden Hauptordner eine `index.md` aktuell“, „Fakten über den Nutzer gehören nach *Nutzer*, nicht ins Notizbuch“.
+- Das Zuhause ist ein **echtes Linux-Zuhause** im Arbeitsplatz. Der Agent legt dort Ordner und Dateien an, räumt um und arbeitet mit allen Werkzeugen der Shell (`grep`, `find`, Skripte). Er nutzt also seine natürliche Stärke im Umgang mit Dateien, statt in ein starres Schema gezwungen zu werden, und man sieht alles unter „Arbeitsplatz“.
+- **Zeichenlimits** (wie bei Hermes) halten Charakter und Nutzer kurz und scharf. Sie werden in jedem Gespräch komplett mitgeladen, also müssen sie klein bleiben. Ist das Limit erreicht, schlägt ein Schreibversuch fehl, und der Agent muss zusammenfassen, streichen oder Details in eine Datei im Zuhause auslagern. Es wird nie still etwas abgeschnitten. Die Anzeige im Prompt zeigt die Auslastung („Nutzer: 2.410 / 3.000 Zeichen“). Journal und Zuhause haben kein Limit, weil sie nur auf Abruf geladen werden.
+- Ein paar **Leitplanken per Skill** (mitgeliefert, nicht erzwungen) helfen: „Halte für jeden Hauptordner eine `index.md` aktuell“, „Fakten über den Nutzer gehören nach *Nutzer*, nicht in eine Datei“.
 
 ### Mehrere Personen
 
@@ -94,28 +94,27 @@ Jede Person hat ein **eigenes Konto** (siehe [Zugang zur Oberfläche](06-sicherh
 - **ihre Nutzer-Datei** und **ihre Journal-Einträge** samt denen aus Gesprächen für alle,
 - die Liste aller Personen mit Konto, damit der Agent weiß, wer zum Haushalt gehört.
 
-Der **Charakter ist gemeinsam**: Sagt eine Person „sieze bitte“, gilt das für alle. Dafür hat der Agent ein eigenes Werkzeug (`write_character`), getrennt von `write_user_memory`. Das Notizbuch ist gemeinsam.
+Der **Charakter ist gemeinsam**: Sagt eine Person „sieze bitte“, gilt das für alle. Dafür hat der Agent ein eigenes Werkzeug (`write_character`), getrennt von `write_user_memory`. Skills und das Zuhause sind gemeinsam.
 
 Der Prompt sagt dem Agenten außerdem, **wo** er spricht: im **Hauptchat** (dem festen Ort für alles, auch für Ereignisse; für größere Themen schlägt er dort mit `suggest_subchat` einen Unterchat vor) oder in einem **Unterchat** mit Titel und Auftrag, bei dessen Thema er bleibt. Aufgaben sind sein **Plan**: Vor Arbeit in mehreren Schritten legt er für jeden Schritt eine eigene Aufgabe an und hakt sie ab; Aufgaben für die Person sind, was nur sie tun kann.
 
 ### Speicherort
 
 ```
-/data/agent/
+<daten>/wissen/
   charakter.md               # fest, max. 2.000 Zeichen, immer geladen
   nutzer/<konto>.md          # je Person, max. 3.000 Zeichen, immer geladen
-  notizbuch/                 # frei; der Agent organisiert selbst
-  faehigkeiten/
-    skills/{mitgeliefert,installiert,gelernt,eigene}/
+  skills/<name>/SKILL.md     # je Skill ein Ordner, auf Wunsch mit weiteren Dateien
+<zuhause im arbeitsplatz>/   # frei; der Agent organisiert selbst
 ```
 
 Das **Journal** liegt in der Datenbank, mit Volltextsuche (FTS5). Nach jedem abgeschlossenen Lauf schreibt das System einen Eintrag mit Zeit, Kanal, Person, Anfrage und Antwort, beides gekürzt auf 300 Zeichen. Jede Person sieht und durchsucht nur ihre Einträge und die aus Gesprächen für alle.
 
-Alles ist **menschenlesbar und versioniert**. In der GUI („🧠 Gedächtnis“) sind Charakter, Nutzer und Journal eigene Seiten, das Notizbuch ein Datei-Browser mit Markdown-Vorschau und Suche.
+Alles ist **menschenlesbar und versioniert**. In der GUI („🧠 Gedächtnis“) sind Charakter, Nutzer und Journal eigene Seiten; die Skills stehen unter „Skills & Tools“, die Dateien des Zuhauses unter „Arbeitsplatz“. Ein früheres Notizbuch zieht beim Start einmalig nach `~/notizbuch/` im Zuhause.
 
 ## Fähigkeiten: Skills und Werkzeuge
 
-Skills und Werkzeuge liegen in der GUI in **einem gemeinsamen Bereich „Fähigkeiten“**, sind aber **strikt getrennt**:
+Skills und Werkzeuge liegen in der GUI in **einem gemeinsamen Bereich „Skills & Tools“**, sind aber **strikt getrennt**:
 
 | | 📘 **Skills** | 🔧 **Werkzeuge** |
 |---|---|---|
@@ -127,9 +126,11 @@ Skills und Werkzeuge liegen in der GUI in **einem gemeinsamen Bereich „Fähigk
 
 Eine gute Faustregel für die UI: **Skills liest der Agent, Werkzeuge ruft er auf.** Ein Skill kann Werkzeuge *benutzen* („Öffne im `browser` …“), aber nie eins sein.
 
+**Umgesetzt:** Skills liegen als Ordner mit `SKILL.md` im Datenverzeichnis. Der Agent schreibt und verbessert sie selbst (`write_skill`), liest sie vor passenden Aufgaben (`read_skill`, auch einzelne Zusatzdateien) und löscht veraltete (`delete_skill`). In der Web-GUI zeigt „Skills & Tools“ die Skills mit Suche, Vorschau und Editor sowie alle Werkzeuge des Agenten nach Gruppen. Externe Skills legt man als Ordner dazu; eigene MCP-Server kommen später in denselben Bereich.
+
 ### Skill-Format
 
-Kompatibel zum offenen **Agent-Skills-Format** (`SKILL.md` mit YAML-Frontmatter). Das Claude Agent SDK lädt es nativ. Zusätzliche Jarv-OS-Felder:
+Kompatibel zum offenen **Agent-Skills-Format** (`SKILL.md` mit YAML-Frontmatter; Name aus Kleinbuchstaben, Ziffern und Bindestrichen, gleich dem Ordnernamen). Jarv-OS liest die Skills selbst, weil die eingebauten Werkzeuge des SDK aus sind; Felder außer `name` und `description` übergeht es bisher. Geplant sind zusätzliche Jarv-OS-Felder:
 
 ```markdown
 ---
@@ -163,13 +164,13 @@ flowchart LR
     A[Aufgabe abgeschlossen] --> W{Lern-Wächter}
     W -->|Wiederholbarer Ablauf| C[Skill anlegen / verbessern]
     W -->|Etwas über den Nutzer| P[Nutzer]
-    W -->|Arbeitsmaterial, Fakten| N[Notizbuch]
+    W -->|Arbeitsmaterial, Fakten| N[Datei im Zuhause]
     W -->|Feedback zur Persönlichkeit| S[Charakter-Vorschlag an den Nutzer]
     W -->|nichts| X[nichts tun]
 ```
 
-- Er sieht den Verlauf der Aufgabe, die aktuellen Inhalte von Nutzer und Notizbuch-Verzeichnis sowie die Liste der Skills, damit er nichts doppelt anlegt.
-- Er schreibt Nutzer- und Notizbuch-Einträge sowie Skills selbst und meldet es kurz („📘 Skill *Zählerstand melden* angelegt“). Die Einträge sind in der GUI sichtbar und rückgängig zu machen. Wer vorher gefragt werden will, schaltet „Lernen mit Rückfrage“ ein.
+- Er sieht den Verlauf der Aufgabe, die aktuellen Inhalte von Nutzer sowie die Liste der Skills, damit er nichts doppelt anlegt.
+- Er schreibt Nutzer-Einträge, Dateien im Zuhause und Skills selbst und meldet es kurz („📘 Skill *Zählerstand melden* angelegt“). Die Einträge sind in der GUI sichtbar und rückgängig zu machen. Wer vorher gefragt werden will, schaltet „Lernen mit Rückfrage“ ein.
 - Änderungen am **Charakter** sind immer nur Vorschläge.
 
 **Regeln für Skills:**
@@ -181,7 +182,7 @@ flowchart LR
 ### Skills teilen: der Katalog
 
 Weil es ohnehin einen Projekt-Server gibt (siehe [Kapitel 5](05-oberflaeche-und-sync.md#verbindung-zwischen-jarv-os-und-dem-handy)), gibt es dort von Anfang an einen **Katalog** für Skills, Werkzeuge (MCP-Server, Integrationen) und Widget-Pakete.
-- **Teilen:** Im Bereich Fähigkeiten hat jeder Skill einen Knopf „Im Katalog teilen“. Vor dem Hochladen entfernt Jarv-OS persönliche Daten (Namen, Adressen, Zugangsdaten). Der Nutzer sieht die bereinigte Fassung und bestätigt sie.
+- **Teilen:** Unter „Skills & Tools“ hat jeder Skill einen Knopf „Im Katalog teilen“. Vor dem Hochladen entfernt Jarv-OS persönliche Daten (Namen, Adressen, Zugangsdaten). Der Nutzer sieht die bereinigte Fassung und bestätigt sie.
 - **Prüfung:** Eingereichte Skills werden automatisch geprüft (Schadcode, Prompt-Injection, Datenabfluss) und erst dann sichtbar. Skripte in Skills laufen wie immer nur im Arbeitsplatz.
 - **Finden:** Der Agent darf im Katalog selbst nach passenden Skills suchen und sie vorschlagen. Installiert wird erst nach Bestätigung.
 - **Kompatibel:** Das Format ist das offene Agent-Skills-Format, also funktionieren Skills auch mit Claude Code, Hermes oder OpenClaw.
@@ -192,7 +193,7 @@ Jarv-OS hat zwei **Wächter**. Beide sind bewusst **losgelöst vom Hauptagenten*
 
 | Wächter | Wann | Prüft | Ergebnis |
 |---------|------|-------|----------|
-| **📚 Lern-Wächter** | nach jeder abgeschlossenen Aufgabe | Wurde etwas gelernt, das abgelegt werden sollte? | legt in Nutzer, Notizbuch oder Skills ab (siehe oben) |
+| **📚 Lern-Wächter** | nach jeder abgeschlossenen Aufgabe | Wurde etwas gelernt, das abgelegt werden sollte? | legt in Nutzer, Zuhause oder Skills ab (siehe oben) |
 | **🧭 Wege-Wächter** | laufend, während der Agent arbeitet | Wird die Aufgabe auf dem vorgesehenen Jarv-OS-Weg gelöst? | Hinweis an den Hauptagenten |
 
 ### Der Wege-Wächter
@@ -212,7 +213,7 @@ Der Wege-Wächter blockiert nie etwas, er gibt nur Hinweise. Seine Hinweise steh
 ## Kontext-Management
 
 - **Fester Kopf:** Charakter + Nutzer (beide mit Zeichenlimit) + **Lagebild** (Datum, Uhrzeit, aktueller Kanal und dessen Möglichkeiten, Kalender, offene Arbeit, die letzten Ereignisse aus anderen Kanälen)
-- **Dynamisch:** passende Skills (Name/Beschreibung), Notizbuch-Inhaltsverzeichnis, Suchtreffer aus Notizbuch und Journal
+- **Dynamisch:** die Skills (Name/Beschreibung), Suchtreffer aus dem Journal
 - **Gesprächsverlauf** mit Kompaktierung (vom SDK); Objekte werden per Referenz statt Volltext eingebunden
 - **Prompt-Caching:** stabile Teile vorne. Das schont auch das Abo-Kontingent.
 

@@ -1,6 +1,7 @@
 import type { MessageKey } from '@jarvos/i18n';
 import { objectsOfKind } from '@jarvos/sdk';
 import {
+  Blocks,
   Brain,
   MessageCircle,
   Moon,
@@ -26,15 +27,18 @@ import { useAdoptTimeZone } from '@/time';
 import { Triggers } from '@/views/Triggers';
 import { activeConversation, Chat } from '@/views/Chat';
 import { Memory } from '@/views/Memory';
+import { Skills } from '@/views/Skills';
 import { Settings } from '@/views/Settings';
 import { Workspace } from '@/views/Workspace';
 
-const nav: Record<View, { key: MessageKey; icon: LucideIcon }> = {
+/** Navigation; `short` ist die Beschriftung in der schmalen Leiste am Handy. */
+const nav: Record<View, { key: MessageKey; short?: MessageKey; icon: LucideIcon }> = {
   chat: { key: 'nav.chat', icon: MessageCircle },
   triggers: { key: 'nav.triggers', icon: Zap },
+  skills: { key: 'nav.skills', icon: Blocks },
   workspace: { key: 'nav.workspace', icon: SquareTerminal },
   memory: { key: 'nav.memory', icon: Brain },
-  settings: { key: 'nav.settings', icon: SettingsIcon },
+  settings: { key: 'nav.settings', short: 'nav.settings.short', icon: SettingsIcon },
 };
 
 function ThemeToggle() {
@@ -53,7 +57,7 @@ function ThemeToggle() {
 
 function NavLink({ view, active, compact }: { view: View; active: boolean; compact?: boolean }) {
   const { t } = useI18n();
-  const { key, icon: Icon } = nav[view];
+  const { key, short, icon: Icon } = nav[view];
   return (
     <a
       href={routeHref(view)}
@@ -66,7 +70,7 @@ function NavLink({ view, active, compact }: { view: View; active: boolean; compa
       )}
     >
       <Icon className={cn('shrink-0', compact ? 'size-5' : 'size-4.5', active && 'text-primary')} />
-      <span className="max-w-full truncate">{t(key)}</span>
+      <span className="max-w-full truncate">{t(compact && short ? short : key)}</span>
     </a>
   );
 }
@@ -124,6 +128,7 @@ export function App() {
           {route.view === 'chat' && <Chat creatureName={name} param={route.param} />}
           {route.view === 'triggers' && <Triggers creatureName={name} />}
           {route.view === 'workspace' && <Workspace param={route.param} creatureName={name} />}
+          {route.view === 'skills' && <Skills param={route.param} creatureName={name} />}
           {route.view === 'memory' && <Memory param={route.param} />}
           {route.view === 'settings' && <Settings creature={creature} param={route.param} />}
         </main>

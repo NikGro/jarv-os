@@ -2,6 +2,9 @@ import {
   Gesture,
   MAX_CHOICES,
   Repeat,
+  SKILL_BODY_LIMIT,
+  SkillDescription,
+  SkillName,
   WATCHER_COMMAND_LIMIT,
   WATCHER_PATTERN_LIMIT,
   type JarvObject,
@@ -10,7 +13,7 @@ import {
 import { z } from 'zod';
 import type { Journal } from '../journal.js';
 import type { Knowledge } from '../knowledge.js';
-import type { Notebook } from '../notebook.js';
+import type { Skills } from '../skills.js';
 import type { Store } from '../store.js';
 import { isVisible } from '../visibility.js';
 import { defineTool, type AgentTool, type RunContext } from './provider.js';
@@ -20,7 +23,7 @@ export interface ToolContext {
   store: Store;
   knowledge: Knowledge;
   journal: Journal;
-  notebook: Notebook;
+  skills: Skills;
 }
 
 /**
@@ -28,7 +31,7 @@ export interface ToolContext {
  * damit jede Änderung im Event-Log steht und sofort auf allen Geräten erscheint.
  * Beschreibungen sind englisch, weil sie sich an das Modell richten.
  */
-export function createTools({ store, knowledge, journal, notebook }: ToolContext): AgentTool[] {
+export function createTools({ store, knowledge, journal, skills }: ToolContext): AgentTool[] {
   const dispatch = (action: Parameters<Store['dispatch']>[0]): string =>
     store.dispatch(action, 'agent').id;
   /** Was die Person im Gespräch sehen darf; in Gesprächen für alle ist es alles. */
@@ -278,45 +281,45 @@ export function createTools({ store, knowledge, journal, notebook }: ToolContext
       run: ({ query }, context) => JSON.stringify(journal.search(context.person, query)),
     }),
     defineTool({
-      name: 'notebook_list',
+      name: 'read_skill',
       description:
-        'List folders and Markdown files in your notebook, the free-form store for everything that is not about you or the user: research, projects, how things work at home.',
+        'Read one of your skills: the full instructions, plus a list of extra files. Pass file to read one of those files instead (templates, scripts, references). Read the matching skill before you start a task its description covers.',
       input: {
-        path: z.string().optional().describe('Folder relative to the notebook root'),
-        recursive: z.boolean().optional(),
+        name: SkillName,
+        file: z.string().optional().describe('An extra file of the skill, e.g. "scripts/fill.py"'),
       },
-      run: ({ path, recursive }) => JSON.stringify(notebook.list(path, recursive)),
+      run: ({ name, file }) => {
+        if (file) return skills.readFile(name, file);
+        const { description, body, files } = skills.read(name);
+        const extra = files.length > 0 ? `\n\nExtra files: ${files.join(', ')}` : '';
+        return `# ${name}\n${description}\n\n${body}${extra}`;
+      },
     }),
     defineTool({
-      name: 'notebook_read',
-      description: 'Read a Markdown file from your notebook.',
-      input: { path: z.string().describe('For example "projects/move/index.md"') },
-      run: ({ path }) => notebook.read(path),
-    }),
-    defineTool({
-      name: 'notebook_write',
+      name: 'write_skill',
       description:
-        'Create or overwrite a Markdown file in your notebook; missing folders are created. Keep an index.md in every main folder up to date.',
-      input: { path: z.string().describe('Ends with .md'), content: z.string() },
-      run: ({ path, content }) => {
-        notebook.write(path, content);
-        return `Saved ${path}`;
+        'Create or improve a skill: reusable instructions for a recurring task, in the open Agent Skills format. Write one when you worked out how to do something that will come up again, or when the user teaches you a procedure; improve it when you learn a pitfall. The description says when to use it (it is all you see until you read the skill); the instructions say how, step by step, with pitfalls. Replaces the instructions of an existing skill, so rewrite them completely. Skills are shared by everyone in the household; nothing personal goes into them.',
+      input: {
+        name: SkillName.describe('lowercase-with-hyphens, e.g. "report-meter-reading"'),
+        description: SkillDescription.describe(
+          'When to use the skill, e.g. "Use when the user wants to report the electricity meter reading to the utility."',
+        ),
+        instructions: z.string().min(1).max(SKILL_BODY_LIMIT).describe('Markdown'),
+      },
+      run: ({ name, description, instructions }) => {
+        skills.write(name, description, instructions);
+        return `Saved skill ${name}`;
       },
     }),
     defineTool({
-      name: 'notebook_delete',
-      description: 'Delete a file or a whole folder from your notebook.',
-      input: { path: z.string() },
-      run: ({ path }) => {
-        notebook.delete(path);
-        return `Deleted ${path}`;
+      name: 'delete_skill',
+      description:
+        'Delete a skill with all its files. Only when the user wants it gone or it is obsolete.',
+      input: { name: SkillName },
+      run: ({ name }) => {
+        skills.delete(name);
+        return `Deleted skill ${name}`;
       },
-    }),
-    defineTool({
-      name: 'notebook_search',
-      description: 'Search all notebook files for a word or phrase (case-insensitive).',
-      input: { query: z.string().min(1) },
-      run: ({ query }) => JSON.stringify(notebook.search(query)),
     }),
   ];
 }

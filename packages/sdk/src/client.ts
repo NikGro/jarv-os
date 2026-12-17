@@ -92,7 +92,7 @@ export class JarvClient {
     return () => this.#listeners.delete(listener);
   }
 
-  /** Meldet, wenn sich ein Bereich außerhalb der Objekte geändert hat (z. B. das Notizbuch). */
+  /** Meldet, wenn sich ein Bereich außerhalb der Objekte geändert hat (z. B. die Skills). */
   onNotify(listener: (topic: Topic) => void): () => void {
     this.#topicListeners.add(listener);
     return () => this.#topicListeners.delete(listener);
@@ -103,7 +103,7 @@ export class JarvClient {
     return this.#send((requestId) => ({ type: 'action', requestId, action })) as Promise<string>;
   }
 
-  /** Stellt eine Anfrage, die keine Objekte verändert, z. B. das Notizbuch lesen. */
+  /** Stellt eine Anfrage, die keine Objekte verändert, z. B. einen Skill lesen. */
   request<M extends RpcMethod>(method: M, params: RpcParams<M>): Promise<RpcResults[M]> {
     return this.#send((requestId) => ({ type: 'request', requestId, method, params })) as Promise<
       RpcResults[M]

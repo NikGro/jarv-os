@@ -23,7 +23,7 @@ type JObject = {
 - **Jede Änderung** ist ein **Event** im Event-Log (`object.created`, `object.patched`, `object.deleted`) mit Urheber.
 - Der **Agent ändert Objekte über dieselben Tools**, die auch die GUI nutzt. Es gibt keine Hintertür.
 - **Clients abonnieren** Objekte und Abfragen und bekommen **Patches** (JSON-Patch) in Echtzeit über WebSocket.
-- **Anfragen neben den Aktionen:** Was keine Objekte sind (Charakter, Nutzer, Journal, Notizbuch) und Steuerbefehle wie „Antwort stoppen“ laufen als Anfrage mit Antwort über dieselbe Verbindung (`request`/`response`, Methoden und Parameter als zod-Schemas in `@jarvos/schema`). Ändert sich etwas davon, schickt der Core eine kurze Benachrichtigung (`notify` mit Thema `memory`, `journal` oder `notebook`), und offene Ansichten laden neu.
+- **Anfragen neben den Aktionen:** Was keine Objekte sind (Charakter, Nutzer, Journal, Skills) und Steuerbefehle wie „Antwort stoppen“ laufen als Anfrage mit Antwort über dieselbe Verbindung (`request`/`response`, Methoden und Parameter als zod-Schemas in `@jarvos/schema`). Ändert sich etwas davon, schickt der Core eine kurze Benachrichtigung (`notify` mit Thema `memory`, `journal` oder `notebook`), und offene Ansichten laden neu.
 - **Konflikte:** optimistisch mit `rev`, Merge auf Feldebene. Für gemeinsam bearbeitete Texte später ggf. CRDT (Yjs).
 - **Offline** in den Apps: lokaler Cache + Event-Replay ab der letzten bekannten Revision
 
@@ -45,7 +45,7 @@ Hakt der Nutzer eine Aufgabe im Plan ab, ist sie sofort im Chat-Widget, auf dem 
 |-----|:------------------:|:-----------------:|
 | Gesprächsverlauf | ✅ | |
 | Art der Darstellung (Widgets vs. Text) | ✅ | |
-| Charakter, Nutzer, Journal, Notizbuch | | ✅ |
+| Charakter, Nutzer, Journal, Skills | | ✅ |
 | Aufgaben, Auslöser, offene Arbeit (Objekte) | | ✅ |
 | Laufende Arbeit (Subagenten, Werkbänke) | | ✅ |
 
@@ -227,8 +227,8 @@ Die Grundfarbe, die man dem Wesen im Onboarding oder später gibt, wird zur **Ak
 │ 💬 Chat        │   Hauptbereich                                      │
 │ ⚙️ Hintergrund │                                                     │
 │ ⚡ Auslöser    │                                                     │
-│ 🧰 Fähigkeiten │   (Skills · Werkzeuge)                              │
-│ 🧠 Gedächtnis  │   (Charakter · Nutzer · Journal · Notizbuch)        │
+│ 🧰 Skills&Tools│   (Skills · Werkzeuge)                              │
+│ 🧠 Gedächtnis  │   (Charakter · Nutzer · Journal)                    │
 │ 🔌 Verbindungen│                                                     │
 │ 🖥️ Arbeitsplatz│                                                     │
 │ 📁 Dateien     │                                                     │
@@ -241,8 +241,8 @@ Die Grundfarbe, die man dem Wesen im Onboarding oder später gibt, wird zur **Ak
 | **💬 Chat** | Hauptchat und Unterchats in Web/App (Telegram-Verläufe sind lesbar, aber getrennt), Widgets, Anhänge, Sprache, der [Plan](#der-plan-aufgaben-im-chat). Optionales Kontext-Panel: welche Skills, Werkzeuge und Notizen benutzt wurden |
 | **⚙️ Hintergrund** | Eigenes Fenster für alles, was im Hintergrund läuft (siehe unten) |
 | **⚡ Auslöser** | Herzschlag (🔒, nur Verlauf), Zeitpläne, Beobachter, Webhooks und weitere Ereignis-Auslöser als Karten, grafischer Editor „Wenn … dann …“, Verbrauch pro Auslöser |
-| **🧰 Fähigkeiten** | Zwei Reiter: **📘 Skills** (Bibliothek, Versionen, was der Lern-Wächter neu angelegt hat) und **🔧 Werkzeuge** (native Tools, Integrationen, MCP-Server, Berechtigungen) |
-| **🧠 Gedächtnis** | Charakter bearbeiten, Nutzer (durchsuchbare Einträge), Journal (Chronik über alle Kanäle), Notizbuch (Datei-Browser) |
+| **🧰 Skills & Tools** | Zwei Reiter: **📘 Skills** (Bibliothek, Versionen, was der Lern-Wächter neu angelegt hat) und **🔧 Werkzeuge** (native Tools, Integrationen, MCP-Server, Berechtigungen) |
+| **🧠 Gedächtnis** | Charakter bearbeiten, Nutzer (durchsuchbare Einträge), Journal (Chronik über alle Kanäle) |
 | **🔌 Verbindungen** | Integrationen, MCP-Katalog, Kanäle, Discovery-Vorschläge, Claude-Konto & Kontingent |
 | **🖥️ Arbeitsplatz** | Dateien im Zuhause (ansehen, bearbeiten, anlegen, löschen) und ein Terminal mit Zusatztasten für Touch-Geräte; später Live-Stream von Desktop/Browser, Werkbänke als Kacheln, Snapshots, Übernehmen-Modus |
 | **📁 Dateien** | `~/Dokumente` mit Vorschau, Upload, Teilen |

@@ -5,6 +5,14 @@ import { WORKSPACE_TEXT_LIMIT } from './workspace.js';
 import type { SpeechStatus } from './speech.js';
 import type { PairingInvite, RemoteStatus } from './remote.js';
 import { Channel, ObjectId } from './objects.js';
+import {
+  SKILL_BODY_LIMIT,
+  SkillDescription,
+  SkillName,
+  type Skill,
+  type SkillSummary,
+  type ToolInfo,
+} from './skills.js';
 
 /** Die festen Wissensbereiche, die in jedem Gespräch mitgeladen werden. */
 export const Pillar = z.enum(['character', 'user']);
@@ -19,17 +27,6 @@ export interface JournalEntry {
   request: string;
   /** Was der Agent geantwortet hat, gekürzt. */
   response: string;
-}
-
-export interface NotebookEntry {
-  path: string;
-  type: 'file' | 'folder';
-}
-
-export interface NotebookMatch {
-  path: string;
-  line: number;
-  text: string;
 }
 
 /**
@@ -47,10 +44,8 @@ export interface AccountStatus {
   lastOkAt: string | null;
 }
 
-const NotebookPath = z.string().min(1).max(500);
-
 /**
- * Anfragen, die keine Objekte verändern: Gedächtnis lesen und pflegen, Läufe steuern.
+ * Anfragen, die keine Objekte verändern: Gedächtnis und Skills lesen und pflegen, Läufe steuern.
  * Jede Methode hat ein Schema für ihre Parameter; die Ergebnistypen stehen in `RpcResults`.
  */
 export const rpcMethods = {
@@ -62,11 +57,17 @@ export const rpcMethods = {
     limit: z.number().int().min(1).max(200).default(50),
   }),
   'journal.search': z.object({ query: z.string().max(500) }),
-  'notebook.list': z.object({}),
-  'notebook.read': z.object({ path: NotebookPath }),
-  'notebook.write': z.object({ path: NotebookPath, content: z.string().max(1_000_000) }),
-  'notebook.delete': z.object({ path: NotebookPath }),
-  'notebook.search': z.object({ query: z.string().max(500) }),
+  'skills.list': z.object({}),
+  'skills.read': z.object({ name: SkillName }),
+  /** Legt einen Skill an oder überschreibt seine `SKILL.md`; weitere Dateien bleiben. */
+  'skills.write': z.object({
+    name: SkillName,
+    description: SkillDescription,
+    body: z.string().max(SKILL_BODY_LIMIT),
+  }),
+  'skills.delete': z.object({ name: SkillName }),
+  /** Die Werkzeuge, die der Agent gerade hat. */
+  'tools.list': z.object({}),
   'chat.stop': z.object({ conversationId: ObjectId }),
   'chat.retry': z.object({ messageId: ObjectId }),
   'account.status': z.object({}),
@@ -120,11 +121,11 @@ export interface RpcResults {
   'memory.write': null;
   'journal.list': JournalEntry[];
   'journal.search': JournalEntry[];
-  'notebook.list': NotebookEntry[];
-  'notebook.read': string;
-  'notebook.write': null;
-  'notebook.delete': null;
-  'notebook.search': NotebookMatch[];
+  'skills.list': SkillSummary[];
+  'skills.read': Skill;
+  'skills.write': null;
+  'skills.delete': null;
+  'tools.list': ToolInfo[];
   'chat.stop': null;
   'chat.retry': null;
   'account.status': AccountStatus;
@@ -160,7 +161,7 @@ export const RpcMethodSchema = z.enum(Object.keys(rpcMethods) as [RpcMethod, ...
 export const Topic = z.enum([
   'memory',
   'journal',
-  'notebook',
+  'skills',
   'account',
   'access',
   'workspace',

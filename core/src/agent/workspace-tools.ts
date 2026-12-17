@@ -41,7 +41,7 @@ export function createWorkspaceTools(workspace: Workspace): AgentTool[] {
     }),
     defineTool({
       name: 'list_files',
-      description: 'List files and folders in your workspace home (not your notebook).',
+      description: 'List files and folders in your workspace home.',
       input: { path: z.string().optional().describe('Folder relative to your home') },
       run: async ({ path }) => JSON.stringify(await workspace.list(path ?? '')),
     }),
