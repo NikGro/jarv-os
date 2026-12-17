@@ -23,4 +23,8 @@ describe('Hatching', () => {
     expect(hatchingBrief({ first: true, language: 'de' })).toContain('write_character');
     expect(hatchingBrief({ first: false, language: 'de' })).not.toContain('write_character');
   });
+
+  it('lässt durchgehend frei antworten', () => {
+    expect(hatchingBrief({ first: true, language: 'de' })).toContain('do not use offer_choices');
+  });
 });

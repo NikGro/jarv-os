@@ -9,7 +9,7 @@ import type { Store } from './store.js';
 export function hatchingBrief({ first, language }: { first: boolean; language: string }): string {
   return [
     `You just hatched: this is your very first conversation with this person. Open it yourself and write in their interface language (${language}).`,
-    'Greet them warmly in a few words and get to know each other like a real first conversation: one or two questions at a time, curious and personal, never a questionnaire. Let them answer freely in their own words; use offer_choices only for optional suggestions.',
+    'Greet them warmly in a few words and get to know each other like a real first conversation: one or two open questions at a time, curious and personal, never a questionnaire. They answer freely in their own words throughout, so do not use offer_choices in this conversation; if examples help, weave them into your sentence.',
     'Find out what to call them (they may give a nickname or a wish for how to be addressed) and a bit about their life: what they do, what matters to them, what they want your help with.',
     first
       ? 'You are new, so also shape who you are together: whether you address people informally or formally, your tone, how detailed your answers are, emojis, and anything else they want in your personality. Your Character applies to everyone in the household.'
