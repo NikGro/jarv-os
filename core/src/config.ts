@@ -20,6 +20,11 @@ export interface Config {
   speechSynthesisUrl: string | undefined;
   /** Projekt-Server für den Zugriff von unterwegs, z. B. `wss://relay.example.org`. */
   relayUrl: string | undefined;
+  /**
+   * Adressen, unter denen man Jarv-OS im Heimnetz erreicht, z. B. `http://jarv-os.local:8040`.
+   * Der Bildschirm am Gerät prüft sie und nimmt dazu die Adressen der Netzwerkkarten.
+   */
+  publicUrls: string[];
 }
 
 /** Liest die Konfiguration aus Umgebungsvariablen, mit Standardwerten für den Betrieb ohne Einrichtung. */
@@ -40,5 +45,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     speechRecognitionUrl: env.JARVOS_STT_URL || undefined,
     speechSynthesisUrl: env.JARVOS_TTS_URL || undefined,
     relayUrl: env.JARVOS_RELAY_URL || undefined,
+    publicUrls: (env.JARVOS_PUBLIC_URL ?? '')
+      .split(',')
+      .map((url) => url.trim().replace(/\/+$/, ''))
+      .filter(Boolean),
   };
 }

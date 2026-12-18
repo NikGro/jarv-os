@@ -468,7 +468,11 @@ Bei „reduzierter Bewegung“ steht das Wesen still in der Haltung seiner Stimm
 
 ## Bildschirm am Gerät
 
-Einen Kiosk-Modus gibt es vorerst nicht. Wird an das Jarv-OS-Gerät ein Bildschirm angeschlossen, zeigt er nur einen ruhigen Startbildschirm: **QR-Code und Adresse der Web-GUI** (`http://jarv-os.local` bzw. die IP-Adresse), dazu den Status (läuft / Update / Fehler). Vor dem Onboarding führt der QR-Code direkt zur Einrichtung.
+Einen Kiosk-Modus gibt es nicht. Ein Bildschirm am Jarv-OS-Gerät zeigt im Browser des Geräts die Seite `#/geraet`, einen ruhigen Startbildschirm mit dem Wesen:
+
+- **QR-Code und Adresse der Web-GUI.** Angeboten wird nur eine Adresse, unter der sich Jarv-OS selbst erreicht hat: Der Core fragt jede Kandidatin über `/health` an und nimmt sie nur, wenn die Antwort die zufällige Kennung dieses Laufs trägt. Kandidatinnen sind die Adressen aus `JARVOS_PUBLIC_URL` (zuerst) und die IPv4-Adressen der Netzwerkkarten; die Prüfung wird eine Minute lang wiederverwendet. Vor der Einrichtung führt der Code zur Einrichtung.
+- **Ausgesperrt?** Nach der Einrichtung steht daneben ein zweiter QR-Code mit einer Einladung für ein Administratorkonto. Sie gilt 15 Minuten, liegt nur im Speicher und wird ab der Hälfte ihrer Zeit ersetzt; der Bildschirm holt sich jede Minute den neuesten Stand.
+- **Nur am Gerät:** Den Inhalt (`GET /device`) beantwortet der Core nur für Anfragen von `127.0.0.1` bzw. `::1`, denn wer den Bildschirm sieht, steht vor dem Gerät. Von anderswo zeigt die Seite nur einen Hinweis. Im Docker-Betrieb mit veröffentlichtem Port kommen Anfragen nicht von dort; der Bildschirm ist für Geräte gedacht, auf denen Jarv-OS direkt läuft.
 
 ## Onboarding (Ziel: unter 10 Minuten)
 

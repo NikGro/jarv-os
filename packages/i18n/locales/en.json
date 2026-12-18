@@ -689,5 +689,14 @@
   "vault.request.state.pending": "Waiting for you",
   "vault.request.state.saved": "Saved to the vault",
   "vault.request.state.declined": "Declined",
-  "vault.request.state.expired": "Expired without an answer"
+  "vault.request.state.expired": "Expired without an answer",
+  "device.title": "Jarv-OS",
+  "device.open": "Open Jarv-OS",
+  "device.setup": "Set up Jarv-OS",
+  "device.scan": "Scan with your phone's camera.",
+  "device.invite": "Locked out?",
+  "device.invite_hint": "This creates an administrator account. Valid until {time}.",
+  "device.no_address": "Jarv-OS is still looking for an address on your home network.",
+  "device.error.remote": "This page only works on a screen attached to the device itself.",
+  "device.error.offline": "Jarv-OS is starting. The code will appear shortly."
 }

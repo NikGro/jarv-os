@@ -99,7 +99,7 @@ const MAX_LOCK_SECONDS = 15 * 60;
 const PAIRING_MS = 10 * 60 * 1000;
 /** So lange gilt ein Einladungslink. */
 const INVITE_MS = 7 * 24 * 60 * 60 * 1000;
-/** So lange gilt die Einladung auf dem Bildschirm am Gerät; er holt sich laufend eine neue. */
+/** So lange gilt die Einladung auf dem Bildschirm am Gerät; ab der Hälfte gibt es eine neue. */
 const DEVICE_INVITE_MS = 15 * 60 * 1000;
 
 function derive(password: string, salt: Buffer, options: ScryptOptions): Promise<Buffer> {
@@ -151,7 +151,7 @@ export class Access {
   /** Der eine gültige Kopplungscode, nur als Hash und nur im Speicher. */
   #pairing: { hash: string; expiresAt: number; accountId: string } | null = null;
   /** Die Einladung des Bildschirms am Gerät, nur im Speicher. */
-  #deviceInvite: { hash: string; expiresAt: number } | null = null;
+  #deviceInvite: { code: string; expiresAt: number } | null = null;
   /** Wird verglichen, wenn es den Benutzernamen nicht gibt, damit die Antwort gleich lange dauert. */
   #decoy: Promise<StoredPassword> | undefined;
 
@@ -280,12 +280,17 @@ export class Access {
 
   /**
    * Die Einladung für den Bildschirm am Gerät: ein Administratorkonto für alle, die sich
-   * ausgesperrt haben. Wer den Bildschirm sieht, steht vor dem Gerät. Eine neue ersetzt die alte.
+   * ausgesperrt haben. Wer den Bildschirm sieht, steht vor dem Gerät. Ist die Hälfte der Zeit
+   * um, ersetzt eine neue die alte, damit ein abfotografierter Code bald verfällt.
    */
-  createDeviceInvite(): Invite {
-    const code = randomBytes(24).toString('base64url');
-    const expiresAt = this.now() + DEVICE_INVITE_MS;
-    this.#deviceInvite = { hash: sha256(code), expiresAt };
+  deviceInvite(): Invite {
+    if (!this.#deviceInvite || this.#deviceInvite.expiresAt - this.now() < DEVICE_INVITE_MS / 2) {
+      this.#deviceInvite = {
+        code: randomBytes(24).toString('base64url'),
+        expiresAt: this.now() + DEVICE_INVITE_MS,
+      };
+    }
+    const { code, expiresAt } = this.#deviceInvite;
     return { code, role: 'admin', expiresAt: new Date(expiresAt).toISOString() };
   }
 
@@ -432,13 +437,13 @@ export class Access {
   #redeem(code: string): Role | undefined {
     const hash = sha256(code);
     const device = this.#deviceInvite;
-    if (device && device.expiresAt >= this.now() && device.hash === hash) return 'admin';
+    if (device && device.expiresAt >= this.now() && sha256(device.code) === hash) return 'admin';
     return this.#openInvites().find((invite) => invite.hash === hash)?.role;
   }
 
   #consume(code: string): void {
     const hash = sha256(code);
-    if (this.#deviceInvite?.hash === hash) this.#deviceInvite = null;
+    if (this.#deviceInvite && sha256(this.#deviceInvite.code) === hash) this.#deviceInvite = null;
     this.#data.invites = this.#openInvites().filter((invite) => invite.hash !== hash);
     this.#save();
   }

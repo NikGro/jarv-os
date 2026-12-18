@@ -59,7 +59,7 @@ Web-GUI und Apps sind durch **Konten mit Benutzername und Passwort** geschützt.
 - **Fehlversuche:** Ein unbekannter Benutzername dauert so lange wie ein falsches Passwort und bekommt dieselbe Antwort, damit sich Konten nicht erraten lassen. Nach fünf Fehlversuchen von derselben Adresse muss jeder weitere Versuch warten, mit jedem Fehlversuch doppelt so lange (höchstens 15 Minuten).
 - **Verwaltung** in den Einstellungen unter „Zugang“: die angemeldeten Geräte des eigenen Kontos mit letzter Nutzung, einzelne abmelden, hier abmelden, Passwort ändern. Beim Ändern des Passworts werden alle anderen Geräte dieses Kontos abgemeldet. Sitzungen, die 90 Tage nicht benutzt wurden, verfallen.
 - **Von unterwegs** läuft alles durch den Ende-zu-Ende-verschlüsselten Tunnel über den Projekt-Server; dort gelten dieselben Sitzungen. Der Server kennt weder Passwort noch Token und sieht keine Inhalte. Er lässt nur Geräte herein, die ihren Schlüssel beweisen, begrenzt Größe und Zahl der Verbindungen und trennt langsame Gegenstellen.
-- **Offen bleiben** nur die Dateien der Oberfläche selbst (sie enthalten keine Daten), `/health` und die Anmeldung.
+- **Offen bleiben** nur die Dateien der Oberfläche selbst (sie enthalten keine Daten), `/health` und die Anmeldung. `/device` für den Bildschirm am Gerät antwortet nur Anfragen vom Gerät selbst; die Einladung darin gilt 15 Minuten (siehe [Bildschirm am Gerät](05-oberflaeche-und-sync.md#bildschirm-am-gerät)).
 
 Bis zum ersten Öffnen kann jeder im Netz das erste Konto anlegen. Deshalb gehört die Einrichtung direkt nach dem Start erledigt; der Bildschirm am Gerät führt per QR-Code dorthin.
 

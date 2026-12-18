@@ -689,5 +689,14 @@
   "vault.request.state.pending": "Wartet auf dich",
   "vault.request.state.saved": "Im Tresor gespeichert",
   "vault.request.state.declined": "Abgelehnt",
-  "vault.request.state.expired": "Ohne Antwort abgelaufen"
+  "vault.request.state.expired": "Ohne Antwort abgelaufen",
+  "device.title": "Jarv-OS",
+  "device.open": "Jarv-OS öffnen",
+  "device.setup": "Jarv-OS einrichten",
+  "device.scan": "Mit der Kamera des Handys scannen.",
+  "device.invite": "Ausgesperrt?",
+  "device.invite_hint": "Hiermit legst du ein Administratorkonto an. Gilt bis {time} Uhr.",
+  "device.no_address": "Jarv-OS sucht noch eine Adresse, unter der es im Heimnetz erreichbar ist.",
+  "device.error.remote": "Diese Seite zeigt nur ein Bildschirm, der direkt am Gerät hängt.",
+  "device.error.offline": "Jarv-OS startet gerade. Der Code erscheint gleich."
 }

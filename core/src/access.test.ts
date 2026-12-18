@@ -108,6 +108,15 @@ describe('Access', () => {
     expect(access.people().map((p) => p.username)).toEqual(['ben']);
   });
 
+  it('erneuert die Einladung am Gerät ab der Hälfte ihrer Zeit', () => {
+    const { access, clock } = setup();
+    const first = access.deviceInvite();
+    clock.advance(7 * 60 * 1000);
+    expect(access.deviceInvite().code).toBe(first.code);
+    clock.advance(60 * 1000);
+    expect(access.deviceInvite().code).not.toBe(first.code);
+  });
+
   it('legt über Einladungslinks Konten an, jeden Link nur einmal', async () => {
     const { access } = setup();
     const anna = access.authenticate(await access.setup('anna', 'passwort anna', browser));
@@ -118,8 +127,9 @@ describe('Access', () => {
     await expect(
       access.register(invite.code, 'cara', 'passwort cara', browser, 'a'),
     ).rejects.toThrow('ungültig');
-    const device = access.createDeviceInvite();
+    const device = access.deviceInvite();
     expect(device.role).toBe('admin');
+    expect(access.deviceInvite().code).toBe(device.code);
     await access.register(device.code, 'notfall', 'passwort notfall', browser, 'a');
     expect(access.people().find((p) => p.username === 'notfall')?.role).toBe('admin');
   });

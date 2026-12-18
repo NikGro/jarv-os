@@ -24,6 +24,7 @@ import { Proactive } from './proactive.js';
 import { currentSettings, ensureSettings } from './settings.js';
 import { loadDeviceKey, RemoteLink } from './remote.js';
 import { createRpcHandler } from './rpc.js';
+import { SelfAddresses } from './device.js';
 import { createCoreServer, ensureCreature } from './server.js';
 import { Speech } from './speech.js';
 import { Store } from './store.js';
@@ -168,6 +169,7 @@ if (workspace) {
 
 const server = createCoreServer(store, access, {
   webDir: config.webDir,
+  addresses: new SelfAddresses({ port: config.port, publicUrls: config.publicUrls }),
   workspace,
   speech,
   rpc: createRpcHandler({

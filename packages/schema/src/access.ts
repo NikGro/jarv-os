@@ -106,6 +106,19 @@ export interface Invite {
   expiresAt: string;
 }
 
+/** Pfad für den Bildschirm am Gerät; der Core antwortet nur auf Anfragen vom Gerät selbst. */
+export const DEVICE_SCREEN_PATH = '/device';
+
+/** Was der Bildschirm am Gerät zeigt. */
+export interface DeviceScreen {
+  /** Ob es schon ein Konto gibt; vorher führt der QR-Code zur Einrichtung. */
+  configured: boolean;
+  /** Adressen, unter denen sich Jarv-OS selbst erreicht hat, die beste zuerst. */
+  addresses: string[];
+  /** Einladung für ein Administratorkonto, falls man sich ausgesperrt hat. */
+  invite: Invite | null;
+}
+
 /** Anfrage an `/auth/pair`: Eine App tauscht den Code aus dem QR-Code gegen ein Token. */
 export const PairRequest = z.object({
   code: z.string().min(1).max(200),

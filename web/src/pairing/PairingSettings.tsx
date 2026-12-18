@@ -1,7 +1,8 @@
 import type { PairingInvite } from '@jarvos/schema';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Copy, QrCode as QrIcon } from 'lucide-react';
 import { ErrorNote } from '@/components/error-note';
+import { QrCode } from '@/components/qr-code';
 import { Section } from '@/components/section';
 import { StatusDot } from '@/components/status-dot';
 import { Button } from '@/components/ui/button';
@@ -9,22 +10,7 @@ import { copyText } from '@/lib/clipboard';
 import { formatTime } from '@/format';
 import { useI18n } from '@/i18n';
 import { useClient, useRemote } from '@/jarv';
-import { isLoopback, qrPath } from '@/pairing/qr';
-
-function QrCode({ text, label }: { text: string; label: string }) {
-  const { size, path } = useMemo(() => qrPath(text), [text]);
-  return (
-    <svg
-      className="size-48 shrink-0 rounded-xl border bg-white p-2"
-      viewBox={`0 0 ${String(size)} ${String(size)}`}
-      role="img"
-    >
-      <title>{label}</title>
-      <rect width={size} height={size} fill="#fff" />
-      <path d={path} fill="#000" />
-    </svg>
-  );
-}
+import { isLoopback } from '@/pairing/qr';
 
 /** Koppelt die App mit diesem Gerät: QR-Code mit Schlüssel, Einmal-Code und Adressen. */
 export function PairingSettings() {

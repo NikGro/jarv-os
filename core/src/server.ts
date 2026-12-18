@@ -3,6 +3,7 @@ import { SYNC_PATH, TERMINAL_PATH } from '@jarvos/schema';
 import { defaultCreatureColor } from '@jarvos/theme';
 import type { Access } from './access.js';
 import { handleAuth } from './auth.js';
+import { handleDevice, type SelfAddresses } from './device.js';
 import { createGateway, type GatewayOptions } from './gateway.js';
 import { handleHooks, type WebhookHandler } from './hooks.js';
 import { serveStatic } from './static.js';
@@ -36,6 +37,8 @@ export interface CoreServerOptions extends GatewayOptions {
   workspace?: Workspace | undefined;
   /** Sprach-Pipeline für Diktat und Vorlesen. */
   speech?: Speech | undefined;
+  /** Eigene Adressen für den Bildschirm am Gerät; `/health` nennt dann die Kennung des Laufs. */
+  addresses?: SelfAddresses | undefined;
 }
 
 /**
@@ -72,10 +75,13 @@ export function createCoreServer(
     (request, response) => {
       if (request.url === '/health') {
         response.writeHead(200, { 'content-type': 'application/json' });
-        response.end(JSON.stringify({ ok: true, seq: store.seq }));
+        response.end(
+          JSON.stringify({ ok: true, seq: store.seq, instance: options.addresses?.instance }),
+        );
         return;
       }
       if (handleAuth(access, request, response)) return;
+      if (options.addresses && handleDevice(access, options.addresses, request, response)) return;
       if (options.webhook && handleHooks(options.webhook, request, response)) return;
       if (options.speech && handleSpeech(options.speech, access, request, response)) return;
       if (options.webDir && serveStatic(options.webDir, request, response)) return;

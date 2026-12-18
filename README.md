@@ -70,6 +70,8 @@ Danach `http://<rechner>:8040` öffnen und als Erstes ein Konto mit Benutzername
 
 Für die App unterwegs braucht es einen Projekt-Server auf einem Rechner mit öffentlicher Domain (ein Container, siehe [relay/README.md](relay/README.md)). Seine Adresse bekommt Jarv-OS über `JARVOS_RELAY_URL`, z. B. `JARVOS_RELAY_URL=wss://relay.example.org docker compose up -d`. Gekoppelt wird in den Einstellungen unter „Apps koppeln“ per QR-Code.
 
+Hängt ein Bildschirm am Gerät, zeigt dessen Browser unter `http://localhost:8040/#/geraet` den Startbildschirm mit QR-Codes. Die Adresse im Heimnetz, die er anbietet, nennt man über `JARVOS_PUBLIC_URL`, z. B. `JARVOS_PUBLIC_URL=http://jarv-os.local:8040` (mehrere mit Komma getrennt); ohne nimmt Jarv-OS die Adressen seiner Netzwerkkarten. Angezeigt wird nur, was Jarv-OS unter der Adresse selbst erreicht.
+
 **iOS-App über SideStore:** In SideStore die Quelle `https://github.com/NikGro/jarv-os/releases/latest/download/sidestore-source.json` hinzufügen und Jarv-OS installieren, oder die `Jarv-OS.ipa` aus dem neuesten Release direkt in SideStore öffnen. Releases legt die CI selbst an, sobald die Version in `apps/mobile/app.json` steigt; SideStore bietet dann das Update an. Ein Apple-Entwicklerkonto braucht es nicht. Danach in der App den QR-Code aus „Apps koppeln“ scannen. Zuhause redet die App direkt mit dem Gerät, unterwegs über den Projekt-Server. Meldet sich Jarv-OS von selbst, zeigt sie das als Mitteilung; sie fragt dafür beim Öffnen und im Hintergrund nach, wann genau, entscheidet iOS.
 
 ## Entwickeln

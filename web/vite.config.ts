@@ -35,6 +35,7 @@ export default defineConfig({
       '/auth': { target: core },
       '/terminal': { target: core, ws: true },
       '/speech': { target: core },
+      '/device': { target: core },
     },
   },
 });
