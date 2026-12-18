@@ -325,7 +325,8 @@ export function silhouette(shape: CreatureShape): Silhouette {
     radius,
     inside: (x, y) => Math.hypot(x, y) < radius(Math.atan2(y, x)),
     distance: design.sdf,
-    softDistance: softField(shape),
+    // Das Raster ist teuer und nur für den 3D-Körper nötig; es entsteht beim ersten Gebrauch.
+    softDistance: (x, y) => softField(shape)(x, y),
     face: design.face,
     depth: design.depth,
     top: radius(Math.PI / 2),

@@ -112,14 +112,23 @@ export interface FurOptions {
   furScale?: (x: number, y: number, z: number) => number;
 }
 
-function layered(source: BufferGeometry, shells: number[], furScale: Float32Array) {
+function furScaleOf(source: BufferGeometry, options: FurOptions): Float32Array {
+  const position = source.getAttribute('position');
+  const furScale = new Float32Array(position.count);
+  for (let i = 0; i < position.count; i++) {
+    furScale[i] = options.furScale?.(position.getX(i), position.getY(i), position.getZ(i)) ?? 1;
+  }
+  return furScale;
+}
+
+function layered(source: BufferGeometry, shells: number[], options: FurOptions) {
   const geometry = new InstancedBufferGeometry();
   geometry.index = source.index;
   for (const [name, attribute] of Object.entries(source.attributes)) {
     geometry.setAttribute(name, attribute);
   }
   geometry.setAttribute('aShell', new InstancedBufferAttribute(new Float32Array(shells), 1));
-  geometry.setAttribute('aFurScale', new BufferAttribute(furScale, 1));
+  geometry.setAttribute('aFurScale', new BufferAttribute(furScaleOf(source, options), 1));
   geometry.instanceCount = shells.length;
   return geometry;
 }
@@ -127,18 +136,19 @@ function layered(source: BufferGeometry, shells: number[], furScale: Float32Arra
 /**
  * Fell aus Schichten: eine deckende Haut und darüber halbdurchsichtige Schalen,
  * die von innen nach außen gezeichnet werden. So entstehen weiche Haarspitzen ohne Körnung.
+ * Die Schalen dürfen ein gröberes Netz derselben Form nutzen (`shellSource`): Sie werden
+ * vielfach gezeichnet, und im weichen Fell fällt das gröbere Netz nicht auf.
  */
-export function createFur(source: BufferGeometry, options: FurOptions) {
-  const position = source.getAttribute('position');
-  const furScale = new Float32Array(position.count);
-  for (let i = 0; i < position.count; i++) {
-    furScale[i] = options.furScale?.(position.getX(i), position.getY(i), position.getZ(i)) ?? 1;
-  }
-  const skinGeometry = layered(source, [0], furScale);
+export function createFur(
+  source: BufferGeometry,
+  options: FurOptions,
+  shellSource: BufferGeometry = source,
+) {
+  const skinGeometry = layered(source, [0], options);
   const shellGeometry = layered(
-    source,
+    shellSource,
     Array.from({ length: MAX_SHELLS }, (_, i) => i + 1),
-    furScale,
+    options,
   );
   // Die Schalen ragen über die Grundform hinaus
   source.computeBoundingSphere();
