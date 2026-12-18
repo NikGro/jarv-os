@@ -18,6 +18,7 @@ import {
   SunMoon,
   type LucideIcon,
 } from 'lucide-react';
+import { useState } from 'react';
 import { AccountSettings } from '@/account';
 import { ApprovalSettings } from '@/approvals/ApprovalSettings';
 import { VaultSettings } from '@/vault/VaultSettings';
@@ -29,6 +30,15 @@ import { ErrorNote } from '@/components/error-note';
 import { Section } from '@/components/section';
 import { Segmented } from '@/components/segmented';
 import { SettingRow } from '@/components/setting-row';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Creature } from '@/creature/Creature';
@@ -98,13 +108,20 @@ export function AppearanceSettings() {
   );
 }
 
-/** Empfohlener oder erweiterter Modus für den ganzen Haushalt (siehe `effectiveSettings`). */
+/**
+ * Empfohlener oder erweiterter Modus für den ganzen Haushalt (siehe `effectiveSettings`).
+ * Den erweiterten Modus bestätigt man erst nach einem Hinweis.
+ */
 export function ModeSettings() {
   const { t } = useI18n();
   const settings = useSettings();
   const { run, error } = useAction();
+  const [confirming, setConfirming] = useState(false);
   if (!settings) return null;
   const mode = settings.data.advanced ? 'advanced' : 'recommended';
+  const choose = (advanced: boolean) => {
+    void run({ type: 'object.update', id: settings.id, changes: { advanced } });
+  };
   return (
     <Section title={t('settings.mode.title')} description={t('settings.mode.hint')}>
       <Segmented<typeof mode>
@@ -115,15 +132,28 @@ export function ModeSettings() {
           { value: 'advanced', label: t('settings.mode.advanced') },
         ]}
         onChange={(value) => {
-          void run({
-            type: 'object.update',
-            id: settings.id,
-            changes: { advanced: value === 'advanced' },
-          });
+          if (value === 'advanced') setConfirming(true);
+          else choose(false);
         }}
       />
       <p className="text-sm text-muted-foreground">{t(`settings.mode.${mode}.hint`)}</p>
       <ErrorNote error={error} />
+      <AlertDialog open={confirming} onOpenChange={setConfirming}>
+        <AlertDialogContent>
+          <AlertDialogTitle>{t('settings.mode.confirm.title')}</AlertDialogTitle>
+          <AlertDialogDescription>{t('settings.mode.confirm.text')}</AlertDialogDescription>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                choose(true);
+              }}
+            >
+              {t('settings.mode.confirm.action')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Section>
   );
 }

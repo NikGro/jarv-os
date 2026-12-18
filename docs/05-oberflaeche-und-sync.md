@@ -315,13 +315,14 @@ Hauptoberfläche unter `http://jarv-os.local` und über Fernzugriff; als **PWA**
 
 ### Empfohlener und erweiterter Modus
 
-Jarv-OS soll sich nicht verstellen lassen, wenn man nur damit leben will. Darum gibt es einen Schalter **Bedienung** für den ganzen Haushalt: Die erste Person wählt ihn im Onboarding beim Schritt „Darstellung“, später steht er unter „Darstellung und Sprache“.
+Jarv-OS soll sich nicht verstellen lassen, wenn man nur damit leben will. Darum gibt es einen Schalter **Bedienung** für den ganzen Haushalt: Die erste Person wählt ihn im Onboarding beim Schritt „Darstellung“, später steht er unter „Darstellung und Sprache“. Wer auf „Erweitert“ umschaltet, bestätigt erst einen Hinweis: Jarv-OS ist „Tinker-free, yet powerful“, und eigene Einstellungen können vom gedachten Erlebnis abweichen.
 
 | | Empfohlen (Standard) | Erweitert |
 |---|---|---|
 | **Freigaben** | fest auf „nur gefährliche“, Bereich ausgeblendet | frei wählbar |
 | **Wer zuhört und vorliest** | Jarv-OS (Whisper und Piper) | Jarv-OS oder dieses Gerät |
 | **Arbeitsplatz** | zuschauen: Dateien ansehen, Terminal mitlesen | Dateien bearbeiten, anlegen, löschen; eigene Shell |
+| **Skills** | lesen; Jarv pflegt sie selbst | anlegen, bearbeiten, löschen |
 
 Vorlieben bleiben in beiden Modi sichtbar: Mitteilungen, Antworten vorlesen, Darstellung, Sprache, Wesen, Profil, Personen, Zugang und Apps. Die Werte des erweiterten Modus bleiben gespeichert; der Core wendet im empfohlenen Modus nur die Empfehlung an (`effectiveSettings` in `packages/schema`), und beim Zurückschalten gilt wieder, was eingestellt war.
 
