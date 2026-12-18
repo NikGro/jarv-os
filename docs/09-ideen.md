@@ -16,10 +16,10 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. Neue 
 
 - **Der Agent kennt Jarv-OS:** Eine kurze, gepflegte Beschreibung aller Bereiche und Möglichkeiten (Auslöser-Arten, Tresor, Arbeitsplatz, Einstellungen, Projekte) gehört zu seinen Anweisungen, damit er sie von sich aus anbietet.
 - **Nicht alles ist Cron:** Der Agent wählt bewusst den passenden Auslöser (Webhook, Beobachter, Ereignis) statt regelmäßiger Abfragen.
-- **Auslöser als Bausteine:** Statt fester Arten setzt sich ein Auslöser aus Bausteinen zusammen: ein Anlass (Zeit, Webhook, Beobachter, Ereignis), optional ein Filter-Skript und optional eine Verzögerung, alles ohne Modell und ohne Tokens. Beispiel: Briefing 20 Minuten, nachdem der Nachtmodus in Home Assistant endet (Webhook → Verzögerung → Agent). Die Oberfläche beschreibt jede Kombination in einem Satz („Wenn …, dann nach 20 Minuten …“).
+- **Auslöser mit Bausteinen:** Die Kategorien nach dem eigentlichen Anlass bleiben: Zeitpläne, Webhooks, Beobachter (ein laufender Befehl mit Filter, etwa ein Log oder ein Home-Assistant-Ereignisstrom) und später Ereignisse aus Konnektoren. In jeder Kategorie lässt sich der Auslöser mit Bausteinen erweitern, alles ohne Modell und ohne Tokens: ein Filter-Skript (läuft, bevor Jarv geweckt wird, und kann den Lauf auslassen) und eine Verzögerung. Beispiel: Webhook „Nachtmodus endet“ → 20 Minuten warten → Briefing. Die Zeile beschreibt jede Kombination in einem Satz („Wenn …, dann nach 20 Minuten …“).
 - **Herzschlag als Hintergrundarbeit:** Der Herzschlag erscheint nicht mehr im Chat, sondern läuft als Wächter im Hintergrund und weckt den Hauptagenten nur, wenn er etwas findet.
 - **Arbeitsplatz „Subagenten“:** System-Wächter (Lernen, Wege, Herzschlag) optisch klar getrennt von den Helfern, die der Agent selbst beauftragt.
-- **Journal:** Wächterläufe und Herzschläge kurz zusammengefasst im Journal; prüfen, ob das Journal je Person getrennt und eher als Zusammenfassung des Gelernten statt aller Chats geführt wird.
+- **Journal:** bleibt gemeinsam für alle Personen (eine Trennung würde auch beim Gelernten neue Regeln verlangen). Statt jeder Chatnachricht steht dort eher eine Zusammenfassung; Wächterläufe und Herzschläge kommen kurz zusammengefasst dazu.
 
 ### Einstellungen
 
@@ -46,7 +46,8 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. Neue 
 
 - **Konten:** Rollen (Administrator, normale Person), eigenes Konto löschen, Werksreset (das letzte Konto zu löschen setzt alles zurück), Einladungslinks. Ein halbfertiger Stand liegt im Git-Stash „Konten: Rollen, Einladungen, Werksreset (halbfertig)“.
 - **Bildschirm am Gerät:** QR-Code nur mit einer Adresse, unter der Jarv-OS sich selbst erreicht, dazu ein zweiter QR-Code mit einem Einladungslink für ein Administratorkonto (falls man sich ausgesperrt hat).
-- **Standard-Werkzeuge:** Chromium für den Agenten, Websuche, OCR; ein Bereich `tools/` im Repo, über den andere per Pull-Request Werkzeuge beitragen; Entscheidung über eine Skill-Bibliothek von außen; eventuell ein Reiter „Desktop“ im Arbeitsplatz.
+- **Standard-Werkzeuge:** Chromium für den Agenten, Websuche, OCR; ein Bereich `tools/` im Repo, über den andere per Pull-Request Werkzeuge beitragen. Sobald der Browser da ist, ein Reiter „Desktop“ im Arbeitsplatz (Dateien, Terminal, Desktop, Subagenten).
+- **Skill-Katalog:** Skills im offenen Agent-Skills-Format (`SKILL.md`) aus einem gepflegten Katalog übernehmen, zuerst `anthropics/skills`. Vorher prüfen, welche anbieterübergreifenden Kataloge im selben Format verbreitet und gepflegt sind. Skills werden bewusst übernommen, nie automatisch installiert.
 - **Alten Agenten umziehen:** eine Seite über den Projekt-Server, die einen fertigen Text für den alten Agenten erzeugt, damit er Wissen, Persönlichkeit, Skills und auf Wunsch Chatverläufe herüberschickt; ein Hintergrund-Worker sortiert alles in die Bereiche von Jarv-OS. Im empfohlenen Modus mit Persönlichkeit und Skills, ohne Chatverläufe.
 - **Tresor:** Link zum maskierten Feld für Telegram; Passwörter auch für Browser und Hintergrundprozesse.
 
