@@ -345,6 +345,12 @@ export const JobData = z.object({
   endedAt: z.iso.datetime({ offset: true }).nullable().default(null),
 });
 
+/** Wie oft der Herzschlag schaut, in Minuten: wählbar im erweiterten Modus, sonst 30. */
+export const HEARTBEAT_INTERVALS = [15, 30, 60, 120] as const;
+export const HeartbeatInterval = z.union(HEARTBEAT_INTERVALS.map((minutes) => z.literal(minutes)));
+export type HeartbeatInterval = z.infer<typeof HeartbeatInterval>;
+export const DEFAULT_HEARTBEAT_INTERVAL: HeartbeatInterval = 30;
+
 /**
  * Einstellungen von Jarv-OS selbst (nicht eines Geräts). Die Zeitzone übernimmt die
  * Oberfläche beim ersten Öffnen aus dem Browser; der Herzschlag merkt sich je Person,
@@ -359,11 +365,12 @@ export const SettingsData = z.object({
   timezone: z.string().min(1).max(100).nullable().default(null),
   heartbeat: z
     .object({
+      intervalMinutes: HeartbeatInterval.default(DEFAULT_HEARTBEAT_INTERVAL),
       lastRunAt: z.iso.datetime({ offset: true }).nullable().default(null),
       /** Fingerabdruck der offenen Arbeit beim letzten Wecken, je Konto. */
       agendas: z.record(z.string(), z.string().max(200)).default({}),
     })
-    .default({ lastRunAt: null, agendas: {} }),
+    .default({ intervalMinutes: DEFAULT_HEARTBEAT_INTERVAL, lastRunAt: null, agendas: {} }),
   speech: z
     .object({
       engine: SpeechEngine.default('local'),
@@ -384,12 +391,14 @@ export type SettingsData = z.output<typeof SettingsData>;
 
 /**
  * Die Einstellungen, die tatsächlich gelten: Im empfohlenen Modus fragt der Agent bei
- * gefährlichen Befehlen nach, und Jarv-OS hört selbst zu und liest selbst vor.
+ * gefährlichen Befehlen nach, Jarv-OS hört selbst zu und liest selbst vor, und der
+ * Herzschlag schaut alle 30 Minuten.
  */
 export function effectiveSettings(data: SettingsData): SettingsData {
   if (data.advanced) return data;
   return {
     ...data,
+    heartbeat: { ...data.heartbeat, intervalMinutes: DEFAULT_HEARTBEAT_INTERVAL },
     speech: { ...data.speech, engine: 'local' },
     approvals: { ...data.approvals, mode: 'ask' },
   };

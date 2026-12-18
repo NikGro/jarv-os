@@ -323,6 +323,7 @@ Jarv-OS soll sich nicht verstellen lassen, wenn man nur damit leben will. Darum 
 | **Wer zuhört und vorliest** | Jarv-OS (Whisper und Piper) | Jarv-OS oder dieses Gerät |
 | **Arbeitsplatz** | zuschauen: Dateien ansehen, Terminal mitlesen | Dateien bearbeiten, anlegen, löschen; eigene Shell |
 | **Skills** | lesen; Jarv pflegt sie selbst | anlegen, bearbeiten, löschen |
+| **Herzschlag** | alle 30 Minuten | alle 15, 30, 60 oder 120 Minuten |
 
 Vorlieben bleiben in beiden Modi sichtbar: Mitteilungen, Antworten vorlesen, Darstellung, Sprache, Wesen, Profil, Personen, Zugang und Apps. Die Werte des erweiterten Modus bleiben gespeichert; der Core wendet im empfohlenen Modus nur die Empfehlung an (`effectiveSettings` in `packages/schema`), und beim Zurückschalten gilt wieder, was eingestellt war.
 

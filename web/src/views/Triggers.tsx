@@ -1,7 +1,9 @@
 import {
+  HEARTBEAT_INTERVALS,
   SCHEDULE_SCRIPT_LIMIT,
   WATCHER_COMMAND_LIMIT,
   WATCHER_PATTERN_LIMIT,
+  type HeartbeatInterval,
   type JarvObject,
   type Repeat,
 } from '@jarvos/schema';
@@ -26,6 +28,7 @@ import { formatDateTime } from '@/format';
 import { useI18n } from '@/i18n';
 import { useJarvState } from '@/jarv';
 import { cn } from '@/lib/utils';
+import { useEffectiveSettings, useSettings, useAdvancedMode } from '@/settings';
 import { useAction } from '@/useAction';
 
 type Schedule = JarvObject<'schedule'>;
@@ -583,24 +586,53 @@ function WatcherRow({ watcher }: { watcher: Watcher }) {
   );
 }
 
+/** Der Herzschlag; wie oft er schaut, stellt man im erweiterten Modus ein. */
 function Heartbeat({ creatureName }: { creatureName: string }) {
   const { t, locale } = useI18n();
-  const { objects } = useJarvState();
-  const settings = objectsOfKind(objects, 'settings')[0]?.data;
-  const last = settings?.heartbeat.lastRunAt;
+  const settings = useSettings();
+  const heartbeat = useEffectiveSettings()?.heartbeat;
+  const advanced = useAdvancedMode();
+  const { run, error } = useAction();
+  if (!settings || !heartbeat) return null;
+  const { intervalMinutes, lastRunAt } = heartbeat;
+  const choose = (minutes: HeartbeatInterval) => {
+    void run({
+      type: 'object.update',
+      id: settings.id,
+      changes: { heartbeat: { ...settings.data.heartbeat, intervalMinutes: minutes } },
+    });
+  };
   return (
     <Section
       icon={Activity}
       title={t('triggers.heartbeat.title')}
-      description={t('triggers.heartbeat.text', { name: creatureName })}
+      description={t('triggers.heartbeat.text', { name: creatureName, minutes: intervalMinutes })}
       action={
         <span className="text-xs text-muted-foreground">
-          {last
-            ? t('triggers.heartbeat.last', { time: formatDateTime(last, locale) })
+          {lastRunAt
+            ? t('triggers.heartbeat.last', { time: formatDateTime(lastRunAt, locale) })
             : t('triggers.heartbeat.never')}
         </span>
       }
-    />
+    >
+      {advanced && (
+        <Field as="div" label={t('triggers.heartbeat.interval')}>
+          <Segmented
+            label={t('triggers.heartbeat.interval')}
+            value={String(intervalMinutes)}
+            options={HEARTBEAT_INTERVALS.map((minutes) => ({
+              value: String(minutes),
+              label: t('triggers.heartbeat.minutes', { minutes }),
+            }))}
+            onChange={(value) => {
+              const minutes = HEARTBEAT_INTERVALS.find((m) => String(m) === value);
+              if (minutes) choose(minutes);
+            }}
+          />
+        </Field>
+      )}
+      <ErrorNote error={error} />
+    </Section>
   );
 }
 

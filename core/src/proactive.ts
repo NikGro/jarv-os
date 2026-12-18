@@ -1,10 +1,14 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
-import type { CommandResult, EventSource, JarvObject, ObjectData } from '@jarvos/schema';
+import {
+  effectiveSettings,
+  type CommandResult,
+  type EventSource,
+  type JarvObject,
+  type ObjectData,
+} from '@jarvos/schema';
 import type { Store } from './store.js';
 import { isTimeZone, nextRun, systemTimeZone } from './time.js';
 
-/** Fester Rhythmus des Herzschlags; nicht einstellbar. */
-export const HEARTBEAT_MS = 30 * 60_000;
 /** Wie oft der Core nach fälligen Zeitplänen schaut. */
 const TICK_MS = 20_000;
 /** Ein kurz verpasster Lauf (Core war aus) wird nachgeholt, ein länger verpasster übersprungen. */
@@ -237,7 +241,7 @@ export class Proactive {
   }
 
   /**
-   * Der Herzschlag: Ohne Modell schaut der Core alle 30 Minuten auf die offene Arbeit jeder
+   * Der Herzschlag: Ohne Modell schaut der Core im eingestellten Abstand (Standard 30 Minuten) auf die offene Arbeit jeder
    * Person (ihre offenen Aufgaben). Nur wenn es welche gibt
    * und sie sich seit dem letzten Wecken geändert hat, weckt er den Agenten in ihrem
    * Hauptchat. Er arbeitet auch nachts.
@@ -245,8 +249,12 @@ export class Proactive {
   #heartbeat(now: Date): void {
     const settings = this.#settings();
     if (!settings) return;
-    const { lastRunAt, agendas: last } = settings.data.heartbeat;
-    if (lastRunAt && now.getTime() - Date.parse(lastRunAt) < HEARTBEAT_MS) return;
+    const {
+      intervalMinutes,
+      lastRunAt,
+      agendas: last,
+    } = effectiveSettings(settings.data).heartbeat;
+    if (lastRunAt && now.getTime() - Date.parse(lastRunAt) < intervalMinutes * 60_000) return;
 
     const ready = this.#ready();
     const agendas: Record<string, string> = {};
@@ -267,7 +275,9 @@ export class Proactive {
         agendas[owner] = known;
       }
     }
-    this.#update(settings.id, { heartbeat: { lastRunAt: now.toISOString(), agendas } });
+    this.#update(settings.id, {
+      heartbeat: { ...settings.data.heartbeat, lastRunAt: now.toISOString(), agendas },
+    });
   }
 
   /** Die offene Arbeit je Besitzer (`''`: niemand), als Zeilen für den Agenten. */

@@ -29,7 +29,6 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. Neue 
   - *Mittel:* Konnektoren mit Push (neue Mail, neuer Kalendertermin) wecken einen sparsamen **Ereignis-Wächter** (kleines Modell, ohne Chat). Er entscheidet, ob es Handlungsbedarf gibt, und weckt nur dann den Hauptagenten. Bei wichtigen Diensten wie Kalender und Mail darf Jarv sich passende Auslöser selbst anlegen.
   - *Hoch:* Wie mittel, nur schaut der Wächter großzügiger hin und Jarv schlägt öfter von sich aus etwas vor.
   - Der Ereignis-Wächter ist neu. Der Lern- und der Synchronitäts-Wächter bewerten nur, was im Gespräch passiert ist, nicht was von außen hereinkommt. Später kann auch der Herzschlag als Hintergrundarbeit über ihn laufen.
-- **Herzschlag-Abstand (erweiterter Modus):** wie oft der Herzschlag schaut, statt fest alle 30 Minuten.
 
 - **Kontingente:** Bei der Verbindung zum Abo (Claude, später weitere Anbieter) die verbleibenden Kontingente zeigen.
 - **Modelle wählen (erweiterter Modus):** je ein Modell für den Hauptagenten, für Subagenten und für Wächter; im empfohlenen Modus fest.

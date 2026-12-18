@@ -1,7 +1,9 @@
-import type { CommandResult, JarvObject } from '@jarvos/schema';
+import { DEFAULT_HEARTBEAT_INTERVAL, type CommandResult, type JarvObject } from '@jarvos/schema';
 import { afterEach, describe, expect, it } from 'vitest';
-import { ensureSettings, HEARTBEAT_MS, Proactive } from './proactive.js';
+import { ensureSettings, Proactive } from './proactive.js';
 import { Store } from './store.js';
+
+const HEARTBEAT_MS = DEFAULT_HEARTBEAT_INTERVAL * 60_000;
 
 const stores: Store[] = [];
 const runs: Proactive[] = [];
@@ -246,6 +248,38 @@ describe('Proaktivität', () => {
     proactive.tick();
     expect(events()).toHaveLength(2);
     expect(events()[1]?.data.text).toContain('Müll');
+  });
+
+  it('schlägt im erweiterten Modus im eingestellten Abstand', () => {
+    const { store, proactive, advance, settings } = setup('2026-12-16T09:00:00Z');
+    proactive.tick();
+    const configure = (advanced: boolean) => {
+      const { id, data } = settings();
+      store.dispatch(
+        {
+          type: 'object.update',
+          id,
+          changes: { advanced, heartbeat: { ...data.heartbeat, intervalMinutes: 60 } },
+        },
+        'user',
+      );
+    };
+    const lastRun = () => settings().data.heartbeat.lastRunAt;
+
+    // Im empfohlenen Modus gilt der Standard, auch wenn ein anderer Abstand gespeichert ist.
+    configure(false);
+    advance(HEARTBEAT_MS);
+    proactive.tick();
+    expect(lastRun()).toBe('2026-12-16T09:30:00.000Z');
+    expect(settings().data.heartbeat.intervalMinutes).toBe(60);
+
+    configure(true);
+    advance(HEARTBEAT_MS);
+    proactive.tick();
+    expect(lastRun()).toBe('2026-12-16T09:30:00.000Z');
+    advance(HEARTBEAT_MS);
+    proactive.tick();
+    expect(lastRun()).toBe('2026-12-16T10:30:00.000Z');
   });
 
   it('weckt den Agenten je Person in ihrem Hauptchat, nur mit ihrer Arbeit', () => {
