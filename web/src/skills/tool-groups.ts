@@ -19,6 +19,8 @@ const groupOf: Record<string, ToolGroup> = {
   delete_object: 'plan',
   create_schedule: 'triggers',
   update_schedule: 'triggers',
+  create_webhook: 'triggers',
+  update_webhook: 'triggers',
   create_watcher: 'triggers',
   update_watcher: 'triggers',
   write_user_memory: 'memory',

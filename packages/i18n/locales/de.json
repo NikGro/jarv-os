@@ -47,6 +47,7 @@
   "chat.tool.search_journal": "Im Journal gesucht",
   "chat.tool.read_skill": "Skill gelesen",
   "chat.tool.write_skill": "Skill geschrieben",
+  "chat.tool.webhook": "Webhook eingerichtet",
   "chat.tool.watcher": "Beobachter eingerichtet",
   "chat.tool.run_command": "Befehl ausgeführt",
   "chat.tool.workspace_read": "Dateien gelesen",

@@ -12,8 +12,6 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. Neue 
 
 ### Agent und Umgebung
 
-- **Der Agent kennt Jarv-OS:** Eine kurze, gepflegte Beschreibung aller Bereiche und Möglichkeiten (Auslöser-Arten, Tresor, Arbeitsplatz, Einstellungen, Projekte) gehört zu seinen Anweisungen, damit er sie von sich aus anbietet.
-- **Nicht alles ist Cron:** Der Agent wählt bewusst den passenden Auslöser (Webhook, Beobachter, Ereignis) statt regelmäßiger Abfragen.
 - **Auslöser mit Bausteinen:** Die Kategorien nach dem eigentlichen Anlass bleiben: Zeitpläne, Webhooks, Beobachter (ein laufender Befehl mit Filter, etwa ein Log oder ein Home-Assistant-Ereignisstrom) und später Ereignisse aus Konnektoren. In jeder Kategorie lässt sich der Auslöser mit Bausteinen erweitern, alles ohne Modell und ohne Tokens: ein Filter-Skript (läuft, bevor Jarv geweckt wird, und kann den Lauf auslassen) und eine Verzögerung. Beispiel: Webhook „Nachtmodus endet“ → 20 Minuten warten → Briefing. Die Zeile beschreibt jede Kombination in einem Satz („Wenn …, dann nach 20 Minuten …“).
 - **Journal:** bleibt gemeinsam für alle Personen (eine Trennung würde auch beim Gelernten neue Regeln verlangen). Statt jeder Chatnachricht steht dort eher eine Zusammenfassung; Wächterläufe und Herzschläge kommen kurz zusammengefasst dazu.
 

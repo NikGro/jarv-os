@@ -68,15 +68,15 @@ export function createTools({
     defineTool({
       name: 'read_objects',
       description:
-        'List Jarv-OS objects (tasks, schedules and watchers) with their ids. Call this before changing existing objects.',
+        'List Jarv-OS objects (tasks, schedules, webhooks and watchers) with their ids. Call this before changing existing objects.',
       input: {
         kind: z
-          .enum(['task', 'schedule', 'watcher'])
+          .enum(['task', 'schedule', 'webhook', 'watcher'])
           .optional()
           .describe('Only objects of this kind'),
       },
       run: ({ kind }, context) => {
-        const readable = new Set(kind ? [kind] : ['task', 'schedule', 'watcher']);
+        const readable = new Set(kind ? [kind] : ['task', 'schedule', 'webhook', 'watcher']);
         const objects = Object.values(store.objects)
           .filter((o) => readable.has(o.kind) && visible(o, context))
           .map(({ id, kind: k, data }) => ({ id, kind: k, data }));
@@ -207,6 +207,41 @@ export function createTools({
       },
     }),
     defineTool({
+      name: 'create_webhook',
+      description:
+        'Get woken up when something happens in another system that can call a URL, e.g. a Home Assistant automation ("night mode ended", "washing machine done"), a CI pipeline or a form. The other system sends a POST with an optional body; the body arrives with the instruction as an event in the main conversation. Prefer this over polling whenever the other side can push.',
+      input: {
+        title: z.string().describe('Short name shown under Triggers, e.g. "Night mode ended"'),
+        instruction: z
+          .string()
+          .describe('What you should do when it is called, written for yourself'),
+      },
+      run: (data, context) => {
+        const id = dispatch({
+          type: 'object.create',
+          kind: 'webhook',
+          data: { ...data, owner: context.person },
+        });
+        const webhook = find(id, ['webhook'], context) as JarvObject<'webhook'>;
+        return `Created webhook ${id}. The other system calls POST /hooks/${id}?key=${webhook.data.key} on the Jarv-OS address. The user can copy the full URL under Triggers; tell them where to put it.`;
+      },
+    }),
+    defineTool({
+      name: 'update_webhook',
+      description: 'Change, pause or resume a webhook.',
+      input: {
+        id: z.string(),
+        title: z.string().optional(),
+        instruction: z.string().optional(),
+        enabled: z.boolean().optional(),
+      },
+      run: ({ id, ...changes }, context) => {
+        find(id, ['webhook'], context);
+        dispatch({ type: 'object.update', id, changes });
+        return 'Webhook updated';
+      },
+    }),
+    defineTool({
       name: 'create_watcher',
       description:
         'Watch a long-running command in your workspace and get woken up when its output matches a filter, e.g. `docker events --filter event=die` or `tail -F /var/log/app.log` with the filter `error|fatal`. The command runs in a login shell in your home and is restarted if it ends; stdout and stderr go through `grep -E` with the pattern. Matching lines arrive as an event in the main conversation (batched, at most once per minute) together with the instruction. Test the command with run_command first, and keep the pattern specific so you are not woken up for noise.',
@@ -261,10 +296,10 @@ export function createTools({
     defineTool({
       name: 'delete_object',
       description:
-        'Delete a task, a schedule or a watcher. Only when the user clearly wants it gone or a schedule or watcher is no longer needed.',
+        'Delete a task, a schedule, a webhook or a watcher. Only when the user clearly wants it gone or a trigger is no longer needed.',
       input: { id: z.string() },
       run: ({ id }, context) => {
-        find(id, ['task', 'schedule', 'watcher'], context);
+        find(id, ['task', 'schedule', 'webhook', 'watcher'], context);
         dispatch({ type: 'object.delete', id });
         return 'Deleted';
       },

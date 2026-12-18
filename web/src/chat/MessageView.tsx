@@ -106,6 +106,8 @@ const toolKeys: Record<string, MessageKey | null> = {
   save_secret: 'chat.tool.vault',
   suggest_subchat: 'chat.tool.suggest_subchat',
   search_journal: 'chat.tool.search_journal',
+  create_webhook: 'chat.tool.webhook',
+  update_webhook: 'chat.tool.webhook',
   create_watcher: 'chat.tool.watcher',
   update_watcher: 'chat.tool.watcher',
   read_skill: 'chat.tool.read_skill',
