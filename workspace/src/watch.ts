@@ -7,24 +7,34 @@ import { PAYLOAD_LIMIT, WATCHER_LINE_LIMIT, type WatchStart } from '@jarvos/sche
 /** So viele Zeilen nennt ein mit Fehler beendeter Befehl als Grund. */
 const TAIL_LINES = 5;
 const ERROR_LIMIT = 1000;
-/** Hier liegt `jarvos-prompt`; der Ordner kommt vorn in den `PATH` jedes Befehls. */
+/** Hier liegen `jarvos-prompt` und `jarvos-event`; der Ordner kommt vorn in den `PATH` jedes Befehls. */
 const BIN = fileURLToPath(new URL('../bin', import.meta.url));
 
 export interface WatchHandlers {
   line: (text: string) => void;
   /** Nur mit `prompts`: Der Befehl hat `jarvos-prompt` aufgerufen. */
   prompt: (text: string, data: string | null) => void;
+  /** Nur mit `prompts`: Der Befehl hat `jarvos-event` aufgerufen. */
+  event: (data: string) => void;
   exit: (code: number | null, error: string) => void;
 }
 
-/** Liest eine Zeile, die `jarvos-prompt` geschrieben hat; Unlesbares fällt weg. */
-function parsePrompt(line: string): { text: string; data: string | null } | null {
+type Call = { type: 'prompt'; text: string; data: string | null } | { type: 'event'; data: string };
+
+/** Liest eine Zeile, die `jarvos-prompt` oder `jarvos-event` geschrieben hat; Unlesbares fällt weg. */
+function parseCall(line: string): Call | null {
   try {
     const value: unknown = JSON.parse(line);
     if (typeof value !== 'object' || value === null) return null;
-    const { text, data } = value as Record<string, unknown>;
-    if (typeof text !== 'string' || !text.trim()) return null;
+    const { type, text, data } = value as Record<string, unknown>;
+    if (type === 'event') {
+      return typeof data === 'string' && data.trim()
+        ? { type, data: data.slice(0, PAYLOAD_LIMIT) }
+        : null;
+    }
+    if (type !== 'prompt' || typeof text !== 'string' || !text.trim()) return null;
     return {
+      type,
       text: text.slice(0, PAYLOAD_LIMIT),
       data: typeof data === 'string' ? data.slice(0, PAYLOAD_LIMIT) : null,
     };
@@ -36,7 +46,7 @@ function parsePrompt(line: string): { text: string; data: string | null } | null
 /**
  * Startet einen Befehl in einer Login-Shell mit Zeilenpuffer und meldet jede Zeile seiner
  * Ausgabe und Fehler. Mit `prompts` bekommt er Kanal 3, über den `jarvos-prompt` den Agenten
- * weckt. Endet der Befehl, nennt er seinen Exit-Code und bei Fehlern die letzten Zeilen.
+ * weckt und `jarvos-event` dem Ereignis-Wächter Neues gibt. Endet der Befehl, nennt er seinen Exit-Code und bei Fehlern die letzten Zeilen.
  * Gibt zurück, wie man ihn beendet; dabei endet die ganze Prozessgruppe des Befehls.
  */
 export function watch(
@@ -72,8 +82,10 @@ export function watch(
   const channel = child.stdio[3];
   if (channel instanceof Readable) {
     createInterface({ input: channel }).on('line', (line) => {
-      const prompt = parsePrompt(line);
-      if (prompt && !finished) on.prompt(prompt.text, prompt.data);
+      const call = parseCall(line);
+      if (!call || finished) return;
+      if (call.type === 'prompt') on.prompt(call.text, call.data);
+      else on.event(call.data);
     });
   }
 

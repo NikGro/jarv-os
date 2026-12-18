@@ -14,7 +14,7 @@ if ! { true >&3; } 2>/dev/null; then
 fi
 
 if [ $# -eq 2 ]; then
-  jq -cn --arg text "$1" --arg data "$2" '{text: $text, data: $data}' >&3
+  jq -cn --arg text "$1" --arg data "$2" '{type: "prompt", text: $text, data: $data}' >&3
 else
-  jq -cn --arg text "$1" '{text: $text, data: null}' >&3
+  jq -cn --arg text "$1" '{type: "prompt", text: $text, data: null}' >&3
 fi

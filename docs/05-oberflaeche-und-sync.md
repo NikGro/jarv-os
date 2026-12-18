@@ -285,7 +285,7 @@ Hintergrundarbeit hat einen **eigenen Ort**: den Reiter **Wächter** im Arbeitsp
 
 **Umgesetzt (erste Stufe):** Der Reiter **Wächter** im Arbeitsplatz hat zwei Teile:
 
-- **Wächter von Jarv-OS** stehen oben und immer da, auch wenn sie gerade nicht laufen: Lern-Wächter (nach jeder Antwort), Synchronitäts-Wächter (jede Stunde), Herzschlag (alle 30 Minuten) und Ereignis-Wächter (alle 5 Minuten, prüft das Neue der verbundenen Konten). Jeder zeigt Takt, Zustand (bereit, läuft, fehlgeschlagen) und wann er zuletzt lief; aufgeklappt das Ergebnis des letzten Durchgangs, etwa was der Lern-Wächter abgelegt oder welche Abweichungen der Synchronitäts-Wächter bemerkt hat. Im erweiterten Modus stellt man dort ein, wie oft Herzschlag und Synchronitäts-Wächter laufen (15, 30, 60 oder 120 Minuten), und beim Ereignis-Wächter die Eigeninitiative (niedrig, mittel, hoch, siehe [Kapitel 4](04-proaktivitaet.md#verbindungen-und-ereignis-wächter)).
+- **Wächter von Jarv-OS** stehen oben und immer da, auch wenn sie gerade nicht laufen: Lern-Wächter (nach jeder Antwort), Synchronitäts-Wächter (jede Stunde), Herzschlag (alle 30 Minuten) und Ereignis-Wächter (alle 5 Minuten, prüft das Neue der verbundenen Konten und der Auslöser gegen die Regeln, weckt höchstens alle 15 Minuten). Jeder zeigt Takt, Zustand (bereit, läuft, fehlgeschlagen) und wann er zuletzt lief; aufgeklappt das Ergebnis des letzten Durchgangs, etwa was der Lern-Wächter abgelegt oder welche Abweichungen der Synchronitäts-Wächter bemerkt hat. Im erweiterten Modus stellt man dort ein, wie oft Herzschlag und Synchronitäts-Wächter laufen (15, 30, 60 oder 120 Minuten), und beim Ereignis-Wächter die Eigeninitiative (niedrig, mittel, hoch, siehe [Kapitel 4](04-proaktivitaet.md#verbindungen-und-ereignis-wächter)).
 - **Temporäre Wächter** sind die Helfer und Prozesse, die der Agent gestartet hat, über alle Gespräche und jeweils mit Link zum Gespräch: Laufendes steht oben. Jeder Eintrag zeigt Art, Startzeit und Zustand und lässt sich aufklappen: Auftrag oder Befehl, woran ein Helfer gerade ist, die letzten Zeilen eines Prozesses und am Ende das Ergebnis. Prozesse lassen sich dort stoppen; Helfer enden mit der Antwort, die man im Chat stoppt. Was fertig ist, verschwindet aus der Liste; Gestopptes und Fehlgeschlagenes bleibt einen Tag stehen.
 
 Im Chat erscheinen die Wächter nicht, damit das Gespräch ruhig bleibt.
@@ -335,7 +335,6 @@ Jarv-OS soll sich nicht verstellen lassen, wenn man nur damit leben will. Darum 
 | **Herzschlag** | alle 30 Minuten | alle 15, 30, 60 oder 120 Minuten |
 | **Synchronitäts-Wächter** | jede Stunde | alle 15, 30, 60 oder 120 Minuten |
 | **Eigeninitiative** | mittel | niedrig, mittel oder hoch |
-| **Meldungen des Ereignis-Wächters** | sofort (höchstens alle 15 Minuten, dazwischen gesammelt) | sofort oder gebündelt um 07:30 und 18:00 Uhr |
 | **Modelle** | Opus für den Hauptagenten, Sonnet für Helfer, Haiku für Wächter | je Rolle Opus, Sonnet oder Haiku |
 
 Vorlieben bleiben in beiden Modi sichtbar: Mitteilungen, Antworten vorlesen, Darstellung, Sprache, Wesen, Profil, Personen und Zugang. Die Werte des erweiterten Modus bleiben gespeichert; der Core wendet im empfohlenen Modus nur die Empfehlung an (`effectiveSettings` in `packages/schema`), und beim Zurückschalten gilt wieder, was eingestellt war.

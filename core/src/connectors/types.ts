@@ -39,7 +39,7 @@ export interface Draft {
   body: string;
 }
 
-/** Eine Erinnerung (Google Tasks, Apple Erinnerungen). */
+/** Eine Erinnerung (Microsoft To Do, Google Tasks, Apple Erinnerungen). */
 export interface Reminder {
   id: string;
   title: string;
@@ -83,6 +83,7 @@ export interface TasksService {
   list(): Promise<Reminder[]>;
   create(reminder: NewReminder): Promise<Reminder>;
   complete(id: string): Promise<void>;
+  news(cursor: string | null): Promise<News>;
 }
 
 /** Was ein Konto bei einem Anbieter kann; Dienste, die es nicht hat, fehlen. */

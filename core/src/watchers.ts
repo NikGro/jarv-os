@@ -1,10 +1,11 @@
 import type { JarvObject, ObjectData, WatchStart } from '@jarvos/schema';
 import type { Store } from './store.js';
 
-/** Was ein Befehl im Arbeitsplatz meldet; `prompt` nur, wenn er mit `prompts` lief. */
+/** Was ein Befehl im Arbeitsplatz meldet; `prompt` und `event` nur, wenn er mit `prompts` lief. */
 export interface WatchHandlers {
   line: (text: string) => void;
   prompt?: (text: string, data: string | null) => void;
+  event?: (data: string) => void;
   exit: (code: number | null, error: string) => void;
 }
 

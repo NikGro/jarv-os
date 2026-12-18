@@ -87,6 +87,7 @@ async function startCore(): Promise<TestCore> {
     jobs: context.jobs,
     ready: () => true,
     mainConversation: (owner) => (owner ? chat.ensureMain(owner) : null),
+    report: () => undefined,
     // Ein Arbeitsplatz, in dem jeder Ablauf den Agenten sofort weckt.
     open: (_start, on) => {
       on.prompt?.('Melde das Paket.', null);

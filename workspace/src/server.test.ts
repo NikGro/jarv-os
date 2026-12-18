@@ -106,16 +106,19 @@ describe('Arbeitsplatz', () => {
     );
   });
 
-  it('weckt mit jarvos-prompt den Agenten, nur im Ablauf eines Auslösers', async () => {
+  it('weckt mit jarvos-prompt den Agenten und gibt mit jarvos-event Neues weiter, nur im Ablauf eines Auslösers', async () => {
     const run = await openWatch({
-      command: 'jarvos-prompt "Sag Bescheid" "$JARVOS_PAYLOAD"; jarvos-prompt "Nur Auftrag"',
+      command:
+        'jarvos-prompt "Sag Bescheid" "$JARVOS_PAYLOAD"; jarvos-prompt "Nur Auftrag"; jarvos-event; jarvos-event "Neue Mail"',
       env: { JARVOS_PAYLOAD: '{"a":1}' },
       prompts: true,
     });
-    await expect.poll(() => run.messages.length, { timeout: 5000 }).toBe(3);
+    await expect.poll(() => run.messages.length, { timeout: 5000 }).toBe(5);
     expect(run.messages).toEqual([
       { type: 'prompt', text: 'Sag Bescheid', data: '{"a":1}' },
       { type: 'prompt', text: 'Nur Auftrag', data: null },
+      { type: 'event', data: '{"a":1}' },
+      { type: 'event', data: 'Neue Mail' },
       { type: 'exit', code: 0, error: '' },
     ]);
 

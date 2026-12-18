@@ -162,7 +162,7 @@ export function createConnectorTools(connectors: Connectors): AgentTool[] {
     defineTool({
       name: 'list_reminders',
       description:
-        "List open reminders from the user's connected accounts (Google Tasks, Apple Reminders). These live outside Jarv-OS; your own plans are tasks.",
+        "List open reminders from the user's connected accounts (Microsoft To Do, Google Tasks, Apple Reminders). They are the user's own list, outside Jarv-OS: do not copy them into your tasks or work on them unasked. Consider which ones you could actually help with (research, drafts, bookings, preparation) and ask the user whether you should; your own plans are tasks.",
       input: { account },
       run: ({ account: only }, context) => {
         const found = pick(context, 'tasks', only);

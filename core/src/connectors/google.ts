@@ -9,6 +9,7 @@ import type {
   Reminder,
   TasksService,
 } from './types.js';
+import { withReminderNews } from './reminders.js';
 
 const GMAIL = 'https://gmail.googleapis.com/gmail/v1/users/me';
 const CALENDAR = 'https://www.googleapis.com/calendar/v3';
@@ -227,7 +228,7 @@ function calendar(token: Token, now: () => Date): CalendarService {
 }
 
 function tasks(token: Token): TasksService {
-  return {
+  return withReminderNews({
     async list() {
       const { items: lists = [] } = await requestJson<{ items?: { id: string; title: string }[] }>(
         `${TASKS}/users/@me/lists`,
@@ -269,7 +270,7 @@ function tasks(token: Token): TasksService {
         body: { status: 'completed' },
       });
     },
-  };
+  });
 }
 
 /** Ein Google-Konto: Gmail, die eingeblendeten Kalender und Google Tasks. */

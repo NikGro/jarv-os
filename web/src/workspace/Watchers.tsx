@@ -1,8 +1,6 @@
 import {
   CONNECTOR_POLL_MINUTES,
   EVENT_COOLDOWN_MINUTES,
-  EVENT_DIGEST_TIMES,
-  EventDelivery,
   Proactivity,
   WATCHER_INTERVALS,
   type JarvObject,
@@ -89,11 +87,6 @@ function SystemWatcher({
     if (chosen.success)
       void run({ type: 'object.update', id: settings.id, changes: { proactivity: chosen.data } });
   };
-  const chooseDelivery = (value: string) => {
-    const chosen = EventDelivery.safeParse(value);
-    if (chosen.success)
-      void run({ type: 'object.update', id: settings.id, changes: { eventDelivery: chosen.data } });
-  };
   const choose = (value: string) => {
     const chosen = WATCHER_INTERVALS.find((m) => String(m) === value);
     if (!chosen) return;
@@ -130,7 +123,7 @@ function SystemWatcher({
         </Badge>
       </div>
       <p className="text-sm text-muted-foreground">
-        {t(`watchers.${kind}.text`, { name: creatureName })}
+        {t(`watchers.${kind}.text`, { name: creatureName, minutes: EVENT_COOLDOWN_MINUTES })}
       </p>
       {advanced && kind === 'event' && (
         <div className="grid gap-2">
@@ -145,23 +138,6 @@ function SystemWatcher({
           />
           <p className="text-xs text-muted-foreground">
             {t(`watchers.proactivity.${effective.proactivity}.text`, { name: creatureName })}
-          </p>
-          <Segmented
-            label={t('watchers.delivery')}
-            value={effective.eventDelivery}
-            options={EventDelivery.options.map((value) => ({
-              value,
-              label: t(`watchers.delivery.${value}`),
-            }))}
-            onChange={chooseDelivery}
-          />
-          <p className="text-xs text-muted-foreground">
-            {t(`watchers.delivery.${effective.eventDelivery}.text`, {
-              name: creatureName,
-              minutes: EVENT_COOLDOWN_MINUTES,
-              morning: EVENT_DIGEST_TIMES[0],
-              evening: EVENT_DIGEST_TIMES[1],
-            })}
           </p>
         </div>
       )}

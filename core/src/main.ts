@@ -76,8 +76,8 @@ const connectors = new Connectors({
   dir: join(config.dataDir, 'geheim'),
   oauth: config.oauth,
   timeZone: () => proactive.timeZone(),
-  onNews: (connector, lines) => {
-    eventWatcher.news(connector, lines);
+  onNews: ({ data: { owner, provider, account } }, lines) => {
+    eventWatcher.news({ owner, label: `${provider} ${account}` }, lines);
   },
 });
 const context = {
@@ -101,15 +101,21 @@ const account = new ClaudeAccount(join(config.dataDir, 'geheim'), (token) =>
   verifyClaudeToken(token, claude),
 );
 const login = new ClaudeLogin(account);
+/** Wem etwas gehört: der Person oder, wenn es niemandem gehört, der ersten Person. */
+const personOf = (owner: string | null): string | null => owner ?? access.people()[0]?.id ?? null;
 const proactive = new Proactive({
   store,
   jobs,
   ready: () => ['unchecked', 'working'].includes(account.status().state),
   mainConversation: (owner): string | null => {
-    const person = owner ?? access.people()[0]?.id;
+    const person = personOf(owner);
     return person ? chat.ensureMain(person) : null;
   },
   open: openWatch,
+  report: (owner, label, data) => {
+    const person = personOf(owner);
+    if (person) eventWatcher.news({ owner: person, label }, data.split('\n'));
+  },
 });
 const ownTools = [
   ...createTools(context),
@@ -160,8 +166,6 @@ const eventWatcher = new EventWatcher({
   ready: () => ['unchecked', 'working'].includes(account.status().state),
   proactivity: () => currentSettings(store).proactivity,
   rules: (owner) => context.knowledge.read('rules', owner),
-  delivery: () => currentSettings(store).eventDelivery,
-  timeZone: () => proactive.timeZone(),
   mainConversation: (owner) => chat.ensureMain(owner),
   wake: (owner, title, text, payload) => {
     proactive.event(owner, 'connector', title, text, null, payload);

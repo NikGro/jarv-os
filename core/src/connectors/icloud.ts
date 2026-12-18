@@ -17,6 +17,7 @@ import type {
   Reminder,
   TasksService,
 } from './types.js';
+import { withReminderNews } from './reminders.js';
 
 export const ICLOUD_CALDAV = 'https://caldav.icloud.com';
 /** So weit schaut das Abholen nach neuen oder geänderten Terminen voraus. */
@@ -286,7 +287,7 @@ export class CalDav {
       );
       return found.flat();
     };
-    return {
+    return withReminderNews({
       list: async () =>
         (await todos())
           .filter(({ todo }) => prop(todo, 'STATUS') !== 'COMPLETED' && !prop(todo, 'COMPLETED'))
@@ -324,7 +325,7 @@ export class CalDav {
           .replace(/\r?\nEND:VTODO/, `\r\nSTATUS:COMPLETED\r\nCOMPLETED${stamp}\r\nEND:VTODO`);
         await this.#put(id, body, found.resource.etag ? { 'if-match': found.resource.etag } : {});
       },
-    };
+    });
   }
 }
 

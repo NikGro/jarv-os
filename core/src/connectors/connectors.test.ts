@@ -54,7 +54,7 @@ function googleApi(mails: { id: string; at: number }[]) {
           payload: { headers: [{ name: 'Subject', value: `Mail ${mail.id}` }] },
         },
       };
-    if (url.includes('/calendar/')) return { body: { items: [] } };
+    if (url.includes('/calendar/') || url.includes('/tasks/')) return { body: { items: [] } };
     return undefined;
   });
 }

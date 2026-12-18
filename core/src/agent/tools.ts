@@ -7,6 +7,7 @@ import {
   SkillDescription,
   SkillName,
   TaskMode,
+  EVENT_COMMAND,
   PROMPT_COMMAND,
   TRIGGER_RUN_LIMIT,
   WATCHER_COMMAND_LIMIT,
@@ -36,7 +37,7 @@ const RUN = z
   .min(1)
   .max(TRIGGER_RUN_LIMIT)
   .describe(
-    `What happens when the trigger fires: a bash script you design freely, run in your home with the event content (webhook body, new output lines, empty for schedules) in $JARVOS_PAYLOAD. Only \`${PROMPT_COMMAND} "task" ["data"]\` wakes you: it puts the task, written for yourself, as an event in your chat, with the data (default: $JARVOS_PAYLOAD) attached. Call it any number of times or not at all: filter first (\`[ -n "$x" ] || exit 0\`), wait (\`sleep 1200\`, lost on a restart), fetch, compare with state in a file, and only then prompt. Its other output stays in the workspace; a non-zero exit shows as the trigger's error. Simplest form: \`${PROMPT_COMMAND} "Give the morning briefing"\`. Test parts with run_command first.`,
+    `What happens when the trigger fires: a bash script you design freely, run in your home with the event content (webhook body, new output lines, empty for schedules) in $JARVOS_PAYLOAD. Only \`${PROMPT_COMMAND} "task" ["data"]\` wakes you: it puts the task, written for yourself, as an event in your chat, with the data (default: $JARVOS_PAYLOAD) attached. Call it any number of times or not at all: filter first (\`[ -n "$x" ] || exit 0\`), wait (\`sleep 1200\`, lost on a restart), fetch, compare with state in a file, and only then prompt. For new items from a service you watch for the user (e.g. mail or messages through a skill), call \`${EVENT_COMMAND} ["items"]\` (default: $JARVOS_PAYLOAD) instead: the event watcher checks them against the user's rules and wakes you only for what matters, like for the connected accounts. Its other output stays in the workspace; a non-zero exit shows as the trigger's error. Simplest form: \`${PROMPT_COMMAND} "Give the morning briefing"\`. Test parts with run_command first.`,
   );
 
 /** Alles, worauf die Werkzeuge zugreifen. */
@@ -242,8 +243,7 @@ export function createTools({
     }),
     defineTool({
       name: 'create_script_trigger',
-      description:
-        'Script trigger: a long-running command in your workspace whose output lines are events, e.g. `docker events --filter event=die` or `tail -F /var/log/app.log | grep --line-buffered -E "error|fatal"`. It runs in a login shell in your home and is restarted if it ends. New lines (stdout and stderr) are batched, at most once per minute, and start the run script with the lines as payload. Keep the command specific (filter in it) so runs only start for real events. Test it with run_command first.',
+      description: `Script trigger: a long-running command in your workspace whose output lines are events, e.g. \`docker events --filter event=die\` or \`tail -F /var/log/app.log | grep --line-buffered -E "error|fatal"\`. It runs in a login shell in your home and is restarted if it ends. New lines (stdout and stderr) are batched, at most once per minute, and start the run script with the lines as payload. Keep the command specific (filter in it) so runs only start for real events. To watch a service a skill connects (mail, messages, tickets), let the command or the run script fetch what is new and hand it on with \`${EVENT_COMMAND}\`. Test it with run_command first.`,
       input: {
         title: z.string().describe('Short name shown under Triggers, e.g. "Crashed containers"'),
         command: z.string().min(1).max(WATCHER_COMMAND_LIMIT),

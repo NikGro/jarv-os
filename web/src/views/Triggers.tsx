@@ -1,4 +1,5 @@
 import {
+  EVENT_COMMAND,
   PROMPT_COMMAND,
   TRIGGER_RUN_LIMIT,
   WATCHER_COMMAND_LIMIT,
@@ -117,7 +118,11 @@ function RunField({
   return (
     <Field
       label={t('triggers.field.run')}
-      hint={t('triggers.field.run.hint', { name: creatureName, command: PROMPT_COMMAND })}
+      hint={t('triggers.field.run.hint', {
+        name: creatureName,
+        command: PROMPT_COMMAND,
+        event: EVENT_COMMAND,
+      })}
     >
       <Textarea
         value={fields.run}

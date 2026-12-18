@@ -175,12 +175,15 @@ export const TRIGGER_RUN_LIMIT = 10_000;
 export const PAYLOAD_LIMIT = 4000;
 /** Mit diesem Befehl weckt der Ablauf eines Auslösers den Agenten. */
 export const PROMPT_COMMAND = 'jarvos-prompt';
+/** Mit diesem Befehl gibt der Ablauf eines Auslösers dem Ereignis-Wächter Neues. */
+export const EVENT_COMMAND = 'jarvos-event';
 
 /**
  * Was jeder Auslöser (Zeitplan, Webhook, Skript) nach seinem Anlass tut: `run` ist ein
  * Bash-Skript, das bei jedem Anlass im Arbeitsplatz läuft, mit dem Inhalt des Ereignisses
  * in `$JARVOS_PAYLOAD`. Mit `jarvos-prompt "Auftrag" ["Daten"]` weckt es den Agenten im
- * Chat der Person, so oft und wann es will; ohne Aufruf bleibt es still.
+ * Chat der Person, so oft und wann es will; mit `jarvos-event ["Daten"]` gibt es Neues erst an den
+ * Ereignis-Wächter, der es gegen die Regeln der Person prüft. Ohne Aufruf bleibt es still.
  */
 const triggerRun = {
   run: z.string().trim().min(1).max(TRIGGER_RUN_LIMIT),
@@ -383,14 +386,10 @@ export type Proactivity = z.infer<typeof Proactivity>;
 export const DEFAULT_PROACTIVITY: Proactivity = 'medium';
 
 /**
- * Wie der Ereignis-Wächter Wichtiges weitergibt: `immediate` sofort, aber höchstens alle
- * `EVENT_COOLDOWN_MINUTES` je Person (was dazwischen kommt, folgt gesammelt); `bundled`
- * gesammelt zu den festen Zeiten `EVENT_DIGEST_TIMES` (Ortszeit).
+ * Der Ereignis-Wächter weckt den Agenten je Person höchstens so oft; was dazwischen wichtig
+ * wird, folgt gesammelt mit der nächsten Meldung.
  */
-export const EventDelivery = z.enum(['immediate', 'bundled']);
-export type EventDelivery = z.infer<typeof EventDelivery>;
 export const EVENT_COOLDOWN_MINUTES = 15;
-export const EVENT_DIGEST_TIMES = ['07:30', '18:00'] as const;
 
 /** Die Anbieter, mit denen sich Jarv-OS verbindet. */
 export const ConnectorProvider = z.enum(['google', 'microsoft', 'icloud']);
@@ -470,7 +469,6 @@ export const SettingsData = z.object({
     .object({ intervalMinutes: WatcherInterval.default(DEFAULT_SYNC_INTERVAL) })
     .default({ intervalMinutes: DEFAULT_SYNC_INTERVAL }),
   proactivity: Proactivity.default(DEFAULT_PROACTIVITY),
-  eventDelivery: EventDelivery.default('immediate'),
   models: ModelChoice.default(DEFAULT_MODELS),
   speech: z
     .object({
@@ -494,7 +492,7 @@ export type SettingsData = z.output<typeof SettingsData>;
  * Die Einstellungen, die tatsächlich gelten: Im empfohlenen Modus fragt der Agent bei
  * gefährlichen Befehlen nach, Jarv-OS hört selbst zu und liest selbst vor, der
  * Herzschlag schaut alle 30 Minuten, der Synchronitäts-Wächter jede Stunde, die Proaktivität
- * steht auf „mittel“, der Ereignis-Wächter meldet sofort, und jede Rolle hat ihr empfohlenes Modell.
+ * steht auf „mittel“, und jede Rolle hat ihr empfohlenes Modell.
  */
 export function effectiveSettings(data: SettingsData): SettingsData {
   if (data.advanced) return data;
@@ -503,7 +501,6 @@ export function effectiveSettings(data: SettingsData): SettingsData {
     heartbeat: { ...data.heartbeat, intervalMinutes: DEFAULT_HEARTBEAT_INTERVAL },
     sync: { intervalMinutes: DEFAULT_SYNC_INTERVAL },
     proactivity: DEFAULT_PROACTIVITY,
-    eventDelivery: 'immediate',
     models: DEFAULT_MODELS,
     speech: { ...data.speech, engine: 'local' },
     approvals: { ...data.approvals, mode: 'ask' },
@@ -577,7 +574,8 @@ export type EventSource = z.infer<typeof EventSource>;
 
 /**
  * Ereignisse, die nur im Hintergrund laufen: Sie wecken den Agenten, stehen aber nicht im
- * Chat. `connector`: was der Ereignis-Wächter aus den Meldungen der Konnektoren für relevant hält.
+ * Chat. `connector`: was der Ereignis-Wächter aus dem Neuen der Konnektoren und der Auslöser für
+ * relevant hält.
  */
 export const BACKGROUND_EVENT_SOURCES: ReadonlySet<EventSource> = new Set([
   'heartbeat',

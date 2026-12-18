@@ -43,6 +43,8 @@ export interface ProactiveOptions {
   mainConversation: (owner: string | null) => string | null;
   /** Startet den Ablauf eines Auslösers im Arbeitsplatz; `null` ohne Arbeitsplatz. */
   open: OpenWatch | null;
+  /** Gibt Neues aus dem Ablauf (`jarvos-event`) an den Ereignis-Wächter der Person. */
+  report: (owner: string | null, source: string, data: string) => void;
   now?: () => Date;
 }
 
@@ -50,7 +52,7 @@ export interface ProactiveOptions {
  * Proaktivität: Der Herzschlag und die Auslöser (Zeit, Webhook, Skript) wecken den Agenten im
  * Chat der Person, der sie gehören. Schlägt ein Auslöser an, startet sein Ablauf, ein freies
  * Skript im Arbeitsplatz; erst wenn es `jarvos-prompt` aufruft, legt der Core im Chat eine
- * Ereignis-Nachricht an. Der Chat-Dienst beantwortet sie wie eine Nachricht der Person, mit
+ * Ereignis-Nachricht an. Mit `jarvos-event` gibt es Neues stattdessen dem Ereignis-Wächter. Der Chat-Dienst beantwortet sie wie eine Nachricht der Person, mit
  * dem aktuellen Kontext.
  */
 export class Proactive {
@@ -59,6 +61,7 @@ export class Proactive {
   readonly #ready: () => boolean;
   readonly #mainConversation: (owner: string | null) => string | null;
   readonly #open: OpenWatch | null;
+  readonly #report: ProactiveOptions['report'];
   readonly #now: () => Date;
   /** Wofür `nextRunAt` zuletzt berechnet wurde, je Zeitplan. */
   readonly #planned = new Map<string, string>();
@@ -74,6 +77,7 @@ export class Proactive {
     ready,
     mainConversation,
     open,
+    report,
     now = () => new Date(),
   }: ProactiveOptions) {
     this.#store = store;
@@ -81,6 +85,7 @@ export class Proactive {
     this.#ready = ready;
     this.#mainConversation = mainConversation;
     this.#open = open;
+    this.#report = report;
     this.#now = now;
   }
 
@@ -205,7 +210,8 @@ export class Proactive {
   /**
    * Ein Auslöser hat angeschlagen: Sein Ablauf startet im Arbeitsplatz, mit dem Inhalt des
    * Ereignisses in `$JARVOS_PAYLOAD`. Jeder Aufruf von `jarvos-prompt` darin weckt den Agenten
-   * mit dem Auftrag und den Daten (ohne eigene: dem Inhalt). Was der Ablauf sonst ausgibt,
+   * mit dem Auftrag und den Daten (ohne eigene: dem Inhalt); jeder Aufruf von `jarvos-event` gibt
+   * seine Daten dem Ereignis-Wächter. Was der Ablauf sonst ausgibt,
    * bleibt im Arbeitsplatz. Endet er mit Fehler, steht der Grund am Auslöser.
    */
   #fire(id: string, payload: string | null): void {
@@ -250,6 +256,11 @@ export class Proactive {
           if (!current || !isTrigger(current) || !current.data.enabled) return;
           const { owner, title } = current.data;
           this.event(owner, current.kind, title, text, id, data ?? payload);
+        },
+        event: (data) => {
+          const current = this.#store.get(id) as Trigger | undefined;
+          if (!current || !isTrigger(current) || !current.data.enabled) return;
+          this.#report(current.data.owner, current.data.title, data);
         },
         exit: (code, error) => {
           finish();

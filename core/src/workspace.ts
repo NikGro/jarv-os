@@ -245,6 +245,7 @@ export class Workspace {
       }
       if (output.type === 'line') on.line(output.text);
       else if (output.type === 'prompt') on.prompt?.(output.text, output.data);
+      else if (output.type === 'event') on.event?.(output.data);
       else end(output.code, output.error);
     });
     socket.on('error', () => {

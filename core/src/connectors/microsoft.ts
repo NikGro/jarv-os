@@ -9,6 +9,7 @@ import type {
   Reminder,
   TasksService,
 } from './types.js';
+import { withReminderNews } from './reminders.js';
 
 const GRAPH = 'https://graph.microsoft.com/v1.0/me';
 const NEWS_LIMIT = 20;
@@ -212,7 +213,7 @@ function tasks(token: Token): TasksService {
         token: await token(),
       })
     ).value ?? [];
-  return {
+  return withReminderNews({
     async list() {
       const all = await Promise.all(
         (await lists()).map(async (list) => {
@@ -260,7 +261,7 @@ function tasks(token: Token): TasksService {
         body: { status: 'completed' },
       });
     },
-  };
+  });
 }
 
 /** Ein Microsoft-Konto: Outlook-Mail, der Outlook-Kalender und Microsoft To Do. */

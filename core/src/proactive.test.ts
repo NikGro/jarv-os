@@ -69,12 +69,14 @@ function setup(
     mains.set(person, id);
     return id;
   };
+  const reported: { owner: string | null; label: string; data: string }[] = [];
   const proactive = new Proactive({
     store,
     jobs: new Jobs({ store, open: null }),
     ready: () => ready,
     mainConversation: main,
     open,
+    report: (owner, label, data) => reported.push({ owner, label, data }),
     now: () => now,
   });
   runs.push(proactive);
@@ -82,6 +84,7 @@ function setup(
     store,
     proactive,
     main,
+    reported,
     advance: (ms: number) => {
       now = new Date(now.getTime() + ms);
     },
@@ -292,7 +295,7 @@ describe('Ablauf eines Auslösers', () => {
 
   it('läuft mit dem Inhalt als Umgebungsvariable und weckt nur über jarvos-prompt', () => {
     const workspace = fakeWorkspace({ auto: false });
-    const { store, proactive, main, events } = setup(undefined, true, workspace.open);
+    const { store, proactive, main, events, reported } = setup(undefined, true, workspace.open);
     const { id, key } = webhook(store, 'mein-ablauf');
 
     proactive.webhook(id, key, '{"status":"zugestellt"}');
@@ -320,6 +323,10 @@ describe('Ablauf eines Auslösers', () => {
       },
       { text: 'Und das hier.', event: { payload: 'eigene Daten' } },
     ]);
+
+    run?.on.event?.('Neue Mail von der Bank');
+    expect(events()).toHaveLength(2);
+    expect(reported).toEqual([{ owner: 'ben', label: 'Paket', data: 'Neue Mail von der Bank' }]);
   });
 
   it('zeigt Fehler am Auslöser, bis ein Lauf gelingt', () => {

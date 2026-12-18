@@ -181,7 +181,7 @@ export class Connectors {
       .filter((c) => c.data.owner === owner && c.data.services.includes(service))
       .flatMap((connector) => {
         const client = this.#client(connector)[service];
-        return client ? [{ connector, client: client as NonNullable<ProviderClient[S]> }] : [];
+        return client ? [{ connector, client }] : [];
       });
   }
 
@@ -211,7 +211,7 @@ export class Connectors {
     const client = this.#client(connector);
     const lines: string[] = [];
     try {
-      for (const service of ['mail', 'calendar'] as const) {
+      for (const service of ['mail', 'calendar', 'tasks'] as const) {
         const source = client[service];
         if (!source || !connector.data.services.includes(service)) continue;
         const news = await source.news(stored.cursors[service] ?? null);

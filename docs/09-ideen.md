@@ -4,14 +4,8 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. **Jet
 
 ## Jetzt
 
-### Wächter
-
-- **Ereignis-Wächter im festen 15-Minuten-Abstand** (entschieden): Die Wahl „Gebündelt“ (07:30 und 18:00 Uhr) und damit die Einstellung „Meldungen“ fallen weg. Der Ereignis-Wächter weckt Jarv strikt höchstens einmal je 15 Minuten: Die erste Meldung kommt sofort, jede weitere frühestens 15 Minuten nach der letzten; was in dieser Zeit wichtig wird, kommt gesammelt mit der nächsten Meldung.
-- **Ereignis-Wächter sieht alles Neue** (entschieden): Er bekommt Neues aus allen Verbindungen, auch neue Erinnerungen (Microsoft To Do, Google Tasks, Apple Erinnerungen). Abgeholt wird für alle Verbindungen auf demselben Weg alle 5 Minuten; auf Push der Anbieter wird bewusst verzichtet, weil es öffentliche HTTPS-Adressen, Google Pub/Sub und Abo-Verlängerungen bräuchte und bei iCloud gar nicht geht. Dienste, die ein Skill anbindet, überwacht Jarv mit einem Skript-Auslöser; dessen Ablauf bekommt neben `jarvos-prompt` einen zweiten Befehl, der Zeilen an den Ereignis-Wächter übergibt, damit auch dort die Regeln gelten. Der Wächter wandelt nichts von selbst in eigene Aufgaben um: Er prüft das Neue gegen die Regeln und gibt nur Relevantes an Jarv weiter, der dann entscheidet und gegebenenfalls Hilfe anbietet.
-
 ### Verbindungen
 
-- **Erinnerungen nicht einfach übernehmen, sondern Hilfe anbieten:** Bei Erinnerungen aus den Konten überlegt Jarv, bei welchen Punkten er überhaupt helfen könnte, und fragt die Person, ob er dabei unterstützen soll, statt sie von selbst als eigene Arbeit zu übernehmen. Die Anweisung gehört in die Beschreibung von `list_reminders` und in den Abschnitt zu den verbundenen Konten im Systemprompt; dabei auch Microsoft To Do in der Beschreibung von `list_reminders` nennen.
 - **Offizielle Logos der Anbieter** (entschieden): Unter „Skills & Tools → Werkzeuge“ tragen die Verbindungen und die Knöpfe zum Verbinden die offiziellen Logos von Google, Microsoft und Apple (iCloud), wie es in den Konnektorenlisten anderer KI-Anbieter üblich ist; die Werkzeuge der Konten zeigen das Logo ihres Anbieters. Bisher steht dort nur ein allgemeines Symbol.
 
 ## Zukunft

@@ -59,6 +59,7 @@ Ein **Skript-Auslöser** hält einen lang laufenden Befehl im Arbeitsplatz am La
 Schlägt ein Auslöser an, startet der Core seinen Ablauf im Arbeitsplatz, in einer Login-Shell im Zuhause des Agenten. Der Inhalt des Ereignisses steht in `$JARVOS_PAYLOAD`: der Body des Webhooks, die neuen Zeilen des Skripts, bei Zeitplänen nichts.
 
 - **Wecken:** Nur `jarvos-prompt "Auftrag" ["Daten"]` weckt den Agenten. Der Auftrag kommt als Ereignis in den Chat, die Daten (ohne eigene: der Inhalt des Ereignisses) hängen als nicht vertrauenswürdige Daten daran, nie als Anweisung. Ein Ablauf darf `jarvos-prompt` beliebig oft aufrufen oder gar nicht. Was er sonst ausgibt, bleibt im Arbeitsplatz.
+- **An den Ereignis-Wächter geben:** `jarvos-event ["Daten"]` (ohne Daten: der Inhalt des Ereignisses) weckt den Agenten nicht direkt, sondern reicht Neues an den [Ereignis-Wächter](#der-ereignis-wächter) der Person, mit dem Titel des Auslösers als Quelle. So überwacht der Agent Dienste, die ein Skill anbindet (etwa ein Postfach ohne eigene Verbindung), und es gelten dieselben Regeln und derselbe Abstand wie für die verbundenen Konten.
 - **Frei kombinieren:** Filtern (`[ -n "$x" ] || exit 0`), warten (`sleep 1200`), Daten holen, mit einem früheren Stand in einer Datei vergleichen. Alles davor läuft ohne Modell und ohne Tokens.
 - **Grenzen:** Ein Ablauf läuft höchstens 24 Stunden, von jedem Auslöser höchstens drei gleichzeitig; ein weiteres Ereignis fällt dann weg und steht als Fehler am Auslöser. Schaltet man den Auslöser aus oder löscht ihn, enden seine laufenden Abläufe. Ein Neustart von Jarv-OS beendet sie ebenfalls; ein wartendes `sleep` geht dabei verloren.
 - **Fehler:** Endet der Ablauf mit einem Exit-Code ungleich 0, steht der Grund (die letzten Zeilen) am Auslöser, bis ein Lauf gelingt.
@@ -70,6 +71,12 @@ Beispiel: Webhook „Nachtmodus endet“, 20 Minuten warten, dann das Morgenbrie
 ```bash
 sleep 1200
 jarvos-prompt "Gib das Morgenbriefing."
+```
+
+Oder ein Skript-Auslöser, dessen Befehl neue Nachrichten eines Dienstes ausgibt, den ein Skill anbindet; der Ablauf gibt sie nur weiter:
+
+```bash
+jarvos-event
 ```
 
 Oder ein Zeitplan alle 30 Minuten, der nur bei einer Änderung weckt:
@@ -91,25 +98,18 @@ Unter „Skills & Tools → Werkzeuge“ verbindet jede Person ihre Konten (**um
 | **Microsoft** | Outlook-Mail, Outlook-Kalender, Microsoft To Do (alle Listen; neue Aufgaben landen in der Standardliste) | Gerätecode: Jarv-OS zeigt einen Code, man gibt ihn auf der Seite von Microsoft ein |
 | **iCloud** | iCloud-Kalender, Apple Erinnerungen (CalDAV) | Apple-ID und app-spezifisches Passwort, das Jarv-OS beim Verbinden gleich prüft |
 
-- **Werkzeuge des Agenten:** `list_calendar_events`, `create_calendar_event`, `search_mail`, `read_mail`, `draft_mail`, `list_reminders`, `add_reminder`, `complete_reminder`. Mails liest er und legt **Entwürfe** an; abschicken tut die Person selbst. Ohne passende Verbindung antworten die Werkzeuge mit einem Link auf die Verbindungen, den der Agent weitergibt; im Systemprompt stehen die verbundenen Konten der Person und die Stufe der Proaktivität.
-- **Abholen:** Alle 5 Minuten fragt der Core jedes Konto, was seit dem letzten Mal neu ist: neue Mails im Posteingang und neue oder geänderte Termine. Beim ersten Mal merkt er sich nur den Stand. Schlägt das fehl, steht die Verbindung mit dem Grund auf „Fehler“; das nächste Abholen versucht es wieder. Abgelaufene Zugänge erneuert er selbst.
+- **Werkzeuge des Agenten:** `list_calendar_events`, `create_calendar_event`, `search_mail`, `read_mail`, `draft_mail`, `list_reminders`, `add_reminder`, `complete_reminder`. Mails liest er und legt **Entwürfe** an; abschicken tut die Person selbst. Erinnerungen aus den Konten sind die Liste der Person: Der Agent übernimmt sie nicht als eigene Aufgaben, sondern überlegt, bei welchen er helfen könnte (recherchieren, Entwürfe, Vorbereitung), und bietet das an. So steht es in der Beschreibung von `list_reminders` und im Systemprompt. Ohne passende Verbindung antworten die Werkzeuge mit einem Link auf die Verbindungen, den der Agent weitergibt; im Systemprompt stehen die verbundenen Konten der Person und die Stufe der Proaktivität.
+- **Abholen:** Alle 5 Minuten fragt der Core jedes Konto, was seit dem letzten Mal neu ist: neue Mails im Posteingang, neue oder geänderte Termine und neue Erinnerungen. Für Erinnerungen kennen die Anbieter keine gemeinsame Änderungsabfrage; der Core vergleicht deshalb die offenen Erinnerungen mit kurzen Marken vom letzten Mal. Beim ersten Mal merkt er sich nur den Stand. Auf Push der Anbieter verzichtet Jarv-OS bewusst: Es bräuchte eine öffentliche HTTPS-Adresse, bei Google zusätzlich Pub/Sub, bei Microsoft Abos, die sich laufend verlängern müssen, und bei iCloud gibt es keins. Schlägt das fehl, steht die Verbindung mit dem Grund auf „Fehler“; das nächste Abholen versucht es wieder. Abgelaufene Zugänge erneuert er selbst.
 - **Neue Berechtigungen:** Die Kalenderliste bei Google (`calendar.calendarlist.readonly`) und Microsoft To Do (`Tasks.ReadWrite`) brauchen Berechtigungen, die ältere Verbindungen noch nicht haben. Bis man sie neu verbindet, bleibt es bei Google beim Hauptkalender und bei Microsoft bei Mail und Kalender.
 - **App-Registrierung:** Google und Microsoft verlangen eine registrierte App. Ihre Kennungen kommen über Umgebungsvariablen (`JARVOS_GOOGLE_CLIENT_ID`, `JARVOS_GOOGLE_CLIENT_SECRET`, `JARVOS_MICROSOFT_CLIENT_ID`, siehe README); fehlen sie, bietet die Oberfläche nur iCloud an und nennt, was fehlt.
 
 ### Der Ereignis-Wächter
 
-Was das Abholen findet, geht an den **Ereignis-Wächter**: einen Lauf mit Haiku 5.5 ohne Sitzung und ohne Charakter, mit fester Anweisung, die niemand umschreiben kann. Er hat nur eine Aufgabe: Für jeden Eintrag, den die Person bald wissen sollte, ruft er `notify_agent` mit einem Satz auf. Dabei gelten zuerst die [Regeln](03-agent-und-wissen.md#wissen-vier-feste-säulen-darunter-freiheit) der Person: Was eine Regel ausschließt („Mails von der Bank nicht melden“), meldet er nie, sodass der Agent dafür gar nicht erst geweckt wird. Nur dann weckt der Core den Hauptagenten im Chat der Person, mit den Sätzen als Auftrag und den neuen Einträgen als nicht vertrauenswürdige Daten. Der Hauptagent entscheidet mit seinem Wissen über die Person, ob er sich meldet, etwas tut oder still bleibt (`NOTHING_TO_REPORT`). Jeder Durchgang steht im Arbeitsplatz unter „Wächter“; Durchgänge ohne Meldung kommen nicht ins Journal.
+Was das Abholen findet und was Abläufe von Auslösern mit `jarvos-event` weitergeben, geht an den **Ereignis-Wächter**: einen Lauf mit Haiku 5.5 ohne Sitzung und ohne Charakter, mit fester Anweisung, die niemand umschreiben kann. Er hat nur eine Aufgabe: Für jeden Eintrag, den die Person bald wissen sollte, ruft er `notify_agent` mit einem Satz auf. Dabei gelten zuerst die [Regeln](03-agent-und-wissen.md#wissen-vier-feste-säulen-darunter-freiheit) der Person: Was eine Regel ausschließt („Mails von der Bank nicht melden“), meldet er nie, sodass der Agent dafür gar nicht erst geweckt wird. Nur dann weckt der Core den Hauptagenten im Chat der Person, mit den Sätzen als Auftrag und den neuen Einträgen als nicht vertrauenswürdige Daten. Der Hauptagent entscheidet mit seinem Wissen über die Person, ob er sich meldet, etwas tut oder still bleibt (`NOTHING_TO_REPORT`). Jeder Durchgang steht im Arbeitsplatz unter „Wächter“; Durchgänge ohne Meldung kommen nicht ins Journal.
 
-**Meldungen** (erweiterter Modus, Standard „sofort“, `eventDelivery` in den Einstellungen): Damit der Hauptagent nicht zu oft geweckt wird, gibt der Ereignis-Wächter Wichtiges auf eine von zwei Arten weiter:
+**Meldungen:** Damit der Hauptagent nicht zu oft geweckt wird, weckt ihn der Ereignis-Wächter je Person höchstens alle 15 Minuten. Die erste Meldung kommt sofort; was danach in dieser Zeit wichtig wird, folgt nach Ablauf als **Sammelmeldung**. Sie nennt alle Sätze mit ihrer Quelle und hängt die Einträge aller Durchgänge an. Was noch wartet, liegt nur im Speicher; ein Neustart des Cores verwirft es. Der Ereignis-Wächter wandelt nichts von selbst in Aufgaben um: Er gibt nur weiter, und der Agent entscheidet.
 
-| Art | Wann der Agent geweckt wird |
-|-----|-----------------------------|
-| **Sofort** | gleich, aber höchstens alle 15 Minuten je Person; was in dieser Zeit dazukommt, folgt danach als **Sammelmeldung** |
-| **Gebündelt** | als Sammelmeldung um 07:30 und 18:00 Uhr Ortszeit |
-
-Eine Sammelmeldung nennt alle Sätze mit ihrem Konto und hängt die Einträge aller Durchgänge an. Was noch wartet, liegt nur im Speicher; ein Neustart des Cores verwirft es.
-
-Webhooks und der Herzschlag laufen bewusst **nicht** über den Ereignis-Wächter: Ein Webhook bringt seinen Filter selbst mit, denn sein Ablauf entscheidet ohne Modell, ob er den Agenten mit `jarvos-prompt` weckt (siehe [Der Ablauf](#der-ablauf)); der Herzschlag prüft schon vorab ohne Modell, ob sich an der offenen Arbeit etwas geändert hat. Ein zweiter Filter davor würde nur Zeit und Kontingent kosten.
+Webhooks und der Herzschlag laufen von sich aus **nicht** über den Ereignis-Wächter: Ein Webhook bringt seinen Filter selbst mit, denn sein Ablauf entscheidet ohne Modell, ob er den Agenten mit `jarvos-prompt` weckt oder Neues mit `jarvos-event` dem Ereignis-Wächter gibt (siehe [Der Ablauf](#der-ablauf)); der Herzschlag prüft schon vorab ohne Modell, ob sich an der offenen Arbeit etwas geändert hat. Ein zweiter Filter davor würde nur Zeit und Kontingent kosten.
 
 **Stufen der Proaktivität** (erweiterter Modus, Standard „mittel“, `proactivity` in den Einstellungen):
 

@@ -173,6 +173,9 @@ export function createWorkspaceServer({ home, key, chromium }: WorkspaceServerOp
         prompt: (text, data) => {
           send({ type: 'prompt', text, data });
         },
+        event: (data) => {
+          send({ type: 'event', data });
+        },
         exit: (code, error) => {
           send({ type: 'exit', code, error });
           ws.close(1000);
