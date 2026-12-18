@@ -105,6 +105,9 @@ importers:
       '@jarvos/schema':
         specifier: workspace:*
         version: link:../packages/schema
+      '@jarvos/sdk':
+        specifier: workspace:*
+        version: link:../packages/sdk
       '@jarvos/theme':
         specifier: workspace:*
         version: link:../packages/theme
@@ -130,9 +133,6 @@ importers:
       '@jarvos/relay':
         specifier: workspace:*
         version: link:../relay
-      '@jarvos/sdk':
-        specifier: workspace:*
-        version: link:../packages/sdk
       '@jarvos/workspace':
         specifier: workspace:*
         version: link:../workspace
