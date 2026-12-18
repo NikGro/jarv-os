@@ -15,6 +15,7 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. Neue 
 ### Verbindungen
 
 - **Erinnerungen nicht einfach übernehmen, sondern Hilfe anbieten:** Bei Erinnerungen aus den Konten (Microsoft To Do, Google Tasks, Apple Erinnerungen) überlegt der Agent, bei welchen Punkten er überhaupt helfen könnte, und fragt die Person, ob er dabei unterstützen soll, statt sie von selbst als eigene Arbeit zu übernehmen. Die Anweisung gehört in die Beschreibung von `list_reminders` und in den Abschnitt zu den verbundenen Konten im Systemprompt; dabei auch Microsoft To Do in der Beschreibung von `list_reminders` nennen.
+- **Logos der Dienste zeigen:** Unter „Skills & Tools → Werkzeuge“ tragen die Verbindungen und die Knöpfe zum Verbinden das Logo ihres Anbieters (Google, Microsoft, iCloud), und die Werkzeuge der Konten zeigen das Logo des Dienstes, den sie nutzen (Kalender, Mail, Erinnerungen bzw. Gmail, Outlook, To Do, Apple Erinnerungen). Bisher steht dort überall nur ein allgemeines Symbol.
 
 ## Später
 
