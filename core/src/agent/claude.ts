@@ -205,8 +205,8 @@ export async function verifyClaudeToken(
 /**
  * Claude über Claude Code im Hintergrund, gesteuert vom Agent SDK.
  * Der Zugang kommt aus dem verbundenen Claude-Konto des Nutzers.
- * Von den eingebauten Werkzeugen ist nur das Starten von Subagenten an; sonst arbeitet der
- * Agent mit Jarv-OS-Werkzeugen.
+ * Von den eingebauten Werkzeugen ist nur das Starten von Subagenten an (nicht in
+ * eigenständigen Läufen); sonst arbeitet der Agent mit Jarv-OS-Werkzeugen.
  */
 export class ClaudeProvider implements AgentProvider {
   constructor(private readonly options: ClaudeProviderOptions) {}
@@ -230,12 +230,16 @@ export class ClaudeProvider implements AgentProvider {
     const messages = query({
       prompt: input.prompt,
       options: {
-        model: models.main,
+        model: models[input.model ?? 'main'],
         systemPrompt: input.systemPrompt,
-        tools: [AGENT_TOOL],
-        agents: subagents,
+        ...(input.standalone
+          ? { tools: [], persistSession: false }
+          : { tools: [AGENT_TOOL], agents: subagents }),
         mcpServers: { [SERVER_NAME]: server },
-        allowedTools: [AGENT_TOOL, ...input.tools.map((t) => `${TOOL_PREFIX}${t.name}`)],
+        allowedTools: [
+          ...(input.standalone ? [] : [AGENT_TOOL]),
+          ...input.tools.map((t) => `${TOOL_PREFIX}${t.name}`),
+        ],
         permissionMode: 'dontAsk',
         settingSources: [],
         includePartialMessages: true,

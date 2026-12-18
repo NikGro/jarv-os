@@ -87,7 +87,7 @@ function conversationSection({ kind, title, brief }: PromptContext['conversation
 }
 
 /** Die Skills als Liste: nur Name und Beschreibung, die Anleitung liest der Agent bei Bedarf. */
-function skillsOverview(skills: Skills): string {
+export function skillsOverview(skills: Skills): string {
   const list = skills.list();
   if (list.length === 0) return 'No skills yet.';
   return list.map(({ name, description }) => `- ${name}: ${description}`).join('\n');

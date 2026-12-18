@@ -6,6 +6,7 @@ import { Access } from './access.js';
 import { ClaudeAccount } from './account.js';
 import { ClaudeLogin } from './claude-login.js';
 import { ClaudeProvider, verifyClaudeToken } from './agent/claude.js';
+import { Learner } from './agent/learner.js';
 import { createProfileTools } from './agent/profile-tools.js';
 import { createTools } from './agent/tools.js';
 import { createWorkspaceTools } from './agent/workspace-tools.js';
@@ -93,16 +94,21 @@ const tools = [
   ...createProfileTools(access),
   ...(workspace ? createWorkspaceTools(workspace, approvals, jobs) : []),
 ];
+const provider = new ClaudeProvider({ ...claude, credentials: account });
+const learner = new Learner({ ...context, provider, tools });
 const chat = new ChatService({
   ...context,
   timeZone: () => proactive.timeZone(),
+  onReply: (conversationId) => {
+    learner.schedule(conversationId);
+  },
   onEventReply: ({ event, messageId }) => {
     // Das Hatching läuft vor den Augen der Person; dafür braucht es keine Mitteilung.
     if (event.source === 'hatching') return;
     announceReply(store, messageId);
   },
   people: () => access.people(),
-  provider: new ClaudeProvider({ ...claude, credentials: account }),
+  provider,
   tools,
 });
 /**
@@ -175,6 +181,7 @@ const shutdown = (): void => {
   proactive.stop();
   watchers.stop();
   jobs.close();
+  learner.close();
   remote.close();
   chat.close();
   login.cancel();

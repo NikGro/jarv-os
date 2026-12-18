@@ -1,0 +1,166 @@
+import type { JarvObject, Learned } from '@jarvos/schema';
+import type { Knowledge } from '../knowledge.js';
+import type { Skills } from '../skills.js';
+import type { Store } from '../store.js';
+import { skillsOverview } from './prompt.js';
+import type { AgentProvider, AgentTool, RunContext } from './provider.js';
+
+/** So lange muss ein Gespräch nach einer Antwort still sein, bevor der Wächter darauf schaut. */
+export const LEARN_DELAY_MS = 2 * 60_000;
+/** Höchstens so viele der jüngsten Nachrichten liest er auf einmal. */
+export const LEARN_MESSAGES = 12;
+/** So lang wird eine einzelne Nachricht im Verlauf für den Wächter höchstens. */
+const MESSAGE_LIMIT = 2000;
+
+/** Die Werkzeuge des Wächters und was ihr Aufruf als „gelernt“ bedeutet. */
+const learning: Record<string, (args: Record<string, unknown>) => Learned | null> = {
+  write_user_memory: () => ({ kind: 'user', name: '' }),
+  write_skill: (args) => ({ kind: 'skill', name: typeof args.name === 'string' ? args.name : '' }),
+  read_skill: () => null,
+};
+
+type Message = JarvObject<'message'>;
+
+export interface LearnerOptions {
+  store: Store;
+  knowledge: Knowledge;
+  skills: Skills;
+  provider: AgentProvider;
+  /** Alle Werkzeuge des Agenten; der Wächter nimmt sich daraus die fürs Lernen. */
+  tools: readonly AgentTool[];
+  delayMs?: number;
+}
+
+function line(message: Message): string {
+  const { role, text, event, tools } = message.data;
+  const body = text.length > MESSAGE_LIMIT ? `${text.slice(0, MESSAGE_LIMIT)} …` : text;
+  if (role === 'user') return `User: ${body}`;
+  if (role === 'event') return `Event (${event?.source ?? 'unknown'}): ${body}`;
+  const used = tools.length > 0 ? ` [tools used: ${[...new Set(tools)].join(', ')}]` : '';
+  return `Agent${used}: ${body}`;
+}
+
+function systemPrompt(knowledge: Knowledge, skills: Skills, person: string | null): string {
+  const memory = person ? knowledge.read('user', person) : '';
+  const { limit } = knowledge.usage('user', person);
+  return [
+    'You are the learning watcher of Jarv-OS. You review a finished exchange between the agent and a person and store what is worth keeping, so the agent knows it next time. Nobody reads your text output.',
+    `- Lasting facts about the person (preferences, routines, people, places, devices, how they like things done): rewrite their User memory with write_user_memory. Keep every existing fact, merge the new ones in and stay under ${String(limit)} characters.`,
+    '- A procedure that worked and will come up again, or a pitfall the agent ran into: create or improve a skill with write_skill. Read an existing skill with read_skill before improving it. Skills are shared by the household; nothing personal goes into them.',
+    '- Small talk, one-off questions and anything already stored: leave it. Most exchanges teach nothing; then do nothing.',
+    person
+      ? `## User memory (current)\n${memory || '(empty)'}`
+      : 'This conversation belongs to nobody in particular: there is no user memory, only skills.',
+    `## Skills\n${skillsOverview(skills)}`,
+  ].join('\n\n');
+}
+
+/**
+ * Der Lern-Wächter: Ist ein Gespräch nach einer Antwort eine Weile still, liest ein schnelles
+ * Modell die neuen Nachrichten und legt ab, was bleiben soll, im Nutzer-Gedächtnis der Person
+ * oder als Skill. Was er abgelegt hat, steht an der letzten Antwort und erscheint dort im Chat.
+ */
+export class Learner {
+  readonly #options: Required<LearnerOptions>;
+  readonly #timers = new Map<string, ReturnType<typeof setTimeout>>();
+  /** Je Gespräch der Zeitpunkt der letzten Nachricht, die er schon gelesen hat. */
+  readonly #reviewed = new Map<string, string>();
+  readonly #closed = new AbortController();
+
+  constructor(options: LearnerOptions) {
+    this.#options = { delayMs: LEARN_DELAY_MS, ...options };
+  }
+
+  /** Nach einer fertigen Antwort: Bleibt es still, schaut der Wächter auf das Gespräch. */
+  schedule(conversationId: string): void {
+    clearTimeout(this.#timers.get(conversationId));
+    const timer = setTimeout(() => {
+      this.#timers.delete(conversationId);
+      void this.review(conversationId);
+    }, this.#options.delayMs);
+    timer.unref();
+    this.#timers.set(conversationId, timer);
+  }
+
+  /** Liest die noch ungelesenen Nachrichten eines Gesprächs und legt Gelerntes ab. */
+  async review(conversationId: string): Promise<void> {
+    const { store, knowledge, skills, provider, tools } = this.#options;
+    const conversation = store.get(conversationId) as JarvObject<'conversation'> | undefined;
+    if (conversation?.kind !== 'conversation' || this.#closed.signal.aborted) return;
+    const since = this.#reviewed.get(conversationId) ?? '';
+    const messages = Object.values(store.objects)
+      .filter((o): o is Message => o.kind === 'message')
+      .filter((m) => m.data.conversationId === conversationId && m.data.status === 'done')
+      .filter((m) => m.createdAt > since)
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+      .slice(-LEARN_MESSAGES);
+    const reply = messages.findLast((m) => m.data.role === 'agent');
+    const last = messages.at(-1);
+    if (!reply || !last) return;
+    this.#reviewed.set(conversationId, last.createdAt);
+
+    const learned: Learned[] = [];
+    const watched = tools.flatMap((tool) => {
+      const describe = learning[tool.name];
+      if (!describe) return [];
+      return [
+        {
+          ...tool,
+          run: async (args: Record<string, unknown>, context: RunContext) => {
+            const result = await tool.run(args, context);
+            const entry = describe(args);
+            if (entry && !learned.some((l) => l.kind === entry.kind && l.name === entry.name)) {
+              learned.push(entry);
+            }
+            return result;
+          },
+        } satisfies AgentTool,
+      ];
+    });
+    const context: RunContext = {
+      person: conversation.data.owner,
+      conversationId,
+      signal: this.#closed.signal,
+      attach: () => undefined,
+      offerChoices: () => undefined,
+      gesture: () => undefined,
+    };
+
+    try {
+      for await (const output of provider.run({
+        prompt: `The exchange to review:\n\n${messages.map(line).join('\n\n')}`,
+        systemPrompt: systemPrompt(knowledge, skills, conversation.data.owner),
+        sessionId: null,
+        tools: watched,
+        context,
+        signal: this.#closed.signal,
+        model: 'fast',
+        standalone: true,
+      })) {
+        if (output.type === 'error') {
+          console.error(`Lern-Wächter fehlgeschlagen (${output.reason}): ${output.detail}`);
+          break;
+        }
+      }
+    } catch (error) {
+      console.error('Lern-Wächter abgebrochen', error);
+    }
+
+    if (learned.length > 0 && store.get(reply.id)) {
+      store.dispatch(
+        {
+          type: 'object.update',
+          id: reply.id,
+          changes: { learned: [...reply.data.learned, ...learned] },
+        },
+        'agent',
+      );
+    }
+  }
+
+  close(): void {
+    this.#closed.abort();
+    for (const timer of this.#timers.values()) clearTimeout(timer);
+    this.#timers.clear();
+  }
+}

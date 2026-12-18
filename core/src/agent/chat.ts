@@ -30,6 +30,8 @@ export interface ChatServiceOptions {
   timeZone?: () => string;
   /** Meldet eine fertige Antwort auf ein Ereignis, die nicht still blieb. */
   onEventReply?: (reply: EventReply) => void;
+  /** Meldet jede fertige Antwort, die nicht still blieb, z. B. für den Lern-Wächter. */
+  onReply?: (conversationId: string) => void;
   /** Alle Personen mit Konto, damit der Agent weiß, mit wem er spricht. */
   people?: () => Person[];
 }
@@ -74,7 +76,7 @@ type ReplyChanges = Partial<Pick<ObjectData<'message'>, 'status' | 'error'>>;
  * Werkzeuge, angehängter Objekte und Auswahlknöpfe. Dazu kommt, woran der Agent gerade ist
  * (nachdenken, arbeiten, schreiben) und welche Gesten das Wesen dabei zeigt.
  * Pro Gespräch läuft immer nur ein Lauf; weitere Nachrichten warten in einer Schlange.
- * Jeder abgeschlossene Lauf landet als Eintrag im Journal.
+ * Jeder abgeschlossene Lauf landet als Eintrag im Journal und wird gemeldet (`onReply`).
  */
 export class ChatService {
   readonly #options: Required<ChatServiceOptions>;
@@ -89,6 +91,7 @@ export class ChatService {
       now: () => new Date(),
       timeZone: () => 'UTC',
       onEventReply: () => undefined,
+      onReply: () => undefined,
       people: () => [],
       ...options,
     };
@@ -378,6 +381,7 @@ export class ChatService {
                 request: message.data.event ? message.data.event.title : message.data.text,
                 response: reply.text,
               });
+              this.#options.onReply(conversationId);
             }
             if (store.get(conversationId)) {
               store.dispatch(

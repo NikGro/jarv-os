@@ -176,6 +176,8 @@ flowchart LR
 - Er schreibt Nutzer-Einträge, Dateien im Zuhause und Skills selbst und meldet es kurz („📘 Skill *Zählerstand melden* angelegt“). Die Einträge sind in der GUI sichtbar und rückgängig zu machen. Wer vorher gefragt werden will, schaltet „Lernen mit Rückfrage“ ein.
 - Änderungen am **Charakter** sind immer nur Vorschläge.
 
+**Umgesetzt (erste Stufe):** Ist ein Gespräch nach einer fertigen Antwort zwei Minuten still, liest der Lern-Wächter die neuen Nachrichten (höchstens zwölf, jede nur einmal) mit Haiku 5.5 in einem eigenen Lauf ohne Sitzung und Helfer. Er sieht das Nutzer-Gedächtnis der Person und die Liste der Skills und hat genau drei Werkzeuge: `write_user_memory`, `read_skill` und `write_skill`. Was er abgelegt hat, steht an der letzten Antwort (`learned`) und erscheint darunter als „Dazugelernt“ mit Links zu „Über dich“ im Gedächtnis und zum Skill, wo man es nachsieht und ändert. Dateien im Zuhause, Charakter-Vorschläge und „Lernen mit Rückfrage“ folgen.
+
 **Regeln für Skills:**
 
 1. **Verbessern statt duplizieren.** Vor dem Anlegen wird nach ähnlichen Skills gesucht.
@@ -196,7 +198,7 @@ Jarv-OS hat zwei **Wächter**. Beide sind bewusst **losgelöst vom Hauptagenten*
 
 | Wächter | Wann | Prüft | Ergebnis |
 |---------|------|-------|----------|
-| **📚 Lern-Wächter** | nach jeder abgeschlossenen Aufgabe | Wurde etwas gelernt, das abgelegt werden sollte? | legt in Nutzer, Zuhause oder Skills ab (siehe oben) |
+| **📚 Lern-Wächter** | nach jeder abgeschlossenen Aufgabe, sobald das Gespräch still ist | Wurde etwas gelernt, das abgelegt werden sollte? | legt in Nutzer, Zuhause oder Skills ab (siehe oben) |
 | **🧭 Wege-Wächter** | laufend, während der Agent arbeitet | Wird die Aufgabe auf dem vorgesehenen Jarv-OS-Weg gelöst? | Hinweis an den Hauptagenten |
 
 ### Der Wege-Wächter

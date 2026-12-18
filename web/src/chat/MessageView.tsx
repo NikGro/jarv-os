@@ -1,5 +1,5 @@
 import type { MessageKey } from '@jarvos/i18n';
-import type { EventSource, JarvObject, MessageError } from '@jarvos/schema';
+import type { EventSource, JarvObject, Learned, MessageError } from '@jarvos/schema';
 import type { Message } from '@jarvos/sdk';
 import {
   Activity,
@@ -10,6 +10,7 @@ import {
   Link,
   LoaderCircle,
   RotateCcw,
+  Sparkles,
   SquareTerminal,
   Wrench,
   type LucideIcon,
@@ -156,6 +157,28 @@ function Attachments({ ids, creatureName }: { ids: readonly string[]; creatureNa
   );
 }
 
+/** Was der Lern-Wächter nach der Antwort abgelegt hat, mit Link zum Nachsehen und Ändern. */
+function LearnedNote({ learned }: { learned: readonly Learned[] }) {
+  const { t } = useI18n();
+  return (
+    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+      <Sparkles className="size-3.5 text-primary" aria-hidden="true" />
+      {t('chat.learned')}
+      {learned.map(({ kind, name }) => (
+        <a
+          key={`${kind}:${name}`}
+          href={
+            kind === 'user' ? routeHref('memory', 'user') : routeHref('skills', `library/${name}`)
+          }
+          className="rounded-full bg-muted px-2 py-0.5 transition-colors hover:text-foreground"
+        >
+          {kind === 'user' ? t('chat.learned.user') : t('chat.learned.skill', { name })}
+        </a>
+      ))}
+    </p>
+  );
+}
+
 /** Zeit und Knöpfe unter einer Nachricht; am Desktop erst beim Darüberfahren sichtbar. */
 function MessageActions({
   className,
@@ -190,7 +213,7 @@ export function MessageView({
   onRetry: () => void;
 }) {
   const { t, locale } = useI18n();
-  const { role, text, status, error, tools, attachments, choices } = message.data;
+  const { role, text, status, error, tools, attachments, choices, learned } = message.data;
   const time = formatTime(message.createdAt, locale);
 
   if (role === 'event') return <EventCard message={message} />;
@@ -257,6 +280,7 @@ export function MessageView({
         />
       )}
       {attachments.length > 0 && <Attachments ids={attachments} creatureName={creatureName} />}
+      {learned.length > 0 && <LearnedNote learned={learned} />}
       {status === 'stopped' && <p className="text-sm text-muted-foreground">{t('chat.stopped')}</p>}
       {error && (
         <p className="text-sm text-destructive" role="alert">

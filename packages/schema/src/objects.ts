@@ -426,6 +426,14 @@ export const MessageEvent = z.object({
  * Live-Widget unter der Antwort erscheinen, `choices` sind Antworten zum Antippen.
  * `phase` und `gestures` steuern das Wesen, solange die Antwort entsteht.
  */
+/** Was der Lern-Wächter nach einer Antwort abgelegt hat: Wissen über die Person oder einen Skill. */
+export const Learned = z.object({
+  kind: z.enum(['user', 'skill']),
+  /** Der Name des Skills; bei `user` leer. */
+  name: z.string().max(100).default(''),
+});
+export type Learned = z.infer<typeof Learned>;
+
 export const MessageData = z.object({
   conversationId: ObjectId,
   /** `event`: Ein Auslöser weckt den Agenten im Hauptchat. */
@@ -441,6 +449,7 @@ export const MessageData = z.object({
   gestures: z.array(Gesture).max(MAX_GESTURES).default([]),
   /** Jarv meldet sich: Die Geräte zeigen diese Antwort als Mitteilung, die den Chat öffnet. */
   announce: z.boolean().default(false),
+  learned: z.array(Learned).default([]),
 });
 
 /** Alle Objektarten mit ihrem Inhalt. Neue Arten werden nur hier ergänzt. */
