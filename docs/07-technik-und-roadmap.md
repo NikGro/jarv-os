@@ -82,7 +82,7 @@ Stand: ✅ erledigt · ⬜ offen
 - ✅ Seite „Gedächtnis“ in der Web-GUI: Charakter, Nutzer, Journal
 - ✅ Skills & Tools: Skills im offenen Agent-Skills-Format, die der Agent selbst schreibt, verbessert und vor passenden Aufgaben liest; Seite mit Suche, Vorschau und Editor (erweiterter Modus) sowie allen Werkzeugen nach Gruppen
 - ✅ Claude-Konto in der Web-GUI verbinden: per Knopf (Core führt `claude setup-token` im Hintergrund aus, Person fügt nur den Code von Claude ein) oder mit eigenem Token; sofort prüfen, sicher speichern, Zustand live
-- ✅ Proaktivität: Herzschlag alle 30 Minuten, im erweiterten Modus wählbar (Vorprüfung ohne Modell), Zeitpläne (einmal, täglich, im Abstand), Webhooks und Beobachter (lang laufender Befehl im Arbeitsplatz mit `grep`-Filter, auch vom Agenten angelegt) als Objekte, jeder mit Filter-Skript und Verzögerung als Bausteinen ohne Modell, Antworten im Chat der Person mit Ereigniskarte, Herzschlag je Person und auch nachts, stilles „Nichts zu melden“, Zeitzone; Ansicht „Auslöser“
+- ✅ Proaktivität: Herzschlag alle 30 Minuten, im erweiterten Modus wählbar (Vorprüfung ohne Modell), Zeitpläne (einmal, täglich, im Abstand), Webhooks und Beobachter (lang laufender Befehl im Arbeitsplatz mit `grep`-Filter, auch vom Agenten angelegt) als Objekte, jeder mit Filter-Skript und Verzögerung als Bausteinen ohne Modell, Antworten im Chat der Person mit Ereigniskarte, Herzschlag je Person und auch nachts, stilles „Nichts zu melden“, Zeitzone; Ansicht „Auslöser“, der Herzschlag bei den Wächtern im Arbeitsplatz
 - ✅ Anmeldung mit Konten (Benutzername und Passwort) und Rollen (Administrator, Person): erstes Konto beim ersten Öffnen, weitere unter „Personen“ oder per Einladungslink; eigenes Konto löschen, Werkseinstellungen; Sitzungen pro Gerät (Cookie im Browser, Token für Apps), Geräte abmelden, Passwort ändern
 - ✅ Bildschirm am Gerät (`#/geraet`): QR-Code mit selbst geprüfter Adresse, Einladung für ein Administratorkonto, nur vom Gerät selbst abrufbar
 - ✅ Profil je Person (Name, Geburtstag, Wohnort mit OpenStreetMap-Karte); Gespräche, Aufgaben, Zeitpläne, Webhooks, Journal und Nutzerwissen je Person, Charakter für alle
@@ -95,11 +95,11 @@ Stand: ✅ erledigt · ⬜ offen
 - ✅ Jarv meldet sich im Chat: proaktive Antworten mit Inhalt erscheinen als Mitteilung, die den Chat öffnet (Browser pro Gerät, App); stille Zeiten regelt das Gerät
 - ✅ Projekt-Server als Container (`relay/`): Gerät verbindet sich ausgehend und weist sich mit seinem Schlüssel aus, Apps erreichen es Ende-zu-Ende-verschlüsselt; Kopplung per QR-Code mit Einmal-Code in den Einstellungen
 - ✅ Diktat und Vorlesen im Web: Mikrofon im Chat, Vorlesen-Knopf an jeder Antwort, auf Wunsch automatisch; wählbar Whisper und Piper auf dem Gerät (Wyoming-Container im Compose-Betrieb) oder die Sprache des Browsers
-- ✅ Hintergrundarbeit: Helfer (Subagenten mit Sonnet 5.5) und Hintergrundprozesse im Arbeitsplatz, sichtbar im Arbeitsplatz unter „Subagenten“; Aufgaben zeigen, wer gerade daran arbeitet
+- ✅ Hintergrundarbeit: Helfer (Subagenten mit Sonnet 5.5) und Hintergrundprozesse im Arbeitsplatz, sichtbar im Arbeitsplatz unter „Wächter“; Aufgaben zeigen, wer gerade daran arbeitet
 - ✅ UI-Bausteine im Chat: Callout, Kennzahlen, Fortschritt, Liste, Schritte, Plaketten, Link-Karten, Balken, Akkordeon, Bild, Karte und Reiter als `ui`-Codeblock mitten in der Antwort, mit Textfassung für andere Kanäle
 - ✅ Lern-Wächter, erste Stufe: nach einer Gesprächspause legt Haiku 5.5 Neues über die Person und wiederkehrende Abläufe als Skill ab; „Dazugelernt“ unter der Antwort
-- ✅ Synchronitäts-Wächter, erste Stufe: prüft nach jeder Antwort die Befehle und Dateien im Arbeitsplatz gegen die Jarv-OS-Wege und gibt dem Agenten Hinweise für den nächsten Lauf
-- ✅ Arbeitsplatz-Reiter „Subagenten“: Helfer, Prozesse und Wächter über alle Gespräche
+- ✅ Synchronitäts-Wächter, erste Stufe: prüft jede Stunde (im erweiterten Modus wählbar) die Befehle und Dateien im Arbeitsplatz gegen die Jarv-OS-Wege und gibt dem Agenten Hinweise für den nächsten Lauf
+- ✅ Arbeitsplatz-Reiter „Wächter“: oben immer die Wächter von Jarv-OS mit Takt und Zustand, darunter laufende und nicht fertige Helfer und Prozesse über alle Gespräche
 - ✅ Tresor im Core: Passwörter je Person verschlüsselt, maskiertes Feld im Chat, Übergabe an Befehle als Umgebungsvariablen mit geschwärzter Ausgabe, Ansicht in den Einstellungen
 - ✅ iOS-App (React Native/Expo) über SideStore: Koppeln per QR-Code, zuhause direkt und unterwegs durch den Tunnel, Chat, Aufgaben, Mitteilungen über den Hintergrundabruf; die CI baut die `.ipa` und veröffentlicht jede neue App-Version mit SideStore-Quelle als Release
 - ⬜ Weitere Widgets im Chat (Tabelle, Kacheln, Freigabe, Callout) als eigener Katalog in `@jarvos/widgets`
@@ -109,7 +109,7 @@ Stand: ✅ erledigt · ⬜ offen
 
 - Eval-Suite v1 (Widgets, Wahl der nativen Wege, Respekt vor Nutzervorgaben, Zusagen, Lernen, Sicherheit)
 - Chromium im Zuhause + Live-Ansicht + Übernahme
-- Subagenten-Ansicht ausbauen: Baum der Helfer, Tool-Aufrufe live, Verbrauch, Pausieren; Auslöser-Läufe im Verlauf
+- Wächter-Ansicht ausbauen: Baum der Helfer, Tool-Aufrufe live, Verbrauch, Pausieren; Auslöser-Läufe im Verlauf
 - Proaktivität: E-Mail-Auslöser mit Filter, Kontingent-Steuerung
 - Offene Arbeit mit unabhängigem Prüfer; Hook gegen leere Ankündigungen
 - Einklappbare Gedanken im Web-Chat

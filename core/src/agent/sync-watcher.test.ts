@@ -39,7 +39,18 @@ const task = defineTool({
 function setup() {
   const store = new Store(':memory:');
   const provider = new GuideProvider();
-  const watcher = new SyncWatcher({ store, provider, jobs: new Jobs({ store, open: null }) });
+  let now = new Date('2026-12-18T08:00:00Z');
+  const watcher = new SyncWatcher({
+    store,
+    provider,
+    jobs: new Jobs({ store, open: null }),
+    intervalMinutes: () => 60,
+    now: () => now,
+  });
+  /** Lässt die Uhr um so viele Minuten weiterlaufen. */
+  const later = (minutes: number) => {
+    now = new Date(now.getTime() + minutes * 60_000);
+  };
   const conversationId = store.dispatch(
     { type: 'object.create', kind: 'conversation', data: { kind: 'main', owner: 'anna' } },
     'system',
@@ -54,17 +65,22 @@ function setup() {
   };
   const [run, create] = watcher.watch([command, task]);
   const jobs = () => Object.values(store.objects).filter((o) => o.kind === 'job');
-  return { watcher, provider, conversationId, context, run, create, jobs };
+  return { watcher, provider, conversationId, context, run, create, jobs, later };
 }
 
 describe('SyncWatcher', () => {
-  it('prüft Befehle eines Laufs und gibt Hinweise an den nächsten Lauf weiter', async () => {
-    const { watcher, provider, conversationId, context, run, jobs } = setup();
+  it('prüft die Befehle erst, wenn sein Abstand um ist, und gibt Hinweise weiter', async () => {
+    const { watcher, provider, conversationId, context, run, jobs, later } = setup();
     await run?.run(
       { command: 'crontab -l | { cat; echo "0 8 * * * report"; } | crontab -' },
       context,
     );
-    await watcher.review(conversationId);
+    later(59);
+    await watcher.tick();
+    expect(provider.runs).toHaveLength(0);
+
+    later(1);
+    await watcher.tick();
 
     expect(provider.runs[0]).toMatchObject({ model: 'fast', standalone: true });
     expect(watcher.takeNotes(conversationId)).toEqual(['crontab instead of create_schedule.']);
@@ -77,10 +93,11 @@ describe('SyncWatcher', () => {
     });
   });
 
-  it('bleibt still, wenn der Lauf nichts im Arbeitsplatz getan hat', async () => {
-    const { watcher, provider, conversationId, context, create, jobs } = setup();
+  it('bleibt still, wenn der Agent nichts im Arbeitsplatz getan hat', async () => {
+    const { watcher, provider, context, create, jobs, later } = setup();
     await create?.run({ title: 'Einkaufen' }, context);
-    await watcher.review(conversationId);
+    later(60);
+    await watcher.tick();
     expect(provider.runs).toHaveLength(0);
     expect(jobs()).toHaveLength(0);
   });

@@ -2,8 +2,8 @@ import {
   Activity,
   Bot,
   ChevronRight,
-  RefreshCw,
   LoaderCircle,
+  RefreshCw,
   Sparkles,
   SquareTerminal,
   type LucideIcon,
@@ -18,13 +18,28 @@ import { cn } from '@/lib/utils';
 import { useAction } from '@/useAction';
 import type { Job } from './jobs';
 
-const icons: Record<string, LucideIcon> = {
+const icons: Record<string, LucideIcon | undefined> = {
   agent: Bot,
   process: SquareTerminal,
   learning: Sparkles,
   sync: RefreshCw,
   heartbeat: Activity,
 };
+
+/** Das Bild eines Jobs in seinem Kästchen: nach Wächter oder nach Art, hervorgehoben solange er läuft. */
+export function JobIcon({ kind, running }: { kind: string; running: boolean }) {
+  const Icon = icons[kind] ?? Bot;
+  return (
+    <span
+      className={cn(
+        'grid size-8 shrink-0 place-items-center rounded-xl',
+        running ? 'bg-primary/12 text-primary' : 'bg-muted text-muted-foreground',
+      )}
+    >
+      <Icon className="size-4" aria-hidden="true" />
+    </span>
+  );
+}
 
 /**
  * Ein Helfer, Prozess oder Wächter: Kopf mit Zustand, aufgeklappt Auftrag und Ausgabe.
@@ -35,20 +50,12 @@ export function JobItem({ job, context }: { job: Job; context?: ReactNode }) {
   const { attempt, client, error } = useAction();
   const { type, watcher, detail, state, output } = job.data;
   const running = state === 'running';
-  const Icon = icons[watcher ?? type] ?? Bot;
   const title = watcher ? t(`jobs.watcher.${watcher}`) : job.data.title;
   return (
     <li className="rounded-2xl border bg-card">
       <details className="group/job" open={running}>
         <summary className="flex cursor-pointer list-none items-center gap-3 p-3 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
-          <span
-            className={cn(
-              'grid size-8 shrink-0 place-items-center rounded-xl',
-              running ? 'bg-primary/12 text-primary' : 'bg-muted text-muted-foreground',
-            )}
-          >
-            <Icon className="size-4" aria-hidden="true" />
-          </span>
+          <JobIcon kind={watcher ?? type} running={running} />
           <span className="grid min-w-0 flex-1">
             <span className="truncate text-sm font-medium">{title}</span>
             <span className="truncate text-xs text-muted-foreground">

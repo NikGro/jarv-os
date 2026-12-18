@@ -34,27 +34,55 @@ interface Call {
   args: string;
 }
 
+/** So oft schaut der Wächter nach, ob sein Abstand um ist. */
+const TICK_MS = 60_000;
+
 export interface SyncWatcherOptions {
   store: Store;
   provider: AgentProvider;
   jobs: Jobs;
+  /** Der eingestellte Abstand zwischen zwei Prüfungen, in Minuten. */
+  intervalMinutes: () => number;
+  now?: () => Date;
 }
 
 /**
- * Der Synchronitäts-Wächter: Er hält Oberfläche und Tun des Agenten in Einklang. Er liest mit, was der Agent im Arbeitsplatz tut, und prüft nach jeder
- * Antwort mit einem schnellen Modell, ob er dabei an den Wegen von Jarv-OS vorbeigearbeitet
- * hat (crontab statt Zeitplan, Notizdatei statt Skill …). Hinweise bekommt der Agent beim
- * nächsten Lauf im selben Gespräch; er entscheidet selbst, was er damit macht. Jeder
- * Durchgang erscheint als Job.
+ * Der Synchronitäts-Wächter: Er hält Oberfläche und Tun des Agenten in Einklang. Er liest
+ * mit, was der Agent im Arbeitsplatz tut, und prüft im eingestellten Abstand (empfohlen jede
+ * Stunde) mit einem schnellen Modell, ob er dabei an den Wegen von Jarv-OS vorbeigearbeitet
+ * hat (crontab statt Zeitplan, Notizdatei statt Skill …). Gespräche ohne Arbeit im
+ * Arbeitsplatz kosten nichts. Hinweise bekommt der Agent beim nächsten Lauf im selben
+ * Gespräch; er entscheidet selbst, was er damit macht. Jeder Durchgang erscheint als Job.
  */
 export class SyncWatcher {
   readonly #options: SyncWatcherOptions;
+  readonly #now: () => Date;
   readonly #calls = new Map<string, Call[]>();
   readonly #notes = new Map<string, string[]>();
   readonly #closed = new AbortController();
+  #lastRun: number;
+  #timer: ReturnType<typeof setInterval> | undefined;
 
   constructor(options: SyncWatcherOptions) {
     this.#options = options;
+    this.#now = options.now ?? (() => new Date());
+    this.#lastRun = this.#now().getTime();
+  }
+
+  /** Prüft von nun an regelmäßig. */
+  start(): void {
+    this.#timer = setInterval(() => void this.tick(), TICK_MS);
+  }
+
+  /**
+   * Ist der Abstand seit der letzten Prüfung um, prüft er jedes Gespräch, in dem der Agent
+   * seitdem im Arbeitsplatz gearbeitet hat.
+   */
+  async tick(): Promise<void> {
+    const now = this.#now().getTime();
+    if (now - this.#lastRun < this.#options.intervalMinutes() * 60_000) return;
+    this.#lastRun = now;
+    for (const conversationId of [...this.#calls.keys()]) await this.#review(conversationId);
   }
 
   /** Gibt die Werkzeuge so zurück, dass der Wächter ihre Aufrufe im Arbeitsplatz mitliest. */
@@ -74,8 +102,8 @@ export class SyncWatcher {
     );
   }
 
-  /** Nach einer fertigen Antwort: prüft, was der Agent seit der letzten Prüfung getan hat. */
-  async review(conversationId: string): Promise<void> {
+  /** Prüft, was der Agent im Gespräch seit der letzten Prüfung getan hat. */
+  async #review(conversationId: string): Promise<void> {
     const calls = this.#calls.get(conversationId);
     this.#calls.delete(conversationId);
     if (!calls || this.#closed.signal.aborted) return;
@@ -153,6 +181,7 @@ export class SyncWatcher {
   }
 
   close(): void {
+    clearInterval(this.#timer);
     this.#closed.abort();
   }
 }

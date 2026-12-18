@@ -248,11 +248,11 @@ Die Grundfarbe, die man dem Wesen im Onboarding oder später gibt, wird zur **Ak
 | **🏠 Heute** | Wesen, Nachrichten des Agenten, offene Arbeit, Termine und Aufgaben, angepinnte Widgets |
 | **💬 Chat** | Chat und Projekte in Web/App (Telegram-Verläufe sind lesbar, aber getrennt), Widgets, Anhänge, Sprache, der [Plan](#der-plan-aufgaben-im-chat). Optionales Kontext-Panel: welche Skills, Werkzeuge und Notizen benutzt wurden |
 | **⚙️ Hintergrund** | Eigenes Fenster für alles, was im Hintergrund läuft (siehe unten) |
-| **⚡ Auslöser** | Herzschlag (🔒, nur Verlauf), Zeitpläne, Beobachter, Webhooks und weitere Ereignis-Auslöser als Karten, grafischer Editor „Wenn … dann …“, Verbrauch pro Auslöser |
+| **⚡ Auslöser** | Zeitpläne, Beobachter, Webhooks und weitere Ereignis-Auslöser als Karten, grafischer Editor „Wenn … dann …“, Verbrauch pro Auslöser |
 | **🧰 Skills & Tools** | Zwei Reiter: **📘 Skills** (Bibliothek, Versionen, was der Lern-Wächter neu angelegt hat) und **🔧 Werkzeuge** (native Tools, Integrationen, MCP-Server, Berechtigungen) |
 | **🧠 Gedächtnis** | Charakter bearbeiten, Nutzer (durchsuchbare Einträge), Journal (Chronik über alle Kanäle) |
 | **🔌 Verbindungen** | Integrationen, MCP-Katalog, Kanäle, Discovery-Vorschläge, Claude-Konto & Kontingent |
-| **🖥️ Arbeitsplatz** | Zum Zuschauen: Dateien im Zuhause ansehen, im **Terminal** live mitverfolgen, welche Befehle der Agent ausführt (die letzten 50, mit Ausgabe und Exit-Code), und unter **Subagenten** alles, was nebenher läuft (Helfer, Prozesse und die beiden Wächter, siehe unten). Im **erweiterten Modus** (siehe unten) Dateien selbst bearbeiten, anlegen und löschen. Eine eigene Shell gibt es bewusst nicht, auch nicht im erweiterten Modus: Damit ließe sich zu leicht etwas kaputt machen, und alles soll über den Agenten auf den Wegen von Jarv-OS laufen. Später Live-Stream von Desktop/Browser, Werkbänke als Kacheln, Snapshots, Übernehmen-Modus |
+| **🖥️ Arbeitsplatz** | Zum Zuschauen: Dateien im Zuhause ansehen, im **Terminal** live mitverfolgen, welche Befehle der Agent ausführt (die letzten 50, mit Ausgabe und Exit-Code), und unter **Wächter** alles, was nebenher läuft (die Wächter von Jarv-OS mit dem Herzschlag, dazu Helfer und Prozesse, siehe unten). Im **erweiterten Modus** (siehe unten) Dateien selbst bearbeiten, anlegen und löschen. Eine eigene Shell gibt es bewusst nicht, auch nicht im erweiterten Modus: Damit ließe sich zu leicht etwas kaputt machen, und alles soll über den Agenten auf den Wegen von Jarv-OS laufen. Später Live-Stream von Desktop/Browser, Werkbänke als Kacheln, Snapshots, Übernehmen-Modus |
 | **📁 Dateien** | `~/Dokumente` mit Vorschau, Upload, Teilen |
 
 ## Hintergrundarbeit und Gedanken sichtbar machen
@@ -261,7 +261,7 @@ Alles, was der Agent im Hintergrund tut, soll man sehen können, ohne danach suc
 
 ### Hintergrundarbeit im Arbeitsplatz
 
-Hintergrundarbeit hat einen **eigenen Ort**: den Reiter **Subagenten** im Arbeitsplatz, in den Apps als eigener Bildschirm. Der Chat bleibt frei davon; was für die Person zählt (etwa „Outlook-Anmeldung abschließen“), steht als Aufgabe im [Plan](#der-plan-aufgaben-im-chat), mit einem Symbol, wer gerade daran arbeitet.
+Hintergrundarbeit hat einen **eigenen Ort**: den Reiter **Wächter** im Arbeitsplatz, in den Apps als eigener Bildschirm. Der Chat bleibt frei davon; was für die Person zählt (etwa „Outlook-Anmeldung abschließen“), steht als Aufgabe im [Plan](#der-plan-aufgaben-im-chat), mit einem Symbol, wer gerade daran arbeitet.
 
 ```
 ┌─ ⚙️ Hintergrund ────────────────────────────────────────────────────────┐
@@ -280,19 +280,24 @@ Hintergrundarbeit hat einen **eigenen Ort**: den Reiter **Subagenten** im Arbeit
 └──────────────────────────────────────────────────────────────────────────┘
 ```
 
-- **Links die Liste**, gruppiert nach *Läuft jetzt* (Subagenten, offene Arbeit in Bearbeitung, Wächter, Auslöser-Läufe), *Wartet* (offene Arbeit, die auf etwas wartet) und *Verlauf*.
+- **Links die Liste**, gruppiert nach *Läuft jetzt* (Helfer, offene Arbeit in Bearbeitung, Wächter, Auslöser-Läufe), *Wartet* (offene Arbeit, die auf etwas wartet) und *Verlauf*.
 - **Rechts die Details** zum ausgewählten Eintrag: Auftrag, Fortschritt, Schritte und Tool-Aufrufe live mitlaufend, Gedanken (falls eingeschaltet), Screenshots, Verbrauch. Bei Browser-Arbeit führt **„Live zuschauen“** in die Live-Ansicht.
 - **Eingreifen:** pausieren, abbrechen, bei offener Arbeit auch „Weitermachen“. Wird abgebrochen, erfährt der Hauptagent davon und erwähnt es nicht weiter als offen.
 
-**Umgesetzt (erste Stufe):** Der Reiter **Subagenten** im Arbeitsplatz zeigt Helfer und Prozesse über alle Gespräche, jeweils mit Link zum Gespräch: Laufendes steht oben, darunter das Neueste. Jeder Eintrag zeigt Art, Startzeit und Zustand und lässt sich aufklappen: Auftrag oder Befehl, woran ein Helfer gerade ist, die letzten Zeilen eines Prozesses und am Ende das Ergebnis. Prozesse lassen sich dort stoppen; Helfer enden mit der Antwort, die man im Chat stoppt. Beendetes bleibt einen Tag sichtbar. Getrennt darunter, als eigene Karte „Wächter von Jarv-OS“, stehen die Durchgänge der System-Wächter (Lern- und Synchronitäts-Wächter, dazu jedes Wecken durch den Herzschlag): was der Lern-Wächter abgelegt hat und welche Abweichungen der Synchronitäts-Wächter bemerkt hat. Im Chat erscheinen die Wächter nicht, damit das Gespräch ruhig bleibt.
+**Umgesetzt (erste Stufe):** Der Reiter **Wächter** im Arbeitsplatz hat zwei Teile:
 
-In den Apps zeigt zusätzlich die **Live Activity** (iOS) bzw. die Laufzeit-Benachrichtigung (Android), dass gerade gearbeitet wird. Ein Tipp darauf öffnet die Subagenten im Arbeitsplatz.
+- **Wächter von Jarv-OS** stehen oben und immer da, auch wenn sie gerade nicht laufen: Lern-Wächter (nach jeder Antwort), Synchronitäts-Wächter (jede Stunde) und Herzschlag (alle 30 Minuten). Jeder zeigt Takt, Zustand (bereit, läuft, fehlgeschlagen) und wann er zuletzt lief; aufgeklappt das Ergebnis des letzten Durchgangs, etwa was der Lern-Wächter abgelegt oder welche Abweichungen der Synchronitäts-Wächter bemerkt hat. Im erweiterten Modus stellt man dort ein, wie oft Herzschlag und Synchronitäts-Wächter laufen (15, 30, 60 oder 120 Minuten).
+- **Temporäre Wächter** sind die Helfer und Prozesse, die der Agent gestartet hat, über alle Gespräche und jeweils mit Link zum Gespräch: Laufendes steht oben. Jeder Eintrag zeigt Art, Startzeit und Zustand und lässt sich aufklappen: Auftrag oder Befehl, woran ein Helfer gerade ist, die letzten Zeilen eines Prozesses und am Ende das Ergebnis. Prozesse lassen sich dort stoppen; Helfer enden mit der Antwort, die man im Chat stoppt. Was fertig ist, verschwindet aus der Liste; Gestopptes und Fehlgeschlagenes bleibt einen Tag stehen.
+
+Im Chat erscheinen die Wächter nicht, damit das Gespräch ruhig bleibt.
+
+In den Apps zeigt zusätzlich die **Live Activity** (iOS) bzw. die Laufzeit-Benachrichtigung (Android), dass gerade gearbeitet wird. Ein Tipp darauf öffnet die Wächter im Arbeitsplatz.
 
 ### Gedanken auf Wunsch
 
 Claude kann vor der Antwort „nachdenken“ (Extended Thinking). Jarv-OS zeigt diese Gedanken **auf Wunsch**:
 
-- An jeder Antwort sitzt ein eingeklappter Bereich **„💭 Gedanken“**, der aufklappbar ist. Er erscheint auch in den Details unter „Subagenten“.
+- An jeder Antwort sitzt ein eingeklappter Bereich **„💭 Gedanken“**, der aufklappbar ist. Er erscheint auch in den Details unter „Wächter“.
 - Einstellung: **aus · einklappbar (Standard) · immer offen**
 - Die Gedanken kommen so, wie die Claude-API sie liefert. Je nach Modell können das Zusammenfassungen des Denkprozesses sein, nicht der vollständige Wortlaut.
 - In Telegram & Co. werden keine Gedanken angezeigt.
@@ -315,7 +320,7 @@ Hauptoberfläche unter `http://jarv-os.local` und über Fernzugriff; als **PWA**
 - **Gedächtnis:** Charakter (gemeinsam) und „Über dich“ (das Nutzerwissen der angemeldeten Person) bearbeiten (Zeichenzähler, Speichern mit Strg+S), eigenes Journal mit Volltextsuche (Ausschnitte um die Fundstelle, Link zurück ins Gespräch) und Nachladen älterer Einträge.
 - **Claude verbinden:** Ohne funktionierenden Zugang zeigt das leere Gespräch statt der Vorschläge eine Karte zum Verbinden: „Mit Claude anmelden“ holt einen Anmelde-Link, danach führen zwei nummerierte Schritte durch die Anmeldung (Claude öffnen oder Link kopieren, Code einfügen); darunter der Weg, ein Token von einem anderen Rechner einzufügen. In den Einstellungen: Zustand (verbunden, nicht geprüft, abgelehnt), letzte erfolgreiche Anfrage, erneut prüfen, neu anmelden, trennen. Darunter die **Kontingente** des Abos als Balken: aktuelle Sitzung (5 Stunden), diese Woche und die Wochenfenster einzelner Modelle, jeweils mit der Zeit, zu der sie wieder frei werden; ab 80 % gelb, voll rot. Der Core fragt sie bei Claude Code ab (`account.usage`). Das SDK bietet dafür nur eine ausdrücklich experimentelle Abfrage; sie ist an einer Stelle gekapselt und hat ein Zeitlimit. Nennt Claude keine Zahlen, bleibt der Bereich weg.
 - **Anmeldung:** Beim ersten Öffnen legt man das erste Konto an (Benutzername und Passwort), danach meldet sich jedes Gerät mit einem Konto an (siehe [Zugang zur Oberfläche](06-sicherheit-und-vertrauen.md#zugang-zur-oberfläche)). Wird ein Gerät abgemeldet, wechselt es sofort zur Anmeldung.
-- **Auslöser:** Jeder Auslöser ist eine zugeklappte Zeile mit Titel, einem Satz über seinen Ablauf („Täglich um 07:00, wenn das Skript etwas ausgibt, meldet sich Jarv nach 20 Minuten.“), einer Zeile Zustand, Schalter und Löschen; aufgeklappt zeigt er Auftrag, Filter-Skript und Einzelheiten, ein Fehler bleibt immer sichtbar. Jeder lässt sich mit optionalem Filter-Skript und Verzögerung anlegen. Zeitpläne (anlegen mit Name, Auftrag, einmal, täglich an Wochentagen oder im Abstand; nächster Lauf, pausieren, löschen), Beobachter (Befehl und Filter, Zustand mit Fehlergrund, letzter Treffer, pausieren, löschen), Webhooks (Adresse mit Schlüssel zum Kopieren, letzter Aufruf, pausieren, löschen) und der Herzschlag mit letztem Schlag. Weckt ein Ereignis den Agenten, steht im Chat eine kleine, aufklappbare Ereigniskarte über seiner Antwort.
+- **Auslöser:** Jeder Auslöser ist eine zugeklappte Zeile mit Titel, einem Satz über seinen Ablauf („Täglich um 07:00, wenn das Skript etwas ausgibt, meldet sich Jarv nach 20 Minuten.“), einer Zeile Zustand, Schalter und Löschen; aufgeklappt zeigt er Auftrag, Filter-Skript und Einzelheiten, ein Fehler bleibt immer sichtbar. Jeder lässt sich mit optionalem Filter-Skript und Verzögerung anlegen. Zeitpläne (anlegen mit Name, Auftrag, einmal, täglich an Wochentagen oder im Abstand; nächster Lauf, pausieren, löschen), Beobachter (Befehl und Filter, Zustand mit Fehlergrund, letzter Treffer, pausieren, löschen), Webhooks (Adresse mit Schlüssel zum Kopieren, letzter Aufruf, pausieren, löschen). Der Herzschlag steht nicht hier, sondern bei den Wächtern im Arbeitsplatz. Weckt ein Ereignis den Agenten, steht im Chat eine kleine, aufklappbare Ereigniskarte über seiner Antwort.
 - **Einstellungen** mit Untermenü, jeder Bereich hat eine eigene Seite: Über dich (Vorname, Nachname, Geburtstag mit Countdown, Wohnort per Adresssuche oder Tipp auf die Karte; Karte und Suche von OpenStreetMap laden erst nach Zustimmung, nachts mit abgedunkelten Kacheln), Wesen (Name, Farbe, Baukasten, Stimme), Darstellung und Sprache, Claude-Konto (mit Kontingenten und, im erweiterten Modus, den Modellen), Personen (alle Konten mit Rolle, eigenes Konto löschen; für Administratoren Person hinzufügen, Rolle ändern, Einladungslink, Werkseinstellungen), Zugang (angemeldete Geräte des eigenen Kontos, Passwort ändern), Tresor (eigene Passwörter mit letzter Nutzung durch den Agenten, zeigen, kopieren, ändern, löschen, siehe [Kapitel 6](06-sicherheit-und-vertrauen.md#tresor)), Apps koppeln (QR-Code, Zustand des Projekt-Servers), Mitteilungen auf diesem Gerät, Diktat und Vorlesen, Zeit (Zeitzone), Freigaben (nur im erweiterten Modus: Modus für Befehle mit Warnung bei „Alles frei“, erteilte Freigaben zum Zurücknehmen, siehe [Kapitel 6](06-sicherheit-und-vertrauen.md#freigabe-von-befehlen)). Am Desktop steht das Menü links neben dem Bereich, auf dem Handy ist es eine eigene Liste mit Zurück-Knopf in jedem Bereich.
 
 ### Empfohlener und erweiterter Modus
@@ -329,7 +334,8 @@ Jarv-OS soll sich nicht verstellen lassen, wenn man nur damit leben will. Darum 
 | **Arbeitsplatz** | zuschauen: Dateien ansehen, Terminal mitlesen | Dateien bearbeiten, anlegen, löschen |
 | **Skills** | lesen; Jarv pflegt sie selbst | anlegen, bearbeiten, löschen |
 | **Herzschlag** | alle 30 Minuten | alle 15, 30, 60 oder 120 Minuten |
-| **Modelle** | Opus für den Hauptagenten, Sonnet für Subagenten, Haiku für Wächter | je Rolle Opus, Sonnet oder Haiku |
+| **Synchronitäts-Wächter** | jede Stunde | alle 15, 30, 60 oder 120 Minuten |
+| **Modelle** | Opus für den Hauptagenten, Sonnet für Helfer, Haiku für Wächter | je Rolle Opus, Sonnet oder Haiku |
 
 Vorlieben bleiben in beiden Modi sichtbar: Mitteilungen, Antworten vorlesen, Darstellung, Sprache, Wesen, Profil, Personen, Zugang und Apps. Die Werte des erweiterten Modus bleiben gespeichert; der Core wendet im empfohlenen Modus nur die Empfehlung an (`effectiveSettings` in `packages/schema`), und beim Zurückschalten gilt wieder, was eingestellt war.
 

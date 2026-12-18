@@ -114,13 +114,18 @@ const provider = new ClaudeProvider({
   models: () => currentSettings(store).models,
 });
 const learner = new Learner({ ...context, provider, tools });
-const syncWatcher = new SyncWatcher({ store, provider, jobs });
+const syncWatcher = new SyncWatcher({
+  store,
+  provider,
+  jobs,
+  intervalMinutes: () => currentSettings(store).sync.intervalMinutes,
+});
+syncWatcher.start();
 const chat = new ChatService({
   ...context,
   timeZone: () => proactive.timeZone(),
   onReply: (conversationId) => {
     learner.schedule(conversationId);
-    void syncWatcher.review(conversationId);
   },
   notes: (conversationId) => syncWatcher.takeNotes(conversationId),
   onEventReply: ({ event, messageId }) => {

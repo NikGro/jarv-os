@@ -340,8 +340,8 @@ export const SecretRequestData = z.object({
 export const JOB_OUTPUT_LIMIT = 4000;
 
 /**
- * `agent`: ein Subagent, der einen Teil eines Laufs übernimmt; `process`: ein Befehl im
- * Arbeitsplatz; `watcher`: ein Wächter, der nach einer Antwort auf das Gespräch schaut.
+ * `agent`: ein Helfer, der einen Teil eines Laufs übernimmt; `process`: ein Befehl im
+ * Arbeitsplatz; `watcher`: ein Durchgang eines Wächters von Jarv-OS.
  */
 export const JobType = z.enum(['agent', 'process', 'watcher']);
 export type JobType = z.infer<typeof JobType>;
@@ -380,11 +380,16 @@ export const JobData = z.object({
   endedAt: z.iso.datetime({ offset: true }).nullable().default(null),
 });
 
-/** Wie oft der Herzschlag schaut, in Minuten: wählbar im erweiterten Modus, sonst 30. */
-export const HEARTBEAT_INTERVALS = [15, 30, 60, 120] as const;
-export const HeartbeatInterval = z.union(HEARTBEAT_INTERVALS.map((minutes) => z.literal(minutes)));
-export type HeartbeatInterval = z.infer<typeof HeartbeatInterval>;
-export const DEFAULT_HEARTBEAT_INTERVAL: HeartbeatInterval = 30;
+/**
+ * Wie oft Herzschlag und Synchronitäts-Wächter laufen, in Minuten: wählbar im erweiterten
+ * Modus, sonst schlägt der Herzschlag alle 30 Minuten und der Synchronitäts-Wächter prüft
+ * jede Stunde.
+ */
+export const WATCHER_INTERVALS = [15, 30, 60, 120] as const;
+export const WatcherInterval = z.union(WATCHER_INTERVALS.map((minutes) => z.literal(minutes)));
+export type WatcherInterval = z.infer<typeof WatcherInterval>;
+export const DEFAULT_HEARTBEAT_INTERVAL: WatcherInterval = 30;
+export const DEFAULT_SYNC_INTERVAL: WatcherInterval = 60;
 
 /** Die Claude-Modelle, aus denen man im erweiterten Modus wählt. */
 export const CLAUDE_MODELS = ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'] as const;
@@ -422,12 +427,15 @@ export const SettingsData = z.object({
   timezone: z.string().min(1).max(100).nullable().default(null),
   heartbeat: z
     .object({
-      intervalMinutes: HeartbeatInterval.default(DEFAULT_HEARTBEAT_INTERVAL),
+      intervalMinutes: WatcherInterval.default(DEFAULT_HEARTBEAT_INTERVAL),
       lastRunAt: z.iso.datetime({ offset: true }).nullable().default(null),
       /** Fingerabdruck der offenen Arbeit beim letzten Wecken, je Konto. */
       agendas: z.record(z.string(), z.string().max(200)).default({}),
     })
     .default({ intervalMinutes: DEFAULT_HEARTBEAT_INTERVAL, lastRunAt: null, agendas: {} }),
+  sync: z
+    .object({ intervalMinutes: WatcherInterval.default(DEFAULT_SYNC_INTERVAL) })
+    .default({ intervalMinutes: DEFAULT_SYNC_INTERVAL }),
   models: ModelChoice.default(DEFAULT_MODELS),
   speech: z
     .object({
@@ -450,13 +458,15 @@ export type SettingsData = z.output<typeof SettingsData>;
 /**
  * Die Einstellungen, die tatsächlich gelten: Im empfohlenen Modus fragt der Agent bei
  * gefährlichen Befehlen nach, Jarv-OS hört selbst zu und liest selbst vor, der
- * Herzschlag schaut alle 30 Minuten, und jede Rolle hat ihr empfohlenes Modell.
+ * Herzschlag schaut alle 30 Minuten, der Synchronitäts-Wächter jede Stunde, und jede Rolle
+ * hat ihr empfohlenes Modell.
  */
 export function effectiveSettings(data: SettingsData): SettingsData {
   if (data.advanced) return data;
   return {
     ...data,
     heartbeat: { ...data.heartbeat, intervalMinutes: DEFAULT_HEARTBEAT_INTERVAL },
+    sync: { intervalMinutes: DEFAULT_SYNC_INTERVAL },
     models: DEFAULT_MODELS,
     speech: { ...data.speech, engine: 'local' },
     approvals: { ...data.approvals, mode: 'ask' },

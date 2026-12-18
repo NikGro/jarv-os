@@ -4,21 +4,13 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. Neue 
 
 ## Nächster Release
 
-### Wächter
-
-- **Subagenten heißen Wächter:** Der Bereich im Arbeitsplatz heißt „Wächter“. Oben stehen die Wächter von Jarv-OS (Lern-, Synchronitäts- und Herzschlag-Wächter, später der Ereignis-Wächter): Sie sind immer da, auch wenn sie gerade nicht laufen, und zeigen ihren Zustand. Darunter die temporären Wächter (vom Agenten gestartete Helfer und Prozesse): Laufende und inaktive bleiben mit ihrem Zustand sichtbar, fertig abgeschlossene verschwinden aus der Liste; was sie getan haben, steht danach nur noch im Journal.
-- **Herzschlag nur noch bei den Wächtern:** Er verschwindet aus „Auslöser“. Im erweiterten Modus stellt man bei den Wächtern ein, wie oft Herzschlag- und Synchronitäts-Wächter laufen; im empfohlenen Modus läuft der Herzschlag alle 30 Minuten, der Synchronitäts-Wächter jede Stunde.
-
 ### Entscheidungen
 
 - **Entscheidungsliste im Gedächtnis** (unter „Journal“ ein Punkt „Entscheidungen“): getroffene Entscheidungen wie Freigaben gefährlicher Befehle, „bei solchen Mails nicht melden“ oder „den Outlook-Konnektor will ich hier nicht“. Durchsuchbar, nach Kategorie geordnet, einzeln zu ändern und zu löschen. Wächter lesen nur die Einträge ihrer Kategorie bei jedem Lauf, statt dafür den Hauptagenten zu wecken; der Hauptagent schlägt einen Eintrag vor, wenn man so etwas sagt. *Wartet auf Rückmeldung zur Einschätzung, bevor es umgesetzt wird.*
 
-### Oberfläche und Wesen
-
-
 ### Agent und Umgebung
 
-- **Journal:** bleibt gemeinsam für alle Personen (eine Trennung würde auch beim Gelernten neue Regeln verlangen). Statt jeder Chatnachricht steht dort eher eine Zusammenfassung; Wächterläufe und Herzschläge kommen kurz zusammengefasst dazu.
+- **Journal:** bleibt gemeinsam für alle Personen (eine Trennung würde auch beim Gelernten neue Regeln verlangen). Statt jeder Chatnachricht steht dort eher eine Zusammenfassung; Wächterläufe und Herzschläge kommen kurz zusammengefasst dazu, ebenso, was fertige Helfer und Prozesse getan haben (unter „Wächter“ verschwinden sie, sobald sie fertig sind).
 
 ### Einstellungen
 
@@ -38,7 +30,7 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. Neue 
 
 ### Aus früheren Runden
 
-- **Standard-Werkzeuge:** Chromium für den Agenten, Websuche, OCR; ein Bereich `tools/` im Repo, über den andere per Pull-Request Werkzeuge beitragen. Sobald der Browser da ist, ein Reiter „Desktop“ im Arbeitsplatz (Dateien, Terminal, Desktop, Subagenten).
+- **Standard-Werkzeuge:** Chromium für den Agenten, Websuche, OCR; ein Bereich `tools/` im Repo, über den andere per Pull-Request Werkzeuge beitragen. Sobald der Browser da ist, ein Reiter „Desktop“ im Arbeitsplatz (Dateien, Terminal, Desktop, Wächter).
 - **Skill-Katalog:** Skills im offenen Agent-Skills-Format (`SKILL.md`) aus einem gepflegten Katalog übernehmen, zuerst `anthropics/skills`. Vorher prüfen, welche anbieterübergreifenden Kataloge im selben Format verbreitet und gepflegt sind. Skills werden bewusst übernommen, nie automatisch installiert.
 - **Alten Agenten umziehen:** eine Seite über den Projekt-Server, die einen fertigen Text für den alten Agenten erzeugt, damit er Wissen, Persönlichkeit, Skills und auf Wunsch Chatverläufe herüberschickt; ein Hintergrund-Worker sortiert alles in die Bereiche von Jarv-OS. Im empfohlenen Modus mit Persönlichkeit und Skills, ohne Chatverläufe.
 - **Tresor:** Link zum maskierten Feld für Telegram; Passwörter auch für Browser und Hintergrundprozesse.

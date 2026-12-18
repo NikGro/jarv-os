@@ -18,9 +18,9 @@ Proaktive Nachrichten wirken oft „dumm“, wenn sie in einer frischen, leeren 
 
 ### Herzschlag: immer an
 
-- Rhythmus: **alle 30 Minuten**, nicht abschaltbar. Im [erweiterten Modus](05-oberflaeche-und-sync.md#empfohlener-und-erweiterter-modus) wählt man unter „Auslöser“ 15, 30, 60 oder 120 Minuten (`heartbeat.intervalMinutes` in den Einstellungen); im empfohlenen Modus gilt immer 30.
+- Rhythmus: **alle 30 Minuten**, nicht abschaltbar. Im [erweiterten Modus](05-oberflaeche-und-sync.md#empfohlener-und-erweiterter-modus) wählt man im Arbeitsplatz unter „Wächter“ 15, 30, 60 oder 120 Minuten (`heartbeat.intervalMinutes` in den Einstellungen); im empfohlenen Modus gilt immer 30.
 - **Erster Blick ohne Modell:** Der Core stellt die offene Arbeit **je Person** zusammen: ihre offenen Aufgaben und Projekte, in denen seit sieben Tagen niemand geschrieben hat. Gibt es welche und haben sie sich seit dem letzten Wecken geändert, weckt er den Agenten im Chat dieser Person mit ihrer Liste. Sonst kostet der Herzschlag nichts.
-- **Im Hintergrund:** Der Herzschlag steht nicht im Chat. Jedes Wecken erscheint im Arbeitsplatz unter „Subagenten“ als Durchgang bei den Wächtern von Jarv-OS; im Chat steht nur, was der Agent daraufhin der Person sagt.
+- **Im Hintergrund:** Der Herzschlag steht nicht im Chat. Er steht im Arbeitsplatz unter „Wächter“ bei den Wächtern von Jarv-OS, mit Takt und letztem Blick; jedes Wecken ist dort ein Durchgang; im Chat steht nur, was der Agent daraufhin der Person sagt.
 - Der Agent macht weiter, was er selbst erledigen kann, erinnert an das, was heute zählt, und bleibt still, wenn nichts ansteht.
 - Er arbeitet **auch nachts**. Ist Claude nicht verbunden, schweigt er; was dabei anstand, weckt ihn danach.
 - Sobald es [offene Arbeit](#offene-arbeit-dranbleiben-bis-es-erledigt-ist) als eigenes Objekt gibt, kommt sie in diese Zusammenstellung, und ein erster Blick mit **Haiku 5.5** entscheidet, ob es etwas zu tun gibt.
