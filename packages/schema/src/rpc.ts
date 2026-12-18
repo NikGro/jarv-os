@@ -9,6 +9,7 @@ import {
   ApprovalScope,
   Channel,
   ObjectId,
+  type ConnectorProvider,
   type JobState,
   type JobType,
   type WatcherKind,
@@ -169,6 +170,18 @@ export const rpcMethods = {
     secret: z.string().min(1).max(4000).nullable(),
     username: z.string().trim().max(200).optional(),
   }),
+  /** Welche Anbieter sich verbinden lassen. */
+  'connectors.available': z.object({}),
+  /** Beginnt die Anmeldung bei Google; `origin` ist die Adresse, unter der Jarv-OS offen ist. */
+  'connectors.google': z.object({ origin: z.url({ protocol: /^https?$/ }) }),
+  /** Beginnt die Anmeldung bei Microsoft mit Gerätecode. */
+  'connectors.microsoft': z.object({}),
+  /** Verbindet iCloud mit Apple-ID und app-spezifischem Passwort. */
+  'connectors.icloud': z.object({
+    username: z.string().trim().min(3).max(200),
+    password: z.string().trim().min(1).max(200),
+  }),
+  'connectors.remove': z.object({ id: ObjectId }),
   'speech.status': z.object({}),
   'remote.status': z.object({}),
   /** Erzeugt einen Kopplungs-Link für die App; `local` ist die Adresse im Heimnetz. */
@@ -227,6 +240,11 @@ export interface RpcResults {
   'access.sessions': SessionInfo[];
   'access.revoke': null;
   'access.changePassword': null;
+  'connectors.available': Record<ConnectorProvider, boolean>;
+  'connectors.google': { url: string };
+  'connectors.microsoft': { userCode: string; verificationUri: string };
+  'connectors.icloud': null;
+  'connectors.remove': null;
   'speech.status': SpeechStatus;
   'remote.status': RemoteStatus;
   'remote.invite': PairingInvite;

@@ -5,6 +5,7 @@ import type { Access } from './access.js';
 import type { ClaudeAccount } from './account.js';
 import type { Approvals } from './approvals.js';
 import type { Vault } from './vault.js';
+import type { Connectors } from './connectors/connectors.js';
 import type { Jobs } from './jobs.js';
 import type { ChatService } from './agent/chat.js';
 import type { ClaudeLogin } from './claude-login.js';
@@ -29,6 +30,7 @@ export interface RpcContext {
   approvals: Approvals;
   jobs: Jobs;
   vault: Vault;
+  connectors: Connectors;
   /** Die Werkzeuge des Agenten. */
   tools: readonly { name: string }[];
   chat: ChatService;
@@ -66,6 +68,7 @@ function createHandlers({
   approvals,
   jobs,
   vault,
+  connectors,
   tools,
   chat,
   account,
@@ -127,6 +130,19 @@ function createHandlers({
     'vault.reveal': ({ id }, { accountId }) => ({ secret: vault.reveal(accountId, id) }),
     'vault.answer': ({ id, secret, username }, { accountId }) => {
       vault.answer(accountId, id, secret, username);
+      return null;
+    },
+    'connectors.available': () => connectors.available(),
+    'connectors.google': ({ origin }, { accountId }) => ({
+      url: connectors.startGoogle(accountId, origin),
+    }),
+    'connectors.microsoft': (_params, { accountId }) => connectors.startMicrosoft(accountId),
+    'connectors.icloud': async ({ username, password }, { accountId }) => {
+      await connectors.connectICloud(accountId, username, password);
+      return null;
+    },
+    'connectors.remove': ({ id }, { accountId }) => {
+      connectors.remove(accountId, id);
       return null;
     },
     'chat.stop': ({ conversationId }, { accountId }) => {

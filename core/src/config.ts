@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import type { OAuthConfig } from './connectors/oauth.js';
 
 /** Die gebaute Web-GUI im Repository, relativ zu dieser Datei. */
 const bundledWebDir = resolve(fileURLToPath(import.meta.url), '../../../web/dist');
@@ -25,6 +26,11 @@ export interface Config {
    * Der Bildschirm am Gerät prüft sie und nimmt dazu die Adressen der Netzwerkkarten.
    */
   publicUrls: string[];
+  /**
+   * App-Registrierungen für Verbindungen zu Google und Microsoft; ohne lassen sich diese
+   * Anbieter nicht verbinden. iCloud braucht keine.
+   */
+  oauth: OAuthConfig;
 }
 
 /** Liest die Konfiguration aus Umgebungsvariablen, mit Standardwerten für den Betrieb ohne Einrichtung. */
@@ -49,5 +55,17 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       .split(',')
       .map((url) => url.trim().replace(/\/+$/, ''))
       .filter(Boolean),
+    oauth: {
+      ...(env.JARVOS_GOOGLE_CLIENT_ID &&
+        env.JARVOS_GOOGLE_CLIENT_SECRET && {
+          google: {
+            clientId: env.JARVOS_GOOGLE_CLIENT_ID,
+            clientSecret: env.JARVOS_GOOGLE_CLIENT_SECRET,
+          },
+        }),
+      ...(env.JARVOS_MICROSOFT_CLIENT_ID && {
+        microsoft: { clientId: env.JARVOS_MICROSOFT_CLIENT_ID },
+      }),
+    },
   };
 }

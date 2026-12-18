@@ -8,6 +8,9 @@ import { ClaudeLogin } from './claude-login.js';
 import { ClaudeProvider, readClaudeUsage, verifyClaudeToken } from './agent/claude.js';
 import { Learner } from './agent/learner.js';
 import { SyncWatcher } from './agent/sync-watcher.js';
+import { EventWatcher } from './agent/event-watcher.js';
+import { createConnectorTools } from './agent/connector-tools.js';
+import { Connectors } from './connectors/connectors.js';
 import { createProfileTools } from './agent/profile-tools.js';
 import { createTools } from './agent/tools.js';
 import { createVaultTools } from './agent/vault-tools.js';
@@ -62,10 +65,20 @@ const jobs = new Jobs({
   journal,
   open: workspace ? (start, on) => workspace.watch(start, on) : null,
 });
+const connectors = new Connectors({
+  store,
+  dir: join(config.dataDir, 'geheim'),
+  oauth: config.oauth,
+  timeZone: () => proactive.timeZone(),
+  onNews: (connector, lines) => {
+    eventWatcher.news(connector, lines);
+  },
+});
 const context = {
   store,
   approvals,
   jobs,
+  connectors,
   vault: new Vault({ dir: join(config.dataDir, 'geheim'), store }),
   knowledge: new Knowledge(dir('wissen')),
   journal,
@@ -108,6 +121,7 @@ const tools = [
   ...createTools(context),
   ...createProfileTools(access),
   ...createVaultTools(context.vault),
+  ...createConnectorTools(connectors),
   ...(workspace ? createWorkspaceTools(workspace, approvals, jobs, context.vault) : []),
 ];
 const provider = new ClaudeProvider({
@@ -123,6 +137,17 @@ const syncWatcher = new SyncWatcher({
   intervalMinutes: () => currentSettings(store).sync.intervalMinutes,
 });
 syncWatcher.start();
+const eventWatcher = new EventWatcher({
+  provider,
+  jobs,
+  ready: () => ['unchecked', 'working'].includes(account.status().state),
+  proactivity: () => currentSettings(store).proactivity,
+  mainConversation: (owner) => chat.ensureMain(owner),
+  wake: (owner, title, text, payload) => {
+    proactive.event(owner, 'connector', title, text, null, payload);
+  },
+});
+connectors.start();
 const chat = new ChatService({
   ...context,
   timeZone: () => proactive.timeZone(),
@@ -204,6 +229,7 @@ const server = createCoreServer(store, access, {
     speech,
   }),
   webhook: (id, key, payload) => proactive.webhook(id, key, payload),
+  googleCallback: (state, code) => connectors.finishGoogle(state, code),
   topics: {
     memory: context.knowledge.changes,
     journal: context.journal.changes,
@@ -228,6 +254,8 @@ const shutdown = (): void => {
   context.vault.close();
   learner.close();
   syncWatcher.close();
+  eventWatcher.close();
+  connectors.close();
   remote.close();
   chat.close();
   login.cancel();

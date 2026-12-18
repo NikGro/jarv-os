@@ -38,7 +38,7 @@ Einmalig oder wiederkehrend („Werktags 7:00 Morgenbriefing“, „In 2 Stunden
 ### Ereignis-Auslöser
 
 - **Webhooks** mit eigener Adresse und Geheimschlüssel (**umgesetzt**), angelegt unter „Auslöser“ oder vom Agenten selbst (`create_webhook`, `update_webhook`), der dann sagt, wo die Adresse hingehört: `POST /hooks/<id>`, der Schlüssel als `Authorization: Bearer`, Kopfzeile `X-Jarvos-Key` oder `?key=`. Unbekannte Webhooks und falsche Schlüssel sehen gleich aus (404); pausierte antworten mit 409, Aufrufe im Abstand unter 10 Sekunden mit 429. Mitgeschickter Inhalt (bis 4000 Zeichen) kommt als nicht vertrauenswürdige Daten zum Auftrag, nie als Anweisung.
-- **Konnektoren**, die Ereignisse liefern: E-Mail (IMAP), Home Assistant, Kalender, RSS
+- **Verbindungen** zu Konten (Mail und Kalender, **umgesetzt**, siehe [unten](#verbindungen-und-ereignis-wächter)); später auch Home Assistant und RSS
 - **Filter ohne Modell** vor dem Wecken (Absender, `grep` auf den Betreff, Grenzwerte)
 
 ### Beobachter: Befehl plus Filter
@@ -53,7 +53,7 @@ Ein **Beobachter** (**umgesetzt**) hält einen lang laufenden Befehl im Arbeitsp
 
 ### Bausteine: Filter-Skript und Verzögerung
 
-Die Auslöser bleiben nach ihrem Anlass getrennt (Zeitplan, Webhook, Beobachter, später Konnektoren). Jeder lässt sich mit denselben Bausteinen erweitern, die ohne Modell und ohne Tokens laufen (**umgesetzt**):
+Die Auslöser bleiben nach ihrem Anlass getrennt (Zeitplan, Webhook, Beobachter). Jeder lässt sich mit denselben Bausteinen erweitern, die ohne Modell und ohne Tokens laufen (**umgesetzt**):
 
 1. **Filter-Skript:** Schlägt der Auslöser an, läuft zuerst ein Skript im Arbeitsplatz (höchstens zwei Minuten). Es bekommt den Inhalt des Ereignisses in `$JARVOS_PAYLOAD`: den Body des Webhooks oder die passenden Zeilen des Beobachters; bei Zeitplänen ist er leer. Gibt das Skript nichts aus, endet der Durchgang still. Sonst ersetzt seine Ausgabe den Inhalt und kommt als nicht vertrauenswürdige Daten zum Auftrag. Schlägt es fehl, steht der Grund am Auslöser, und der Agent schläft weiter.
 2. **Verzögerung:** Danach wartet der Auslöser auf Wunsch bis zu einem Tag, bevor er den Agenten weckt. Die wartende Weckung steht am Auslöser (`pending`) und übersteht einen Neustart; schaltet man den Auslöser in der Zwischenzeit aus, verfällt sie.
@@ -66,6 +66,32 @@ quelle: email
 filter: { from: "*@stadtwerke.de", subject_grep: "(?i)rechnung" }
 auftrag: "PDF ablegen unter Dokumente/Rechnungen und Aufgabe 'Bezahlen' mit Frist anlegen."
 ```
+
+## Verbindungen und Ereignis-Wächter
+
+Unter „Skills & Tools → Werkzeuge“ verbindet jede Person ihre Konten (**umgesetzt**). Jede Verbindung gehört der Person, die sie einrichtet; andere sehen sie nicht.
+
+| Anbieter | Dienste | Anmeldung |
+|----------|---------|-----------|
+| **Google** | Gmail, Google Kalender (Hauptkalender), Google Tasks | OAuth mit PKCE in einem kleinen Fenster; Google leitet auf `/connect/google/callback` zurück |
+| **Microsoft** | Outlook-Mail, Outlook-Kalender | Gerätecode: Jarv-OS zeigt einen Code, man gibt ihn auf der Seite von Microsoft ein |
+| **iCloud** | iCloud-Kalender, Apple Erinnerungen (CalDAV) | Apple-ID und app-spezifisches Passwort, das Jarv-OS beim Verbinden gleich prüft |
+
+- **Werkzeuge des Agenten:** `list_calendar_events`, `create_calendar_event`, `search_mail`, `read_mail`, `draft_mail`, `list_reminders`, `add_reminder`, `complete_reminder`. Mails liest er und legt **Entwürfe** an; abschicken tut die Person selbst. Ohne passende Verbindung antworten die Werkzeuge mit einem Link auf die Verbindungen, den der Agent weitergibt; im Systemprompt stehen die verbundenen Konten der Person und die Stufe der Proaktivität.
+- **Abholen:** Alle 5 Minuten fragt der Core jedes Konto, was seit dem letzten Mal neu ist: neue Mails im Posteingang und neue oder geänderte Termine. Beim ersten Mal merkt er sich nur den Stand. Schlägt das fehl, steht die Verbindung mit dem Grund auf „Fehler“; das nächste Abholen versucht es wieder. Abgelaufene Zugänge erneuert er selbst.
+- **App-Registrierung:** Google und Microsoft verlangen eine registrierte App. Ihre Kennungen kommen über Umgebungsvariablen (`JARVOS_GOOGLE_CLIENT_ID`, `JARVOS_GOOGLE_CLIENT_SECRET`, `JARVOS_MICROSOFT_CLIENT_ID`, siehe README); fehlen sie, bietet die Oberfläche nur iCloud an und nennt, was fehlt.
+
+### Der Ereignis-Wächter
+
+Was das Abholen findet, geht an den **Ereignis-Wächter**: einen Lauf mit Haiku 5.5 ohne Sitzung und ohne Charakter, mit fester Anweisung, die niemand umschreiben kann. Er hat nur eine Aufgabe: Für jeden Eintrag, den die Person bald wissen sollte, ruft er `notify_agent` mit einem Satz auf. Nur dann weckt der Core den Hauptagenten im Chat der Person, mit den Sätzen als Auftrag und den neuen Einträgen als nicht vertrauenswürdige Daten. Der Hauptagent entscheidet mit seinem Wissen über die Person, ob er sich meldet, etwas tut oder still bleibt (`NOTHING_TO_REPORT`). Jeder Durchgang steht im Arbeitsplatz unter „Wächter“; Durchgänge ohne Meldung kommen nicht ins Journal.
+
+**Stufen der Proaktivität** (erweiterter Modus, Standard „mittel“, `proactivity` in den Einstellungen):
+
+| Stufe | Ereignis-Wächter | Agent |
+|-------|------------------|-------|
+| **Niedrig** | schweigt, Neues wird verworfen | nutzt die Konten nur, wenn man fragt |
+| **Mittel** | meldet, was bald wichtig ist: Nachrichten echter Menschen, die etwas erwarten, geänderte Termine, Einladungen, Fristen, Zahlungen, Lieferungen, Sicherheitshinweise | darf sich bei Kalender und Mail selbst passende Zeitpläne anlegen und sagt es |
+| **Hoch** | meldet alles, was die Person interessieren könnte; nur Werbung und Newsletter fallen weg | ergreift von sich aus die Initiative bei Terminen und Mails |
 
 ## Offene Arbeit: dranbleiben, bis es erledigt ist
 

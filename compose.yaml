@@ -14,6 +14,10 @@ services:
       # Projekt-Server für die App unterwegs, z. B. wss://relay.example.org (siehe relay/README.md).
       JARVOS_RELAY_URL: ${JARVOS_RELAY_URL:-}
       JARVOS_PUBLIC_URL: ${JARVOS_PUBLIC_URL:-}
+      # App-Registrierungen für die Verbindungen zu Google und Microsoft (siehe README).
+      JARVOS_GOOGLE_CLIENT_ID: ${JARVOS_GOOGLE_CLIENT_ID:-}
+      JARVOS_GOOGLE_CLIENT_SECRET: ${JARVOS_GOOGLE_CLIENT_SECRET:-}
+      JARVOS_MICROSOFT_CLIENT_ID: ${JARVOS_MICROSOFT_CLIENT_ID:-}
     volumes:
       - jarvos-data:/data
       - jarvos-schluessel:/run/jarvos

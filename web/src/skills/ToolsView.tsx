@@ -2,6 +2,7 @@ import {
   Blocks,
   BookOpen,
   Brain,
+  CalendarDays,
   ListChecks,
   LockKeyhole,
   MessageCircle,
@@ -13,6 +14,7 @@ import { ErrorNote } from '@/components/error-note';
 import { Section } from '@/components/section';
 import { useI18n } from '@/i18n';
 import { useRemote } from '@/jarv';
+import { Connections } from './Connections';
 import { groupTools, type ToolGroup } from './tool-groups';
 
 const icons: Record<ToolGroup, LucideIcon> = {
@@ -21,18 +23,20 @@ const icons: Record<ToolGroup, LucideIcon> = {
   memory: Brain,
   skills: BookOpen,
   workspace: SquareTerminal,
+  accounts: CalendarDays,
   vault: LockKeyhole,
   chat: MessageCircle,
   other: Blocks,
 };
 
-/** Die Werkzeuge des Agenten, nach Gruppen. */
+/** Die Verbindungen zu Konten und die Werkzeuge des Agenten, nach Gruppen. */
 export function ToolsView({ creatureName }: { creatureName: string }) {
   const { t } = useI18n();
   const tools = useRemote('tools.list', {}, null);
   return (
     <>
       <p className="text-muted-foreground">{t('tools.hint', { name: creatureName })}</p>
+      <Connections creatureName={creatureName} />
       <ErrorNote error={tools.error} />
       <div className="grid items-start gap-4 md:grid-cols-2">
         {groupTools((tools.data ?? []).map((tool) => tool.name)).map(([group, names]) => (

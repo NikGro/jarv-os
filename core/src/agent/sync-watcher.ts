@@ -23,6 +23,7 @@ const SYSTEM_PROMPT = [
   '- Facts about the person: write_user_memory. Reusable procedures and lessons: write_skill. Not notes or learnings files.',
   '- Files meant for the person: inside the home directory, where they see them under Files. Not /tmp or hidden directories.',
   '- Passwords and keys: never in plain files or command lines.',
+  '- Calendars, mail and reminders: the connected accounts with the calendar, mail and reminder tools. Not own IMAP, CalDAV or API scripts; if an account is missing, the person connects it under Skills & Tools.',
   '## Your task',
   'For every clear deviation, call note_deviation once with one sentence: what was done, the intended way, and what the person misses because of it (e.g. "not visible in the interface"). If the person explicitly asked for exactly this, it is no deviation. Ordinary commands (listing, reading, installing packages, running scripts) are fine. Most runs have no deviation; then do nothing.',
 ].join('\n');

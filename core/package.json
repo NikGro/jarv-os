@@ -12,16 +12,17 @@
     "@anthropic-ai/claude-agent-sdk": "0.3.348",
     "@anthropic-ai/sdk": "1.21.0",
     "@jarvos/schema": "workspace:*",
-    "@jarvos/tunnel": "workspace:*",
     "@jarvos/theme": "workspace:*",
+    "@jarvos/tunnel": "workspace:*",
     "@modelcontextprotocol/sdk": "1.32.2",
+    "fast-xml-parser": "5.12.1",
     "tsx": "4.23.16",
     "ws": "8.23.2",
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@jarvos/sdk": "workspace:*",
     "@jarvos/relay": "workspace:*",
+    "@jarvos/sdk": "workspace:*",
     "@jarvos/workspace": "workspace:*",
     "@types/ws": "8.18.2"
   }

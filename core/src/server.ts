@@ -3,6 +3,7 @@ import { SYNC_PATH } from '@jarvos/schema';
 import { defaultCreatureColor } from '@jarvos/theme';
 import type { Access } from './access.js';
 import { handleAuth } from './auth.js';
+import { handleConnect, type GoogleCallback } from './connect-http.js';
 import { handleDevice, type SelfAddresses } from './device.js';
 import { createGateway, type GatewayOptions } from './gateway.js';
 import { handleHooks, type WebhookHandler } from './hooks.js';
@@ -31,6 +32,8 @@ export interface CoreServerOptions extends GatewayOptions {
   webDir?: string | undefined;
   /** Nimmt Aufrufe von Webhooks an. */
   webhook?: WebhookHandler;
+  /** Schließt die Anmeldung bei Google für eine Verbindung ab. */
+  googleCallback?: GoogleCallback;
   /** Sprach-Pipeline für Diktat und Vorlesen. */
   speech?: Speech | undefined;
   /** Eigene Adressen für den Bildschirm am Gerät; `/health` nennt dann die Kennung des Laufs. */
@@ -78,6 +81,8 @@ export function createCoreServer(
       if (handleAuth(access, request, response)) return;
       if (options.addresses && handleDevice(access, options.addresses, request, response)) return;
       if (options.webhook && handleHooks(options.webhook, request, response)) return;
+      if (options.googleCallback && handleConnect(options.googleCallback, request, response))
+        return;
       if (options.speech && handleSpeech(options.speech, access, request, response)) return;
       if (options.webDir && serveStatic(options.webDir, request, response)) return;
       response.writeHead(404).end();

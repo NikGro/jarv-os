@@ -10,19 +10,7 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. Neue 
 
 ### Wächter und Proaktivität
 
-- **Drei Wächter, klar getrennt nach dem, was sie anschauen:** Der *Lern-Wächter* schaut auf das Gesagte und legt Gelerntes ab. Der *Synchronitäts-Wächter* schaut auf das Getane und hält Oberfläche und Jarv-OS-Wege in Einklang. Der *Ereignis-Wächter* schaut auf das Hereinkommende: Konnektor-Meldungen, Webhooks und den Herzschlag, der damit in ihm aufgeht. Der Umzug eines alten Agenten ist ein einmaliger Hintergrundjob, kein Wächter.
-- **Ereignis-Wächter meldet Relevantes:** Seine Anweisung ist fest, niemand kann sie umschreiben, und es gibt keine Regeln, die ihn umbauen. Er hat nur eine Aufgabe: Was relevant sein könnte, meldet er dem Hauptagenten als kurze Nachricht. Der Hauptagent entscheidet dann mit seinem Wissen über die Person (etwa „solche Mails jucken mich nicht“), ob er sich meldet, etwas tut oder nichts. Ausprobieren, ob das so reicht; falls der Hauptagent zu oft geweckt wird, kommt als nächste Stufe eine Sammelmeldung dazu (sofort melden oder gebündelt, etwa morgens und abends).
-- **Stufen der Proaktivität (erweiterter Modus, Standard „mittel“):** Wie sehr Jarv von sich aus auf Ereignisse eingeht, für die niemand ausdrücklich einen Auslöser angelegt hat.
-  - *Niedrig:* Nur ausdrücklich angelegte Auslöser wecken Jarv. Beim Verbinden eines Dienstes richtet er nichts von selbst ein, Meldungen der Konnektoren werden verworfen.
-  - *Mittel:* Konnektoren mit Push (neue Mail, neuer Kalendertermin) wecken einen sparsamen **Ereignis-Wächter** (kleines Modell, ohne Chat). Er entscheidet, ob es Handlungsbedarf gibt, und weckt nur dann den Hauptagenten. Bei wichtigen Diensten wie Kalender und Mail darf Jarv sich passende Auslöser selbst anlegen.
-  - *Hoch:* Wie mittel, nur schaut der Wächter großzügiger hin und Jarv schlägt öfter von sich aus etwas vor.
-  - Der Ereignis-Wächter ist neu. Der Lern- und der Synchronitäts-Wächter bewerten nur, was im Gespräch passiert ist, nicht was von außen hereinkommt. Später kann auch der Herzschlag als Hintergrundarbeit über ihn laufen.
-
-
-### Konnektoren
-
-- Standard-Anbindungen als Werkzeuge (nicht Skills): Gmail, Google Kalender, Google Tasks, Outlook-Mail und -Kalender, iCloud-Kalender, Apple Erinnerungen.
-- **Einrichtung per Knopf:** Anmelden beim Anbieter in einem kleinen Fenster (OAuth), danach ist die Verbindung gespeichert. Bittet man im Chat darum („richte Outlook ein“), startet der Agent genau diesen Ablauf. Baut er stattdessen etwas Eigenes, meldet der Synchronitäts-Wächter das, und der Agent bietet den Umzug auf den eingebauten Konnektor an.
+- **Ereignis-Wächter ausbauen:** Auch Webhooks und der Herzschlag laufen über ihn, sodass er alles Hereinkommende sieht. Wird der Hauptagent zu oft geweckt, kommt eine Sammelmeldung dazu (sofort melden oder gebündelt, etwa morgens und abends). Weitere Verbindungen: Microsoft To Do, weitere Kalender als den Hauptkalender bei Google.
 
 ### Aus früheren Runden
 

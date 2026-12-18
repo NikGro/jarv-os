@@ -96,7 +96,8 @@ Ein Container, in dem der Agent „denkt“. Er enthält:
 - **Objekt-Store & Event-Log:** die eine Wahrheit (Aufgaben, Trigger, Läufe, Widgets …)
 - **Wissen:** Charakter, Nutzer, Journal, Skills (siehe [Kapitel 3](03-agent-und-wissen.md))
 - **Event-Bus, Herzschlag, Zeitpläne, Ereignis-Auslöser & offene Arbeit:** alles, was den Agenten proaktiv macht; Antworten entstehen im Chat der Person
-- **Wächter:** Lern-Wächter und Synchronitäts-Wächter als unabhängige Hintergrundprüfer (siehe [Kapitel 4](04-proaktivitaet.md))
+- **Wächter:** Lern-Wächter, Synchronitäts-Wächter und Ereignis-Wächter als unabhängige Hintergrundprüfer (siehe [Kapitel 3](03-agent-und-wissen.md#wächter-unabhängige-prüfer-im-hintergrund))
+- **Verbindungen:** Zugänge zu Konten bei Google, Microsoft und iCloud; der Core holt alle 5 Minuten Neues ab (siehe [Kapitel 4](04-proaktivitaet.md#verbindungen-und-ereignis-wächter))
 - **Sprachdienst:** lokale Spracherkennung und Sprachausgabe (siehe [Kapitel 5](05-oberflaeche-und-sync.md#sprache-zuhören-und-vorlesen)); kann als eigener Container laufen
 
 Der Core hat **keinen** direkten Zugriff auf Incus/Podman, den Host oder das Claude-Token. Er spricht mit dem Supervisor über eine schmale, typisierte API, etwa `workspace.exec`, `workspace.snapshot`, `workspace.create_bench` oder `vault.get(name)`.

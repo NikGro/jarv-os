@@ -19,6 +19,7 @@ import { Access } from './access.js';
 import { ClaudeAccount } from './account.js';
 import { ChatService } from './agent/chat.js';
 import { ClaudeLogin } from './claude-login.js';
+import { Connectors } from './connectors/connectors.js';
 import { Journal } from './journal.js';
 import { Knowledge } from './knowledge.js';
 import { Skills } from './skills.js';
@@ -67,6 +68,13 @@ async function startCore(relayUrl?: string): Promise<TestCore> {
     approvals: new Approvals({ store, timeZone: () => 'Europe/Berlin' }),
     jobs: new Jobs({ store, open: null }),
     vault: new Vault({ dir: join(dir, 'geheim'), store }),
+    connectors: new Connectors({
+      store,
+      dir: join(dir, 'geheim'),
+      oauth: {},
+      timeZone: () => 'Europe/Berlin',
+      onNews: () => undefined,
+    }),
   };
   const account = new ClaudeAccount(
     join(dir, 'geheim'),

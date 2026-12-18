@@ -14,6 +14,7 @@ import type { Emitter } from './emitter.js';
 import { LimitError } from './knowledge.js';
 import { SkillsError } from './skills.js';
 import { RpcError, type RpcHandler } from './rpc.js';
+import { ConnectorError } from './connectors/http.js';
 import { ActionError, type Store } from './store.js';
 import { SpeechError } from './speech.js';
 import { isVisible, ownAction, visibleOps } from './visibility.js';
@@ -43,6 +44,7 @@ const userErrors = [
   WorkspaceError,
   VaultError,
   SpeechError,
+  ConnectorError,
 ];
 
 function errorMessage(error: unknown): string {

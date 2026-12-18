@@ -1,0 +1,241 @@
+import type { ConnectorProvider, JarvObject } from '@jarvos/schema';
+import { objectsOfKind } from '@jarvos/sdk';
+import { ExternalLink, Plug } from 'lucide-react';
+import { useState, type SubmitEvent } from 'react';
+import { PasswordField } from '@/auth';
+import { ConfirmButton } from '@/components/confirm-button';
+import { CopyButton } from '@/components/copy-button';
+import { ErrorNote } from '@/components/error-note';
+import { Field } from '@/components/field';
+import { Section } from '@/components/section';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { formatDateTime } from '@/format';
+import { useI18n } from '@/i18n';
+import { useJarvState, useRemote } from '@/jarv';
+import { useAction } from '@/useAction';
+
+type Connector = JarvObject<'connector'>;
+
+const PROVIDERS: ConnectorProvider[] = ['google', 'microsoft', 'icloud'];
+
+function ConnectorRow({ connector }: { connector: Connector }) {
+  const { t, locale } = useI18n();
+  const { attempt, client, error } = useAction();
+  const { provider, account, services, state, lastSyncAt } = connector.data;
+  return (
+    <li className="grid gap-2 border-t pt-3 first:border-t-0 first:pt-0">
+      <div className="flex items-center gap-2">
+        <div className="grid min-w-0 flex-1 gap-0.5">
+          <strong className="truncate font-medium">{account}</strong>
+          <span className="truncate text-sm text-muted-foreground">
+            {t(`connectors.provider.${provider}`)}
+            {' · '}
+            {services.map((service) => t(`connectors.service.${service}`)).join(', ')}
+          </span>
+        </div>
+        <Badge variant="secondary" className={state === 'failed' ? 'text-destructive' : undefined}>
+          {t(`connectors.state.${state}`)}
+        </Badge>
+        <ConfirmButton
+          label={t('connectors.remove')}
+          confirmLabel={t('connectors.confirm_remove', { account })}
+          onConfirm={() =>
+            void attempt(() => client.request('connectors.remove', { id: connector.id }))
+          }
+        />
+      </div>
+      {state === 'failed' && connector.data.error && (
+        <p className="text-sm break-words text-destructive">{connector.data.error}</p>
+      )}
+      <p className="text-xs text-muted-foreground">
+        {lastSyncAt
+          ? t('connectors.synced', { time: formatDateTime(lastSyncAt, locale) })
+          : t('connectors.syncing')}
+      </p>
+      <ErrorNote error={error} />
+    </li>
+  );
+}
+
+/** Anmeldung bei Microsoft: Die Person gibt den Code auf der Seite von Microsoft ein. */
+function MicrosoftCode({ code }: { code: { userCode: string; verificationUri: string } }) {
+  const { t } = useI18n();
+  return (
+    <div className="grid gap-2 rounded-xl bg-muted p-3 text-sm">
+      <p>{t('connectors.microsoft.steps')}</p>
+      <div className="flex flex-wrap items-center gap-2">
+        <code className="rounded-lg bg-background px-3 py-1.5 font-mono text-base tracking-widest">
+          {code.userCode}
+        </code>
+        <CopyButton text={code.userCode} label={t('common.copy')} />
+        <Button asChild variant="secondary" size="sm">
+          <a href={code.verificationUri} target="_blank" rel="noreferrer">
+            <ExternalLink />
+            {t('connectors.microsoft.open')}
+          </a>
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/** Verbindung zu iCloud mit Apple-ID und app-spezifischem Passwort. */
+function ICloudForm({ onDone }: { onDone: () => void }) {
+  const { t } = useI18n();
+  const { attempt, client, error } = useAction();
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (event: SubmitEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setBusy(true);
+    const done = await attempt(() => client.request('connectors.icloud', { username, password }));
+    setBusy(false);
+    if (done === undefined) return;
+    onDone();
+  };
+
+  return (
+    <form className="grid gap-3 rounded-xl bg-muted p-3" onSubmit={(event) => void submit(event)}>
+      <p className="text-sm">
+        {t('connectors.icloud.steps')}{' '}
+        <a
+          href="https://account.apple.com/account/manage"
+          target="_blank"
+          rel="noreferrer"
+          className="underline underline-offset-2"
+        >
+          {t('connectors.icloud.link')}
+        </a>
+      </p>
+      <Field label={t('connectors.icloud.username')}>
+        <Input
+          type="email"
+          value={username}
+          required
+          autoComplete="username"
+          autoCapitalize="none"
+          spellCheck={false}
+          onChange={(e) => {
+            setUsername(e.target.value);
+          }}
+        />
+      </Field>
+      <PasswordField
+        label={t('connectors.icloud.password')}
+        value={password}
+        onChange={setPassword}
+        autoComplete="new-password"
+      />
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" variant="secondary" disabled={busy || !username || !password}>
+          {busy ? t('connectors.icloud.checking') : t('connectors.connect')}
+        </Button>
+        <Button type="button" variant="ghost" onClick={onDone}>
+          {t('common.cancel')}
+        </Button>
+      </div>
+      <ErrorNote error={error} />
+    </form>
+  );
+}
+
+/**
+ * Verbindungen zu Konten bei Google, Microsoft und iCloud: Kalender, Mail und Erinnerungen,
+ * die der Agent nutzt und deren Neues der Ereignis-Wächter prüft.
+ */
+export function Connections({ creatureName }: { creatureName: string }) {
+  const { t } = useI18n();
+  const { objects } = useJarvState();
+  const { attempt, client, error } = useAction();
+  const available = useRemote('connectors.available', {}, null);
+  const [microsoft, setMicrosoft] = useState<{ userCode: string; verificationUri: string } | null>(
+    null,
+  );
+  const [icloud, setICloud] = useState(false);
+  const connectors = objectsOfKind(objects, 'connector').sort((a, b) =>
+    a.data.account.localeCompare(b.data.account),
+  );
+  // Ist das Microsoft-Konto da, braucht es den Code nicht mehr.
+  const [count, setCount] = useState(connectors.length);
+  if (count !== connectors.length) {
+    setCount(connectors.length);
+    setMicrosoft(null);
+  }
+
+  const connect = (provider: ConnectorProvider) => {
+    if (provider === 'icloud') {
+      setICloud(true);
+      return;
+    }
+    if (provider === 'microsoft') {
+      void attempt(async () => {
+        setMicrosoft(await client.request('connectors.microsoft', {}));
+      });
+      return;
+    }
+    // Das Fenster öffnet sich sofort beim Klick, sonst hält der Browser es auf.
+    const popup = window.open('', '_blank', 'popup,width=520,height=680');
+    void attempt(async () => {
+      try {
+        const { url } = await client.request('connectors.google', {
+          origin: window.location.origin,
+        });
+        if (popup) popup.location.href = url;
+        else window.location.href = url;
+      } catch (e) {
+        popup?.close();
+        throw e;
+      }
+    });
+  };
+
+  const missing = PROVIDERS.filter((provider) => available.data?.[provider] === false);
+  return (
+    <Section
+      icon={Plug}
+      title={t('connectors.title')}
+      description={t('connectors.hint', { name: creatureName })}
+    >
+      {connectors.length > 0 && (
+        <ul className="grid gap-3">
+          {connectors.map((connector) => (
+            <ConnectorRow key={connector.id} connector={connector} />
+          ))}
+        </ul>
+      )}
+      <div className="flex flex-wrap gap-2">
+        {PROVIDERS.filter((provider) => available.data?.[provider]).map((provider) => (
+          <Button
+            key={provider}
+            variant="secondary"
+            onClick={() => {
+              connect(provider);
+            }}
+          >
+            {t('connectors.add', { provider: t(`connectors.provider.${provider}`) })}
+          </Button>
+        ))}
+      </div>
+      {microsoft && <MicrosoftCode code={microsoft} />}
+      {icloud && (
+        <ICloudForm
+          onDone={() => {
+            setICloud(false);
+          }}
+        />
+      )}
+      {missing.length > 0 && (
+        <p className="text-xs text-muted-foreground">
+          {t('connectors.setup', {
+            providers: missing.map((provider) => t(`connectors.provider.${provider}`)).join(', '),
+          })}
+        </p>
+      )}
+      <ErrorNote error={error ?? available.error} />
+    </Section>
+  );
+}

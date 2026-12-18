@@ -100,6 +100,7 @@ Stand: ✅ erledigt · ⬜ offen
 - ✅ Lern-Wächter, erste Stufe: nach einer Gesprächspause legt Haiku 5.5 Neues über die Person und wiederkehrende Abläufe als Skill ab; „Dazugelernt“ unter der Antwort
 - ✅ Synchronitäts-Wächter, erste Stufe: prüft jede Stunde (im erweiterten Modus wählbar) die Befehle und Dateien im Arbeitsplatz gegen die Jarv-OS-Wege und gibt dem Agenten Hinweise für den nächsten Lauf
 - ✅ Arbeitsplatz-Reiter „Wächter“: oben immer die Wächter von Jarv-OS mit Takt und Zustand, darunter laufende und nicht fertige Helfer und Prozesse über alle Gespräche
+- ✅ Verbindungen zu Google, Microsoft und iCloud (Kalender, Mail mit Entwürfen, Erinnerungen) per Knopf; Ereignis-Wächter prüft alle 5 Minuten das Neue und weckt Jarv nur für Wichtiges, mit Stufen der Proaktivität im erweiterten Modus
 - ✅ Tresor im Core: Passwörter je Person verschlüsselt, maskiertes Feld im Chat, Übergabe an Befehle als Umgebungsvariablen mit geschwärzter Ausgabe, Ansicht in den Einstellungen
 - ✅ iOS-App (React Native/Expo) über SideStore: Koppeln per QR-Code, zuhause direkt und unterwegs durch den Tunnel, Chat, Aufgaben, Mitteilungen über den Hintergrundabruf; die CI baut die `.ipa` und veröffentlicht jede neue App-Version mit SideStore-Quelle als Release
 - ⬜ Weitere Widgets im Chat (Tabelle, Kacheln, Freigabe, Callout) als eigener Katalog in `@jarvos/widgets`
@@ -110,7 +111,7 @@ Stand: ✅ erledigt · ⬜ offen
 - Eval-Suite v1 (Widgets, Wahl der nativen Wege, Respekt vor Nutzervorgaben, Zusagen, Lernen, Sicherheit)
 - Chromium im Zuhause + Live-Ansicht + Übernahme
 - Wächter-Ansicht ausbauen: Baum der Helfer, Tool-Aufrufe live, Verbrauch, Pausieren; Auslöser-Läufe im Verlauf
-- Proaktivität: E-Mail-Auslöser mit Filter, Kontingent-Steuerung
+- Proaktivität: Kontingent-Steuerung
 - Offene Arbeit mit unabhängigem Prüfer; Hook gegen leere Ankündigungen
 - Einklappbare Gedanken im Web-Chat
 - Wächter: Lern-Wächter ausbauen (Dateien im Zuhause, Charakter-Vorschläge, Lernen mit Rückfrage), Synchronitäts-Wächter mit Werkzeugen außerhalb des Arbeitsplatzes (Browser, Tresor)
@@ -138,7 +139,7 @@ Stand: ✅ erledigt · ⬜ offen
 *Ziel: Das Handy ist die Hauptfernbedienung.*
 
 - Android-App; in den Apps Widgets im Chat, Mitteilungen mit Aktionen, Homescreen-Widgets, Live Activities, Share-Extension, Sprache
-- Weitere Ereignis-Auslöser: Konnektoren (Home Assistant, Kalender, RSS), Webseiten- und Datei-Auslöser
+- Weitere Ereignis-Auslöser: Konnektoren (Home Assistant, RSS), Webseiten- und Datei-Auslöser
 - Katalog auf dem Projekt-Server (Skills teilen, Integrationen, MCP-Server, Widget-Packs)
 - MCP-Apps-Unterstützung für Dritt-UI
 

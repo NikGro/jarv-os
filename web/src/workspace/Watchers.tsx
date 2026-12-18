@@ -1,4 +1,10 @@
-import { WATCHER_INTERVALS, type JarvObject, type WatcherKind } from '@jarvos/schema';
+import {
+  CONNECTOR_POLL_MINUTES,
+  Proactivity,
+  WATCHER_INTERVALS,
+  type JarvObject,
+  type WatcherKind,
+} from '@jarvos/schema';
 import { objectsOfKind } from '@jarvos/sdk';
 import { Bot, ChevronRight, LoaderCircle, ShieldCheck } from 'lucide-react';
 import { ErrorNote } from '@/components/error-note';
@@ -18,7 +24,7 @@ import { useAction } from '@/useAction';
 type Conversation = JarvObject<'conversation'>;
 
 /** Die Wächter von Jarv-OS in ihrer festen Reihenfolge. */
-const SYSTEM_WATCHERS: WatcherKind[] = ['learning', 'sync', 'heartbeat'];
+const SYSTEM_WATCHERS: WatcherKind[] = ['learning', 'sync', 'heartbeat', 'event'];
 
 /** Wie oft ein Wächter läuft, als kurzer Satz („Jede Stunde“) oder als Knopf („30 min“). */
 function useIntervalText() {
@@ -39,8 +45,9 @@ function useIntervalText() {
 
 /**
  * Ein Wächter von Jarv-OS: Er steht immer da, mit seinem Takt und seinem Zustand. Der
- * letzte Durchgang lässt sich aufklappen; im erweiterten Modus stellt man bei Herzschlag
- * und Synchronitäts-Wächter ein, wie oft sie laufen.
+ * letzte Durchgang lässt sich aufklappen. Im erweiterten Modus stellt man bei Herzschlag
+ * und Synchronitäts-Wächter ein, wie oft sie laufen, und beim Ereignis-Wächter, wie viel
+ * Eigeninitiative der Agent zeigt.
  */
 function SystemWatcher({
   kind,
@@ -64,13 +71,21 @@ function SystemWatcher({
       ? effective.heartbeat.intervalMinutes
       : kind === 'sync'
         ? effective.sync.intervalMinutes
-        : null;
+        : kind === 'event'
+          ? CONNECTOR_POLL_MINUTES
+          : null;
+  const adjustable = kind === 'heartbeat' || kind === 'sync';
   // Der Herzschlag schaut auch, wenn er niemanden weckt; das merkt er sich selbst.
   const lastAt = kind === 'heartbeat' ? effective.heartbeat.lastRunAt : last?.createdAt;
   const running = last?.data.state === 'running';
   const failed = last?.data.state === 'failed';
   const label = t('watchers.interval');
 
+  const chooseProactivity = (value: string) => {
+    const chosen = Proactivity.safeParse(value);
+    if (chosen.success)
+      void run({ type: 'object.update', id: settings.id, changes: { proactivity: chosen.data } });
+  };
   const choose = (value: string) => {
     const chosen = WATCHER_INTERVALS.find((m) => String(m) === value);
     if (!chosen) return;
@@ -109,7 +124,23 @@ function SystemWatcher({
       <p className="text-sm text-muted-foreground">
         {t(`watchers.${kind}.text`, { name: creatureName })}
       </p>
-      {advanced && minutes !== null && (
+      {advanced && kind === 'event' && (
+        <div className="grid gap-2">
+          <Segmented
+            label={t('watchers.proactivity')}
+            value={effective.proactivity}
+            options={Proactivity.options.map((value) => ({
+              value,
+              label: t(`watchers.proactivity.${value}`),
+            }))}
+            onChange={chooseProactivity}
+          />
+          <p className="text-xs text-muted-foreground">
+            {t(`watchers.proactivity.${effective.proactivity}.text`, { name: creatureName })}
+          </p>
+        </div>
+      )}
+      {advanced && adjustable && minutes !== null && (
         <Segmented
           label={label}
           value={String(minutes)}

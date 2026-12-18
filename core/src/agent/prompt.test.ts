@@ -34,7 +34,12 @@ type Context = Parameters<typeof buildSystemPrompt>[0];
 function prompt(
   person: string | null,
   conversation: Context['conversation'] = { kind: 'main', title: '', brief: '' },
-  { projects = [], mainContext = [] }: Partial<Pick<Context, 'projects' | 'mainContext'>> = {},
+  {
+    projects = [],
+    mainContext = [],
+    connectors = [],
+    proactivity = 'medium',
+  }: Partial<Pick<Context, 'projects' | 'mainContext' | 'connectors' | 'proactivity'>> = {},
 ) {
   const dir = join(mkdtempSync(join(tmpdir(), 'jarvos-')), 'wissen');
   const knowledge = new Knowledge(dir);
@@ -57,6 +62,8 @@ function prompt(
     conversation,
     projects,
     mainContext,
+    connectors,
+    proactivity,
   });
 }
 
@@ -110,5 +117,26 @@ describe('buildSystemPrompt', () => {
     expect(text).toContain('project titled "Umzug"');
     expect(text).toContain('Brief: Plant den Umzug im März.');
     expect(text).toContain('Der Umzug ist doch erst im April.');
+  });
+
+  it('nennt die verbundenen Konten und die Proaktivität', () => {
+    const text = prompt(anna.id, undefined, {
+      connectors: [
+        {
+          provider: 'google',
+          account: 'anna@example.org',
+          services: ['mail', 'calendar'],
+          state: 'failed',
+        },
+      ],
+      proactivity: 'high',
+    });
+    expect(text).toContain('- google anna@example.org: mail, calendar (currently failing');
+    expect(text).toContain('Proactivity is high');
+  });
+
+  it('verlinkt ohne Konten auf die Verbindungen', () => {
+    expect(prompt(anna.id)).toContain('(#skills/tools)');
+    expect(prompt(null)).not.toContain('Connected accounts');
   });
 });

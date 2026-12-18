@@ -348,12 +348,12 @@ export type JobType = z.infer<typeof JobType>;
 
 /**
  * Die Wächter: `learning` legt Gelerntes ab, `sync` hält Oberfläche und Jarv-OS-Wege in
- * Einklang, `heartbeat` schaut auf die offene Arbeit und weckt den Agenten. Ältere Jobs
- * heißen noch `ways`.
+ * Einklang, `heartbeat` schaut auf die offene Arbeit und weckt den Agenten, `event` prüft
+ * die Meldungen der Konnektoren. Ältere Jobs heißen noch `ways`.
  */
 export const WatcherKind = z.preprocess(
   (value) => (value === 'ways' ? 'sync' : value),
-  z.enum(['learning', 'sync', 'heartbeat']),
+  z.enum(['learning', 'sync', 'heartbeat', 'event']),
 );
 export type WatcherKind = z.infer<typeof WatcherKind>;
 
@@ -390,6 +390,47 @@ export const WatcherInterval = z.union(WATCHER_INTERVALS.map((minutes) => z.lite
 export type WatcherInterval = z.infer<typeof WatcherInterval>;
 export const DEFAULT_HEARTBEAT_INTERVAL: WatcherInterval = 30;
 export const DEFAULT_SYNC_INTERVAL: WatcherInterval = 60;
+
+/**
+ * Wie sehr Jarv von sich aus auf Meldungen der Konnektoren eingeht, für die niemand einen
+ * Auslöser angelegt hat: `low` verwirft sie, `medium` lässt den Ereignis-Wächter prüfen,
+ * `high` ebenso, nur großzügiger.
+ */
+export const Proactivity = z.enum(['low', 'medium', 'high']);
+export type Proactivity = z.infer<typeof Proactivity>;
+export const DEFAULT_PROACTIVITY: Proactivity = 'medium';
+
+/** Die Anbieter, mit denen sich Jarv-OS verbindet. */
+export const ConnectorProvider = z.enum(['google', 'microsoft', 'icloud']);
+export type ConnectorProvider = z.infer<typeof ConnectorProvider>;
+
+/** Was ein Konnektor anbindet. */
+export const ConnectorService = z.enum(['mail', 'calendar', 'tasks']);
+export type ConnectorService = z.infer<typeof ConnectorService>;
+
+/** Welche Dienste jeder Anbieter mitbringt. */
+export const CONNECTOR_SERVICES: Record<ConnectorProvider, readonly ConnectorService[]> = {
+  google: ['mail', 'calendar', 'tasks'],
+  microsoft: ['mail', 'calendar'],
+  icloud: ['calendar', 'tasks'],
+};
+
+/** So oft holt der Core Neues von den verbundenen Konten ab, in Minuten. */
+export const CONNECTOR_POLL_MINUTES = 5;
+
+/**
+ * Eine Verbindung zu einem Konto bei einem Anbieter. Zugangsdaten und der Stand des
+ * Abholens liegen verschlüsselt beim Core, nie im Objekt.
+ */
+export const ConnectorData = z.object({
+  owner: z.string(),
+  provider: ConnectorProvider,
+  account: z.string().trim().min(1).max(200),
+  services: z.array(ConnectorService),
+  state: z.enum(['connected', 'failed']).default('connected'),
+  error: z.string().max(500).nullable().default(null),
+  lastSyncAt: z.iso.datetime({ offset: true }).nullable().default(null),
+});
 
 /** Die Claude-Modelle, aus denen man im erweiterten Modus wählt. */
 export const CLAUDE_MODELS = ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'] as const;
@@ -436,6 +477,7 @@ export const SettingsData = z.object({
   sync: z
     .object({ intervalMinutes: WatcherInterval.default(DEFAULT_SYNC_INTERVAL) })
     .default({ intervalMinutes: DEFAULT_SYNC_INTERVAL }),
+  proactivity: Proactivity.default(DEFAULT_PROACTIVITY),
   models: ModelChoice.default(DEFAULT_MODELS),
   speech: z
     .object({
@@ -458,8 +500,8 @@ export type SettingsData = z.output<typeof SettingsData>;
 /**
  * Die Einstellungen, die tatsächlich gelten: Im empfohlenen Modus fragt der Agent bei
  * gefährlichen Befehlen nach, Jarv-OS hört selbst zu und liest selbst vor, der
- * Herzschlag schaut alle 30 Minuten, der Synchronitäts-Wächter jede Stunde, und jede Rolle
- * hat ihr empfohlenes Modell.
+ * Herzschlag schaut alle 30 Minuten, der Synchronitäts-Wächter jede Stunde, die Proaktivität
+ * steht auf „mittel“, und jede Rolle hat ihr empfohlenes Modell.
  */
 export function effectiveSettings(data: SettingsData): SettingsData {
   if (data.advanced) return data;
@@ -467,6 +509,7 @@ export function effectiveSettings(data: SettingsData): SettingsData {
     ...data,
     heartbeat: { ...data.heartbeat, intervalMinutes: DEFAULT_HEARTBEAT_INTERVAL },
     sync: { intervalMinutes: DEFAULT_SYNC_INTERVAL },
+    proactivity: DEFAULT_PROACTIVITY,
     models: DEFAULT_MODELS,
     speech: { ...data.speech, engine: 'local' },
     approvals: { ...data.approvals, mode: 'ask' },
@@ -534,11 +577,18 @@ export const EventSource = z.enum([
   'watcher',
   'process',
   'hatching',
+  'connector',
 ]);
 export type EventSource = z.infer<typeof EventSource>;
 
-/** Ereignisse, die nur im Hintergrund laufen: Sie wecken den Agenten, stehen aber nicht im Chat. */
-export const BACKGROUND_EVENT_SOURCES: ReadonlySet<EventSource> = new Set(['heartbeat']);
+/**
+ * Ereignisse, die nur im Hintergrund laufen: Sie wecken den Agenten, stehen aber nicht im
+ * Chat. `connector`: was der Ereignis-Wächter aus den Meldungen der Konnektoren für relevant hält.
+ */
+export const BACKGROUND_EVENT_SOURCES: ReadonlySet<EventSource> = new Set([
+  'heartbeat',
+  'connector',
+]);
 
 /** Worüber der Agent beim Hatching mit einer Person sprechen will. */
 export const HatchingTopic = z.enum(['address', 'details', 'life', 'help', 'character']);
@@ -605,6 +655,7 @@ export const objectKinds = {
   approval: ApprovalData,
   job: JobData,
   secret_request: SecretRequestData,
+  connector: ConnectorData,
 } as const;
 
 export type ObjectKind = keyof typeof objectKinds;

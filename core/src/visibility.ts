@@ -16,10 +16,11 @@ const ownable = new Set<ObjectKind>([
   'webhook',
   'watcher',
   'secret_request',
+  'connector',
 ]);
 
 type Owned = JarvObject<
-  'conversation' | 'task' | 'schedule' | 'webhook' | 'watcher' | 'secret_request'
+  'conversation' | 'task' | 'schedule' | 'webhook' | 'watcher' | 'secret_request' | 'connector'
 >;
 
 function isOwned(object: JarvObject): object is Owned {
@@ -27,8 +28,8 @@ function isOwned(object: JarvObject): object is Owned {
 }
 
 /**
- * Wer was sieht: Gespräche, Aufgaben, Auslöser (Zeitpläne, Webhooks, Beobachter) und Bitten um
- * ein Passwort gehören einer Person; Nachrichten, Rückfragen und Jobs folgen ihrem Gespräch. Was niemandem gehört,
+ * Wer was sieht: Gespräche, Aufgaben, Auslöser (Zeitpläne, Webhooks, Beobachter), Bitten um
+ * ein Passwort und Verbindungen gehören einer Person; Nachrichten, Rückfragen und Jobs folgen ihrem Gespräch. Was niemandem gehört,
  * sehen alle, ebenso Wesen und Einstellungen.
  */
 export function isVisible(store: Store, object: JarvObject, accountId: string): boolean {
@@ -70,6 +71,7 @@ export function ownAction(store: Store, action: Action, accountId: string): Acti
     throw new ActionError('Passwörter gibt man im Feld der Bitte ein.');
   }
   if (kind === 'job') throw new ActionError('Hintergrundarbeit stoppt man über ihren Knopf.');
+  if (kind === 'connector') throw new ActionError('Verbindungen richtet man über ihre Knöpfe ein.');
   if (action.type === 'object.create') {
     if (ownable.has(action.kind)) {
       const data = typeof action.data === 'object' && action.data !== null ? action.data : {};

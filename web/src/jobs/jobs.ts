@@ -1,6 +1,14 @@
 import type { JarvObject, ObjectMap } from '@jarvos/schema';
 import { objectsOfKind } from '@jarvos/sdk';
-import { Activity, Bot, RefreshCw, Sparkles, SquareTerminal, type LucideIcon } from 'lucide-react';
+import {
+  Activity,
+  Bot,
+  Plug,
+  RefreshCw,
+  Sparkles,
+  SquareTerminal,
+  type LucideIcon,
+} from 'lucide-react';
 
 export type Job = JarvObject<'job'>;
 
@@ -24,4 +32,5 @@ export const JOB_ICONS: Record<string, LucideIcon | undefined> = {
   learning: Sparkles,
   sync: RefreshCw,
   heartbeat: Activity,
+  event: Plug,
 };

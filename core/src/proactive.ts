@@ -262,7 +262,7 @@ export class Proactive {
 
   #wake(trigger: Trigger, payload: string | null): void {
     const { owner, title, instruction } = trigger.data;
-    this.#emit(owner, trigger.kind, title, instruction, trigger.id, payload);
+    this.event(owner, trigger.kind, title, instruction, trigger.id, payload);
   }
 
   /**
@@ -288,7 +288,7 @@ export class Proactive {
       const known = last[owner] ?? '';
       // Ohne Claude bleibt der alte Stand, damit die Arbeit danach noch weckt.
       if (agenda !== known && ready) {
-        const conversationId = this.#emit(
+        const conversationId = this.event(
           owner === '' ? null : owner,
           'heartbeat',
           '',
@@ -343,7 +343,11 @@ export class Proactive {
     return result;
   }
 
-  #emit(
+  /**
+   * Legt im Hauptchat der Person eine Ereignis-Nachricht an, die den Agenten weckt; gibt das
+   * Gespräch zurück oder `null`, wenn es keinen Hauptchat gibt.
+   */
+  event(
     owner: string | null,
     source: EventSource,
     title: string,

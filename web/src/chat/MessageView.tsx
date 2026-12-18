@@ -16,6 +16,7 @@ import {
   Egg,
   Link,
   LoaderCircle,
+  Plug,
   RotateCcw,
   Sparkles,
   SquareTerminal,
@@ -50,6 +51,7 @@ const eventIcons: Record<EventSource, LucideIcon> = {
   watcher: Eye,
   process: SquareTerminal,
   hatching: Egg,
+  connector: Plug,
 };
 
 /** Ereigniskarte: Ein Auslöser hat den Agenten geweckt. */

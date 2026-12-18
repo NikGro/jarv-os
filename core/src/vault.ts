@@ -1,5 +1,5 @@
-import { createCipheriv, createDecipheriv, randomBytes, randomUUID } from 'node:crypto';
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   SECRET_REQUEST_TIMEOUT_MS,
@@ -9,6 +9,7 @@ import {
   type VaultEntry,
 } from '@jarvos/schema';
 import { Emitter } from './emitter.js';
+import { readJson, Sealer, writeJson, type Sealed } from './sealed.js';
 import type { Store } from './store.js';
 
 /** Fehler im Tresor, deren Text der Nutzer sehen darf. */
@@ -16,13 +17,6 @@ export class VaultError extends Error {}
 
 /** So viele Nutzungen merkt sich ein Eintrag. */
 const USE_LIMIT = 20;
-
-/** Ein Passwort, verschlüsselt mit AES-256-GCM. */
-interface Sealed {
-  iv: string;
-  tag: string;
-  data: string;
-}
 
 interface StoredEntry extends VaultEntry {
   /** Das Konto, dem der Eintrag gehört. */
@@ -59,7 +53,7 @@ export class Vault {
   /** Meldet Änderungen, damit offene Tresor-Ansichten neu laden. */
   readonly changes = new Emitter();
   readonly #file: string;
-  readonly #key: Buffer;
+  readonly #sealer: Sealer;
   readonly #store: Store;
   readonly #now: () => Date;
   readonly #entries: StoredEntry[];
@@ -68,7 +62,7 @@ export class Vault {
   constructor({ dir, store, now = () => new Date() }: VaultOptions) {
     mkdirSync(dir, { recursive: true, mode: 0o700 });
     this.#file = join(dir, 'tresor.json');
-    this.#key = loadKey(join(dir, 'tresor-schluessel'));
+    this.#sealer = new Sealer(dir);
     this.#store = store;
     this.#now = now;
     this.#entries = this.#load();
@@ -95,7 +89,7 @@ export class Vault {
     const at = this.#now().toISOString();
     if (existing) {
       Object.assign(existing, { name, username, note, updatedAt: at });
-      if (secret) existing.secret = this.#seal(secret);
+      if (secret) existing.secret = this.#sealer.seal(secret);
       this.#save();
       return publicEntry(existing);
     }
@@ -109,7 +103,7 @@ export class Vault {
       createdAt: at,
       updatedAt: at,
       uses: [],
-      secret: this.#seal(secret),
+      secret: this.#sealer.seal(secret),
     };
     this.#entries.push(entry);
     this.#save();
@@ -124,7 +118,7 @@ export class Vault {
 
   /** Das Passwort eines Eintrags für die Person selbst, etwa zum Nachschauen. */
   reveal(owner: string, id: string): string {
-    return this.#open(this.#own(owner, id).secret);
+    return this.#sealer.open(this.#own(owner, id).secret);
   }
 
   /** Das Passwort für den Agenten; die Nutzung wird mit ihrem Zweck vermerkt. */
@@ -133,7 +127,7 @@ export class Vault {
     if (!entry) throw new VaultError(`„${name}“ steht nicht im Tresor.`);
     entry.uses = [{ at: this.#now().toISOString(), purpose }, ...entry.uses].slice(0, USE_LIMIT);
     this.#save();
-    return this.#open(entry.secret);
+    return this.#sealer.open(entry.secret);
   }
 
   /**
@@ -247,54 +241,16 @@ export class Vault {
     return this.#entries.find((e) => e.owner === owner && e.name.toLocaleLowerCase() === wanted);
   }
 
-  #seal(secret: string): Sealed {
-    const iv = randomBytes(12);
-    const cipher = createCipheriv('aes-256-gcm', this.#key, iv);
-    const data = Buffer.concat([cipher.update(secret, 'utf8'), cipher.final()]);
-    return {
-      iv: iv.toString('base64'),
-      tag: cipher.getAuthTag().toString('base64'),
-      data: data.toString('base64'),
-    };
-  }
-
-  #open({ iv, tag, data }: Sealed): string {
-    const decipher = createDecipheriv('aes-256-gcm', this.#key, Buffer.from(iv, 'base64'));
-    decipher.setAuthTag(Buffer.from(tag, 'base64'));
-    return Buffer.concat([decipher.update(Buffer.from(data, 'base64')), decipher.final()]).toString(
-      'utf8',
-    );
-  }
-
   #load(): StoredEntry[] {
-    try {
-      return (JSON.parse(readFileSync(this.#file, 'utf8')) as { entries: StoredEntry[] }).entries;
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
-      throw error;
-    }
+    return readJson<{ entries: StoredEntry[] }>(this.#file, { entries: [] }).entries;
   }
 
   #save(): void {
-    const temp = `${this.#file}.neu`;
-    writeFileSync(temp, JSON.stringify({ entries: this.#entries }, null, 2), { mode: 0o600 });
-    renameSync(temp, this.#file);
+    writeJson(this.#file, { entries: this.#entries });
     this.changes.emit();
   }
 }
 
 function publicEntry({ id, name, username, note, createdAt, updatedAt, uses }: StoredEntry) {
   return { id, name, username, note, createdAt, updatedAt, uses: [...uses] };
-}
-
-/** Liest den Tresor-Schlüssel oder legt ihn beim ersten Start an. */
-function loadKey(file: string): Buffer {
-  try {
-    return Buffer.from(readFileSync(file, 'utf8').trim(), 'base64');
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
-  }
-  const key = randomBytes(32);
-  writeFileSync(file, key.toString('base64'), { mode: 0o600 });
-  return key;
 }

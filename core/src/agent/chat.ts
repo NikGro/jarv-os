@@ -11,6 +11,7 @@ import { excerpt } from '../journal.js';
 import type { Knowledge } from '../knowledge.js';
 import type { Skills } from '../skills.js';
 import { mainChatExcerpt, projectsOf } from '../projects.js';
+import { currentSettings } from '../settings.js';
 import { ActionError, type Store } from '../store.js';
 import { buildSystemPrompt, SILENT_REPLY } from './prompt.js';
 import type { AgentProvider, AgentTool, RunContext } from './provider.js';
@@ -56,6 +57,7 @@ const eventLabels = {
   watcher: 'Watcher',
   process: 'Background process',
   hatching: 'Onboarding',
+  connector: 'Event watcher (connectors)',
 } as const;
 
 /** Was der Agent zu einer Nachricht zu lesen bekommt. Ereignisse tragen ihre Herkunft. */
@@ -330,6 +332,11 @@ export class ChatService {
           conversation: conversation.data,
           projects: main ? projectsOf(store.objects, owner) : [],
           mainContext: main ? [] : mainChatExcerpt(store.objects, owner),
+          connectors: Object.values(store.objects)
+            .filter((o): o is JarvObject<'connector'> => o.kind === 'connector')
+            .filter((c) => c.data.owner === owner)
+            .map(({ data }) => data),
+          proactivity: currentSettings(store).proactivity,
         }),
         sessionId: conversation.data.sessionId,
         tools,

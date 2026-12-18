@@ -130,7 +130,7 @@ Skills und Werkzeuge liegen in der GUI in **einem gemeinsamen Bereich „Skills 
 
 Eine gute Faustregel für die UI: **Skills liest der Agent, Werkzeuge ruft er auf.** Ein Skill kann Werkzeuge *benutzen* („Öffne im `browser` …“), aber nie eins sein.
 
-**Umgesetzt:** Skills liegen als Ordner mit `SKILL.md` im Datenverzeichnis. Der Agent schreibt und verbessert sie selbst (`write_skill`), liest sie vor passenden Aufgaben (`read_skill`, auch einzelne Zusatzdateien) und löscht veraltete (`delete_skill`). In der Web-GUI zeigt „Skills & Tools“ die Skills mit Suche und Vorschau (anlegen, bearbeiten und löschen nur im erweiterten Modus, sonst pflegt Jarv sie selbst) sowie alle Werkzeuge des Agenten nach Gruppen. Externe Skills legt man als Ordner dazu; eigene MCP-Server kommen später in denselben Bereich.
+**Umgesetzt:** Skills liegen als Ordner mit `SKILL.md` im Datenverzeichnis. Der Agent schreibt und verbessert sie selbst (`write_skill`), liest sie vor passenden Aufgaben (`read_skill`, auch einzelne Zusatzdateien) und löscht veraltete (`delete_skill`). In der Web-GUI zeigt „Skills & Tools“ die Skills mit Suche und Vorschau (anlegen, bearbeiten und löschen nur im erweiterten Modus, sonst pflegt Jarv sie selbst) sowie alle Werkzeuge des Agenten nach Gruppen. Externe Skills legt man als Ordner dazu; eigene MCP-Server kommen später in denselben Bereich. Über den Werkzeugen stehen dort die **Verbindungen** zu Konten bei Google, Microsoft und iCloud; ihre Werkzeuge (Kalender, Mail, Erinnerungen) bilden die Gruppe „Konten“ (siehe [Kapitel 4](04-proaktivitaet.md#verbindungen-und-ereignis-wächter)).
 
 ### Skill-Format
 
@@ -195,12 +195,13 @@ Weil es ohnehin einen Projekt-Server gibt (siehe [Kapitel 5](05-oberflaeche-und-
 
 ## Wächter: unabhängige Prüfer im Hintergrund
 
-Jarv-OS hat zwei **Wächter**. Beide sind bewusst **losgelöst vom Hauptagenten**: kein Charakter, kein Gesprächston, keine Rücksicht auf das, was der Hauptagent gern hören würde. Sie bekommen nur ihren Prüfauftrag und die nötigen Daten und laufen mit eigenem, nüchternem Prompt (Haiku 5.5 bzw. Sonnet 5.5). So prüfen sie unvoreingenommen.
+Jarv-OS hat drei **Wächter**. Alle sind bewusst **losgelöst vom Hauptagenten**: kein Charakter, kein Gesprächston, keine Rücksicht auf das, was der Hauptagent gern hören würde. Sie bekommen nur ihren Prüfauftrag und die nötigen Daten und laufen mit eigenem, nüchternem Prompt (Haiku 5.5 bzw. Sonnet 5.5). So prüfen sie unvoreingenommen.
 
 | Wächter | Wann | Prüft | Ergebnis |
 |---------|------|-------|----------|
 | **📚 Lern-Wächter** | nach jeder abgeschlossenen Aufgabe, sobald das Gespräch still ist | Wurde etwas gelernt, das abgelegt werden sollte? | legt in Nutzer, Zuhause oder Skills ab (siehe oben) |
 | **🔄 Synchronitäts-Wächter** | liest laufend mit, prüft jede Stunde | Wird die Aufgabe auf dem vorgesehenen Jarv-OS-Weg gelöst, sodass sie in der Oberfläche sichtbar ist? | Hinweis an den Hauptagenten |
+| **🔌 Ereignis-Wächter** | alle 5 Minuten, wenn verbundene Konten Neues haben | Ist an den neuen Mails und Terminen etwas, das die Person bald wissen sollte? | weckt den Hauptagenten im Chat (siehe [Kapitel 4](04-proaktivitaet.md#verbindungen-und-ereignis-wächter)) |
 
 ### Der Synchronitäts-Wächter
 
@@ -216,7 +217,7 @@ Er hält Oberfläche und Tun des Agenten in Einklang: Jarv-OS zeigt alles, was d
 
 Der Synchronitäts-Wächter blockiert nie etwas, er gibt nur Hinweise.
 
-**Umgesetzt (erste Stufe):** Der Synchronitäts-Wächter liest die Aufrufe von `run_command`, `start_background_process` und `write_file` mit, auch die der Helfer. Jede Stunde (im erweiterten Modus alle 15, 30, 60 oder 120 Minuten, `sync.intervalMinutes` in den Einstellungen) prüft er die seitdem gesammelten Aufrufe je Gespräch mit Haiku 5.5; Gespräche ohne solche Aufrufe kosten nichts. Er prüft sie in einem eigenen Lauf ohne Sitzung gegen die vorgesehenen Wege: Zeitpläne statt crontab, Beobachter statt Abfrageschleifen, Hintergrundprozesse statt `nohup`, Aufgaben statt Notizdateien, Nutzer-Gedächtnis und Skills statt Lern-Dateien, Dateien für die Person im Zuhause statt in `/tmp`, keine Passwörter in Dateien. Er sieht dazu die letzte Nachricht der Person, damit ausdrücklich Gewünschtes keine Abweichung ist. Hinweise (`note_deviation`) bekommt der Hauptagent beim nächsten Lauf im selben Gespräch als gekennzeichneten Zusatz. Jeder Durchgang beider Wächter steht als Job im Arbeitsplatz unter „Wächter“; der Synchronitäts-Wächter prüft dort sichtbar, was er gesehen und bemerkt hat.
+**Umgesetzt (erste Stufe):** Der Synchronitäts-Wächter liest die Aufrufe von `run_command`, `start_background_process` und `write_file` mit, auch die der Helfer. Jede Stunde (im erweiterten Modus alle 15, 30, 60 oder 120 Minuten, `sync.intervalMinutes` in den Einstellungen) prüft er die seitdem gesammelten Aufrufe je Gespräch mit Haiku 5.5; Gespräche ohne solche Aufrufe kosten nichts. Er prüft sie in einem eigenen Lauf ohne Sitzung gegen die vorgesehenen Wege: Zeitpläne statt crontab, Beobachter statt Abfrageschleifen, Hintergrundprozesse statt `nohup`, Aufgaben statt Notizdateien, Nutzer-Gedächtnis und Skills statt Lern-Dateien, Dateien für die Person im Zuhause statt in `/tmp`, keine Passwörter in Dateien, die Werkzeuge der verbundenen Konten statt eigener IMAP-, CalDAV- oder API-Skripte. Er sieht dazu die letzte Nachricht der Person, damit ausdrücklich Gewünschtes keine Abweichung ist. Hinweise (`note_deviation`) bekommt der Hauptagent beim nächsten Lauf im selben Gespräch als gekennzeichneten Zusatz. Jeder Durchgang der Wächter steht als Job im Arbeitsplatz unter „Wächter“; der Synchronitäts-Wächter prüft dort sichtbar, was er gesehen und bemerkt hat.
 
 ## Kontext-Management
 
@@ -233,7 +234,7 @@ Der Synchronitäts-Wächter blockiert nie etwas, er gibt nur Hinweise.
 |-------|--------|------------|
 | `main` | **Claude Opus 5.5** | Hauptagent: Gespräche, Planung, schwierige Subagenten-Aufträge |
 | `worker` | **Claude Sonnet 5.5** | Standard-Subagenten, Browser-Steuerung, Code, Recherche |
-| `fast` | **Claude Haiku 5.5** | erster Blick beim Herzschlag, Einschätzung von Ereignissen, Lern-Wächter, Synchronitäts-Wächter, Prüfer für offene Arbeit und Ankündigungen, Zusammenfassungen, Titel, Kanal-Formatierung |
+| `fast` | **Claude Haiku 5.5** | erster Blick beim Herzschlag, Lern-Wächter, Synchronitäts-Wächter, Ereignis-Wächter, Prüfer für offene Arbeit und Ankündigungen, Zusammenfassungen, Titel, Kanal-Formatierung |
 
 - Die Empfehlung ist ein **Jarv-OS-Release-Bestandteil** und wird mit der Eval-Suite getestet. Neue Modellversionen kommen per Update.
 - **Eigene Wahl im erweiterten Modus:** Unter „Claude-Konto“ wählt man für Hauptagent, Helfer und Wächter (alles in der Rolle `fast`) je eines der drei Modelle (`models` in den Einstellungen). Der Core liest die Wahl bei jedem Lauf neu, sie gilt also sofort. Die Prüfung eines neuen Tokens und das Abfragen der Kontingente laufen immer mit Haiku.
