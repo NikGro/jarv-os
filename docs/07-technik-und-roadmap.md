@@ -95,6 +95,7 @@ Stand: ✅ erledigt · ⬜ offen
 - ✅ Projekt-Server als Container (`relay/`): Gerät verbindet sich ausgehend und weist sich mit seinem Schlüssel aus, Apps erreichen es Ende-zu-Ende-verschlüsselt; Kopplung per QR-Code mit Einmal-Code in den Einstellungen
 - ✅ Diktat und Vorlesen im Web: Mikrofon im Chat, Vorlesen-Knopf an jeder Antwort, auf Wunsch automatisch; wählbar Whisper und Piper auf dem Gerät (Wyoming-Container im Compose-Betrieb) oder die Sprache des Browsers
 - ✅ Hintergrundarbeit: Helfer (Subagenten mit Sonnet 5.5) und Hintergrundprozesse im Arbeitsplatz, sichtbar unter „Im Hintergrund“ im Chat-Kopf
+- ✅ UI-Bausteine im Chat: Callout, Kennzahlen, Fortschritt, Liste, Schritte, Plaketten, Link-Karten, Balken, Akkordeon, Bild, Karte und Reiter als `ui`-Codeblock mitten in der Antwort, mit Textfassung für andere Kanäle
 - ✅ Lern-Wächter, erste Stufe: nach einer Gesprächspause legt Haiku 5.5 Neues über die Person und wiederkehrende Abläufe als Skill ab; „Dazugelernt“ unter der Antwort
 - ✅ iOS-App (React Native/Expo) über SideStore: Koppeln per QR-Code, zuhause direkt und unterwegs durch den Tunnel, Chat, Aufgaben, Mitteilungen über den Hintergrundabruf; die CI baut die `.ipa` und veröffentlicht jede neue App-Version mit SideStore-Quelle als Release
 - ⬜ Weitere Widgets im Chat (Tabelle, Kacheln, Freigabe, Callout) als eigener Katalog in `@jarvos/widgets`

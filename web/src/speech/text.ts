@@ -1,9 +1,12 @@
+import { uiBlocksToText } from '@jarvos/schema';
+
 /**
- * Macht aus Markdown einen Text zum Vorlesen: Code, Tabellen und Bilder fallen weg,
+ * Macht aus Markdown einen Text zum Vorlesen: UI-Bausteine werden zu ihrer Textfassung,
+ * Code, Tabellen und Bilder fallen weg,
  * Links werden zu ihrem Text, Auszeichnungen verschwinden.
  */
 export function speakableText(markdown: string): string {
-  return markdown
+  return uiBlocksToText(markdown)
     .replace(/```[\s\S]*?```/g, ' ')
     .replace(/^\s*\|.*\|\s*$/gm, ' ')
     .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')

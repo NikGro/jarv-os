@@ -1,5 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
-import type { Channel, EventSource, JournalEntry } from '@jarvos/schema';
+import { uiBlocksToText, type Channel, type EventSource, type JournalEntry } from '@jarvos/schema';
 import { Emitter } from './emitter.js';
 
 export type NewJournalEntry = Omit<JournalEntry, 'id' | 'at' | 'source'> & {
@@ -67,7 +67,7 @@ function toEntry(row: JournalRow, shorten: (text: string) => string = excerpt): 
 
 /** Macht aus Markdown lesbaren Text für Auszüge: Hervorhebungen, Code und Links ohne Zeichen. */
 export function plainText(text: string): string {
-  return text
+  return uiBlocksToText(text)
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/(\*\*|__|`+)/g, '')
     .replace(/^\s{0,3}(#{1,6}|>)\s*/gm, '');

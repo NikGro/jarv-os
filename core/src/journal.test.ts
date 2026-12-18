@@ -132,5 +132,8 @@ describe('Journal', () => {
       response: 'Das Paket liegt beim Nachbarn, siehe Karte.',
     });
     expect(plainText('# Titel\n> Zitat mit `code`')).toBe('Titel\nZitat mit code');
+    expect(plainText('Stand:\n```ui\n{"type":"progress","label":"Backup","value":60}\n```')).toBe(
+      'Stand:\nBackup: 60 %',
+    );
   });
 });

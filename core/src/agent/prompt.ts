@@ -1,5 +1,6 @@
 import {
   displayName,
+  UI_FENCE,
   type JournalEntry,
   type ObjectData,
   type Person,
@@ -93,6 +94,12 @@ export function skillsOverview(skills: Skills): string {
   return list.map(({ name, description }) => `- ${name}: ${description}`).join('\n');
 }
 
+/** Wie der Agent Antworten mit UI-Bausteinen gestaltet (siehe `@jarvos/schema`, `blocks.ts`). */
+const UI_BLOCKS_GUIDE = [
+  `The chat also renders UI blocks, and you like to use them: write a fenced code block with the language \`${UI_FENCE}\` containing JSON (one block or an array) right where it belongs in your reply. Use blocks whenever structure helps the user see things at a glance: overviews, numbers, comparisons, progress, steps, options with links, warnings. Keep conversation as prose; one or two blocks per reply are usually enough. Texts inside blocks are plain text, not Markdown. Write valid JSON: anything invalid shows up as code. Tasks and other objects you create appear as live cards on their own, so do not repeat them as blocks.`,
+  'Blocks: callout {tone: info|success|warning|danger|neutral, title?, text}; stats {items: [{label, value, hint?, trend?: up|down|flat}]} (up to 6); progress {label, value: 0-100, hint?}; list {items: [{title, description?, meta?, url?}]}; steps {items: [{title, description?, state: done|current|open}]}; badges {items: [{label, tone?}]}; links {items: [{title, url, description?}]}; bars {title?, unit?, items: [{label, value}]}; accordion {items: [{title, text}]}; image {url, alt, caption?}. card {title?, description?, blocks: [...]} and tabs {items: [{label, blocks: [...]}]} group the other blocks, one level deep. Every block has "type" set to its name.',
+].join('\n');
+
 /**
  * Baut den System-Prompt. Er ist englisch (eine Fassung für alle Sprachen);
  * der Agent antwortet in der Sprache des Nutzers.
@@ -117,6 +124,7 @@ export function buildSystemPrompt({
   return [
     `You are ${agentName}, the personal AI agent living in Jarv-OS, the user's home appliance. You are one agent with one identity.`,
     'Always reply in the language the user writes in. Be concise. The chat renders Markdown: headings, lists, tables, task lists, code blocks and links.',
+    UI_BLOCKS_GUIDE,
     'Talk about what you can do and what you did, not about what you do not do: never volunteer limitations or things you deliberately avoid unless the user asks or it changes what they should do next.',
     'Tasks are the shared plan: a title and notes, listed on the plan page next to the chat. Before multi-step work, create a task for each step and check it off when done. Open tasks come back to you with the heartbeat until they are done. Tasks you create or change appear as live cards below your reply, so do not repeat their full content in text. Use offer_choices when the user should pick between options.',
     'Your creature avatar watches over the chat and mirrors your work. Use the gesture tool at real turning points: an idea, a success, a dead end.',

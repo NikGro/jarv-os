@@ -56,6 +56,7 @@
   "chat.attachment.gone": "This no longer exists.",
   "chat.choices": "Suggested answers",
   "chat.stopped": "Stopped.",
+  "chat.block.pending": "Drawing a block",
   "chat.learned": "Learned:",
   "chat.learned.user": "About you",
   "chat.learned.skill": "Skill “{name}”",

@@ -1,5 +1,11 @@
 import type { MessageKey } from '@jarvos/i18n';
-import type { EventSource, JarvObject, Learned, MessageError } from '@jarvos/schema';
+import {
+  uiBlocksToText,
+  type EventSource,
+  type JarvObject,
+  type Learned,
+  type MessageError,
+} from '@jarvos/schema';
 import type { Message } from '@jarvos/sdk';
 import {
   Activity,
@@ -272,7 +278,7 @@ export function MessageView({
           </span>
         </p>
       )}
-      {text && <Markdown text={text} />}
+      {text && <Markdown text={text} streaming={streaming} />}
       {streaming && text && (
         <span
           className="-mt-1.5 inline-block h-[1.1em] w-2 animate-pulse rounded-sm bg-primary"
@@ -317,7 +323,7 @@ export function MessageView({
           <time dateTime={message.createdAt} className="mr-1.5">
             {time}
           </time>
-          {text && <CopyButton text={text} label={t('common.copy')} />}
+          {text && <CopyButton text={uiBlocksToText(text)} label={t('common.copy')} />}
           {text && <ReadAloudButton id={message.id} text={text} />}
           {(isLast || status !== 'done') && (
             <IconButton icon={RotateCcw} size="icon-sm" label={t('chat.retry')} onClick={onRetry} />

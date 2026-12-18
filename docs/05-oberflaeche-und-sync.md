@@ -117,6 +117,8 @@ Kleine, antippbare Elemente mitten im Satz:
 - **Sprachfassung:** Jede Komponente hat eine Text- bzw. Vorlesefassung (für Sprache, Mitteilungen, Screenreader).
 - **Eval-Ziel:** Der Agent soll Widgets *großzügig* einsetzen, aber nicht als Selbstzweck. Eine Ja/Nein-Antwort braucht keine Karte.
 
+**Umgesetzt (erste Stufe der Block-Widgets):** Der Agent schreibt Bausteine als Codeblock mit der Sprache `ui` und JSON darin (ein Baustein oder eine Liste) an die Stelle seiner Antwort, an die sie gehören. Das Schema (`packages/schema`, `blocks.ts`) prüft sie; Texte darin sind reiner Text, Links nur `http(s)`. Verfügbar sind Callout, Kennzahlen (mit Trend), Fortschritt, Liste, Schritte, Plaketten, Link-Karten, Balken, Akkordeon und Bild, dazu Karte und Reiter, die andere Bausteine eine Ebene tief zusammenfassen. Die Systemanweisung beschreibt den Katalog und ermuntert den Agenten, ihn gern zu nutzen, wo Struktur hilft. Während des Streamens steht an der Stelle ein Platzhalter; was sich nicht lesen lässt, bleibt als Code sichtbar. Die Textfassung jedes Bausteins nutzen Vorlesen, Kopieren, Mitteilungen, Journal und die iOS-App. Lebende System-Objekte (Aufgaben, Unterchats, Freigaben) bleiben eigene Karten unter der Antwort.
+
 **Standards:** Intern ein eigener, schlanker Katalog. Nach außen Unterstützung für **MCP-Apps** (UI-Ressourcen von Drittanbieter-MCP-Servern, sandboxed), damit externe Werkzeuge eigene Oberflächen mitbringen können.
 
 ## Sprache: zuhören und vorlesen

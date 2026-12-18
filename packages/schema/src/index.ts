@@ -9,3 +9,4 @@ export * from './workspace.js';
 export * from './speech.js';
 export * from './remote.js';
 export * from './skills.js';
+export * from './blocks.js';
