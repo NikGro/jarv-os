@@ -8,6 +8,7 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. Neue 
 
 - **Getipptes bleibt:** Ein angefangener Text im Eingabefeld bleibt erhalten, wenn man den Tab wechselt oder die Seite neu lädt (Entwurf je Gespräch).
 - **Projekte statt Unterchats:** Unterchats heißen „Projekte“ und dienen dem Arbeiten an einem Thema. Der Hauptchat heißt dann einfach „Chat“. Projekte kennen den Kontext des Hauptchats; der Hauptagent sieht in die Projekte hinein (offene Punkte, letzte Aktivität) und schlägt von sich aus vor, ein lange liegengebliebenes Projekt wieder aufzunehmen.
+- **Plan-Ansicht überarbeiten:** Der Pfeil zum Auf- und Zuklappen einer Aufgabe reagiert nicht, nur die Fläche daneben; die ganze Zeile samt Pfeil soll klappen. Der Pfeil hat einen anderen Abstand zum Kartenrand als der Knopf auf der anderen Seite; beide sollen gleich sitzen.
 - **Erledigte Aufgaben räumen sich weg:** Eine abgehakte Aufgabe merkt sich, wann sie erledigt wurde, bleibt noch eine Weile sichtbar (etwa bis zum nächsten Tag) und verschwindet dann aus dem Plan. Im Journal bleibt vermerkt, dass sie erledigt wurde.
 - **Token-Limit:** Ist das Kontingent des Abos erschöpft, sagt der Chat das deutlich und zeigt ein Banner, wann es wieder weitergeht.
 - **UI-Bausteine ausbauen:** Der Agent bekommt möglichst die ganze Komponentenbibliothek der Oberfläche als Bausteine (Kacheln, Überschriften, Raster, Tabellen, Abzeichen …) und nutzt sie von sich aus für Übersicht. Die Bausteine sind von sich aus responsiv; der Agent kennt den Rahmen (Chatbreite, Gerät) und die Regeln dafür.
