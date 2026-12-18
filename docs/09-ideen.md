@@ -4,13 +4,13 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. Neue 
 
 ## Nächster Release
 
-### Entscheidungen
+### Melde-Regeln
 
-- **Entscheidungsliste im Gedächtnis** (unter „Journal“ ein Punkt „Entscheidungen“): getroffene Entscheidungen wie Freigaben gefährlicher Befehle, „bei solchen Mails nicht melden“ oder „den Outlook-Konnektor will ich hier nicht“. Durchsuchbar, nach Kategorie geordnet, einzeln zu ändern und zu löschen. Wächter lesen nur die Einträge ihrer Kategorie bei jedem Lauf, statt dafür den Hauptagenten zu wecken; der Hauptagent schlägt einen Eintrag vor, wenn man so etwas sagt. *Wartet auf Rückmeldung zur Einschätzung, bevor es umgesetzt wird.*
+- **Melde-Regeln für den Ereignis-Wächter** (entschieden, statt einer allgemeinen Entscheidungsliste): eine Liste kurzer Regeln in Alltagssprache wie „Mails von der Bank nicht melden“ oder „Lieferungen immer melden“. Der Ereignis-Wächter liest sie bei jedem Durchgang mit und richtet sich danach, sodass Jarv für so etwas gar nicht erst geweckt wird. Jarv trägt eine Regel ein, wenn die Person so etwas sagt. Unter jeder Meldung des Ereignis-Wächters im Chat steht ein Knopf „So etwas nicht mehr melden“, der Jarv daraus eine Regel formulieren lässt. Die Liste steht im Gedächtnis neben „Nutzer“ und „Charakter“: einsehbar für alle, bearbeitbar im erweiterten Modus. Freigaben gefährlicher Befehle bleiben in den Einstellungen.
 
 ### Wächter
 
-- **Meldungen des Ereignis-Wächters nur im festen 15-Minuten-Takt:** Die Wahl „Gebündelt“ (07:30 und 18:00 Uhr) und damit die Einstellung „Meldungen“ fallen weg. Der Ereignis-Wächter weckt Jarv strikt höchstens einmal je 15 Minuten; was in dieser Zeit wichtig wird, kommt gesammelt mit der nächsten Meldung.
+- **Meldungen des Ereignis-Wächters nur im festen 15-Minuten-Takt:** Die Wahl „Gebündelt“ (07:30 und 18:00 Uhr) und damit die Einstellung „Meldungen“ fallen weg. Der Ereignis-Wächter weckt Jarv strikt höchstens einmal je 15 Minuten: Die erste Meldung kommt sofort, jede weitere frühestens 15 Minuten nach der letzten; was in dieser Zeit wichtig wird, kommt gesammelt mit der nächsten Meldung (entschieden: Abstand statt fester Uhrzeiten).
 
 ### Verbindungen
 
