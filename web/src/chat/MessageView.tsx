@@ -32,7 +32,7 @@ import { useJarvState } from '@/jarv';
 import { cn } from '@/lib/utils';
 import { Markdown } from '@/markdown';
 import { routeHref } from '@/router';
-import { ReadAloudButton } from '@/speech/ReadAloud';
+import { ReadAloudButton, useSpeaking } from '@/speech/ReadAloud';
 import { ApprovalCard } from '@/widgets/ApprovalCard';
 import { SubchatCard } from '@/widgets/SubchatCard';
 import { TaskItem } from '@/widgets/TaskItem';
@@ -237,6 +237,7 @@ export function MessageView({
   const { t, locale } = useI18n();
   const { role, text, status, error, tools, attachments, choices, learned } = message.data;
   const time = formatTime(message.createdAt, locale);
+  const reading = useSpeaking(message.id) !== null;
 
   if (role === 'event') return <EventCard message={message} />;
 
@@ -335,7 +336,7 @@ export function MessageView({
         </div>
       )}
       {!streaming && (
-        <MessageActions className={cn(status !== 'done' && 'md:opacity-100')}>
+        <MessageActions className={cn((status !== 'done' || reading) && 'md:opacity-100')}>
           <time dateTime={message.createdAt} className="mr-1.5">
             {time}
           </time>

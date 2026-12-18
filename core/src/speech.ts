@@ -1,4 +1,4 @@
-import { SPEECH_SAMPLE_RATE, type SpeechStatus } from '@jarvos/schema';
+import { SPEECH_SAMPLE_RATE, type CreatureVoice, type SpeechStatus } from '@jarvos/schema';
 import { exchange, WyomingError, type WyomingEvent } from './wyoming.js';
 
 /** Fehler des Sprachdienstes, deren Text der Nutzer sehen darf. */
@@ -9,10 +9,15 @@ const TIMEOUT_MS = 120_000;
 /** Audio geht in Stücken von einer Sekunde an Whisper. */
 const CHUNK_BYTES = SPEECH_SAMPLE_RATE * 2;
 
-/** Piper-Stimmen je Sprache; andere Sprachen nutzen die Standardstimme des Dienstes. */
-const voices: Record<string, string> = {
-  de: 'de_DE-thorsten-medium',
-  en: 'en_US-lessac-medium',
+/**
+ * Piper-Stimmen je Stimme des Wesens und Sprache; Piper lädt eine Stimme beim ersten Gebrauch.
+ * Andere Sprachen nutzen die Standardstimme des Dienstes.
+ */
+const voices: Record<CreatureVoice, Record<string, string>> = {
+  warm: { de: 'de_DE-thorsten-medium', en: 'en_US-ryan-medium' },
+  clear: { de: 'de_DE-kerstin-low', en: 'en_US-lessac-medium' },
+  bright: { de: 'de_DE-ramona-low', en: 'en_US-amy-medium' },
+  deep: { de: 'de_DE-karlsson-low', en: 'en_GB-alan-medium' },
 };
 
 export interface SpeechOptions {
@@ -93,9 +98,9 @@ export class Speech {
   }
 
   /** Liest Text vor und liefert eine WAV-Datei. */
-  async synthesize(text: string, language: string): Promise<Buffer> {
+  async synthesize(text: string, language: string, voice: CreatureVoice = 'warm'): Promise<Buffer> {
     const url = this.#require(this.options.synthesisUrl);
-    const name = voices[baseLanguage(language)];
+    const name = voices[voice][baseLanguage(language)];
     const received = await this.#run(
       url,
       [{ type: 'synthesize', data: { text, ...(name ? { voice: { name } } : {}) } }],

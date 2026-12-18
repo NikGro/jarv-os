@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { SpeechEngine } from './speech.js';
+import { CreatureVoice, SpeechEngine } from './speech.js';
 import { SecretRequestState } from './vault.js';
 
 /** Kennung eines Objekts. */
@@ -134,10 +134,11 @@ export const CreatureData = z.object({
       'Pro Stelle passt nur ein Accessoire',
     )
     .catch([]),
+  voice: CreatureVoice.catch('warm'),
 });
 
-/** Wie das Wesen aussieht, ohne Name. */
-export type CreatureLook = Omit<z.output<typeof CreatureData>, 'name'>;
+/** Wie das Wesen aussieht, ohne Name und Stimme. */
+export type CreatureLook = Omit<z.output<typeof CreatureData>, 'name' | 'voice'>;
 
 /** Über welchen Kanal ein Gespräch läuft. */
 export const Channel = z.enum(['web']);

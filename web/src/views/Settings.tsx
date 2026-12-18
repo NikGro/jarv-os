@@ -52,6 +52,7 @@ import { PairingSettings } from '@/pairing/PairingSettings';
 import { routeHref } from '@/router';
 import { useAdvancedMode, useSettings } from '@/settings';
 import { SpeechSettings } from '@/speech/SpeechSettings';
+import { VoiceSettings } from '@/speech/VoiceSettings';
 import { useThemePreference } from '@/theme';
 import { TimeSettings } from '@/time';
 import { useAction } from '@/useAction';
@@ -74,6 +75,7 @@ function CreatureSettings({ creature }: { creature: JarvObject<'creature'> }) {
       </Card>
 
       <CreatureLookEditor creature={creature} />
+      <VoiceSettings creature={creature} />
     </>
   );
 }

@@ -24,7 +24,6 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. Neue 
   - *Hoch:* Wie mittel, nur schaut der Wächter großzügiger hin und Jarv schlägt öfter von sich aus etwas vor.
   - Der Ereignis-Wächter ist neu. Der Lern- und der Synchronitäts-Wächter bewerten nur, was im Gespräch passiert ist, nicht was von außen hereinkommt. Später kann auch der Herzschlag als Hintergrundarbeit über ihn laufen.
 
-- **Vorlesen:** Ladeanzeige, solange die Stimme erzeugt wird; beim Abspielen Pause, Weiter, schneller, langsamer. Die Stimme gehört zum Wesen und ist in dessen Einstellungen wählbar.
 - **Wesen blinkt:** Nach dem Wechsel auf eine Seite verschwindet das Wesen manchmal kurz und erscheint sofort wieder. Es soll ohne Flackern stehen bleiben.
 - **Wesen-Seite:** Ladezeit verbessern; das 3D-Fell kostet bei großen Darstellungen viel Grafikleistung.
 

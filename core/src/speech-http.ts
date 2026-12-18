@@ -71,7 +71,8 @@ export function handleSpeech(
       sendJson(response, 400, { error: 'Ungültige Anfrage.' });
       return;
     }
-    const audio = await speech.synthesize(parsed.data.text, parsed.data.language);
+    const { text, language, voice } = parsed.data;
+    const audio = await speech.synthesize(text, language, voice);
     response.writeHead(200, { 'content-type': 'audio/wav', 'content-length': audio.length });
     response.end(audio);
   })().catch((error: unknown) => {

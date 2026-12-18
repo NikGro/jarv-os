@@ -12,7 +12,7 @@ describe('parseObjectData', () => {
     });
   });
 
-  it('gibt dem Wesen ein Standard-Aussehen und erlaubt ein Accessoire pro Stelle', () => {
+  it('gibt dem Wesen ein Standard-Aussehen und eine Stimme und erlaubt ein Accessoire pro Stelle', () => {
     const base = { name: 'Nova', color: '#f2780c' };
     expect(parseObjectData('creature', base)).toEqual({
       ...base,
@@ -21,6 +21,7 @@ describe('parseObjectData', () => {
       glasses: 'none',
       texture: 'fluffy',
       accessories: [],
+      voice: 'warm',
     });
     const parse = (accessories: string[]) =>
       parseObjectData('creature', { ...base, accessories }).accessories;
