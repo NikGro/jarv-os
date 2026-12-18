@@ -1,6 +1,5 @@
-import type { Gesture, MessageError } from '@jarvos/schema';
+import type { Gesture, MessageError, ModelRole } from '@jarvos/schema';
 import type { z } from 'zod';
-import type { ModelRole } from './models.js';
 
 /** Was ein Werkzeug während eines Laufs an der Antwort ergänzen kann. */
 export interface RunContext {

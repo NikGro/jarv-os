@@ -18,7 +18,7 @@
 | **Mehrsprachigkeit** | Übersetzungsschlüssel im ICU-MessageFormat, gemeinsames Paket `packages/i18n`; Web/Apps mit i18next bzw. FormatJS, Supervisor (Rust) liest dieselben Dateien; Formatierung über `Intl` | Eine Quelle für alle Oberflächen; neue Sprache = neue Datei |
 | **Tools** | MCP als internes und externes Protokoll | Ein Werkzeugmodell für alles |
 | **Sprache** | Eine Pipeline auf dem Gerät für alle Kanäle: STT `faster-whisper`/`whisper.cpp`, TTS Piper, VAD Silero; austauschbar gegen Anthropic-Sprachdienste, sobald es sie gibt | Überall gleich, ohne Konto, Audio bleibt zuhause |
-| **Modelle** | Claude Opus 5.5 / Sonnet 5.5 / Haiku 5.5 über das Abo des Nutzers; Claude Code läuft im Hintergrund, gesteuert vom Agent SDK | Vorgegeben, je nach Rolle (siehe [Kapitel 3](03-agent-und-wissen.md#modelle-nur-claude-fest-vorgegeben)) |
+| **Modelle** | Claude Opus 5.5 / Sonnet 5.5 / Haiku 5.5 über das Abo des Nutzers; Claude Code läuft im Hintergrund, gesteuert vom Agent SDK | Je Rolle empfohlen, im erweiterten Modus wählbar (siehe [Kapitel 3](03-agent-und-wissen.md#modelle-nur-claude-je-rolle-empfohlen)) |
 | **Kanäle** | Telegram zuerst (Bot API, Inline-Knöpfe, Sprachnachrichten), dann Matrix/Signal, E-Mail | Telegram hat die beste Bot-UX |
 | **Fernzugriff & Katalog** | Kleiner Projekt-Server: Weiterleitung Ende-zu-Ende-verschlüsselter Nachrichten (WebSocket), später Katalog. Ein Container, selbst betreibbar | Kein Tunnel, keine Bastelei, geringe Kosten |
 

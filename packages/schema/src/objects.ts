@@ -360,6 +360,28 @@ export const HeartbeatInterval = z.union(HEARTBEAT_INTERVALS.map((minutes) => z.
 export type HeartbeatInterval = z.infer<typeof HeartbeatInterval>;
 export const DEFAULT_HEARTBEAT_INTERVAL: HeartbeatInterval = 30;
 
+/** Die Claude-Modelle, aus denen man im erweiterten Modus wählt. */
+export const CLAUDE_MODELS = ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'] as const;
+export const ClaudeModel = z.enum(CLAUDE_MODELS);
+export type ClaudeModel = z.infer<typeof ClaudeModel>;
+
+/**
+ * Welches Modell welche Rolle übernimmt: `main` der Hauptagent, `worker` die Subagenten,
+ * `fast` Wächter, Herzschlag und kleine Hilfsaufgaben (Titel, Zusammenfassungen, Prüfer).
+ */
+export const ModelChoice = z.object({
+  main: ClaudeModel,
+  worker: ClaudeModel,
+  fast: ClaudeModel,
+});
+export type ModelChoice = z.infer<typeof ModelChoice>;
+export type ModelRole = keyof ModelChoice;
+export const DEFAULT_MODELS: ModelChoice = {
+  main: 'claude-opus-5-5',
+  worker: 'claude-sonnet-5-5',
+  fast: 'claude-haiku-5-5',
+};
+
 /**
  * Einstellungen von Jarv-OS selbst (nicht eines Geräts). Die Zeitzone übernimmt die
  * Oberfläche beim ersten Öffnen aus dem Browser; der Herzschlag merkt sich je Person,
@@ -380,6 +402,7 @@ export const SettingsData = z.object({
       agendas: z.record(z.string(), z.string().max(200)).default({}),
     })
     .default({ intervalMinutes: DEFAULT_HEARTBEAT_INTERVAL, lastRunAt: null, agendas: {} }),
+  models: ModelChoice.default(DEFAULT_MODELS),
   speech: z
     .object({
       engine: SpeechEngine.default('local'),
@@ -400,14 +423,15 @@ export type SettingsData = z.output<typeof SettingsData>;
 
 /**
  * Die Einstellungen, die tatsächlich gelten: Im empfohlenen Modus fragt der Agent bei
- * gefährlichen Befehlen nach, Jarv-OS hört selbst zu und liest selbst vor, und der
- * Herzschlag schaut alle 30 Minuten.
+ * gefährlichen Befehlen nach, Jarv-OS hört selbst zu und liest selbst vor, der
+ * Herzschlag schaut alle 30 Minuten, und jede Rolle hat ihr empfohlenes Modell.
  */
 export function effectiveSettings(data: SettingsData): SettingsData {
   if (data.advanced) return data;
   return {
     ...data,
     heartbeat: { ...data.heartbeat, intervalMinutes: DEFAULT_HEARTBEAT_INTERVAL },
+    models: DEFAULT_MODELS,
     speech: { ...data.speech, engine: 'local' },
     approvals: { ...data.approvals, mode: 'ask' },
   };

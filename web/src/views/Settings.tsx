@@ -46,6 +46,7 @@ import { CreatureLookEditor, CreatureNameRow } from '@/creature/CreatureBuilder'
 import { useMood } from '@/creature/useMood';
 import { useI18n } from '@/i18n';
 import { cn } from '@/lib/utils';
+import { ModelSettings } from '@/models/ModelSettings';
 import { NotificationSettings } from '@/notifications/NotificationSettings';
 import { PairingSettings } from '@/pairing/PairingSettings';
 import { routeHref } from '@/router';
@@ -271,7 +272,12 @@ export function Settings({
             <ModeSettings />
           </>
         )}
-        {active === 'claude' && <AccountSettings />}
+        {active === 'claude' && (
+          <>
+            <AccountSettings />
+            <ModelSettings />
+          </>
+        )}
         {active === 'approvals' && (
           <ApprovalSettings creatureName={creature?.data.name ?? t('app.name')} />
         )}

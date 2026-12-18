@@ -1,7 +1,7 @@
 import type { ApprovalMode, JarvObject } from '@jarvos/schema';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Approvals, riskOf, SESSION_IDLE_MS } from './approvals.js';
-import { ensureSettings } from './proactive.js';
+import { ensureSettings } from './settings.js';
 import { Store } from './store.js';
 
 afterEach(() => {

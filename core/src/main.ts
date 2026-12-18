@@ -20,7 +20,8 @@ import { moveNotebook } from './legacy-notebook.js';
 import { Skills } from './skills.js';
 import { announceReply } from './announce.js';
 import { Approvals } from './approvals.js';
-import { ensureSettings, Proactive } from './proactive.js';
+import { Proactive } from './proactive.js';
+import { currentSettings, ensureSettings } from './settings.js';
 import { loadDeviceKey, RemoteLink } from './remote.js';
 import { createRpcHandler } from './rpc.js';
 import { createCoreServer, ensureCreature } from './server.js';
@@ -101,7 +102,11 @@ const tools = [
   ...createVaultTools(context.vault),
   ...(workspace ? createWorkspaceTools(workspace, approvals, jobs, context.vault) : []),
 ];
-const provider = new ClaudeProvider({ ...claude, credentials: account });
+const provider = new ClaudeProvider({
+  ...claude,
+  credentials: account,
+  models: () => currentSettings(store).models,
+});
 const learner = new Learner({ ...context, provider, tools });
 const syncWatcher = new SyncWatcher({ store, provider, jobs });
 const chat = new ChatService({

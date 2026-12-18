@@ -9,7 +9,7 @@ import { Journal } from '../journal.js';
 import { Knowledge } from '../knowledge.js';
 import { Skills } from '../skills.js';
 import { Store } from '../store.js';
-import { ensureSettings } from '../proactive.js';
+import { ensureSettings } from '../settings.js';
 import { LEARN_DELAY_MS, Learner } from './learner.js';
 import type { AgentOutput, AgentProvider, AgentRunInput } from './provider.js';
 import { createTools } from './tools.js';

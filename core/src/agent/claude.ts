@@ -6,9 +6,8 @@ import {
   type SDKMessage,
   type SDKUserMessage,
 } from '@anthropic-ai/claude-agent-sdk';
-import type { UsageWindow } from '@jarvos/schema';
+import { DEFAULT_MODELS, type ModelChoice, type UsageWindow } from '@jarvos/schema';
 import { TOKEN_ENV, type Credentials, type Verdict } from '../account.js';
-import { models } from './models.js';
 import type {
   AgentOutput,
   AgentProvider,
@@ -26,19 +25,19 @@ const toolName = (name: string) =>
   name.startsWith(TOOL_PREFIX) ? name.slice(TOOL_PREFIX.length) : name;
 
 /**
- * Der Helfer, an den der Agent Teilaufgaben abgibt. Er arbeitet mit dem Arbeitsmodell und
- * denselben Jarv-OS-Werkzeugen, startet aber selbst keine weiteren Subagenten.
+ * Der Helfer, an den der Agent Teilaufgaben abgibt. Er arbeitet mit dem Modell für Subagenten
+ * und denselben Jarv-OS-Werkzeugen, startet aber selbst keine weiteren Subagenten.
  */
-const subagents = {
+const subagents = (model: string) => ({
   helper: {
     description:
       'A helper for a self-contained part of the work: research, reading or processing files, or a step that can run in parallel with others. Give it everything it needs in the prompt; it reports back a summary.',
     prompt:
       'You are a helper of a personal assistant. Do the task you are given with the tools you have, then reply with a short summary of what you did and found. You do not talk to the user directly.',
-    model: models.worker,
+    model,
     disallowedTools: [AGENT_TOOL],
   },
-};
+});
 
 const taskStates = { completed: 'done', failed: 'failed', stopped: 'stopped' } as const;
 
@@ -190,6 +189,8 @@ export interface ClaudeProviderOptions {
   workDir: string;
   configDir: string;
   credentials: Credentials;
+  /** Die Modelle, die gerade gelten; wird bei jedem Lauf neu gelesen. */
+  models: () => ModelChoice;
 }
 
 /** Wie lange eine Prüfanfrage höchstens dauern darf. */
@@ -208,7 +209,7 @@ export async function verifyClaudeToken(
     const messages = query({
       prompt: 'Reply with OK.',
       options: {
-        model: models.fast,
+        model: DEFAULT_MODELS.fast,
         tools: [],
         maxTurns: 1,
         settingSources: [],
@@ -283,7 +284,7 @@ export async function readClaudeUsage(
     const session = query({
       prompt: idle,
       options: {
-        model: models.fast,
+        model: DEFAULT_MODELS.fast,
         tools: [],
         settingSources: [],
         persistSession: false,
@@ -329,6 +330,7 @@ export class ClaudeProvider implements AgentProvider {
       abortController.abort();
     });
 
+    const models = this.options.models();
     const messages = query({
       prompt: input.prompt,
       options: {
@@ -336,7 +338,7 @@ export class ClaudeProvider implements AgentProvider {
         systemPrompt: input.systemPrompt,
         ...(input.standalone
           ? { tools: [], persistSession: false }
-          : { tools: [AGENT_TOOL], agents: subagents }),
+          : { tools: [AGENT_TOOL], agents: subagents(models.worker) }),
         mcpServers: { [SERVER_NAME]: server },
         allowedTools: [
           ...(input.standalone ? [] : [AGENT_TOOL]),

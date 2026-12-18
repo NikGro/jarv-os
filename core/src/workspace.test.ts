@@ -12,7 +12,7 @@ import type { RunContext } from './agent/provider.js';
 import { createWorkspaceTools } from './agent/workspace-tools.js';
 import { Approvals } from './approvals.js';
 import { Jobs } from './jobs.js';
-import { ensureSettings } from './proactive.js';
+import { ensureSettings } from './settings.js';
 import { createCoreServer } from './server.js';
 import { Store } from './store.js';
 import { Vault } from './vault.js';

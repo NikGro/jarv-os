@@ -7,6 +7,7 @@ import {
   type ObjectData,
 } from '@jarvos/schema';
 import type { Jobs } from './jobs.js';
+import { findSettings } from './settings.js';
 import type { Store } from './store.js';
 import { isTimeZone, nextRun, systemTimeZone } from './time.js';
 
@@ -22,7 +23,6 @@ export const PAYLOAD_LIMIT = 4000;
 const SCRIPT_TIMEOUT_MS = 120_000;
 
 type Schedule = JarvObject<'schedule'>;
-type Settings = JarvObject<'settings'>;
 
 export type WebhookResult = 'ok' | 'not_found' | 'disabled' | 'too_soon';
 
@@ -40,13 +40,6 @@ export interface ProactiveOptions {
   /** Führt das Vorab-Skript eines Zeitplans im Arbeitsplatz aus; `null` ohne Arbeitsplatz. */
   runScript: ((script: string, timeoutMs: number) => Promise<CommandResult>) | null;
   now?: () => Date;
-}
-
-/** Legt beim ersten Start die Einstellungen an. */
-export function ensureSettings(store: Store): void {
-  if (!Object.values(store.objects).some((o) => o.kind === 'settings')) {
-    store.dispatch({ type: 'object.create', kind: 'settings', data: {} }, 'system');
-  }
 }
 
 /**
@@ -111,7 +104,7 @@ export class Proactive {
 
   /** Die Zeitzone von Jarv-OS: aus den Einstellungen, sonst die des Systems. */
   timeZone(): string {
-    const zone = this.#settings()?.data.timezone;
+    const zone = findSettings(this.#store)?.data.timezone;
     return zone && isTimeZone(zone) ? zone : systemTimeZone();
   }
 
@@ -171,10 +164,6 @@ export class Proactive {
 
   #schedules(): Schedule[] {
     return Object.values(this.#store.objects).filter((o): o is Schedule => o.kind === 'schedule');
-  }
-
-  #settings(): Settings | undefined {
-    return Object.values(this.#store.objects).find((o): o is Settings => o.kind === 'settings');
   }
 
   #planAll(): void {
@@ -253,7 +242,7 @@ export class Proactive {
    * Hauptchat. Er arbeitet auch nachts.
    */
   #heartbeat(now: Date): void {
-    const settings = this.#settings();
+    const settings = findSettings(this.#store);
     if (!settings) return;
     const {
       intervalMinutes,

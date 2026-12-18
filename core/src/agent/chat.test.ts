@@ -9,7 +9,7 @@ import { Skills } from '../skills.js';
 import { ActionError, Store } from '../store.js';
 import { Approvals } from '../approvals.js';
 import { Jobs } from '../jobs.js';
-import { ensureSettings } from '../proactive.js';
+import { ensureSettings } from '../settings.js';
 import { ChatService, TITLE_LENGTH, type EventReply } from './chat.js';
 import { SILENT_REPLY } from './prompt.js';
 import type { AgentOutput, AgentProvider, AgentRunInput } from './provider.js';

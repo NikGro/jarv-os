@@ -1,7 +1,8 @@
 import { DEFAULT_HEARTBEAT_INTERVAL, type CommandResult, type JarvObject } from '@jarvos/schema';
 import { afterEach, describe, expect, it } from 'vitest';
 import { Jobs } from './jobs.js';
-import { ensureSettings, Proactive } from './proactive.js';
+import { Proactive } from './proactive.js';
+import { ensureSettings } from './settings.js';
 import { Store } from './store.js';
 
 const HEARTBEAT_MS = DEFAULT_HEARTBEAT_INTERVAL * 60_000;
