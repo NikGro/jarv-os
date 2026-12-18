@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Connectors } from '../connectors/connectors.js';
-import { fakeFetch } from '../connectors/fake-fetch.js';
+import { fakeFetch } from '../fake-fetch.js';
 import { Store } from '../store.js';
 import { createConnectorTools } from './connector-tools.js';
 import type { RunContext } from './provider.js';

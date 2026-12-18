@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Store } from '../store.js';
 import { Connectors, type Connector } from './connectors.js';
-import { fakeFetch } from './fake-fetch.js';
+import { fakeFetch } from '../fake-fetch.js';
 
 afterEach(() => {
   vi.unstubAllGlobals();

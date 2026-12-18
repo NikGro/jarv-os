@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fakeFetch } from './fake-fetch.js';
+import { fakeFetch } from '../fake-fetch.js';
 import { googleClient } from './google.js';
 import { icloudClient } from './icloud.js';
 import { microsoftClient } from './microsoft.js';

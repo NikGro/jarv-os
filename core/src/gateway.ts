@@ -18,6 +18,7 @@ import { ConnectorError } from './connectors/http.js';
 import { ActionError, type Store } from './store.js';
 import { SpeechError } from './speech.js';
 import { isVisible, ownAction, visibleOps } from './visibility.js';
+import { CatalogError } from './skill-catalog.js';
 import { VaultError } from './vault.js';
 import { WorkspaceError } from './workspace.js';
 
@@ -45,6 +46,7 @@ const userErrors = [
   VaultError,
   SpeechError,
   ConnectorError,
+  CatalogError,
 ];
 
 function errorMessage(error: unknown): string {

@@ -104,6 +104,7 @@ Stand: ✅ erledigt · ⬜ offen
 - ✅ Tresor im Core: Passwörter je Person verschlüsselt, maskiertes Feld im Chat, Übergabe an Befehle und Hintergrundprozesse als Umgebungsvariablen mit geschwärzter Ausgabe, Eintippen im Browser, Ansicht in den Einstellungen
 - ✅ Standard-Werkzeuge: Websuche und Seiten lesen (Claude Code), Chromium im Arbeitsplatz mit Werkzeugen zum Öffnen, Klicken und Tippen, Reiter „Desktop“ mit dem letzten Bildschirmfoto; Werkzeug-Sammlung `tools/` für Beiträge per Pull-Request, mitgeliefert Texterkennung (Tesseract)
 - ✅ iOS-App (React Native/Expo) über SideStore: Koppeln per QR-Code, zuhause direkt und unterwegs durch den Tunnel, Chat, Aufgaben, Mitteilungen über den Hintergrundabruf; die CI baut die `.ipa` und veröffentlicht jede neue App-Version mit SideStore-Quelle als Release
+- ✅ Skill-Katalog: Skills von Anthropic und OpenAI lesen und bewusst übernehmen (mit Quelle, aktualisierbar), Suche für den Agenten
 - ⬜ Weitere Widgets im Chat (Tabelle, Kacheln, Freigabe, Callout) als eigener Katalog in `@jarvos/widgets`
 
 ### Phase 1 · Der Agent wird nützlich (MVP)
@@ -117,7 +118,7 @@ Stand: ✅ erledigt · ⬜ offen
 - Einklappbare Gedanken im Web-Chat
 - Wächter: Lern-Wächter ausbauen (Dateien im Zuhause, Charakter-Vorschläge, Lernen mit Rückfrage), Synchronitäts-Wächter mit Werkzeugen außerhalb des Arbeitsplatzes (Browser, Tresor)
 - Zeichenlimits für Charakter und Nutzer
-- Skills & Tools: Lernschleife, Skills aus dem Katalog installieren, eigene MCP-Server verwalten
+- Skills & Tools: Lernschleife, eigene MCP-Server verwalten
 - Telegram-Kanal (eigene Gespräche, gemeinsames Gedächtnis, Sprachnachrichten, Link zum maskierten Feld des Tresors)
 - Inline-Elemente (Chips) im Web-Chat
 - Gesprächsmodus (Sprache) im Web, Vorlesen schon während des Streamens

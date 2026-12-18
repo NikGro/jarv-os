@@ -22,6 +22,7 @@ import { ClaudeLogin } from './claude-login.js';
 import { Connectors } from './connectors/connectors.js';
 import { Journal } from './journal.js';
 import { Knowledge } from './knowledge.js';
+import { SkillCatalog } from './skill-catalog.js';
 import { Skills } from './skills.js';
 import { Approvals } from './approvals.js';
 import { Jobs } from './jobs.js';
@@ -111,6 +112,7 @@ async function startCore(relayUrl?: string): Promise<TestCore> {
     webhook: (id, key, payload) => proactive.webhook(id, key, payload),
     rpc: createRpcHandler({
       ...context,
+      catalog: new SkillCatalog(context.skills, []),
       tools: [],
       chat,
       account,

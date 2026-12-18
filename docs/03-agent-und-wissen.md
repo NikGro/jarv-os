@@ -191,12 +191,20 @@ flowchart LR
 2. **Messbar.** Erfolgsquote und letzte Nutzung. Lange ungenutzte gelernte Skills werden archiviert (nie gelöscht).
 3. **Skills mit Skripten** laufen beim ersten Mal in einer Werkbank.
 
-### Skills teilen: der Katalog
+### Skills übernehmen: gepflegte Kataloge
+
+Unter „Skills & Tools → Katalog“ stehen fertige Skills aus gepflegten Katalogen im offenen Agent-Skills-Format: die Beispiel-Skills von Anthropic (`anthropics/skills`) und die kuratierten Skills von OpenAI (`openai/skills`, Ordner `skills/.curated`). Beide nutzen dasselbe Format mit `SKILL.md` und Zusatzdateien; andere anbieterübergreifende Sammlungen sind meist Linklisten oder an ein Werkzeug gebunden und kommen deshalb nicht in die Auswahl.
+
+- **Bewusst übernehmen:** Jeder Skill lässt sich lesen, bevor man ihn mit „Übernehmen“ samt allen Dateien in die eigenen Skills holt. Automatisch kommt nichts dazu. Ein übernommener Skill merkt sich seine Quelle; „Aktualisieren“ holt die neue Fassung. Einen eigenen Skill gleichen Namens überschreibt der Katalog nie.
+- **Der Agent empfiehlt:** Mit `search_skill_catalog` sucht er passende Skills und verlinkt auf den Katalog; übernehmen kann nur die Person.
+- **So ist es umgesetzt:** Der Core liest je Katalog den Dateibaum über die GitHub-API (eine Anfrage) und die `SKILL.md`-Dateien über `raw.githubusercontent.com` und merkt sich die Übersicht sechs Stunden. Ein Skill darf höchstens 200 Dateien und 10 MB haben; die Lizenzangabe aus der `SKILL.md` steht dabei.
+
+### Skills teilen: der eigene Katalog
 
 Weil es ohnehin einen Projekt-Server gibt (siehe [Kapitel 5](05-oberflaeche-und-sync.md#verbindung-zwischen-jarv-os-und-dem-handy)), gibt es dort von Anfang an einen **Katalog** für Skills, Werkzeuge (MCP-Server, Integrationen) und Widget-Pakete.
 - **Teilen:** Unter „Skills & Tools“ hat jeder Skill einen Knopf „Im Katalog teilen“. Vor dem Hochladen entfernt Jarv-OS persönliche Daten (Namen, Adressen, Zugangsdaten). Der Nutzer sieht die bereinigte Fassung und bestätigt sie.
 - **Prüfung:** Eingereichte Skills werden automatisch geprüft (Schadcode, Prompt-Injection, Datenabfluss) und erst dann sichtbar. Skripte in Skills laufen wie immer nur im Arbeitsplatz.
-- **Finden:** Der Agent darf im Katalog selbst nach passenden Skills suchen und sie vorschlagen. Installiert wird erst nach Bestätigung.
+- **Finden:** Der Agent sucht dort wie in den gepflegten Katalogen nach passenden Skills und schlägt sie vor. Übernommen wird erst durch die Person.
 - **Kompatibel:** Das Format ist das offene Agent-Skills-Format, also funktionieren Skills auch mit Claude Code, Hermes oder OpenClaw.
 
 ## Wächter: unabhängige Prüfer im Hintergrund

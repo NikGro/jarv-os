@@ -23,9 +23,11 @@ import {
 import {
   SKILL_BODY_LIMIT,
   SkillDescription,
+  CatalogSource,
   SkillName,
   type Skill,
   type SkillSummary,
+  type CatalogSkill,
   type ToolInfo,
 } from './skills.js';
 
@@ -110,6 +112,12 @@ export const rpcMethods = {
     body: z.string().max(SKILL_BODY_LIMIT),
   }),
   'skills.delete': z.object({ name: SkillName }),
+  /** Die Skills der Kataloge, mit ihrem Zustand hier. */
+  'skills.catalog': z.object({}),
+  /** Die Anleitung eines Skills im Katalog, zum Lesen vor dem Übernehmen. */
+  'skills.catalogRead': z.object({ source: CatalogSource, name: SkillName }),
+  /** Übernimmt einen Skill aus dem Katalog mit allen Dateien. */
+  'skills.adopt': z.object({ source: CatalogSource, name: SkillName }),
   /** Die Werkzeuge, die der Agent gerade hat. */
   'tools.list': z.object({}),
   'chat.stop': z.object({ conversationId: ObjectId }),
@@ -225,6 +233,9 @@ export interface RpcResults {
   'skills.read': Skill;
   'skills.write': null;
   'skills.delete': null;
+  'skills.catalog': CatalogSkill[];
+  'skills.catalogRead': string;
+  'skills.adopt': null;
   'tools.list': ToolInfo[];
   'chat.stop': null;
   'chat.retry': null;

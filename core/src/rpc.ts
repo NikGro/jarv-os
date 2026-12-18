@@ -19,6 +19,7 @@ import { hatchingAgenda, startHatching } from './hatching.js';
 import type { Journal } from './journal.js';
 import { pillars, type Knowledge } from './knowledge.js';
 import type { RemoteLink } from './remote.js';
+import type { SkillCatalog } from './skill-catalog.js';
 import type { Skills } from './skills.js';
 import type { Speech } from './speech.js';
 import type { Store } from './store.js';
@@ -33,6 +34,7 @@ export interface RpcContext {
   knowledge: Knowledge;
   journal: Journal;
   skills: Skills;
+  catalog: SkillCatalog;
   approvals: Approvals;
   jobs: Jobs;
   vault: Vault;
@@ -71,6 +73,7 @@ function createHandlers({
   knowledge,
   journal,
   skills,
+  catalog,
   approvals,
   jobs,
   vault,
@@ -114,6 +117,12 @@ function createHandlers({
     },
     'skills.delete': ({ name }) => {
       skills.delete(name);
+      return null;
+    },
+    'skills.catalog': () => catalog.list(),
+    'skills.catalogRead': ({ source, name }) => catalog.read(source, name),
+    'skills.adopt': async ({ source, name }) => {
+      await catalog.adopt(source, name);
       return null;
     },
     'tools.list': () => [...tools],

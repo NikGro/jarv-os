@@ -16,6 +16,7 @@ import { createProfileTools } from './agent/profile-tools.js';
 import { createTools } from './agent/tools.js';
 import { createVaultTools } from './agent/vault-tools.js';
 import { createBrowserTools } from './agent/browser-tools.js';
+import { createCatalogTools } from './agent/catalog-tools.js';
 import { createWorkspaceTools } from './agent/workspace-tools.js';
 import { loadConfig } from './config.js';
 import { Jobs } from './jobs.js';
@@ -31,6 +32,7 @@ import { loadDeviceKey, RemoteLink } from './remote.js';
 import { createRpcHandler } from './rpc.js';
 import { SelfAddresses } from './device.js';
 import { createCoreServer, ensureCreature } from './server.js';
+import { SkillCatalog } from './skill-catalog.js';
 import { Speech } from './speech.js';
 import { Store } from './store.js';
 import { requestReset, resetIfRequested } from './reset.js';
@@ -86,6 +88,7 @@ const context = {
   journal,
   skills: new Skills(dir('wissen/skills')),
 };
+const catalog = new SkillCatalog(context.skills);
 const speech = new Speech({
   recognitionUrl: config.speechRecognitionUrl,
   synthesisUrl: config.speechSynthesisUrl,
@@ -124,6 +127,7 @@ const ownTools = [
   ...createProfileTools(access),
   ...createVaultTools(context.vault),
   ...createConnectorTools(connectors),
+  ...createCatalogTools(catalog),
   ...(workspace
     ? [
         ...createWorkspaceTools(workspace, approvals, jobs, context.vault),
@@ -224,6 +228,7 @@ const server = createCoreServer(store, access, {
   speech,
   rpc: createRpcHandler({
     ...context,
+    catalog,
     tools: toolInfo,
     chat,
     account,

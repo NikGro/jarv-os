@@ -35,6 +35,7 @@ const groupOf: Record<string, ToolGroup> = {
   read_skill: 'skills',
   write_skill: 'skills',
   delete_skill: 'skills',
+  search_skill_catalog: 'skills',
   run_command: 'workspace',
   list_files: 'workspace',
   read_file: 'workspace',
