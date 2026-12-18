@@ -4,11 +4,11 @@ import { Square, Volume2 } from 'lucide-react';
 import { ErrorNote } from '@/components/error-note';
 import { IconButton } from '@/components/icon-button';
 import { useI18n } from '@/i18n';
-import { useSettings } from '@/settings';
+import { useEffectiveSettings } from '@/settings';
 import { speaker } from '@/speech/speaker';
 
 function useEngine() {
-  return useSettings()?.data.speech ?? { engine: 'local' as const, autoRead: false };
+  return useEffectiveSettings()?.speech ?? { engine: 'local' as const, autoRead: false };
 }
 
 /** Vorlesen-Knopf an einer Antwort; ein zweiter Klick hält an. */

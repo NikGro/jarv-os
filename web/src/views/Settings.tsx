@@ -18,18 +18,17 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { AccountSettings } from '@/account';
-import { useAdvancedMode } from '@/advanced';
 import { ApprovalSettings } from '@/approvals/ApprovalSettings';
 import { AccessSettings } from '@/auth';
 import { PeopleSettings } from '@/profile/PeopleSettings';
 import { ProfileSettings } from '@/profile/ProfileSettings';
 import { Page } from '@/components/page';
+import { ErrorNote } from '@/components/error-note';
 import { Section } from '@/components/section';
 import { Segmented } from '@/components/segmented';
 import { SettingRow } from '@/components/setting-row';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Switch } from '@/components/ui/switch';
 import { Creature } from '@/creature/Creature';
 import { CreatureLookEditor, CreatureNameRow } from '@/creature/CreatureBuilder';
 import { useMood } from '@/creature/useMood';
@@ -38,9 +37,11 @@ import { cn } from '@/lib/utils';
 import { NotificationSettings } from '@/notifications/NotificationSettings';
 import { PairingSettings } from '@/pairing/PairingSettings';
 import { routeHref } from '@/router';
+import { useAdvancedMode, useSettings } from '@/settings';
 import { SpeechSettings } from '@/speech/SpeechSettings';
 import { useThemePreference } from '@/theme';
 import { TimeSettings } from '@/time';
+import { useAction } from '@/useAction';
 
 const themeKeys: Record<ThemePreference, MessageKey> = {
   system: 'settings.appearance.system',
@@ -95,19 +96,32 @@ export function AppearanceSettings() {
   );
 }
 
-/** Erweiterter Modus dieses Geräts (siehe `useAdvancedMode`). */
-function AdvancedSettings() {
+/** Empfohlener oder erweiterter Modus für den ganzen Haushalt (siehe `effectiveSettings`). */
+export function ModeSettings() {
   const { t } = useI18n();
-  const [advanced, setAdvanced] = useAdvancedMode();
+  const settings = useSettings();
+  const { run, error } = useAction();
+  if (!settings) return null;
+  const mode = settings.data.advanced ? 'advanced' : 'recommended';
   return (
-    <Section>
-      <SettingRow label={t('settings.advanced.title')} hint={t('settings.advanced.hint')}>
-        <Switch
-          checked={advanced}
-          aria-label={t('settings.advanced.title')}
-          onCheckedChange={setAdvanced}
-        />
-      </SettingRow>
+    <Section title={t('settings.mode.title')} description={t('settings.mode.hint')}>
+      <Segmented<typeof mode>
+        label={t('settings.mode.title')}
+        value={mode}
+        options={[
+          { value: 'recommended', label: t('settings.mode.recommended') },
+          { value: 'advanced', label: t('settings.mode.advanced') },
+        ]}
+        onChange={(value) => {
+          void run({
+            type: 'object.update',
+            id: settings.id,
+            changes: { advanced: value === 'advanced' },
+          });
+        }}
+      />
+      <p className="text-sm text-muted-foreground">{t(`settings.mode.${mode}.hint`)}</p>
+      <ErrorNote error={error} />
     </Section>
   );
 }
@@ -142,7 +156,13 @@ const sectionIcons: Record<SettingsSection, LucideIcon> = {
 };
 
 /** Untermenü der Einstellungen: am Desktop links daneben, am Handy als eigene Liste. */
-function SectionNav({ active }: { active: SettingsSection | null }) {
+function SectionNav({
+  sections,
+  active,
+}: {
+  sections: readonly SettingsSection[];
+  active: SettingsSection | null;
+}) {
   const { t } = useI18n();
   return (
     <nav aria-label={t('settings.title')}>
@@ -183,7 +203,10 @@ export function Settings({
   param: string | null;
 }) {
   const { t } = useI18n();
-  const chosen = sections.find((section) => section === param) ?? null;
+  // Freigaben stehen im empfohlenen Modus fest auf „bei Gefährlichem fragen“.
+  const advanced = useAdvancedMode();
+  const shown = advanced ? sections : sections.filter((section) => section !== 'approvals');
+  const chosen = shown.find((section) => section === param) ?? null;
   // Am Desktop ist immer ein Bereich offen; am Handy zeigt `#settings` die Liste.
   const active = chosen ?? 'profile';
 
@@ -191,7 +214,7 @@ export function Settings({
     <Page wide className="md:grid-cols-[15rem_minmax(0,1fr)] md:items-start md:gap-8">
       <div className={cn('grid gap-4 md:sticky md:top-0', chosen && 'max-md:hidden')}>
         <h1 className="text-2xl font-semibold tracking-tight">{t('settings.title')}</h1>
-        <SectionNav active={active} />
+        <SectionNav sections={shown} active={active} />
       </div>
       <div
         className={cn('grid max-w-3xl grid-cols-[minmax(0,1fr)] gap-4', !chosen && 'max-md:hidden')}
@@ -211,7 +234,7 @@ export function Settings({
         {active === 'appearance' && (
           <>
             <AppearanceSettings />
-            <AdvancedSettings />
+            <ModeSettings />
           </>
         )}
         {active === 'claude' && <AccountSettings />}

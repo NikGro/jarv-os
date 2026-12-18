@@ -1,6 +1,6 @@
 import { SquareTerminal } from 'lucide-react';
 import { lazy, Suspense } from 'react';
-import { useAdvancedMode } from '@/advanced';
+import { useAdvancedMode } from '@/settings';
 import { Page, PageHeader } from '@/components/page';
 import { Section } from '@/components/section';
 import { TabLinks } from '@/components/tab-links';
@@ -21,7 +21,7 @@ const Terminal = lazy(() => import('@/workspace/Terminal'));
  */
 export function Workspace({ param, creatureName }: { param: string | null; creatureName: string }) {
   const { t } = useI18n();
-  const [advanced] = useAdvancedMode();
+  const advanced = useAdvancedMode();
   const parsed = parseWorkspaceParam(param);
   const { folder, file } = parsed;
   const tab = parsed.tab === 'shell' && !advanced ? 'terminal' : parsed.tab;

@@ -32,7 +32,7 @@ Jedes Tool (nativ, Integration, MCP) hat eine **Risikoklasse** und eine **Standa
 
 ### Freigabe von Befehlen
 
-Befehle im Arbeitsplatz (`run_command`, Hintergrundprozesse) und Befehle, die später unbeaufsichtigt laufen (Beobachter, Vorab-Skripte von Zeitplänen), prüft der Core, bevor sie laufen oder abgelegt werden. Wie streng, stellt man unter **Einstellungen → Freigaben** für die ganze Instanz ein:
+Befehle im Arbeitsplatz (`run_command`, Hintergrundprozesse) und Befehle, die später unbeaufsichtigt laufen (Beobachter, Vorab-Skripte von Zeitplänen), prüft der Core, bevor sie laufen oder abgelegt werden. Wie streng, stellt man im erweiterten Modus unter **Einstellungen → Freigaben** für die ganze Instanz ein; im empfohlenen Modus gilt immer „Gefährliche“ (siehe [Kapitel 5](05-oberflaeche-und-sync.md#empfohlener-und-erweiterter-modus)):
 
 | Modus | Verhalten |
 |-------|-----------|

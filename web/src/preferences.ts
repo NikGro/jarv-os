@@ -5,7 +5,6 @@ import type { ThemePreference } from '@jarvos/theme';
 const keys = {
   locale: 'jarvos.locale',
   theme: 'jarvos.theme',
-  advanced: 'jarvos.advanced',
 } as const;
 
 const themePreferences: readonly ThemePreference[] = ['system', 'dark', 'light'];
@@ -32,14 +31,4 @@ export function loadLocale(): Locale {
 
 export function saveLocale(locale: Locale): void {
   localStorage.setItem(keys.locale, locale);
-}
-
-/** Erweiterter Modus: Arbeitsplatz selbst bearbeiten und eine eigene Shell öffnen. */
-export function loadAdvancedMode(): boolean {
-  return localStorage.getItem(keys.advanced) === 'on';
-}
-
-export function saveAdvancedMode(on: boolean): void {
-  if (on) localStorage.setItem(keys.advanced, 'on');
-  else localStorage.removeItem(keys.advanced);
 }

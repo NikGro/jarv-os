@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { setTyping } from '@/creature/typing';
 import { useI18n } from '@/i18n';
 import { cn } from '@/lib/utils';
-import { useSettings } from '@/settings';
+import { useEffectiveSettings } from '@/settings';
 import { dictationBlocker, useDictation } from '@/speech/useDictation';
 
 /** Höchste Höhe des Eingabefelds, danach scrollt es. */
@@ -34,7 +34,7 @@ export function Composer({
   const { t, locale } = useI18n();
   const [text, setText] = useState('');
   const area = useRef<HTMLTextAreaElement>(null);
-  const engine = useSettings()?.data.speech.engine ?? 'local';
+  const engine = useEffectiveSettings()?.speech.engine ?? 'local';
   /** Was vor dem Diktat im Feld stand; das Erkannte kommt dahinter. */
   const before = useRef('');
   const dictation = useDictation(engine, locale, (spoken) => {

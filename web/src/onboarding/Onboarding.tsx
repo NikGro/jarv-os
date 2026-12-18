@@ -26,7 +26,7 @@ import { HatchingChat } from '@/onboarding/HatchingChat';
 import { stepsFor, type OnboardingStep } from '@/onboarding/steps';
 import { navigate } from '@/router';
 import { TimeSettings } from '@/time';
-import { AppearanceSettings } from '@/views/Settings';
+import { AppearanceSettings, ModeSettings } from '@/views/Settings';
 
 /** Wo das Onboarding steht, damit ein Neuladen nicht von vorn beginnt. */
 const STEP_KEY = 'jarvos.onboarding.step';
@@ -109,11 +109,10 @@ function Flow({
   const creature = objectsOfKind(objects, 'creature')[0];
   const name = creature?.data.name ?? t('app.name');
   const others = people.filter((p) => p.id !== person.id && p.onboarded);
+  const first = others.length === 0;
 
   // Die Schritte stehen fest, damit sie sich nicht verschieben, sobald Claude verbunden ist.
-  const [steps] = useState(() =>
-    stepsFor({ first: others.length === 0, connected: initiallyConnected }),
-  );
+  const [steps] = useState(() => stepsFor({ first, connected: initiallyConnected }));
   const [step, setStep] = useState<OnboardingStep>(
     () => (localStorage.getItem(STEP_KEY) as OnboardingStep | null) ?? 'welcome',
   );
@@ -186,7 +185,13 @@ function Flow({
       );
       break;
     case 'appearance':
-      body = <AppearanceSettings />;
+      // Den Modus wählt, wer Jarv-OS einrichtet; er gilt für den ganzen Haushalt.
+      body = (
+        <>
+          <AppearanceSettings />
+          {first && <ModeSettings />}
+        </>
+      );
       break;
     case 'claude':
       body = connected ? (

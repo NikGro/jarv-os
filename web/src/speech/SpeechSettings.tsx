@@ -7,7 +7,7 @@ import { StatusDot } from '@/components/status-dot';
 import { Switch } from '@/components/ui/switch';
 import { useI18n } from '@/i18n';
 import { useRemote } from '@/jarv';
-import { useSettings } from '@/settings';
+import { useAdvancedMode, useSettings } from '@/settings';
 import { useAction } from '@/useAction';
 import { browserRecognition } from '@/speech/recognition';
 
@@ -26,6 +26,8 @@ function StatusLine({ label, state }: { label: string; state: 'online' | 'offlin
 export function SpeechSettings() {
   const { t } = useI18n();
   const settings = useSettings();
+  // Wer zuhört und vorliest, wählt man nur im erweiterten Modus; sonst ist es Jarv-OS.
+  const advanced = useAdvancedMode();
   const { run, error } = useAction();
   const status = useRemote('speech.status', {}, null);
   if (!settings) return null;
@@ -44,31 +46,33 @@ export function SpeechSettings() {
 
   return (
     <>
-      <Section title={t('settings.speech.engine')} description={t('settings.speech.hint')}>
-        <Segmented<SpeechEngine>
-          label={t('settings.speech.engine')}
-          value={engine}
-          options={[
-            { value: 'local', label: t('settings.speech.engine.local') },
-            { value: 'device', label: t('settings.speech.engine.device') },
-          ]}
-          onChange={(value) => {
-            update({ engine: value });
-          }}
-        />
-        <p className="text-sm text-muted-foreground">
-          {t(`settings.speech.engine.${engine}.hint`)}
-        </p>
-        {shown && (
-          <ul className="grid gap-1">
-            <StatusLine label={t('settings.speech.recognition')} state={shown.recognition} />
-            <StatusLine label={t('settings.speech.synthesis')} state={shown.synthesis} />
-          </ul>
-        )}
-        {!window.isSecureContext && (
-          <p className="text-sm text-muted-foreground">{t('speech.blocked.insecure')}</p>
-        )}
-      </Section>
+      {advanced && (
+        <Section title={t('settings.speech.engine')} description={t('settings.speech.hint')}>
+          <Segmented<SpeechEngine>
+            label={t('settings.speech.engine')}
+            value={engine}
+            options={[
+              { value: 'local', label: t('settings.speech.engine.local') },
+              { value: 'device', label: t('settings.speech.engine.device') },
+            ]}
+            onChange={(value) => {
+              update({ engine: value });
+            }}
+          />
+          <p className="text-sm text-muted-foreground">
+            {t(`settings.speech.engine.${engine}.hint`)}
+          </p>
+          {shown && (
+            <ul className="grid gap-1">
+              <StatusLine label={t('settings.speech.recognition')} state={shown.recognition} />
+              <StatusLine label={t('settings.speech.synthesis')} state={shown.synthesis} />
+            </ul>
+          )}
+          {!window.isSecureContext && (
+            <p className="text-sm text-muted-foreground">{t('speech.blocked.insecure')}</p>
+          )}
+        </Section>
+      )}
       <Section>
         <SettingRow
           label={t('settings.speech.auto_read')}

@@ -10,7 +10,7 @@ import {
   RotateCw,
 } from 'lucide-react';
 import { useState, type ReactNode, type SubmitEvent } from 'react';
-import { useAdvancedMode } from '@/advanced';
+import { useAdvancedMode } from '@/settings';
 import { ConfirmButton } from '@/components/confirm-button';
 import { EmptyState } from '@/components/page';
 import { ErrorNote } from '@/components/error-note';
@@ -159,7 +159,7 @@ function EntryRow({ entry, editable }: { entry: WorkspaceEntry; editable: boolea
 /** Ein Ordner im Zuhause des Arbeitsplatzes; anlegen und löschen im erweiterten Modus. */
 export function FolderView({ path }: { path: string }) {
   const { t } = useI18n();
-  const [editable] = useAdvancedMode();
+  const editable = useAdvancedMode();
   const entries = useRemote('workspace.list', { path }, 'workspace');
   const [creating, setCreating] = useState<'file' | 'folder' | null>(null);
   const toggle = (type: 'file' | 'folder') => {
@@ -232,7 +232,7 @@ export function FolderView({ path }: { path: string }) {
 /** Eine Datei: Textdateien lassen sich ansehen, im erweiterten Modus auch bearbeiten. */
 export function FileView({ path }: { path: string }) {
   const { t, locale } = useI18n();
-  const [editable] = useAdvancedMode();
+  const editable = useAdvancedMode();
   const file = useRemote('workspace.read', { path }, 'workspace');
   const { attempt, error, client } = useAction();
   const [draft, setDraft] = useState<string | null>(null);

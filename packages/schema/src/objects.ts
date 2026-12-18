@@ -319,6 +319,11 @@ export const JobData = z.object({
  * was er zuletzt gemeldet hat, damit er nicht jede halbe Stunde dasselbe weckt.
  */
 export const SettingsData = z.object({
+  /**
+   * Erweiterter Modus für den ganzen Haushalt. Ohne ihn gelten für technische Einstellungen
+   * feste Empfehlungen (siehe `effectiveSettings`), und der Arbeitsplatz ist nur zum Zuschauen.
+   */
+  advanced: z.boolean().default(false),
   timezone: z.string().min(1).max(100).nullable().default(null),
   heartbeat: z
     .object({
@@ -342,6 +347,21 @@ export const SettingsData = z.object({
     })
     .default({ mode: 'ask', grants: [] }),
 });
+
+export type SettingsData = z.output<typeof SettingsData>;
+
+/**
+ * Die Einstellungen, die tatsächlich gelten: Im empfohlenen Modus fragt der Agent bei
+ * gefährlichen Befehlen nach, und Jarv-OS hört selbst zu und liest selbst vor.
+ */
+export function effectiveSettings(data: SettingsData): SettingsData {
+  if (data.advanced) return data;
+  return {
+    ...data,
+    speech: { ...data.speech, engine: 'local' },
+    approvals: { ...data.approvals, mode: 'ask' },
+  };
+}
 
 /** Hauptchat (einer je Person, bleibt immer) oder Unterchat zu einem Thema. */
 export const ConversationKind = z.enum(['main', 'sub']);
