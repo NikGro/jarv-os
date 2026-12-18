@@ -15,7 +15,6 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. Neue 
 
 ### Oberfläche und Wesen
 
-- **Wesen wieder wie vor der Leistungsoptimierung:** Seitdem rauscht das Fell, und klein dargestellt ist das Wesen verschwommen. Die bessere Darstellung ist wichtiger als die Grafikleistung.
 - **Wo das Wesen sitzt:** umstellbar zwischen oben über dem Chat (wie bisher) und neben dem Eingabefeld.
 - **Weichere Übergänge** zwischen den Animationen des Wesens.
 - **Monokel** mit dickerem Rahmen.

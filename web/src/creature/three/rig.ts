@@ -57,17 +57,9 @@ export interface Rig {
   dispose(): void;
 }
 
-/**
- * Wie fein der Körper aufgelöst ist: die deckende Haut fein, damit der Umriss glatt bleibt,
- * die Fellschalen gröber, weil sie bis zu 36-mal gezeichnet werden und das Netz die Kosten
- * eines Bildes bestimmt.
- */
-const SKIN_SEGMENTS = 192;
-const SHELL_SEGMENTS = 96;
-
 /** Der Körper: eine Kugel mit Polen vorn und hinten, auf den Umriss gestreckt. */
-function bodyGeometry(surface: Surface, segments: number) {
-  const sphere = new SphereGeometry(1, segments, segments / 2);
+function bodyGeometry(surface: Surface) {
+  const sphere = new SphereGeometry(1, 192, 96);
   sphere.rotateX(Math.PI / 2);
   sphere.deleteAttribute('normal');
   sphere.deleteAttribute('uv');
@@ -98,21 +90,17 @@ export function createRig(look: RigLook = defaultLook): Rig {
 
   // Körper; im Gesicht kürzeres Fell
   const { face } = surface;
-  const bodyFur = createFur(
-    bodyGeometry(surface, SKIN_SEGMENTS),
-    {
-      length: texture.length,
-      density: texture.density,
-      gloss: texture.gloss,
-      grain: texture.grain,
-      furScale: (x, y, z) => {
-        if (z <= 0) return 1;
-        const distance = Math.hypot(x / (face.spread + 0.25), (y - face.y) / 0.3);
-        return FACE_FUR + (1 - FACE_FUR) * Math.min(Math.max(distance - 0.8, 0) / 0.5, 1);
-      },
+  const bodyFur = createFur(bodyGeometry(surface), {
+    length: texture.length,
+    density: texture.density,
+    gloss: texture.gloss,
+    grain: texture.grain,
+    furScale: (x, y, z) => {
+      if (z <= 0) return 1;
+      const distance = Math.hypot(x / (face.spread + 0.25), (y - face.y) / 0.3);
+      return FACE_FUR + (1 - FACE_FUR) * Math.min(Math.max(distance - 0.8, 0) / 0.5, 1);
     },
-    bodyGeometry(surface, SHELL_SEGMENTS),
-  );
+  });
   body.add(...furMeshes(bodyFur));
 
   // Augen, Lider und Brauen hängen am Blick, die Brille bleibt am Gesicht
