@@ -19,7 +19,6 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. Neue 
 - **Weichere Übergänge** zwischen den Animationen des Wesens.
 - **Monokel** mit dickerem Rahmen.
 - **Farbwahl des Wesens** bricht zu früh um, lange bevor der Platz im Container ausgeht.
-- **Menü unten:** „Chat“ etwas hervorgehoben.
 
 ### Agent und Umgebung
 

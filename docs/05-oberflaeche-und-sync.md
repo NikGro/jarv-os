@@ -182,7 +182,7 @@ Die Richtung (nach den Vorlagen des Nutzers): **warm, weich, mit einem lebendige
 | **Chat** | Vollbild ohne umgebende Karte: Verlauf in einer ruhigen Lesespalte, Eingabefeld unten angedockt; ein angefangener Text bleibt je Gespräch im Browser erhalten, auch über Tabwechsel und Neuladen. Nachrichten des Nutzers als Sprechblase, Antworten des Agenten frei mit kleinem Orb |
 | **Chips** | Pill-förmige Vorschläge unter dem Eingabefeld („Ideen sammeln“, „Zusammenfassen“), wischbar |
 | **Typografie** | große, ruhige Begrüßung („Woran arbeiten wir heute?“), sonst klare, gut lesbare Grotesk-Schrift |
-| **Navigation (Handy)** | Leiste unten als abgerundete Karte; das aktive Ziel trägt eine Pille in der Akzentfarbe hinter dem Symbol |
+| **Navigation (Handy)** | Leiste unten als abgerundete Karte; das aktive Ziel trägt eine Pille in der Akzentfarbe hinter dem Symbol. Das Symbol des Chats steht immer in der Akzentfarbe, damit der Hauptort auffällt |
 | **Scrollleisten** | schmaler, runder Griff in der Akzentfarbe auf einer Spur aus feinen Punkten; waagerechte Reiterleisten scrollen ohne sichtbare Leiste |
 | **Gesprächsmodus** | Vollbild: das Wesen (oder ein glühender Orb in der schlichten Variante) in der Mitte, gesprochener Text groß darunter, Mikrofon unten |
 | **Das Wesen in der Oberfläche** | Es sitzt nicht nur in einem Kasten, sondern **lebt in der UI**: lugt über den Rand einer Karte, liegt neben der Aufgabenliste, winkt auf dem Startbildschirm, schläft in Ruhezeiten in der Ecke. Immer zurückhaltend, nie im Weg |

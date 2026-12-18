@@ -31,14 +31,16 @@ import { Settings } from '@/views/Settings';
 import { Workspace } from '@/views/Workspace';
 
 /** Navigation; `short` ist die Beschriftung in der schmalen Leiste am Handy. */
-const nav: Record<View, { key: MessageKey; short?: MessageKey; icon: LucideIcon }> = {
-  chat: { key: 'nav.chat', icon: MessageCircle },
-  triggers: { key: 'nav.triggers', icon: Zap },
-  skills: { key: 'nav.skills', icon: Blocks },
-  workspace: { key: 'nav.workspace', icon: SquareTerminal },
-  memory: { key: 'nav.memory', icon: Brain },
-  settings: { key: 'nav.settings', short: 'nav.settings.short', icon: SettingsIcon },
-};
+/** `main`: der wichtigste Ort; im Menü unten auf dem Handy ist er immer leicht hervorgehoben. */
+const nav: Record<View, { key: MessageKey; short?: MessageKey; icon: LucideIcon; main?: boolean }> =
+  {
+    chat: { key: 'nav.chat', icon: MessageCircle, main: true },
+    triggers: { key: 'nav.triggers', icon: Zap },
+    skills: { key: 'nav.skills', icon: Blocks },
+    workspace: { key: 'nav.workspace', icon: SquareTerminal },
+    memory: { key: 'nav.memory', icon: Brain },
+    settings: { key: 'nav.settings', short: 'nav.settings.short', icon: SettingsIcon },
+  };
 
 function ThemeToggle({ className }: { className?: string }) {
   const { t } = useI18n();
@@ -57,7 +59,7 @@ function ThemeToggle({ className }: { className?: string }) {
 
 function NavLink({ view, active, compact }: { view: View; active: boolean; compact?: boolean }) {
   const { t } = useI18n();
-  const { key, short, icon: Icon } = nav[view];
+  const { key, short, icon: Icon, main = false } = nav[view];
   return (
     <a
       href={routeHref(view)}
@@ -70,9 +72,10 @@ function NavLink({ view, active, compact }: { view: View; active: boolean; compa
       )}
     >
       {compact ? (
-        // Auf dem Handy trägt das aktive Symbol eine Pille in der Farbe des Wesens.
+        // Auf dem Handy trägt das aktive Symbol eine Pille in der Farbe des Wesens; das Symbol
+        // des Chats hat diese Farbe immer, damit er als Hauptort auffällt.
         <span className="grid h-7 w-12 max-w-full place-items-center rounded-full transition-colors group-aria-[current=page]:bg-primary/15">
-          <Icon className={cn('size-5 shrink-0', active && 'text-primary')} />
+          <Icon className={cn('size-5 shrink-0', (active || main) && 'text-primary')} />
         </span>
       ) : (
         <Icon className={cn('size-4.5 shrink-0', active && 'text-primary')} />
