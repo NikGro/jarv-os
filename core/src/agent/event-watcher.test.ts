@@ -35,6 +35,7 @@ function setup(proactivity: Proactivity = 'medium', delivery: EventDelivery = 'i
     jobs: new Jobs({ store, open: null }),
     ready: () => true,
     proactivity: () => proactivity,
+    rules: (owner) => (owner === 'anna' ? 'Mails der Bank nicht melden.' : ''),
     delivery: () => delivery,
     timeZone: () => 'Europe/Berlin',
     mainConversation: () => conversationId,
@@ -65,6 +66,9 @@ describe('Ereignis-Wächter', () => {
     expect(woken[0]?.payload).toContain('Rechnung');
     expect(provider.runs[0]?.model).toBe('fast');
     expect(provider.runs[0]?.systemPrompt).toContain('Skip newsletters');
+    expect(provider.runs[0]?.prompt).toContain(
+      '## Rules of the person\nMails der Bank nicht melden.',
+    );
     expect(jobs()).toHaveLength(1);
 
     await watcher.review(connector, ['New mail from news: "Newsletter" — Angebote']);

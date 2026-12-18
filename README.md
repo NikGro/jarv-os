@@ -24,7 +24,7 @@ Angetrieben von **Claude** (Opus, Sonnet und Haiku 5.5, je nach Aufgabe; im erwe
 | 0 | [Entscheidungen](docs/00-entscheidungen.md) | Was bereits festgelegt ist |
 | 1 | [Vision & Prinzipien](docs/01-vision-und-prinzipien.md) | Zielgruppe, Erlebnis, Leitprinzipien, Abgrenzung |
 | 2 | [Systemarchitektur](docs/02-architektur.md) | Schichten, Supervisor, Core, Arbeitsplätze (Incus), Erweiterungen, Jarv-OS-Werkzeuge zuerst |
-| 3 | [Agent, Wissen & Lernen](docs/03-agent-und-wissen.md) | Ein Agent und Subagenten, Charakter · Nutzer · Journal, Zeichenlimits, mehrere Personen, Skills vs. Werkzeuge, Katalog, Lern- und Synchronitäts-Wächter, Modelle |
+| 3 | [Agent, Wissen & Lernen](docs/03-agent-und-wissen.md) | Ein Agent und Subagenten, Charakter · Nutzer · Regeln · Journal, Zeichenlimits, mehrere Personen, Skills vs. Werkzeuge, Katalog, Lern- und Synchronitäts-Wächter, Modelle |
 | 4 | [Proaktivität](docs/04-proaktivitaet.md) | Chat, Herzschlag, Zeitpläne, Ereignis-Auslöser, offene Arbeit |
 | 5 | [Oberfläche, Widgets, Sprache & Sync](docs/05-oberflaeche-und-sync.md) | Objektmodell, Kanäle, Mini-UI, Sprachein- und -ausgabe, Gestaltung (Akzent aus dem Wesen, Dunkel/Hell), Mehrsprachigkeit, Hintergrundarbeit & Gedanken, Verbindung zum Handy, 3D-Wesen, Bildschirm am Gerät |
 | 6 | [Sicherheit & Vertrauen](docs/06-sicherheit-und-vertrauen.md) | Berechtigungen (proaktiv als Standard), Tresor, Prompt-Injection, Undo |
@@ -87,7 +87,7 @@ pnpm check    # Format, Lint, Typen, Tests, Doku-Links
 pnpm build    # baut die Web-GUI; der Core liefert sie danach selbst auf Port 8040 aus
 ```
 
-Der Core speichert seine Daten in `core/data/` (änderbar mit `JARVOS_DATA_DIR`): Datenbank mit Objekten, Event-Log und Journal (`jarvos.db`), Wissen mit Charakter, Nutzerwissen je Person und Skills (`wissen/`), Sitzungen von Claude Code (`claude/`) sowie Zugang und Claude-Token (`geheim/`, nur für den Core lesbar: Konten mit Profil und Hash des Passworts, Hashes der Sitzungen, Token des Claude-Kontos, verschlüsselt der Tresor und die Zugänge der Verbindungen).
+Der Core speichert seine Daten in `core/data/` (änderbar mit `JARVOS_DATA_DIR`): Datenbank mit Objekten, Event-Log und Journal (`jarvos.db`), Wissen mit Charakter, Nutzerwissen und Regeln je Person und Skills (`wissen/`), Sitzungen von Claude Code (`claude/`) sowie Zugang und Claude-Token (`geheim/`, nur für den Core lesbar: Konten mit Profil und Hash des Passworts, Hashes der Sitzungen, Token des Claude-Kontos, verschlüsselt der Tresor und die Zugänge der Verbindungen).
 
 **Arbeitsplatz in der Entwicklung:** `pnpm dev:workspace` startet den Arbeitsplatz-Dienst auf `127.0.0.1:7070` mit dem Zuhause `workspace/data/zuhause`; danach den Core mit `JARVOS_WORKSPACE_URL=http://127.0.0.1:7070 pnpm dev` starten. Achtung: Ohne Container laufen die Befehle des Agenten als dein eigener Nutzer. Für echtes Arbeiten ist `docker compose` gedacht. Den Browser findet der Dienst unter `/usr/bin/chromium`, ein anderes Chromium nennt man mit `JARVOS_CHROMIUM`.
 

@@ -151,6 +151,7 @@ const syncWatcher = new SyncWatcher({
   provider,
   jobs,
   intervalMinutes: () => currentSettings(store).sync.intervalMinutes,
+  rules: (owner) => context.knowledge.read('rules', owner),
 });
 syncWatcher.start();
 const eventWatcher = new EventWatcher({
@@ -158,6 +159,7 @@ const eventWatcher = new EventWatcher({
   jobs,
   ready: () => ['unchecked', 'working'].includes(account.status().state),
   proactivity: () => currentSettings(store).proactivity,
+  rules: (owner) => context.knowledge.read('rules', owner),
   delivery: () => currentSettings(store).eventDelivery,
   timeZone: () => proactive.timeZone(),
   mainConversation: (owner) => chat.ensureMain(owner),

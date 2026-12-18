@@ -6,15 +6,16 @@ import { JournalView } from '@/memory/JournalView';
 import { PillarEditor } from '@/memory/PillarEditor';
 import { routeHref } from '@/router';
 
-const tabs = ['character', 'user', 'journal'] as const;
+const tabs = ['character', 'user', 'rules', 'journal'] as const;
 type Tab = (typeof tabs)[number];
 const tabKeys: Record<Tab, MessageKey> = {
   character: 'memory.tab.character',
   user: 'memory.tab.user',
+  rules: 'memory.tab.rules',
   journal: 'memory.tab.journal',
 };
 
-/** Das Gedächtnis des Agenten: Charakter, Nutzer und Journal. */
+/** Das Gedächtnis des Agenten: Charakter, Nutzer, Regeln und Journal. */
 export function Memory({ param }: { param: string | null }) {
   const { t } = useI18n();
   const tab = tabs.find((value) => value === param) ?? 'character';
@@ -32,6 +33,7 @@ export function Memory({ param }: { param: string | null }) {
       />
       {tab === 'character' && <PillarEditor key="character" pillar="character" />}
       {tab === 'user' && <PillarEditor key="user" pillar="user" />}
+      {tab === 'rules' && <PillarEditor key="rules" pillar="rules" />}
       {tab === 'journal' && <JournalView />}
     </Page>
   );

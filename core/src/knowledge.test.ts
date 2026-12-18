@@ -27,6 +27,18 @@ describe('Knowledge', () => {
     expect(knowledge.read('user', 'anna')).toBe('');
   });
 
+  it('hält Regeln je Person getrennt vom Nutzerwissen und vergisst beides', () => {
+    const { knowledge } = createKnowledge();
+    knowledge.write('user', 'Mag Jazz.', 'anna');
+    knowledge.write('rules', 'Mails der Bank nicht melden.', 'anna');
+    expect(knowledge.read('rules', 'anna')).toBe('Mails der Bank nicht melden.');
+    expect(knowledge.read('rules', 'ben')).toBe('');
+    expect(knowledge.usage('rules', 'anna').limit).toBe(2000);
+    knowledge.forget('anna');
+    expect(knowledge.read('user', 'anna')).toBe('');
+    expect(knowledge.read('rules', 'anna')).toBe('');
+  });
+
   it('hat ohne Person kein Nutzerwissen', () => {
     const { knowledge } = createKnowledge();
     expect(knowledge.read('user')).toBe('');

@@ -343,6 +343,21 @@ export function createTools({
       },
     }),
     defineTool({
+      name: 'write_rules',
+      description:
+        'Replace the "Rules" of the person you are talking to: short standing rules in plain language for you and the Jarv-OS watchers, e.g. "Do not report mails from the bank", "Do not offer to turn the Outlook skill into the Outlook tool again" or "Only continue project X when I say so". Add a rule whenever the person tells you to stop, skip or hold back something for good. The event watcher, the sync watcher and your heartbeat runs follow them. It is always in your context and limited to 2000 characters. Rewrite the whole text, keep every rule that still applies and drop rules the person lifts.',
+      input: { content: z.string() },
+      run: ({ content }, context) => {
+        if (!context.person) {
+          throw new Error(
+            'This conversation belongs to nobody in particular; there are no rules to write.',
+          );
+        }
+        knowledge.write('rules', content, context.person);
+        return 'Rules saved';
+      },
+    }),
+    defineTool({
       name: 'write_character',
       description:
         'Replace your "Character" memory: your personality, tone and how you address people (e.g. formal or informal). It is shared: it applies to everyone in the household, not only the person you are talking to. It is always in your context and limited to 2000 characters. Rewrite the whole text and keep what still applies.',

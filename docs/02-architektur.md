@@ -22,7 +22,7 @@ flowchart TB
             RT[Agent-Runtime<br/>Hauptagent + Subagenten]
             BUS[Event-Bus & Trigger-Engine]
             STORE[(Objekt-Store<br/>+ Event-Log)]
-            KNOW[(Wissen<br/>Charakter · Nutzer · Journal · Skills)]
+            KNOW[(Wissen<br/>Charakter · Nutzer · Regeln · Journal · Skills)]
         end
 
         subgraph WS["Arbeitsplätze (Incus)"]
@@ -94,7 +94,7 @@ Ein Container, in dem der Agent „denkt“. Er enthält:
 - **Gateway & Sync-API:** WebSocket-API für alle Clients, Authentifizierung der Clients, Verbindung zum Projekt-Server
 - **Agent-Runtime:** auf Basis des Claude Agent SDK; Hauptagent und Subagenten, Kontextverwaltung, Tool-Routing, Modellrollen (Opus/Sonnet/Haiku 5.5)
 - **Objekt-Store & Event-Log:** die eine Wahrheit (Aufgaben, Trigger, Läufe, Widgets …)
-- **Wissen:** Charakter, Nutzer, Journal, Skills (siehe [Kapitel 3](03-agent-und-wissen.md))
+- **Wissen:** Charakter, Nutzer, Regeln, Journal, Skills (siehe [Kapitel 3](03-agent-und-wissen.md))
 - **Event-Bus, Herzschlag, Zeitpläne, Ereignis-Auslöser & offene Arbeit:** alles, was den Agenten proaktiv macht; Antworten entstehen im Chat der Person
 - **Wächter:** Lern-Wächter, Synchronitäts-Wächter und Ereignis-Wächter als unabhängige Hintergrundprüfer (siehe [Kapitel 3](03-agent-und-wissen.md#wächter-unabhängige-prüfer-im-hintergrund))
 - **Verbindungen:** Zugänge zu Konten bei Google, Microsoft und iCloud; der Core holt alle 5 Minuten Neues ab (siehe [Kapitel 4](04-proaktivitaet.md#verbindungen-und-ereignis-wächter))
@@ -217,7 +217,7 @@ Ein unabhängiger **Synchronitäts-Wächter** beobachtet im Hintergrund, ob Aufg
 ## Datenflüsse in Kürze
 
 1. **Nachricht kommt rein** (App, Web, Telegram) → Gateway → Kanal-Normalisierung → Event `message.received` → Runtime
-2. **Runtime** baut Kontext (Charakter + Nutzer + Lagebild (inkl. Kanalprofil und offener Arbeit) + passende Skills + Gesprächsverlauf dieses Kanals) → Modell-Aufruf
+2. **Runtime** baut Kontext (Charakter + Nutzer + Regeln + Lagebild (inkl. Kanalprofil und offener Arbeit) + passende Skills + Gesprächsverlauf dieses Kanals) → Modell-Aufruf
 3. **Tool-Aufrufe** → Berechtigungsprüfung → nativ / MCP / Arbeitsplatz (über Supervisor)
 4. **Ergebnisse** ändern Objekte im Store → Event-Log → **alle** Clients bekommen Patches
 5. **Antwort** geht in den Kanal, aus dem die Frage kam: in Web/App mit Widgets und Inline-Elementen, in Telegram als Text, im Sprachmodus gesprochen

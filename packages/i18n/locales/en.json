@@ -109,6 +109,8 @@
   "memory.tab.journal": "Journal",
   "memory.character.hint": "Who your creature is and how it behaves, for example how formally it addresses people. Shared by everyone at home and loaded in full into every conversation.",
   "memory.user.hint": "The most important things about you: preferences, habits, people, places. Everyone has their own. Your creature keeps it up to date; you can correct it at any time.",
+  "memory.tab.rules": "Rules",
+  "memory.rules.hint": "What your creature and its watchers should leave alone or hold back for good, like “Don't report mails from the bank”. Just say it in the chat and your creature adds it here. Everyone has their own; you can edit them in advanced mode.",
   "memory.empty": "Still empty.",
   "memory.counter": "{used} / {limit} characters",
   "memory.journal.hint": "The household's shared chronicle: short summaries of everyone's conversations, and what watchers, helpers and processes did. The system writes it; your creature can search it, including the full wording of conversations.",

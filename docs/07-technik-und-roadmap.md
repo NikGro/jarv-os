@@ -9,7 +9,7 @@
 | **Core & Erweiterungen** | Podman (rootless) + Quadlets (systemd) | Kein Daemon mit Root, sauber mit systemd integriert |
 | **Supervisor** | **Rust** | Klein, sicher, langlebig; harte Sicherheitsgrenze |
 | **Core** | **TypeScript** (Node.js) auf Basis des **Claude Agent SDK** | **Gemeinsame Typen mit dem Frontend**: Objekt- und Widget-Schemas (zod) werden einmal definiert und in Core, Web, Apps und Tool-Definitionen genutzt. Das ist der stärkste Hebel für „Frontend und Backend synchron“ |
-| **Datenhaltung** | SQLite (WAL, eingebautes `node:sqlite`) + `sqlite-vec` für Embeddings + Volltextsuche (FTS5); Markdown-Dateien für Charakter, Nutzer und Skills | Appliance-tauglich, ein File, einfaches Backup |
+| **Datenhaltung** | SQLite (WAL, eingebautes `node:sqlite`) + `sqlite-vec` für Embeddings + Volltextsuche (FTS5); Markdown-Dateien für Charakter, Nutzer, Regeln und Skills | Appliance-tauglich, ein File, einfaches Backup |
 | **Sync-Protokoll** | WebSocket, JSON-Patch, Revisions; später optional CRDT (Yjs) für Text | Einfach anzufangen, erweiterbar |
 | **Web-GUI** | React + Vite, Bausteine aus **shadcn/ui** (Radix + Tailwind CSS), Symbole von Lucide, Schrift Figtree, Karten mit Leaflet und OpenStreetMap; Farben aus `@jarvos/theme` als CSS-Variablen | Zugängliche, geprüfte Bausteine statt eigener; einheitliche Abstände und Höhen auf allen Seiten. Wiederverwendbar in PWA und Telegram Mini App |
 | **Apps** | Expo / React Native, mit nativen Modulen für Live Activities, Widgets, Share-Extension | Ein Team, zwei Plattformen, geteilte Widget-Logik |
@@ -80,7 +80,7 @@ Stand: ✅ erledigt · ⏸ auf Halde · ⬜ offen
 - ✅ Agent im Core: Claude Code im Hintergrund über das Claude Agent SDK, Modellrollen Opus/Sonnet/Haiku 5.5, Jarv-OS-Werkzeuge für Aufgaben und Gedächtnis
 - ✅ Chat in der Web-GUI als Vollbild mit mehreren Gesprächen: Live-Streaming, Markdown, Stoppen und Wiederholen
 - ✅ Widgets im Chat: angelegte und geänderte Objekte erscheinen als bedienbare Karten, Antwortmöglichkeiten als Knöpfe, benutzte Werkzeuge als Hinweise
-- ✅ Seite „Gedächtnis“ in der Web-GUI: Charakter, Nutzer, Journal
+- ✅ Seite „Gedächtnis“ in der Web-GUI: Charakter, Nutzer, Regeln, Journal
 - ✅ Skills & Tools: Skills im offenen Agent-Skills-Format, die der Agent selbst schreibt, verbessert und vor passenden Aufgaben liest; Seite mit Suche, Vorschau und Editor (erweiterter Modus) sowie allen Werkzeugen nach Gruppen
 - ✅ Claude-Konto in der Web-GUI verbinden: per Knopf (Core führt `claude setup-token` im Hintergrund aus, Person fügt nur den Code von Claude ein) oder mit eigenem Token; sofort prüfen, sicher speichern, Zustand live
 - ✅ Proaktivität: Herzschlag alle 30 Minuten, im erweiterten Modus wählbar (Vorprüfung ohne Modell), Auslöser mit genau einem Anlass (Zeit: einmal, täglich, im Abstand; Webhook; Skript: lang laufender Befehl im Arbeitsplatz) und einem frei gestalteten Ablauf, der den Agenten mit `jarvos-prompt` weckt, auch vom Agenten angelegt, Antworten im Chat der Person mit Ereigniskarte, Herzschlag je Person und auch nachts, stilles „Nichts zu melden“, Zeitzone; Ansicht „Auslöser“, der Herzschlag bei den Wächtern im Arbeitsplatz
@@ -90,7 +90,7 @@ Stand: ✅ erledigt · ⏸ auf Halde · ⬜ offen
 - ✅ Onboarding in der Web-GUI für jede neue Person: Profil, Claude verbinden, Wesen gestalten, Charakter im Chat erfragen, Zeit; das Wesen folgt dabei dem Mauszeiger
 - ✅ Fester Chat je Person und Projekte (kennen den Chat, liegengebliebene bringt der Herzschlag zurück) (selbst angelegt oder vom Agenten per Karte vorgeschlagen); Aufgaben (Bezeichnung und Inhalt) als gemeinsamer Plan: Karten im Chat und Vollbildseite aus dem Chatkopf statt eigener Ansicht
 - ✅ Läuft per `docker compose up` auf jedem Linux: Core mit Web-GUI und Arbeitsplatz als zwei Container, Daten und Zuhause in Volumes
-- ✅ Charakter und Nutzer (je Person) als Dateien mit Zeichenlimits
+- ✅ Charakter, Nutzer und Regeln (beide je Person) als Dateien mit Zeichenlimits; die Regeln lesen auch alle Wächter
 - ✅ Journal: gemeinsam, je Gespräch eine Zusammenfassung des Lern-Wächters, dazu Helfer, Prozesse und Wächter; Volltextsuche auch im Wortlaut, Werkzeug für den Agenten und Lagebild im Prompt
 - ✅ Ein Arbeitsplatz mit Shell und Dateien: eigener Debian-Container ohne Root-Rechte, Werkzeuge `run_command`, `list_files`, `read_file`, `write_file`, dazu Hintergrundprozesse; Ansicht „Arbeitsplatz“ mit Dateibrowser und Terminal, das live zeigt, was der Agent ausführt; Editor im erweiterten Modus, bewusst ohne eigene Shell. Im OS-Image tritt Incus an die Stelle des Containers.
 - ✅ Jarv meldet sich im Chat: proaktive Antworten mit Inhalt erscheinen als Mitteilung, die den Chat öffnet (Browser pro Gerät); stille Zeiten regelt das Gerät
@@ -120,7 +120,7 @@ Stand: ✅ erledigt · ⏸ auf Halde · ⬜ offen
 - Offene Arbeit mit unabhängigem Prüfer; Hook gegen leere Ankündigungen
 - Einklappbare Gedanken im Web-Chat
 - Wächter: Lern-Wächter ausbauen (Dateien im Zuhause, Charakter-Vorschläge, Lernen mit Rückfrage), Synchronitäts-Wächter mit Werkzeugen außerhalb des Arbeitsplatzes (Browser, Tresor)
-- Zeichenlimits für Charakter und Nutzer
+- Zeichenlimits für Charakter, Nutzer und Regeln
 - Skills & Tools: Lernschleife, eigene MCP-Server verwalten
 - Telegram-Kanal (eigene Gespräche, gemeinsames Gedächtnis, Sprachnachrichten, Link zum maskierten Feld des Tresors)
 - Inline-Elemente (Chips) im Web-Chat

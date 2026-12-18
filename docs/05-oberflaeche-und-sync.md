@@ -23,7 +23,7 @@ type JObject = {
 - **Jede Änderung** ist ein **Event** im Event-Log (`object.created`, `object.patched`, `object.deleted`) mit Urheber.
 - Der **Agent ändert Objekte über dieselben Tools**, die auch die GUI nutzt. Es gibt keine Hintertür.
 - **Clients abonnieren** Objekte und Abfragen und bekommen **Patches** (JSON-Patch) in Echtzeit über WebSocket.
-- **Anfragen neben den Aktionen:** Was keine Objekte sind (Charakter, Nutzer, Journal, Skills) und Steuerbefehle wie „Antwort stoppen“ laufen als Anfrage mit Antwort über dieselbe Verbindung (`request`/`response`, Methoden und Parameter als zod-Schemas in `@jarvos/schema`). Ändert sich etwas davon, schickt der Core eine kurze Benachrichtigung (`notify` mit Thema wie `memory`, `journal` oder `skills`), und offene Ansichten laden neu.
+- **Anfragen neben den Aktionen:** Was keine Objekte sind (Charakter, Nutzer, Regeln, Journal, Skills) und Steuerbefehle wie „Antwort stoppen“ laufen als Anfrage mit Antwort über dieselbe Verbindung (`request`/`response`, Methoden und Parameter als zod-Schemas in `@jarvos/schema`). Ändert sich etwas davon, schickt der Core eine kurze Benachrichtigung (`notify` mit Thema wie `memory`, `journal` oder `skills`), und offene Ansichten laden neu.
 - **Konflikte:** optimistisch mit `rev`, Merge auf Feldebene. Für gemeinsam bearbeitete Texte später ggf. CRDT (Yjs).
 - **Offline** in den Apps: lokaler Cache + Event-Replay ab der letzten bekannten Revision
 
@@ -45,7 +45,7 @@ Hakt der Nutzer eine Aufgabe im Plan ab, ist sie sofort im Chat-Widget, auf dem 
 |-----|:------------------:|:-----------------:|
 | Gesprächsverlauf | ✅ | |
 | Art der Darstellung (Widgets vs. Text) | ✅ | |
-| Charakter, Nutzer, Journal, Skills | | ✅ |
+| Charakter, Nutzer, Regeln, Journal, Skills | | ✅ |
 | Aufgaben, Auslöser, offene Arbeit (Objekte) | | ✅ |
 | Laufende Arbeit (Subagenten, Werkbänke) | | ✅ |
 
@@ -235,7 +235,7 @@ Die Grundfarbe, die man dem Wesen im Onboarding oder später gibt, wird zur **Ak
 │ ⚙️ Hintergrund │                                                     │
 │ ⚡ Auslöser    │                                                     │
 │ 🧰 Skills&Tools│   (Skills · Werkzeuge)                              │
-│ 🧠 Gedächtnis  │   (Charakter · Nutzer · Journal)                    │
+│ 🧠 Gedächtnis  │   (Charakter · Nutzer · Regeln · Journal)           │
 │ 🔌 Verbindungen│                                                     │
 │ 🖥️ Arbeitsplatz│                                                     │
 │ 📁 Dateien     │                                                     │
@@ -249,7 +249,7 @@ Die Grundfarbe, die man dem Wesen im Onboarding oder später gibt, wird zur **Ak
 | **⚙️ Hintergrund** | Eigenes Fenster für alles, was im Hintergrund läuft (siehe unten) |
 | **⚡ Auslöser** | Auslöser nach Anlass (Zeit, Skript, Webhook) mit ihrem Ablauf, Verbrauch pro Auslöser |
 | **🧰 Skills & Tools** | Zwei Reiter: **📘 Skills** (Bibliothek, Versionen, was der Lern-Wächter neu angelegt hat) und **🔧 Werkzeuge** (oben die **Verbindungen** zu Konten bei Google, Microsoft und iCloud mit Zustand und letztem Abholen, darunter die Werkzeuge nach Gruppen; später MCP-Server und Berechtigungen) |
-| **🧠 Gedächtnis** | Charakter bearbeiten, Nutzer (durchsuchbare Einträge), Journal (gemeinsame Chronik über alle Kanäle) |
+| **🧠 Gedächtnis** | Charakter bearbeiten, Nutzer (durchsuchbare Einträge), Regeln, Journal (gemeinsame Chronik über alle Kanäle) |
 | **🔌 Verbindungen** | Integrationen, MCP-Katalog, Kanäle, Discovery-Vorschläge, Claude-Konto & Kontingent |
 | **🖥️ Arbeitsplatz** | Zum Zuschauen: Dateien im Zuhause ansehen, im **Terminal** live mitverfolgen, welche Befehle der Agent ausführt (die letzten 50, mit Ausgabe und Exit-Code), unter **Desktop** sehen, was sein Browser gerade zeigt (Adresse, Titel und Bildschirmfoto nach jedem Schritt), und unter **Wächter** alles, was nebenher läuft (die Wächter von Jarv-OS mit dem Herzschlag, dazu Helfer und Prozesse, siehe unten). Im **erweiterten Modus** (siehe unten) Dateien selbst bearbeiten, anlegen und löschen. Eine eigene Shell gibt es bewusst nicht, auch nicht im erweiterten Modus: Damit ließe sich zu leicht etwas kaputt machen, und alles soll über den Agenten auf den Wegen von Jarv-OS laufen. Später ein Live-Stream des Desktops mit Übernehmen-Modus, Werkbänke als Kacheln, Snapshots, Übernehmen-Modus |
 | **📁 Dateien** | `~/Dokumente` mit Vorschau, Upload, Teilen |
@@ -316,7 +316,7 @@ Hauptoberfläche unter `http://jarv-os.local` und über Fernzugriff; als **PWA**
 - **Chat:** der Chat und die Projekte je Person (Projekte anlegen, umbenennen, löschen; Titel automatisch aus der ersten Nachricht; Vorschläge des Agenten als Karte zum Annehmen). Antworten werden live gestreamt und als Markdown dargestellt (Tabellen, Code mit Kopieren-Knopf, Checklisten, Links). Während der Arbeit zeigt die Antwort, welche Werkzeuge der Agent benutzt. Objekte, die er anlegt oder ändert, erscheinen als **lebende Widgets** (Aufgaben, Projekt-Vorschlag, Freigabe) direkt unter der Antwort und lassen sich dort bedienen. Bietet er Antwortmöglichkeiten an, erscheinen sie als Knöpfe. Stoppen, Wiederholen, Kopieren, Tagestrenner, Vorschläge im leeren Gespräch, „Nach unten“-Knopf. Enter sendet, Umschalt+Enter macht eine neue Zeile.
 - **Kontingent aufgebraucht:** Meldet Claude, dass das Kontingent des Abos erschöpft ist, zeigt der Chat über dem Eingabefeld ein Banner mit der Uhrzeit, zu der es weitergeht; eine abgebrochene Antwort sagt dasselbe. Der Core merkt sich das Limit aus den Meldungen von Claude Code (`limit` im Zustand des Kontos) und hebt es mit der Rücksetzzeit oder dem nächsten erfolgreichen Lauf auf. Wartet Claude Code selbst auf die Rücksetzung, läuft die Antwort danach von allein weiter.
 - **Plan:** Listen-Symbol im Kopf des Chats mit der Zahl offener Aufgaben, Vollbildseite mit offenen und zuletzt erledigten Aufgaben; jede klappt auf zu Bezeichnung und Inhalt (siehe [Der Plan](#der-plan-aufgaben-im-chat)).
-- **Gedächtnis:** Charakter (gemeinsam) und „Über dich“ (das Nutzerwissen der angemeldeten Person) bearbeiten (Zeichenzähler, Speichern mit Strg+S), das gemeinsame Journal (je Eintrag Bild, Titel, Zusammenfassung und Ausgang, wenn etwas nicht fertig wurde) mit Volltextsuche auch im Wortlaut (Ausschnitte um die Fundstelle, Link zurück ins Gespräch) und Nachladen älterer Einträge.
+- **Gedächtnis:** Charakter (gemeinsam) und „Über dich“ (das Nutzerwissen der angemeldeten Person) bearbeiten (Zeichenzähler, Speichern mit Strg+S), die „Regeln“ der Person (für alle einsehbar, bearbeitbar im erweiterten Modus), das gemeinsame Journal (je Eintrag Bild, Titel, Zusammenfassung und Ausgang, wenn etwas nicht fertig wurde) mit Volltextsuche auch im Wortlaut (Ausschnitte um die Fundstelle, Link zurück ins Gespräch) und Nachladen älterer Einträge.
 - **Claude verbinden:** Ohne funktionierenden Zugang zeigt das leere Gespräch statt der Vorschläge eine Karte zum Verbinden: „Mit Claude anmelden“ holt einen Anmelde-Link, danach führen zwei nummerierte Schritte durch die Anmeldung (Claude öffnen oder Link kopieren, Code einfügen); darunter der Weg, ein Token von einem anderen Rechner einzufügen. In den Einstellungen: Zustand (verbunden, nicht geprüft, abgelehnt), letzte erfolgreiche Anfrage, erneut prüfen, neu anmelden, trennen. Darunter die **Kontingente** des Abos als Balken: aktuelle Sitzung (5 Stunden), diese Woche und die Wochenfenster einzelner Modelle, jeweils mit der Zeit, zu der sie wieder frei werden; ab 80 % gelb, voll rot. Der Core fragt sie bei Claude Code ab (`account.usage`). Das SDK bietet dafür nur eine ausdrücklich experimentelle Abfrage; sie ist an einer Stelle gekapselt und hat ein Zeitlimit. Nennt Claude keine Zahlen, bleibt der Bereich weg.
 - **Anmeldung:** Beim ersten Öffnen legt man das erste Konto an (Benutzername und Passwort), danach meldet sich jedes Gerät mit einem Konto an (siehe [Zugang zur Oberfläche](06-sicherheit-und-vertrauen.md#zugang-zur-oberfläche)). Wird ein Gerät abgemeldet, wechselt es sofort zur Anmeldung.
 - **Auslöser:** Drei Abschnitte nach dem Anlass: Zeit, Skript und Webhook. Jeder Auslöser ist eine zugeklappte Zeile mit Titel, seinem Anlass („Mo, Di, Mi um 07:00“, der Befehl, „Bei jedem Aufruf“), einer Zeile Zustand, Schalter und Löschen; aufgeklappt zeigt er die Einzelheiten zum Anlass (etwa die Webhook-Adresse mit Schlüssel zum Kopieren) und seinen Ablauf als Code, ein Fehler bleibt immer sichtbar. Anlegen geht im erweiterten Modus auch hier: Name, Anlass (einmal, täglich an Wochentagen oder im Abstand; ein Befehl; beim Webhook nichts weiter) und der Ablauf, vorbelegt mit einem `jarvos-prompt`-Aufruf. Im empfohlenen Modus bittet man das Wesen im Chat darum. Der Herzschlag steht nicht hier, sondern bei den Wächtern im Arbeitsplatz. Weckt ein Ereignis den Agenten, steht im Chat eine kleine, aufklappbare Ereigniskarte über seiner Antwort.

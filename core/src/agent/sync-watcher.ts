@@ -2,6 +2,7 @@ import type { JarvObject } from '@jarvos/schema';
 import { z } from 'zod';
 import type { Jobs } from '../jobs.js';
 import type { Store } from '../store.js';
+import { withRules } from './prompt.js';
 import { defineTool, type AgentProvider, type AgentTool, type RunContext } from './provider.js';
 
 /** Werkzeuge, mit denen der Agent an den Wegen von Jarv-OS vorbei arbeiten kann. */
@@ -25,10 +26,11 @@ const SYSTEM_PROMPT = [
   '- Passwords and keys: never in plain files or command lines.',
   '- Calendars, mail and reminders: the connected accounts with the calendar, mail and reminder tools. Not own IMAP, CalDAV or API scripts; if an account is missing, the person connects it under Skills & Tools.',
   '## Your task',
-  'For every clear deviation, call note_deviation once with one sentence: what was done, the intended way, and what the person misses because of it (e.g. "not visible in the interface"). If the person explicitly asked for exactly this, it is no deviation. Ordinary commands (listing, reading, installing packages, running scripts) are fine. Most runs have no deviation; then do nothing.',
+  'For every clear deviation, call note_deviation once with one sentence: what was done, the intended way, and what the person misses because of it (e.g. "not visible in the interface"). If the person explicitly asked for exactly this, or one of their rules allows it or asks not to hint at it again, it is no deviation. Ordinary commands (listing, reading, installing packages, running scripts) are fine. Most runs have no deviation; then do nothing.',
 ].join('\n');
 
 type Message = JarvObject<'message'>;
+type Conversation = JarvObject<'conversation'>;
 
 interface Call {
   tool: string;
@@ -44,6 +46,8 @@ export interface SyncWatcherOptions {
   jobs: Jobs;
   /** Der eingestellte Abstand zwischen zwei Prüfungen, in Minuten. */
   intervalMinutes: () => number;
+  /** Die Regeln einer Person aus ihrem Gedächtnis. */
+  rules: (owner: string) => string;
   now?: () => Date;
 }
 
@@ -108,7 +112,8 @@ export class SyncWatcher {
     const calls = this.#calls.get(conversationId);
     this.#calls.delete(conversationId);
     if (!calls || this.#closed.signal.aborted) return;
-    const { store, provider, jobs } = this.#options;
+    const { store, provider, jobs, rules } = this.#options;
+    const owner = (store.get(conversationId) as Conversation | undefined)?.data.owner ?? null;
     const asked = Object.values(store.objects)
       .filter((o): o is Message => o.kind === 'message')
       .filter((m) => m.data.conversationId === conversationId && m.data.role === 'user')
@@ -130,12 +135,15 @@ export class SyncWatcher {
     let failed = false;
     try {
       for await (const output of provider.run({
-        prompt: [
-          asked ? `The person last wrote:\n${asked.slice(0, 1000)}` : '',
-          `Workspace calls of the run:\n${listed}`,
-        ]
-          .filter(Boolean)
-          .join('\n\n'),
+        prompt: withRules(
+          owner ? rules(owner) : '',
+          [
+            asked ? `The person last wrote:\n${asked.slice(0, 1000)}` : '',
+            `Workspace calls of the run:\n${listed}`,
+          ]
+            .filter(Boolean)
+            .join('\n\n'),
+        ),
         systemPrompt: SYSTEM_PROMPT,
         sessionId: null,
         tools: [noteTool],

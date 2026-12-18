@@ -302,7 +302,7 @@ export class Proactive {
           owner === '' ? null : owner,
           'heartbeat',
           '',
-          `Open work right now:\n${lines.join('\n')}\n\nContinue what you can do yourself now. Remind the user only of what needs their attention, and suggest picking up a quiet project only if it looks unfinished.`,
+          `Open work right now:\n${lines.join('\n')}\n\nContinue what you can do yourself now, except what the person's rules hold back. Remind the user only of what needs their attention, and suggest picking up a quiet project only if it looks unfinished.`,
           null,
         );
         if (conversationId) {

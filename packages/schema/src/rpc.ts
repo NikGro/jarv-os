@@ -30,8 +30,11 @@ import {
   type ToolInfo,
 } from './skills.js';
 
-/** Die festen Wissensbereiche, die in jedem Gespräch mitgeladen werden. */
-export const Pillar = z.enum(['character', 'user']);
+/**
+ * Die festen Wissensbereiche, die in jedem Gespräch mitgeladen werden: der Charakter für
+ * alle, Wissen über die Person und ihre Regeln je Person.
+ */
+export const Pillar = z.enum(['character', 'user', 'rules']);
 export type Pillar = z.infer<typeof Pillar>;
 
 /**

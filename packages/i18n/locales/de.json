@@ -109,6 +109,8 @@
   "memory.tab.journal": "Journal",
   "memory.character.hint": "Wer dein Wesen ist und wie es sich verhält, etwa ob es duzt oder siezt. Gilt für alle Personen im Haushalt und wird in jedem Gespräch komplett mitgeladen.",
   "memory.user.hint": "Das Wichtigste über dich: Vorlieben, Gewohnheiten, Menschen, Orte. Jede Person hat ihr eigenes. Dein Wesen pflegt es selbst, du kannst es jederzeit korrigieren.",
+  "memory.tab.rules": "Regeln",
+  "memory.rules.hint": "Was dein Wesen und seine Wächter dauerhaft lassen oder zurückhalten sollen, etwa „Mails der Bank nicht melden“. Sag es einfach im Chat, dein Wesen trägt es hier ein. Jede Person hat ihre eigenen; bearbeiten lassen sie sich im erweiterten Modus.",
   "memory.empty": "Noch leer.",
   "memory.counter": "{used} / {limit} Zeichen",
   "memory.journal.hint": "Die gemeinsame Chronik des Haushalts: kurz zusammengefasst, worum es in den Gesprächen aller Personen ging, und was Wächter, Helfer und Prozesse getan haben. Das System schreibt sie, dein Wesen kann darin suchen, auch im Wortlaut der Gespräche.",

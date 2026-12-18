@@ -45,6 +45,7 @@ function setup() {
     provider,
     jobs: new Jobs({ store, open: null }),
     intervalMinutes: () => 60,
+    rules: (owner) => (owner === 'anna' ? 'Keine Hinweise zu crontab.' : ''),
     now: () => now,
   });
   /** Lässt die Uhr um so viele Minuten weiterlaufen. */
@@ -83,6 +84,9 @@ describe('SyncWatcher', () => {
     await watcher.tick();
 
     expect(provider.runs[0]).toMatchObject({ model: 'fast', standalone: true });
+    expect(provider.runs[0]?.prompt).toContain(
+      '## Rules of the person\nKeine Hinweise zu crontab.',
+    );
     expect(watcher.takeNotes(conversationId)).toEqual(['crontab instead of create_schedule.']);
     expect(watcher.takeNotes(conversationId)).toEqual([]);
     expect(jobs()[0]?.data).toMatchObject({
