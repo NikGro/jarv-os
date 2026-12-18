@@ -173,7 +173,7 @@ Die Richtung (nach den Vorlagen des Nutzers): **warm, weich, mit einem lebendige
 | **Grundfläche** | Dunkel: fast schwarz; Hell: warmes Off-White. Jeweils mit einem dezenten Farbverlauf im Hintergrund, abgeleitet aus der Akzentfarbe. Leuchten wird sparsam eingesetzt |
 | **Akzent** | **Folgt der Farbe des Wesens** (siehe unten). Wird für Hauptaktionen, aktive Zustände und das Glühen im Gesprächsmodus genutzt. Ohne gestaltetes Wesen ist der Standard ein leuchtendes Orange |
 | **Karten** | große Radien, leicht durchscheinend mit Glas-Effekt (Hintergrund-Unschärfe), feine helle Kanten statt harter Rahmen |
-| **Chat** | Vollbild ohne umgebende Karte: Verlauf in einer ruhigen Lesespalte, Eingabefeld unten angedockt. Nachrichten des Nutzers als Sprechblase, Antworten des Agenten frei mit kleinem Orb |
+| **Chat** | Vollbild ohne umgebende Karte: Verlauf in einer ruhigen Lesespalte, Eingabefeld unten angedockt; ein angefangener Text bleibt je Gespräch im Browser erhalten, auch über Tabwechsel und Neuladen. Nachrichten des Nutzers als Sprechblase, Antworten des Agenten frei mit kleinem Orb |
 | **Chips** | Pill-förmige Vorschläge unter dem Eingabefeld („Ideen sammeln“, „Zusammenfassen“), wischbar |
 | **Typografie** | große, ruhige Begrüßung („Woran arbeiten wir heute?“), sonst klare, gut lesbare Grotesk-Schrift |
 | **Navigation (Handy)** | Leiste unten als abgerundete Karte; das aktive Ziel trägt eine Pille in der Akzentfarbe hinter dem Symbol |

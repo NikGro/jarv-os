@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { setTyping } from '@/creature/typing';
 import { useI18n } from '@/i18n';
 import { cn } from '@/lib/utils';
+import { useDraft } from '@/chat/draft';
 import { useEffectiveSettings } from '@/settings';
 import { dictationBlocker, useDictation } from '@/speech/useDictation';
 
@@ -21,18 +22,18 @@ export function Composer({
   disabled,
   onSend,
   onStop,
-  focusKey,
+  conversationId,
 }: {
   placeholder: string;
   busy: boolean;
   disabled: boolean;
   onSend: (text: string) => void;
   onStop: () => void;
-  /** Wechselt der Wert, bekommt das Feld den Fokus (z. B. beim Gesprächswechsel). */
-  focusKey: string | null;
+  /** Beim Wechsel bekommt das Feld den Fokus; der angefangene Text gilt je Gespräch. */
+  conversationId: string | null;
 }) {
   const { t, locale } = useI18n();
-  const [text, setText] = useState('');
+  const [text, setText] = useDraft(conversationId);
   const area = useRef<HTMLTextAreaElement>(null);
   const engine = useEffectiveSettings()?.speech.engine ?? 'local';
   /** Was vor dem Diktat im Feld stand; das Erkannte kommt dahinter. */
@@ -63,7 +64,7 @@ export function Composer({
 
   useEffect(() => {
     if (window.matchMedia('(pointer: fine)').matches) area.current?.focus();
-  }, [focusKey]);
+  }, [conversationId]);
 
   const send = () => {
     const value = text.trim();

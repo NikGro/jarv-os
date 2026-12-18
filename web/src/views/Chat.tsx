@@ -308,7 +308,7 @@ export function Chat({ creatureName, param }: { creatureName: string; param: str
           placeholder={t('chat.placeholder', { name: creatureName })}
           busy={busy}
           disabled={status !== 'online'}
-          focusKey={conversation?.id ?? null}
+          conversationId={conversation?.id ?? null}
           onSend={(text) => void send(text)}
           onStop={() => {
             if (conversation) {

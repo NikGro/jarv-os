@@ -101,7 +101,7 @@ export function HatchingChat({ name }: { name: string }) {
             placeholder={t('chat.placeholder', { name })}
             busy={busy}
             disabled={status !== 'online' || !conversationId}
-            focusKey={conversationId}
+            conversationId={conversationId}
             onSend={send}
             onStop={() => {
               if (conversationId) {

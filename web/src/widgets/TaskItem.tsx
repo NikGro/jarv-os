@@ -81,7 +81,7 @@ export function TaskItem({ task }: { task: Task }) {
 
   return (
     <li className={cn('rounded-2xl border bg-card transition-colors', open && 'bg-secondary')}>
-      <div className="flex items-start gap-3 py-1 pr-2 pl-4">
+      <div className="flex items-start gap-3 px-4 py-1">
         <Checkbox
           className="mt-2.5"
           checked={data.done}
@@ -92,33 +92,35 @@ export function TaskItem({ task }: { task: Task }) {
         />
         <button
           type="button"
-          className="grid min-w-0 flex-1 gap-0.5 py-2 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          className="flex min-w-0 flex-1 items-start gap-3 rounded-lg py-2 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
           aria-expanded={open}
           onClick={() => {
             setOpen(!open);
           }}
         >
-          <span
-            className={cn(
-              'line-clamp-2 break-words',
-              data.done && 'text-muted-foreground line-through',
-            )}
-          >
-            {data.title}
-          </span>
-          {data.notes && !open && (
-            <span className="line-clamp-2 text-sm break-words whitespace-pre-line text-muted-foreground">
-              {data.notes}
+          <span className="grid min-w-0 flex-1 gap-0.5">
+            <span
+              className={cn(
+                'line-clamp-2 break-words',
+                data.done && 'text-muted-foreground line-through',
+              )}
+            >
+              {data.title}
             </span>
-          )}
+            {data.notes && !open && (
+              <span className="line-clamp-2 text-sm break-words whitespace-pre-line text-muted-foreground">
+                {data.notes}
+              </span>
+            )}
+          </span>
+          <ChevronDown
+            className={cn(
+              'mt-1 size-4 shrink-0 text-muted-foreground transition-transform',
+              open && 'rotate-180',
+            )}
+            aria-hidden="true"
+          />
         </button>
-        <ChevronDown
-          className={cn(
-            'mt-3 size-4 shrink-0 text-muted-foreground transition-transform',
-            open && 'rotate-180',
-          )}
-          aria-hidden="true"
-        />
       </div>
       {open && (
         <TaskDetails
