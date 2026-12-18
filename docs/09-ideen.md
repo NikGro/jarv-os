@@ -4,6 +4,26 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. Neue 
 
 ## Nächster Release
 
+### Wächter
+
+- **Subagenten heißen Wächter:** Der Bereich im Arbeitsplatz heißt „Wächter“. Oben stehen die Wächter von Jarv-OS (Lern-, Synchronitäts- und Herzschlag-Wächter, später der Ereignis-Wächter): Sie sind immer da, auch wenn sie gerade nicht laufen, und zeigen ihren Zustand. Darunter die temporären Wächter (vom Agenten gestartete Helfer und Prozesse): Laufende und inaktive bleiben mit ihrem Zustand sichtbar, fertig abgeschlossene verschwinden aus der Liste; was sie getan haben, steht danach nur noch im Journal.
+- **Herzschlag nur noch bei den Wächtern:** Er verschwindet aus „Auslöser“. Im erweiterten Modus stellt man bei den Wächtern ein, wie oft Herzschlag- und Synchronitäts-Wächter laufen; im empfohlenen Modus läuft der Herzschlag alle 30 Minuten, der Synchronitäts-Wächter jede Stunde.
+
+### Entscheidungen
+
+- **Entscheidungsliste im Gedächtnis** (unter „Journal“ ein Punkt „Entscheidungen“): getroffene Entscheidungen wie Freigaben gefährlicher Befehle, „bei solchen Mails nicht melden“ oder „den Outlook-Konnektor will ich hier nicht“. Durchsuchbar, nach Kategorie geordnet, einzeln zu ändern und zu löschen. Wächter lesen nur die Einträge ihrer Kategorie bei jedem Lauf, statt dafür den Hauptagenten zu wecken; der Hauptagent schlägt einen Eintrag vor, wenn man so etwas sagt. *Wartet auf Rückmeldung zur Einschätzung, bevor es umgesetzt wird.*
+
+### Oberfläche und Wesen
+
+- **Wesen wieder wie vor der Leistungsoptimierung:** Seitdem rauscht das Fell, und klein dargestellt ist das Wesen verschwommen. Die bessere Darstellung ist wichtiger als die Grafikleistung.
+- **Wo das Wesen sitzt:** umstellbar zwischen oben über dem Chat (wie bisher) und neben dem Eingabefeld.
+- **Weichere Übergänge** zwischen den Animationen des Wesens.
+- **Monokel** mit dickerem Rahmen.
+- **Farbwahl des Wesens** bricht zu früh um, lange bevor der Platz im Container ausgeht.
+- **Menü unten:** „Chat“ etwas hervorgehoben.
+- **Journal** lässt sich auf dem Handy seitwärts scrollen; das darf nicht sein.
+- **Shell ganz raus,** auch im erweiterten Modus: zu viel lässt sich damit kaputt machen. Alles geht über den Agenten auf dem sauberen Weg.
+
 ### Agent und Umgebung
 
 - **Auslöser mit Bausteinen:** Die Kategorien nach dem eigentlichen Anlass bleiben: Zeitpläne, Webhooks, Beobachter (ein laufender Befehl mit Filter, etwa ein Log oder ein Home-Assistant-Ereignisstrom) und später Ereignisse aus Konnektoren. In jeder Kategorie lässt sich der Auslöser mit Bausteinen erweitern, alles ohne Modell und ohne Tokens: ein Filter-Skript (läuft, bevor Jarv geweckt wird, und kann den Lauf auslassen) und eine Verzögerung. Beispiel: Webhook „Nachtmodus endet“ → 20 Minuten warten → Briefing. Die Zeile beschreibt jede Kombination in einem Satz („Wenn …, dann nach 20 Minuten …“).
