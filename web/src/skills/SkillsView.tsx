@@ -17,6 +17,7 @@ import { useRemote } from '@/jarv';
 import { cn } from '@/lib/utils';
 import { Markdown } from '@/markdown';
 import { navigate, routeHref } from '@/router';
+import { useAdvancedMode } from '@/settings';
 import { useAction } from '@/useAction';
 
 const skillHref = (name: string) => routeHref('skills', `library/${name}`);
@@ -133,6 +134,7 @@ function SkillDetail({ name, creatureName }: { name: string; creatureName: strin
   const remote = useRemote('skills.read', { name }, 'skills');
   const { attempt, error, client } = useAction();
   const [editing, setEditing] = useState(false);
+  const advanced = useAdvancedMode();
   const skill: Skill | undefined = remote.data;
 
   return (
@@ -147,7 +149,7 @@ function SkillDetail({ name, creatureName }: { name: string; creatureName: strin
           }}
         />
         <h2 className="min-w-0 flex-1 truncate px-1 font-mono text-sm">{name}</h2>
-        {!editing && (
+        {advanced && !editing && (
           <>
             <IconButton
               icon={Pencil}
@@ -172,7 +174,7 @@ function SkillDetail({ name, creatureName }: { name: string; creatureName: strin
         <EmptyState>{t('skills.missing')}</EmptyState>
       ) : !skill ? (
         <p className="p-4 text-muted-foreground">{t('common.loading')}</p>
-      ) : editing ? (
+      ) : advanced && editing ? (
         <SkillForm
           initial={skill}
           creatureName={creatureName}
@@ -212,7 +214,7 @@ function SkillDetail({ name, creatureName }: { name: string; creatureName: strin
   );
 }
 
-/** Die Skills: Liste mit Suche, daneben ein Skill zum Lesen und Bearbeiten. */
+/** Die Skills: Liste mit Suche, daneben ein Skill zum Lesen; bearbeiten nur im erweiterten Modus. */
 export function SkillsView({
   selected,
   creatureName,
@@ -223,13 +225,15 @@ export function SkillsView({
   const { t } = useI18n();
   const list = useRemote('skills.list', {}, 'skills');
   const [query, setQuery] = useState('');
+  const advanced = useAdvancedMode();
   const [creating, setCreating] = useState(false);
   const needle = query.trim().toLowerCase();
   const skills = (list.data ?? []).filter(
     (skill) =>
       !needle || skill.name.includes(needle) || skill.description.toLowerCase().includes(needle),
   );
-  const open = creating || selected !== null;
+  const isCreating = advanced && creating;
+  const open = isCreating || selected !== null;
 
   return (
     <>
@@ -245,15 +249,17 @@ export function SkillsView({
                 setQuery(e.target.value);
               }}
             />
-            <IconButton
-              icon={Plus}
-              variant="secondary"
-              label={t('skills.new')}
-              aria-pressed={creating}
-              onClick={() => {
-                setCreating(true);
-              }}
-            />
+            {advanced && (
+              <IconButton
+                icon={Plus}
+                variant="secondary"
+                label={t('skills.new')}
+                aria-pressed={creating}
+                onClick={() => {
+                  setCreating(true);
+                }}
+              />
+            )}
           </div>
           {list.data?.length === 0 ? (
             <EmptyState>{t('skills.empty', { name: creatureName })}</EmptyState>
@@ -263,7 +269,7 @@ export function SkillsView({
                 <li key={skill.name}>
                   <a
                     href={skillHref(skill.name)}
-                    aria-current={skill.name === selected && !creating ? 'page' : undefined}
+                    aria-current={skill.name === selected && !isCreating ? 'page' : undefined}
                     className="grid gap-0.5 rounded-xl px-3 py-2 outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-[current=page]:bg-accent"
                     onClick={() => {
                       setCreating(false);
@@ -287,7 +293,7 @@ export function SkillsView({
           <ErrorNote error={list.error} />
         </div>
         <div className={cn(!open && 'max-md:hidden')}>
-          {creating ? (
+          {isCreating ? (
             <Card className="gap-0 p-0">
               <SkillForm
                 initial={null}
