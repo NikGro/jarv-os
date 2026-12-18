@@ -455,6 +455,8 @@ Woran der Agent gerade ist, steht als `phase` (`thinking`, `working`, `writing`)
 
 Das Modell setzt Gesten mit dem Werkzeug `gesture`, an echten Wendepunkten und möglichst zusammen mit anderen Werkzeugaufrufen. Das Werkzeug erscheint nicht unter den benutzten Werkzeugen der Antwort. Schlägt ein Werkzeug fehl, schüttelt das Wesen von selbst den Kopf. Die Oberfläche spielt nur neue Gesten ab, nacheinander. Stauen sie sich, verfallen die älteren, damit das Wesen nicht hinterherhinkt.
 
+**Weiche Übergänge:** Haltung und fortlaufende Bewegungen einer Stimmung (Wippen beim Warten, Federn beim Sprechen, tiefer Atem im Schlaf) folgen ihrem Ziel weich; beim Wechsel blenden sie ineinander über, statt abzubrechen. Gesten und Freudenhüpfer blenden ein und aus, und begonnene Hüpfer laufen zu Ende. Ein Test hält fest, dass das Wesen an keinem Wechsel springt.
+
 Bei „reduzierter Bewegung“ steht das Wesen still in der Haltung seiner Stimmung, ohne Gesten. Ohne WebGL (oder solange der 3D-Teil lädt) zeigt die Oberfläche eine **gezeichnete 2D-Figur** (SVG) mit demselben Umriss, denselben Stimmungen und Gesten.
 
 ### Technik

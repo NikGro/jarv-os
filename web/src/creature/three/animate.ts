@@ -6,13 +6,14 @@ import type { Rig } from '@/creature/three/rig';
 /** Zustand einer Darstellung zwischen zwei Bildern. Jede Darstellung hat ihren eigenen. */
 export interface PoseState {
   mood: Mood;
-  moodSince: number;
   /** Aktuelle Werte, die weich ihren Zielen folgen. */
   values: Record<PoseKey, number>;
   nextBlink: number;
   blinkUntil: number;
   /** Die laufende Geste mit ihrem Startzeitpunkt. */
   cue: (GestureCue & { since: number }) | null;
+  /** Wann die Freudenhüpfer begannen; sie laufen zu Ende, auch wenn die Stimmung wechselt. */
+  hopSince: number | null;
 }
 
 const keys = [
@@ -36,6 +37,10 @@ const keys = [
   'bulb',
   'question',
   'sweat',
+  'waitBob',
+  'workBob',
+  'talk',
+  'sleepy',
 ] as const;
 export type PoseKey = (typeof keys)[number];
 
@@ -60,21 +65,41 @@ const neutral: Record<PoseKey, number> = {
   bulb: 0,
   question: 0,
   sweat: 0,
+  waitBob: 0,
+  workBob: 0,
+  talk: 0,
+  sleepy: 0,
 };
 
 /** Haltung je Stimmung, als Abweichung von der neutralen Haltung. Das Wesen hat keinen Mund:
- * Es zeigt sich über Augen, Blick und Körper. */
+ * Es zeigt sich über Augen, Blick und Körper. `waitBob`, `workBob`, `talk` und `sleepy` sind
+ * die Stärke der fortlaufenden Bewegungen einer Stimmung (Wippen, Federn, tiefer Atem); weil
+ * sie wie die Haltung weich ihrem Ziel folgen, gehen auch die Bewegungen ineinander über. */
 const poses: Record<Mood, Partial<Record<PoseKey, number>>> = {
   awake: {},
   listening: { tilt: 0.14, eyeScale: 1.12, lean: 0.06 },
   thinking: { yaw: 0.22, pitch: 0.16, gazeX: 0.035, gazeY: 0.045, thought: 1, tilt: -0.06 },
-  working: { focus: 1, eyeOpen: 0.72, lean: 0.1, pitch: -0.08, gazeY: -0.02 },
-  speaking: { eyeScale: 1.04 },
-  waiting: { eyeScale: 1.14, lean: 0.08 },
+  working: { focus: 1, eyeOpen: 0.72, lean: 0.1, pitch: -0.08, gazeY: -0.02, workBob: 1 },
+  speaking: { eyeScale: 1.04, talk: 1 },
+  waiting: { eyeScale: 1.14, lean: 0.08, waitBob: 1 },
   happy: { eyeOpen: 0, happyEyes: 1, sparkles: 1 },
   worried: { eyeScale: 0.86, brows: 1, sweat: 1, squash: 0.04, gazeY: -0.02 },
-  sleeping: { eyeOpen: 0, closed: 1, zz: 1, squash: 0.07, pitch: -0.12 },
+  sleeping: { eyeOpen: 0, closed: 1, zz: 1, squash: 0.07, pitch: -0.12, sleepy: 1 },
 };
+
+/** Wie schnell die Haltung ihrem Ziel folgt; der Blick folgt dem Zeiger schneller. */
+const POSE_SPEED = 5;
+const LOOK_SPEED = 9;
+const lookKeys = new Set<PoseKey>(['gazeX', 'gazeY', 'yaw', 'pitch']);
+/** Wie lange Hüpfer und Gestenbewegungen ein- und ausblenden, in Sekunden. */
+const FADE_S = 0.18;
+/** Hüpfen bei Freude: zwei Hüpfer. */
+const HOP_S = 1.4;
+
+/** Hüllkurve 0…1, die über `fade` Sekunden ein- und vor `length` ausblendet. */
+function envelope(s: number, length: number, fade = FADE_S) {
+  return Math.max(0, Math.min(1, s / fade, (length - s) / fade));
+}
 
 /** Gesicht und Haltung je Geste; die Bewegung (Nicken, Schütteln, Hüpfer) kommt dazu. */
 const gesturePoses: Record<Gesture, Partial<Record<PoseKey, number>>> = {
@@ -132,15 +157,15 @@ export function createPoseState(mood: Mood, now: number): PoseState {
   const values = { ...neutral, ...poses[mood] };
   return {
     mood,
-    moodSince: now,
     values,
     nextBlink: now + 1500 + Math.random() * 3000,
     blinkUntil: 0,
     cue: null,
+    hopSince: mood === 'happy' ? now : null,
   };
 }
 
-const smooth = (current: number, target: number, dt: number, speed = 9) =>
+const smooth = (current: number, target: number, dt: number, speed: number) =>
   current + (target - current) * (1 - Math.exp(-dt * speed));
 
 export interface FrameInput {
@@ -162,11 +187,10 @@ export function updatePose(
 ) {
   if (mood !== state.mood) {
     state.mood = mood;
-    state.moodSince = now;
+    if (mood === 'happy') state.hopSince = now;
   }
   const target: Record<PoseKey, number> = { ...neutral, ...poses[mood] };
   const t = now / 1000;
-  const since = (now - state.moodSince) / 1000;
 
   // Wach folgt es dem Zeiger in jeder Stimmung; der Blick legt sich über Haltung und Gesten
   const follow = look && mood !== 'sleeping' ? look : null;
@@ -193,9 +217,13 @@ export function updatePose(
     target.gazeY -= follow.y * 0.03;
   }
   const move = gesture ? gestureMotion(gesture, gestureTime) : { lift: 0, yaw: 0, pitch: 0 };
+  const moveWeight = gesture ? envelope(gestureTime, GESTURE_S) : 0;
 
   const values = state.values;
-  for (const key of keys) values[key] = motion ? smooth(values[key], target[key], dt) : target[key];
+  for (const key of keys) {
+    const speed = lookKeys.has(key) ? LOOK_SPEED : POSE_SPEED;
+    values[key] = motion ? smooth(values[key], target[key], dt, speed) : target[key];
+  }
 
   // Blinzeln
   let blink = 1;
@@ -207,31 +235,35 @@ export function updatePose(
     if (now < state.blinkUntil) blink = 0.1;
   }
 
-  // Atmen, Hüpfen, Wippen, Sprechen
-  const breathe = motion ? Math.sin(t * (mood === 'sleeping' ? 1.1 : 1.6)) : 0;
-  const breathDepth = mood === 'sleeping' ? 0.035 : 0.014;
+  // Atmen, Hüpfen, Wippen, Sprechen. Wach atmet es flach und schneller, im Schlaf tief und
+  // langsam; beide Atemzüge laufen weiter und werden nur gegeneinander überblendet.
+  const breathe = motion
+    ? Math.sin(t * 1.6) * 0.014 * (1 - values.sleepy) + Math.sin(t * 1.1) * 0.035 * values.sleepy
+    : 0;
   let hop = 0;
   let stretch = 0;
-  if (motion && mood === 'happy' && since < 1.4) {
-    const phase = (since % 0.7) / 0.7;
-    hop = Math.sin(phase * Math.PI) * 0.32;
-    stretch = Math.cos(phase * Math.PI * 2) * -0.06;
+  const hopTime = state.hopSince === null ? Infinity : (now - state.hopSince) / 1000;
+  if (motion && hopTime < HOP_S) {
+    const phase = (hopTime % (HOP_S / 2)) / (HOP_S / 2);
+    const weight = envelope(hopTime, HOP_S);
+    hop = Math.sin(phase * Math.PI) * 0.32 * weight;
+    stretch = Math.cos(phase * Math.PI * 2) * -0.06 * weight;
   }
-  let bob = 0;
-  if (motion && mood === 'waiting') bob = Math.sin(t * 2.6) * 0.04;
-  if (motion && mood === 'working') bob = Math.abs(Math.sin(t * 4.2)) * 0.025;
+  const bob = motion
+    ? Math.sin(t * 2.6) * 0.04 * values.waitBob +
+      Math.abs(Math.sin(t * 4.2)) * 0.025 * values.workBob
+    : 0;
   // Ohne Mund spricht der Körper: ein kleines, lebendiges Federn im Takt der Worte
-  const talk =
-    motion && mood === 'speaking'
-      ? Math.abs(Math.sin(t * 7.5)) * 0.025 + Math.abs(Math.sin(t * 3.1)) * 0.012
-      : 0;
+  const talk = motion
+    ? (Math.abs(Math.sin(t * 7.5)) * 0.025 + Math.abs(Math.sin(t * 3.1)) * 0.012) * values.talk
+    : 0;
 
   rig.pose.rotation.z = -values.tilt;
   rig.pose.rotation.x = values.lean;
-  rig.pose.rotation.y = values.yaw + move.yaw;
-  rig.pose.position.y = values.lift + hop + bob + talk + move.lift;
-  rig.body.rotation.x = -(values.pitch + move.pitch);
-  const squash = values.squash + breathe * breathDepth + stretch - talk * 0.8;
+  rig.pose.rotation.y = values.yaw + move.yaw * moveWeight;
+  rig.pose.position.y = values.lift + hop + bob + talk + move.lift * moveWeight;
+  rig.body.rotation.x = -(values.pitch + move.pitch * moveWeight);
+  const squash = values.squash + breathe + stretch - talk * 0.8;
   rig.body.scale.set(1 + squash * 0.6, 1 - squash, 1 + squash * 0.6);
   rig.body.position.y = -squash * 0.9;
 
@@ -288,7 +320,7 @@ export function updatePose(
   rig.question.scale.setScalar(0.55 * Math.max(values.question, 0.001));
   rig.question.material.rotation = motion ? Math.sin(t * 2.4) * 0.15 : 0;
 
-  const lift = hop + move.lift;
+  const lift = hop + move.lift * moveWeight;
   rig.shadow.scale.set(1.15 - lift * 0.6, 0.9 - lift * 0.5, 1);
   for (const { uniforms } of rig.fur) uniforms.uTime.value = motion ? t : 0;
 }
