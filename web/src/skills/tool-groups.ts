@@ -22,7 +22,7 @@ const groupOf: Record<string, ToolGroup> = {
   update_watcher: 'triggers',
   write_user_memory: 'memory',
   write_character: 'memory',
-  set_name: 'memory',
+  update_profile: 'memory',
   search_journal: 'memory',
   read_skill: 'skills',
   write_skill: 'skills',

@@ -531,7 +531,7 @@
   "onboarding.done.text": "One last thing, how we work together:",
   "onboarding.done.main": "Our main chat is the one place for everything. I also reach out there on my own, for example with reminders.",
   "onboarding.done.sub": "Bigger topics get subchats. Start one yourself, or I'll suggest one.",
-  "onboarding.done.plan": "Just give me tasks in the chat. They are my plan: under “Plan” you see what I'm up to, what's done and what's up to you.",
+  "onboarding.done.plan": "Just give me tasks in the chat. They are my plan: under “Plan” you see what is open and what I have done.",
   "onboarding.done.memory": "What I learn about you goes into my memory. Under “Memory” you can always see and change what I know.",
   "onboarding.done.start": "Go to main chat",
   "skills.title": "Skills & Tools",
@@ -588,5 +588,14 @@
   "jobs.type.watcher": "Watcher",
   "jobs.watcher.learning": "Learning watcher",
   "jobs.watcher.ways": "Ways watcher",
-  "jobs.detail.watcher": "Checked"
+  "jobs.detail.watcher": "Checked",
+  "onboarding.permissions.title": "What may I do on this device?",
+  "onboarding.permissions.text": "Your browser asks you once. You can change it any time in the settings.",
+  "onboarding.permissions.notifications": "Notifications",
+  "onboarding.permissions.notifications.text": "So {name} can get in touch on its own, for example with reminders.",
+  "onboarding.permissions.microphone": "Microphone",
+  "onboarding.permissions.microphone.text": "So you can dictate messages to me.",
+  "onboarding.permissions.allow": "Allow",
+  "onboarding.permissions.granted": "Allowed",
+  "onboarding.permissions.denied": "Your browser blocked the microphone for this site. Allow it in the site settings."
 }

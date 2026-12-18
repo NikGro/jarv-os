@@ -23,6 +23,7 @@ import { useI18n } from '@/i18n';
 import { useClient, useJarvState } from '@/jarv';
 import { cn } from '@/lib/utils';
 import { HatchingChat } from '@/onboarding/HatchingChat';
+import { Permissions } from '@/onboarding/Permissions';
 import { stepsFor, type OnboardingStep } from '@/onboarding/steps';
 import { navigate } from '@/router';
 import { TimeSettings } from '@/time';
@@ -33,6 +34,7 @@ const STEP_KEY = 'jarvos.onboarding.step';
 
 const texts: Record<Exclude<OnboardingStep, 'welcome' | 'done'>, [MessageKey, MessageKey]> = {
   appearance: ['onboarding.appearance.title', 'onboarding.appearance.text'],
+  permissions: ['onboarding.permissions.title', 'onboarding.permissions.text'],
   claude: ['onboarding.claude.title', 'onboarding.claude.text'],
   creature: ['onboarding.creature.title', 'onboarding.creature.text'],
   hatching: ['onboarding.hatching.title', 'onboarding.hatching.text'],
@@ -192,6 +194,9 @@ function Flow({
           {first && <ModeSettings />}
         </>
       );
+      break;
+    case 'permissions':
+      body = <Permissions creatureName={name} />;
       break;
     case 'claude':
       body = connected ? (

@@ -430,7 +430,7 @@ export const EventSource = z.enum([
 export type EventSource = z.infer<typeof EventSource>;
 
 /** Worüber der Agent beim Hatching mit einer Person sprechen will. */
-export const HatchingTopic = z.enum(['address', 'life', 'help', 'character']);
+export const HatchingTopic = z.enum(['address', 'details', 'life', 'help', 'character']);
 export type HatchingTopic = z.infer<typeof HatchingTopic>;
 
 /** Ein Punkt, den der Agent im Gespräch zu einem Ereignis abarbeitet und dann abhakt. */
