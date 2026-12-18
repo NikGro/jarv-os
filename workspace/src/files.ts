@@ -106,4 +106,12 @@ export class HomeFiles {
     if (full === this.root) throw new FilesError('Das Zuhause selbst bleibt.');
     await rm(full, { recursive: true, force: true });
   }
+
+  /** Leert das Zuhause, etwa beim Zurücksetzen von Jarv-OS. */
+  async clear(): Promise<void> {
+    const names = await readdir(this.root);
+    await Promise.all(
+      names.map((name) => rm(join(this.root, name), { recursive: true, force: true })),
+    );
+  }
 }

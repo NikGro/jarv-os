@@ -103,6 +103,10 @@ export function createWorkspaceServer({ home, key }: WorkspaceServerOptions): Se
       await files.remove(text(body.path, 'path'));
       return null;
     },
+    '/clear': async () => {
+      await files.clear();
+      return null;
+    },
   };
 
   const server = createServer((request: IncomingMessage, response: ServerResponse) => {

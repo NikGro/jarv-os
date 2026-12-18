@@ -1,4 +1,4 @@
-import { createServer, type Server } from 'node:http';
+import { Server, type RequestListener } from 'node:http';
 import { SYNC_PATH, TERMINAL_PATH } from '@jarvos/schema';
 import { defaultCreatureColor } from '@jarvos/theme';
 import type { Access } from './access.js';
@@ -39,6 +39,24 @@ export interface CoreServerOptions extends GatewayOptions {
 }
 
 /**
+ * HTTP-Server, der beim Schließen auch die WebSocket-Verbindungen beendet. `close` wartet
+ * sonst, bis alle Verbindungen von selbst enden, und offene Syncs tun das nie.
+ */
+class CoreServer extends Server {
+  constructor(
+    listener: RequestListener,
+    private readonly closeSockets: () => void,
+  ) {
+    super(listener);
+  }
+
+  override close(callback?: (error?: Error) => void): this {
+    this.closeSockets();
+    return super.close(callback);
+  }
+}
+
+/**
  * HTTP-Server mit Gesundheitsprüfung, Anmeldung, WebSocket-Sync und auf Wunsch der Web-GUI.
  * Die Dateien der Oberfläche sind öffentlich, damit sie die Anmeldung zeigen kann; alle
  * Daten laufen über den Sync, und der verlangt eine Sitzung.
@@ -48,20 +66,27 @@ export function createCoreServer(
   access: Access,
   options: CoreServerOptions = {},
 ): Server {
-  const server = createServer((request, response) => {
-    if (request.url === '/health') {
-      response.writeHead(200, { 'content-type': 'application/json' });
-      response.end(JSON.stringify({ ok: true, seq: store.seq }));
-      return;
-    }
-    if (handleAuth(access, request, response)) return;
-    if (options.webhook && handleHooks(options.webhook, request, response)) return;
-    if (options.speech && handleSpeech(options.speech, access, request, response)) return;
-    if (options.webDir && serveStatic(options.webDir, request, response)) return;
-    response.writeHead(404).end();
-  });
   const gateway = createGateway(store, access, options);
   const terminals = options.workspace && createTerminalBridge(access, options.workspace);
+  const server = new CoreServer(
+    (request, response) => {
+      if (request.url === '/health') {
+        response.writeHead(200, { 'content-type': 'application/json' });
+        response.end(JSON.stringify({ ok: true, seq: store.seq }));
+        return;
+      }
+      if (handleAuth(access, request, response)) return;
+      if (options.webhook && handleHooks(options.webhook, request, response)) return;
+      if (options.speech && handleSpeech(options.speech, access, request, response)) return;
+      if (options.webDir && serveStatic(options.webDir, request, response)) return;
+      response.writeHead(404).end();
+    },
+    () => {
+      gateway.close();
+      for (const client of gateway.clients) client.terminate();
+      terminals?.close();
+    },
+  );
   server.on('upgrade', (request, socket, head) => {
     const { pathname } = new URL(request.url ?? '/', 'http://core');
     if (pathname === SYNC_PATH) {
@@ -73,10 +98,6 @@ export function createCoreServer(
     } else {
       socket.end('HTTP/1.1 404 Not Found\r\n\r\n');
     }
-  });
-  server.on('close', () => {
-    gateway.close();
-    terminals?.close();
   });
   return server;
 }

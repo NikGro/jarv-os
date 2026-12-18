@@ -35,6 +35,8 @@ export interface RpcContext {
   account: ClaudeAccount;
   /** Liest die Kontingente des Abos; `null`, wenn sie nicht zu bekommen sind. */
   usage: () => Promise<UsageWindow[] | null>;
+  /** Setzt Jarv-OS auf Werkseinstellungen zurück: Daten löschen und neu starten. */
+  reset: () => Promise<void>;
   login: ClaudeLogin;
   access: Access;
   remote: RemoteLink;
@@ -68,6 +70,7 @@ function createHandlers({
   chat,
   account,
   usage,
+  reset,
   login,
   access,
   remote,
@@ -146,12 +149,24 @@ function createHandlers({
     'account.disconnect': () => account.disconnect(),
     'account.usage': () => usage(),
     'people.list': (_, { accountId }) => access.people(accountId),
-    'people.create': ({ username, password }, { accountId }) =>
-      access.createAccount(username, password, accountId),
-    'people.remove': ({ id }) => {
-      access.removeAccount(id);
+    'people.create': ({ username, password, role }, { accountId }) =>
+      access.createAccount(username, password, role, accountId),
+    'people.remove': async ({ id }, { accountId }) => {
+      // Das letzte Konto zu entfernen heißt, Jarv-OS zurückzusetzen.
+      if (access.people().length === 1 && id === accountId) {
+        await reset();
+        return null;
+      }
+      access.removeAccount(id, accountId);
       knowledge.forget(id);
       removeOwned(store, id);
+      return null;
+    },
+    'people.setRole': ({ id, role }, { accountId }) => access.setRole(id, role, accountId),
+    'people.invite': ({ role }, { accountId }) => access.createInvite(role, accountId),
+    'system.reset': async (_, { accountId }) => {
+      if (!access.isAdmin(accountId)) throw new RpcError('Das dürfen nur Administratoren.');
+      await reset();
       return null;
     },
     'profile.write': (profile, { accountId }) => access.updateProfile(accountId, profile),

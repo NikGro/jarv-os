@@ -27,6 +27,7 @@ import { createRpcHandler } from './rpc.js';
 import { createCoreServer, ensureCreature } from './server.js';
 import { Speech } from './speech.js';
 import { Store } from './store.js';
+import { requestReset, resetIfRequested } from './reset.js';
 import { TaskSweeper } from './tasks.js';
 import { claimUnowned } from './visibility.js';
 import { Vault } from './vault.js';
@@ -42,6 +43,8 @@ const dir = (name: string) => {
   return path;
 };
 
+if (resetIfRequested(config.dataDir))
+  console.log('Jarv-OS wurde auf Werkseinstellungen zurückgesetzt.');
 const database = join(dir('.'), 'jarvos.db');
 const store = new Store(database);
 ensureCreature(store);
@@ -172,6 +175,14 @@ const server = createCoreServer(store, access, {
     tools,
     chat,
     account,
+    // Gelöscht wird beim nächsten Start; Docker startet den Core nach dem Beenden neu.
+    reset: async () => {
+      requestReset(config.dataDir);
+      await workspace?.clear().catch((error: unknown) => {
+        console.error('Arbeitsplatz ließ sich nicht leeren', error);
+      });
+      setTimeout(shutdown, 500);
+    },
     usage: () => {
       const token = account.token();
       return token ? readClaudeUsage(token, claude) : Promise.resolve(null);

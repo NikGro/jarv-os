@@ -2,6 +2,7 @@ import { mkdtempSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { Server } from 'node:http';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import WebSocket from 'ws';
 import { SESSION_COOKIE, SYNC_PATH, UNAUTHORIZED_CLOSE_CODE } from '@jarvos/schema';
@@ -48,11 +49,15 @@ interface TestCore {
   token: string;
   remote: RemoteLink;
   chat: ChatService;
+  /** Wie oft Jarv-OS zurückgesetzt wurde. */
+  reset: ReturnType<typeof vi.fn>;
+  server: Server;
 }
 
 async function startCore(relayUrl?: string): Promise<TestCore> {
   const store = new Store(':memory:');
   ensureCreature(store);
+  const reset = vi.fn(() => Promise.resolve());
   const dir = mkdtempSync(join(tmpdir(), 'jarvos-'));
   const context = {
     store,
@@ -102,6 +107,7 @@ async function startCore(relayUrl?: string): Promise<TestCore> {
       chat,
       account,
       usage: () => Promise.resolve(null),
+      reset,
       login: new ClaudeLogin(account),
       access,
       remote,
@@ -136,10 +142,12 @@ async function startCore(relayUrl?: string): Promise<TestCore> {
   return {
     remote,
     chat,
+    reset,
     url: `ws://127.0.0.1:${String(port)}${SYNC_PATH}`,
     origin: `http://127.0.0.1:${String(port)}`,
     access,
     token,
+    server,
   };
 }
 
@@ -171,6 +179,16 @@ function waitFor(
 }
 
 describe('Sync zwischen Core und Clients', () => {
+  it('beendet beim Schließen auch offene Verbindungen', async () => {
+    const core = await startCore();
+    await waitFor(connect(core), (s) => s.status === 'online');
+    await new Promise<void>((resolve) => {
+      core.server.close(() => {
+        resolve();
+      });
+    });
+  });
+
   it('liefert beim Verbinden einen Snapshot mit dem Wesen', async () => {
     const client = connect(await startCore());
     const state = await waitFor(client, (s) => s.status === 'online');
@@ -432,7 +450,9 @@ describe('Konten', () => {
 
     await anna.request('people.remove', { id: ben.id });
     await waitFor(benClient, (s) => s.status === 'unauthorized');
-    await expect(anna.request('people.remove', { id: annaId })).rejects.toThrow('letzte Konto');
+    // Das letzte Konto zu entfernen setzt Jarv-OS zurück
+    expect(await anna.request('people.remove', { id: annaId })).toBeNull();
+    expect(core.reset).toHaveBeenCalledOnce();
   });
 });
 

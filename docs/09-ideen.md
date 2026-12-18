@@ -32,7 +32,6 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. Neue 
 
 ### Aus früheren Runden
 
-- **Konten:** Rollen (Administrator, normale Person), eigenes Konto löschen, Werksreset (das letzte Konto zu löschen setzt alles zurück), Einladungslinks. Ein halbfertiger Stand liegt im Git-Stash „Konten: Rollen, Einladungen, Werksreset (halbfertig)“.
 - **Bildschirm am Gerät:** QR-Code nur mit einer Adresse, unter der Jarv-OS sich selbst erreicht, dazu ein zweiter QR-Code mit einem Einladungslink für ein Administratorkonto (falls man sich ausgesperrt hat).
 - **Standard-Werkzeuge:** Chromium für den Agenten, Websuche, OCR; ein Bereich `tools/` im Repo, über den andere per Pull-Request Werkzeuge beitragen. Sobald der Browser da ist, ein Reiter „Desktop“ im Arbeitsplatz (Dateien, Terminal, Desktop, Subagenten).
 - **Skill-Katalog:** Skills im offenen Agent-Skills-Format (`SKILL.md`) aus einem gepflegten Katalog übernehmen, zuerst `anthropics/skills`. Vorher prüfen, welche anbieterübergreifenden Kataloge im selben Format verbreitet und gepflegt sind. Skills werden bewusst übernommen, nie automatisch installiert.

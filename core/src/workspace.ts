@@ -179,6 +179,12 @@ export class Workspace {
     this.changes.emit();
   }
 
+  /** Leert das Zuhause des Arbeitsplatzes. */
+  async clear(): Promise<void> {
+    await this.#call('/clear', {});
+    this.changes.emit();
+  }
+
   /** Öffnet ein Terminal im Arbeitsplatz. */
   terminal(cols: number, rows: number): WebSocket {
     const url = new URL(TERMINAL_PATH, this.url);
