@@ -25,6 +25,7 @@ import { CopyButton } from '@/components/copy-button';
 import { IconButton } from '@/components/icon-button';
 import { Button } from '@/components/ui/button';
 import { formatTime } from '@/format';
+import { SecretRequestCard } from '@/vault/SecretRequestCard';
 import { useI18n } from '@/i18n';
 import { useJarvState } from '@/jarv';
 import { cn } from '@/lib/utils';
@@ -98,7 +99,10 @@ const toolKeys: Record<string, MessageKey | null> = {
   update_schedule: 'chat.tool.schedule',
   write_user_memory: 'chat.tool.write_user_memory',
   write_character: 'chat.tool.write_character',
-  set_name: 'chat.tool.set_name',
+  update_profile: 'chat.tool.update_profile',
+  list_vault: 'chat.tool.vault',
+  request_secret: 'chat.tool.vault',
+  save_secret: 'chat.tool.vault',
   suggest_subchat: 'chat.tool.suggest_subchat',
   search_journal: 'chat.tool.search_journal',
   create_watcher: 'chat.tool.watcher',
@@ -136,6 +140,14 @@ function Attachment({ id, creatureName }: { id: string; creatureName: string }) 
   }
   if (object?.kind === 'approval') {
     return <ApprovalCard approval={object as JarvObject<'approval'>} creatureName={creatureName} />;
+  }
+  if (object?.kind === 'secret_request') {
+    return (
+      <SecretRequestCard
+        request={object as JarvObject<'secret_request'>}
+        creatureName={creatureName}
+      />
+    );
   }
   return <p className="text-sm text-muted-foreground">{t('chat.attachment.gone')}</p>;
 }

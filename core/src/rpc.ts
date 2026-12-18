@@ -4,6 +4,7 @@ import type { z } from 'zod';
 import type { Access } from './access.js';
 import type { ClaudeAccount } from './account.js';
 import type { Approvals } from './approvals.js';
+import type { Vault } from './vault.js';
 import type { Jobs } from './jobs.js';
 import type { ChatService } from './agent/chat.js';
 import type { ClaudeLogin } from './claude-login.js';
@@ -27,6 +28,7 @@ export interface RpcContext {
   skills: Skills;
   approvals: Approvals;
   jobs: Jobs;
+  vault: Vault;
   /** Die Werkzeuge des Agenten. */
   tools: readonly { name: string }[];
   chat: ChatService;
@@ -59,6 +61,7 @@ function createHandlers({
   skills,
   approvals,
   jobs,
+  vault,
   tools,
   chat,
   account,
@@ -108,6 +111,17 @@ function createHandlers({
     'jobs.stop': ({ id }, { accountId }) => {
       requireVisible(id, accountId);
       jobs.stop(id);
+      return null;
+    },
+    'vault.list': (_params, { accountId }) => vault.list(accountId),
+    'vault.save': (input, { accountId }) => vault.save(accountId, input),
+    'vault.delete': ({ id }, { accountId }) => {
+      vault.remove(accountId, id);
+      return null;
+    },
+    'vault.reveal': ({ id }, { accountId }) => ({ secret: vault.reveal(accountId, id) }),
+    'vault.answer': ({ id, secret, username }, { accountId }) => {
+      vault.answer(accountId, id, secret, username);
       return null;
     },
     'chat.stop': ({ conversationId }, { accountId }) => {

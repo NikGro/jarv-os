@@ -10,6 +10,7 @@ import { Guide } from './agent/guide.js';
 import { Learner } from './agent/learner.js';
 import { createProfileTools } from './agent/profile-tools.js';
 import { createTools } from './agent/tools.js';
+import { createVaultTools } from './agent/vault-tools.js';
 import { createWorkspaceTools } from './agent/workspace-tools.js';
 import { loadConfig } from './config.js';
 import { Jobs } from './jobs.js';
@@ -26,6 +27,7 @@ import { createCoreServer, ensureCreature } from './server.js';
 import { Speech } from './speech.js';
 import { Store } from './store.js';
 import { claimUnowned } from './visibility.js';
+import { Vault } from './vault.js';
 import { Watchers } from './watchers.js';
 import { ensureWorkspaceKey, Workspace } from './workspace.js';
 
@@ -56,6 +58,7 @@ const context = {
   store,
   approvals,
   jobs,
+  vault: new Vault({ dir: join(config.dataDir, 'geheim'), store }),
   knowledge: new Knowledge(dir('wissen')),
   journal: new Journal(database),
   skills: new Skills(dir('wissen/skills')),
@@ -93,7 +96,8 @@ remote.changes.subscribe(() => {
 const tools = [
   ...createTools(context),
   ...createProfileTools(access),
-  ...(workspace ? createWorkspaceTools(workspace, approvals, jobs) : []),
+  ...createVaultTools(context.vault),
+  ...(workspace ? createWorkspaceTools(workspace, approvals, jobs, context.vault) : []),
 ];
 const provider = new ClaudeProvider({ ...claude, credentials: account });
 const learner = new Learner({ ...context, provider, tools });
@@ -173,6 +177,7 @@ const server = createCoreServer(store, access, {
     account: account.changes,
     access: access.changes,
     remote: remote.changes,
+    vault: context.vault.changes,
     ...(workspace && { workspace: workspace.changes, commands: workspace.commands }),
   },
 });
@@ -185,6 +190,7 @@ const shutdown = (): void => {
   proactive.stop();
   watchers.stop();
   jobs.close();
+  context.vault.close();
   learner.close();
   guide.close();
   remote.close();

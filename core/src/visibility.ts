@@ -9,17 +9,26 @@ import {
 import { ActionError, type Store } from './store.js';
 
 /** Objektarten, die einer Person gehören können. */
-const ownable = new Set<ObjectKind>(['conversation', 'task', 'schedule', 'webhook', 'watcher']);
+const ownable = new Set<ObjectKind>([
+  'conversation',
+  'task',
+  'schedule',
+  'webhook',
+  'watcher',
+  'secret_request',
+]);
 
-type Owned = JarvObject<'conversation' | 'task' | 'schedule' | 'webhook' | 'watcher'>;
+type Owned = JarvObject<
+  'conversation' | 'task' | 'schedule' | 'webhook' | 'watcher' | 'secret_request'
+>;
 
 function isOwned(object: JarvObject): object is Owned {
   return ownable.has(object.kind);
 }
 
 /**
- * Wer was sieht: Gespräche, Aufgaben und Auslöser (Zeitpläne, Webhooks, Beobachter) gehören einer Person;
- * Nachrichten, Rückfragen und Jobs folgen ihrem Gespräch. Was niemandem gehört,
+ * Wer was sieht: Gespräche, Aufgaben, Auslöser (Zeitpläne, Webhooks, Beobachter) und Bitten um
+ * ein Passwort gehören einer Person; Nachrichten, Rückfragen und Jobs folgen ihrem Gespräch. Was niemandem gehört,
  * sehen alle, ebenso Wesen und Einstellungen.
  */
 export function isVisible(store: Store, object: JarvObject, accountId: string): boolean {
@@ -54,9 +63,12 @@ const systemFields = ['owner', 'kind', 'state', 'error'];
  * die es anlegt, und den Hauptchat legt nur der Core an. Gelöscht wird er nie.
  */
 export function ownAction(store: Store, action: Action, accountId: string): Action {
-  // Rückfragen und Jobs legt nur der Core an; bedient werden sie über ihre RPCs.
+  // Rückfragen, Passwort-Bitten und Jobs legt nur der Core an; bedient werden sie über ihre RPCs.
   const kind = action.type === 'object.create' ? action.kind : store.get(action.id)?.kind;
   if (kind === 'approval') throw new ActionError('Rückfragen beantwortet man über ihre Knöpfe.');
+  if (kind === 'secret_request') {
+    throw new ActionError('Passwörter gibt man im Feld der Bitte ein.');
+  }
   if (kind === 'job') throw new ActionError('Hintergrundarbeit stoppt man über ihren Knopf.');
   if (action.type === 'object.create') {
     if (ownable.has(action.kind)) {

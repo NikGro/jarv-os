@@ -15,6 +15,7 @@ import { Jobs } from './jobs.js';
 import { ensureSettings } from './proactive.js';
 import { createCoreServer } from './server.js';
 import { Store } from './store.js';
+import { Vault } from './vault.js';
 import { ensureWorkspaceKey, Workspace, WorkspaceError } from './workspace.js';
 
 const cleanups: (() => Promise<void> | void)[] = [];
@@ -79,14 +80,14 @@ describe('Arbeitsplatz', () => {
     const store = new Store(':memory:');
     ensureSettings(store);
     const approvals = new Approvals({ store, timeZone: () => 'Europe/Berlin' });
+    const vault = new Vault({ dir: mkdtempSync(join(tmpdir(), 'jarvos-')), store });
+    vault.save('anna', { name: 'NAS', secret: 'sehr-geheim' });
+    const jobs = new Jobs({ store, open: null });
     const tools = Object.fromEntries(
-      createWorkspaceTools(workspace, approvals, new Jobs({ store, open: null })).map((t) => [
-        t.name,
-        t,
-      ]),
+      createWorkspaceTools(workspace, approvals, jobs, vault).map((t) => [t.name, t]),
     );
     const context: RunContext = {
-      person: null,
+      person: 'anna',
       conversationId: 'c1',
       signal: new AbortController().signal,
       attach: () => undefined,
@@ -108,10 +109,18 @@ describe('Arbeitsplatz', () => {
     expect(await run('run_command', { command: 'cat a.txt; exit 3', cwd: 'notizen' })).toBe(
       'Exit code 3.\nstdout:\nhallo',
     );
+    expect(await run('run_command', { command: 'echo "$PW"', secrets: { PW: 'NAS' } })).toBe(
+      'Exit code 0.\nstdout:\n[PW]\n',
+    );
+    expect(workspace.history().at(-1)).toMatchObject({
+      command: 'echo "$PW"',
+      result: { stdout: '[PW]\n' },
+    });
+    expect(vault.list('anna')[0]?.uses).toMatchObject([{ purpose: 'echo "$PW"' }]);
     expect(JSON.parse(await run('list_files', {}))).toMatchObject([
       { name: 'notizen', type: 'folder' },
     ]);
-    expect(changes).toBe(2);
+    expect(changes).toBe(3);
     await expect(workspace.read('../ausbruch')).rejects.toBeInstanceOf(WorkspaceError);
   });
 

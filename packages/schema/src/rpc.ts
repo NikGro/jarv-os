@@ -4,6 +4,7 @@ import type { CommandRecord, WorkspaceEntry, WorkspaceFile, WorkspaceStatus } fr
 import { WORKSPACE_TEXT_LIMIT } from './workspace.js';
 import type { SpeechStatus } from './speech.js';
 import type { PairingInvite, RemoteStatus } from './remote.js';
+import { VaultInput, type VaultEntry } from './vault.js';
 import { ApprovalScope, Channel, ObjectId, type EventSource } from './objects.js';
 import {
   SKILL_BODY_LIMIT,
@@ -113,6 +114,18 @@ export const rpcMethods = {
     id: ObjectId,
     decision: z.union([ApprovalScope, z.literal('deny')]),
   }),
+  'vault.list': z.object({}),
+  /** Legt einen Eintrag an oder ändert ihn. */
+  'vault.save': VaultInput,
+  'vault.delete': z.object({ id: z.string().min(1).max(100) }),
+  /** Zeigt das Passwort eines Eintrags; nur für die Person, der er gehört. */
+  'vault.reveal': z.object({ id: z.string().min(1).max(100) }),
+  /** Beantwortet die Bitte des Agenten um ein Passwort; `null` lehnt ab. */
+  'vault.answer': z.object({
+    id: ObjectId,
+    secret: z.string().min(1).max(4000).nullable(),
+    username: z.string().trim().max(200).optional(),
+  }),
   'speech.status': z.object({}),
   'remote.status': z.object({}),
   /** Erzeugt einen Kopplungs-Link für die App; `local` ist die Adresse im Heimnetz. */
@@ -139,6 +152,11 @@ export interface RpcResults {
   'journal.search': JournalEntry[];
   'approvals.decide': null;
   'jobs.stop': null;
+  'vault.list': VaultEntry[];
+  'vault.save': VaultEntry;
+  'vault.delete': null;
+  'vault.reveal': { secret: string };
+  'vault.answer': null;
   'skills.list': SkillSummary[];
   'skills.read': Skill;
   'skills.write': null;
@@ -186,5 +204,6 @@ export const Topic = z.enum([
   'workspace',
   'commands',
   'remote',
+  'vault',
 ]);
 export type Topic = z.infer<typeof Topic>;

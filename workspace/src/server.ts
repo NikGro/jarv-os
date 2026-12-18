@@ -64,6 +64,16 @@ const text = (value: unknown, name: string): string => {
   return value;
 };
 
+/** Nimmt aus einem Objekt nur die Einträge mit Textwerten. */
+const stringRecord = (value: unknown): Record<string, string> =>
+  typeof value === 'object' && value !== null
+    ? Object.fromEntries(
+        Object.entries(value).filter(
+          (entry): entry is [string, string] => typeof entry[1] === 'string',
+        ),
+      )
+    : {};
+
 /**
  * Der Dienst im Arbeitsplatz: Befehle, Dateien, ein Terminal und Beobachter, nur für den Core.
  * Er läuft als der Nutzer, dem der Arbeitsplatz gehört, und kann daher nicht mehr als
@@ -77,6 +87,7 @@ export function createWorkspaceServer({ home, key }: WorkspaceServerOptions): Se
       execute(text(body.command, 'command'), {
         cwd: files.resolve(typeof body.cwd === 'string' ? body.cwd : ''),
         ...(typeof body.timeoutMs === 'number' ? { timeoutMs: body.timeoutMs } : {}),
+        env: stringRecord(body.env),
       }),
     '/files/list': (body) => files.list(typeof body.path === 'string' ? body.path : ''),
     '/files/read': (body) => files.read(text(body.path, 'path')),

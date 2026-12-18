@@ -99,6 +99,7 @@ Stand: ✅ erledigt · ⬜ offen
 - ✅ Lern-Wächter, erste Stufe: nach einer Gesprächspause legt Haiku 5.5 Neues über die Person und wiederkehrende Abläufe als Skill ab; „Dazugelernt“ unter der Antwort
 - ✅ Wege-Wächter, erste Stufe: prüft nach jeder Antwort die Befehle und Dateien im Arbeitsplatz gegen die Jarv-OS-Wege und gibt dem Agenten Hinweise für den nächsten Lauf
 - ✅ Arbeitsplatz-Reiter „Subagenten“: Helfer, Prozesse und Wächter über alle Gespräche
+- ✅ Tresor im Core: Passwörter je Person verschlüsselt, maskiertes Feld im Chat, Übergabe an Befehle als Umgebungsvariablen mit geschwärzter Ausgabe, Ansicht in den Einstellungen
 - ✅ iOS-App (React Native/Expo) über SideStore: Koppeln per QR-Code, zuhause direkt und unterwegs durch den Tunnel, Chat, Aufgaben, Mitteilungen über den Hintergrundabruf; die CI baut die `.ipa` und veröffentlicht jede neue App-Version mit SideStore-Quelle als Release
 - ⬜ Weitere Widgets im Chat (Tabelle, Kacheln, Freigabe, Callout) als eigener Katalog in `@jarvos/widgets`
 
@@ -119,7 +120,7 @@ Stand: ✅ erledigt · ⬜ offen
 - Gesprächsmodus (Sprache) im Web, Vorlesen schon während des Streamens
 - PWA + Web-Push
 - Das Wesen: Muster, Zweitfarbe, weitere Bausteine
-- Tresor mit maskiertem Eingabefeld (Web) und Link (Telegram)
+- Tresor: Link zum maskierten Feld für Telegram, Passwörter auch für Browser und Hintergrundprozesse
 - Installation als **„Jarv-OS Supervised“** (Debian + Installer-Skript)
 
 ### Phase 2 · Das OS

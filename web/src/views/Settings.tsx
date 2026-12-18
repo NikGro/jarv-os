@@ -11,6 +11,7 @@ import {
   PawPrint,
   ShieldAlert,
   ShieldCheck,
+  LockKeyhole,
   UserRound,
   UsersRound,
   Smartphone,
@@ -19,6 +20,7 @@ import {
 } from 'lucide-react';
 import { AccountSettings } from '@/account';
 import { ApprovalSettings } from '@/approvals/ApprovalSettings';
+import { VaultSettings } from '@/vault/VaultSettings';
 import { AccessSettings } from '@/auth';
 import { PeopleSettings } from '@/profile/PeopleSettings';
 import { ProfileSettings } from '@/profile/ProfileSettings';
@@ -134,6 +136,7 @@ const sections = [
   'approvals',
   'people',
   'access',
+  'vault',
   'pairing',
   'notifications',
   'speech',
@@ -149,6 +152,7 @@ const sectionIcons: Record<SettingsSection, LucideIcon> = {
   approvals: ShieldAlert,
   people: UsersRound,
   access: ShieldCheck,
+  vault: LockKeyhole,
   pairing: Smartphone,
   notifications: Bell,
   speech: Mic,
@@ -243,6 +247,9 @@ export function Settings({
         )}
         {active === 'people' && <PeopleSettings />}
         {active === 'access' && <AccessSettings />}
+        {active === 'vault' && (
+          <VaultSettings creatureName={creature?.data.name ?? t('app.name')} />
+        )}
         {active === 'pairing' && <PairingSettings />}
         {active === 'notifications' && (
           <NotificationSettings creatureName={creature?.data.name ?? t('app.name')} />

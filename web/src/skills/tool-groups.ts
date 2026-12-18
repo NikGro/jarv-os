@@ -5,6 +5,7 @@ export const TOOL_GROUPS = [
   'memory',
   'skills',
   'workspace',
+  'vault',
   'chat',
   'other',
 ] as const;
@@ -31,6 +32,9 @@ const groupOf: Record<string, ToolGroup> = {
   list_files: 'workspace',
   read_file: 'workspace',
   write_file: 'workspace',
+  list_vault: 'vault',
+  request_secret: 'vault',
+  save_secret: 'vault',
   offer_choices: 'chat',
   gesture: 'chat',
   suggest_subchat: 'chat',

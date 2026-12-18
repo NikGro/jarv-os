@@ -28,6 +28,7 @@ import { RemoteLink } from './remote.js';
 import { createRpcHandler } from './rpc.js';
 import { createCoreServer, ensureCreature } from './server.js';
 import { Store } from './store.js';
+import { Vault } from './vault.js';
 
 const cleanups: (() => Promise<void> | void)[] = [];
 afterEach(async () => {
@@ -60,6 +61,7 @@ async function startCore(relayUrl?: string): Promise<TestCore> {
     skills: new Skills(join(dir, 'skills')),
     approvals: new Approvals({ store, timeZone: () => 'Europe/Berlin' }),
     jobs: new Jobs({ store, open: null }),
+    vault: new Vault({ dir: join(dir, 'geheim'), store }),
   };
   const account = new ClaudeAccount(
     join(dir, 'geheim'),

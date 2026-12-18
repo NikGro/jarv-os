@@ -9,13 +9,18 @@ export const MAX_TIMEOUT_MS = 30 * 60_000;
 export interface ExecOptions {
   cwd: string;
   timeoutMs?: number;
+  /** Zusätzliche Umgebungsvariablen, etwa Passwörter aus dem Tresor. */
+  env?: Record<string, string>;
 }
 
 /**
  * Führt einen Befehl in einer Login-Shell aus und sammelt die Ausgabe. Läuft er zu lange,
  * endet die ganze Prozessgruppe, damit keine Kindprozesse übrig bleiben.
  */
-export function execute(command: string, { cwd, timeoutMs }: ExecOptions): Promise<CommandResult> {
+export function execute(
+  command: string,
+  { cwd, timeoutMs, env }: ExecOptions,
+): Promise<CommandResult> {
   const limit = Math.min(Math.max(timeoutMs ?? DEFAULT_TIMEOUT_MS, 1000), MAX_TIMEOUT_MS);
   const started = Date.now();
   return new Promise((resolve) => {
@@ -23,7 +28,7 @@ export function execute(command: string, { cwd, timeoutMs }: ExecOptions): Promi
       cwd,
       detached: true,
       stdio: ['ignore', 'pipe', 'pipe'],
-      env: { ...process.env, TERM: 'dumb', PAGER: 'cat', GIT_PAGER: 'cat' },
+      env: { ...process.env, ...env, TERM: 'dumb', PAGER: 'cat', GIT_PAGER: 'cat' },
     });
     let truncated = false;
     let timedOut = false;

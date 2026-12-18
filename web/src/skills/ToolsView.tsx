@@ -3,6 +3,7 @@ import {
   BookOpen,
   Brain,
   ListChecks,
+  LockKeyhole,
   MessageCircle,
   SquareTerminal,
   Zap,
@@ -20,6 +21,7 @@ const icons: Record<ToolGroup, LucideIcon> = {
   memory: Brain,
   skills: BookOpen,
   workspace: SquareTerminal,
+  vault: LockKeyhole,
   chat: MessageCircle,
   other: Blocks,
 };

@@ -18,6 +18,15 @@ import WebSocket from 'ws';
 import { Emitter } from './emitter.js';
 import type { WatchHandlers } from './watchers.js';
 
+/** Ersetzt Passwörter in einer Ausgabe durch den Namen ihrer Variablen. */
+export function redact(text: string, secrets: Record<string, string>): string {
+  let result = text;
+  for (const [name, value] of Object.entries(secrets)) {
+    if (value) result = result.split(value).join(`[${name}]`);
+  }
+  return result;
+}
+
 /** Fehler des Arbeitsplatzes, deren Text der Nutzer sehen darf. */
 export class WorkspaceError extends Error {}
 
@@ -88,8 +97,17 @@ export class Workspace {
     return result.result as T;
   }
 
-  /** Führt einen Befehl aus. Er erscheint im Verlauf, schon während er läuft. */
-  async exec(command: string, options: { cwd?: string; timeoutMs?: number } = {}) {
+  /**
+   * Führt einen Befehl aus. Er erscheint im Verlauf, schon während er läuft. `secrets` kommen
+   * als Umgebungsvariablen dazu; ihre Werte sind in der Ausgabe durch ihren Namen ersetzt.
+   */
+  async exec(
+    command: string,
+    {
+      secrets = {},
+      ...options
+    }: { cwd?: string; timeoutMs?: number; secrets?: Record<string, string> } = {},
+  ): Promise<CommandResult> {
     const record: CommandRecord = {
       id: randomUUID(),
       command,
@@ -101,11 +119,16 @@ export class Workspace {
     this.#history.splice(0, this.#history.length - COMMAND_HISTORY_LIMIT);
     this.commands.emit();
     try {
-      const result = await this.#call<CommandResult>(
+      const raw = await this.#call<CommandResult>(
         '/exec',
-        { command, ...options },
+        { command, ...options, env: secrets },
         (options.timeoutMs ?? 120_000) + 10_000,
       );
+      const result = {
+        ...raw,
+        stdout: redact(raw.stdout, secrets),
+        stderr: redact(raw.stderr, secrets),
+      };
       record.result = {
         ...result,
         stdout: result.stdout.slice(-COMMAND_HISTORY_OUTPUT),

@@ -10,3 +10,4 @@ export * from './speech.js';
 export * from './remote.js';
 export * from './skills.js';
 export * from './blocks.js';
+export * from './vault.js';

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { SpeechEngine } from './speech.js';
+import { SecretRequestState } from './vault.js';
 
 /** Kennung eines Objekts. */
 export const ObjectId = z.string().min(1);
@@ -285,6 +286,22 @@ export const ApprovalData = z.object({
   scope: ApprovalScope.nullable().default(null),
 });
 
+/**
+ * Eine Bitte des Agenten um ein Passwort. Sie hängt als maskiertes Feld an seiner Antwort;
+ * der Wert geht über `vault.answer` direkt in den Tresor und steht nie im Verlauf.
+ */
+export const SecretRequestData = z.object({
+  conversationId: ObjectId,
+  /** Die Person, die gefragt wird; nur sie sieht das Feld, und nur in ihrem Tresor landet es. */
+  owner: z.string(),
+  /** Unter diesem Namen landet es im Tresor, z. B. „Stadtwerke“. */
+  name: z.string().trim().min(1).max(80),
+  username: z.string().trim().max(200).default(''),
+  /** Wofür der Agent es braucht, in einem Satz. */
+  reason: z.string().trim().max(500).default(''),
+  state: SecretRequestState.default('pending'),
+});
+
 /** Wie viel Ausgabe ein Hintergrundjob behält: die letzten Zeilen oder das Ergebnis. */
 export const JOB_OUTPUT_LIMIT = 4000;
 
@@ -493,6 +510,7 @@ export const objectKinds = {
   settings: SettingsData,
   approval: ApprovalData,
   job: JobData,
+  secret_request: SecretRequestData,
 } as const;
 
 export type ObjectKind = keyof typeof objectKinds;
