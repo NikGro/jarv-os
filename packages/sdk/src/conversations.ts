@@ -13,7 +13,7 @@ export interface ConversationSummary {
 }
 
 /**
- * Die Gespräche zum Anzeigen: der Hauptchat zuerst, dann die Unterchats, zuletzt aktive
+ * Die Gespräche zum Anzeigen: der Hauptchat zuerst, dann die Projekte, zuletzt aktive
  * zuerst. Vorschläge des Agenten erscheinen erst, wenn die Person sie annimmt.
  */
 export function summarizeConversations(objects: ObjectMap): ConversationSummary[] {

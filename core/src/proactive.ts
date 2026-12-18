@@ -7,6 +7,7 @@ import {
   type ObjectData,
 } from '@jarvos/schema';
 import type { Jobs } from './jobs.js';
+import { idleProjects } from './projects.js';
 import { findSettings } from './settings.js';
 import type { Store } from './store.js';
 import { isTimeZone, nextRun, systemTimeZone } from './time.js';
@@ -236,10 +237,10 @@ export class Proactive {
   }
 
   /**
-   * Der Herzschlag: Ohne Modell schaut der Core im eingestellten Abstand (Standard 30 Minuten) auf die offene Arbeit jeder
-   * Person (ihre offenen Aufgaben). Nur wenn es welche gibt
-   * und sie sich seit dem letzten Wecken geändert hat, weckt er den Agenten in ihrem
-   * Hauptchat. Er arbeitet auch nachts.
+   * Der Herzschlag: Ohne Modell schaut der Core im eingestellten Abstand (Standard 30 Minuten)
+   * auf die offene Arbeit jeder Person: ihre offenen Aufgaben und liegengebliebenen Projekte.
+   * Nur wenn es welche gibt und sie sich seit dem letzten Wecken geändert hat, weckt er den
+   * Agenten in ihrem Chat. Er arbeitet auch nachts.
    */
   #heartbeat(now: Date): void {
     const settings = findSettings(this.#store);
@@ -253,7 +254,7 @@ export class Proactive {
 
     const ready = this.#ready();
     const agendas: Record<string, string> = {};
-    for (const [owner, lines] of this.#agendas()) {
+    for (const [owner, lines] of this.#agendas(now)) {
       const agenda = fingerprint(lines);
       const known = last[owner] ?? '';
       // Ohne Claude bleibt der alte Stand, damit die Arbeit danach noch weckt.
@@ -262,7 +263,7 @@ export class Proactive {
           owner === '' ? null : owner,
           'heartbeat',
           '',
-          `Open work right now:\n${lines.join('\n')}\n\nContinue what you can do yourself now. Remind the user only of what needs their attention.`,
+          `Open work right now:\n${lines.join('\n')}\n\nContinue what you can do yourself now. Remind the user only of what needs their attention, and suggest picking up a quiet project only if it looks unfinished.`,
           null,
         );
         if (conversationId) {
@@ -279,19 +280,37 @@ export class Proactive {
     });
   }
 
-  /** Die offene Arbeit je Besitzer (`''`: niemand), als Zeilen für den Agenten. */
-  #agendas(): Map<string, string[]> {
+  /**
+   * Die offene Arbeit je Besitzer (`''`: niemand), als Zeilen für den Agenten: offene
+   * Aufgaben und Projekte, in denen seit einer Weile niemand geschrieben hat.
+   */
+  #agendas(now: Date): Map<string, string[]> {
     const result = new Map<string, string[]>();
-    Object.values(this.#store.objects)
+    const add = (owner: string | null, line: string) => {
+      const key = owner ?? '';
+      result.set(key, [...(result.get(key) ?? []), line]);
+    };
+    const objects = Object.values(this.#store.objects);
+    objects
       .filter((o): o is JarvObject<'task'> => o.kind === 'task')
       .filter((t) => !t.data.done)
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
       .forEach((t) => {
-        const key = t.data.owner ?? '';
-        const lines = result.get(key) ?? [];
-        lines.push(`- "${t.data.title}" (task ${t.id})`);
-        result.set(key, lines);
+        add(t.data.owner, `- "${t.data.title}" (task ${t.id})`);
       });
+    const owners = new Set(
+      objects
+        .filter((o): o is JarvObject<'conversation'> => o.kind === 'conversation')
+        .map((c) => c.data.owner),
+    );
+    for (const owner of owners) {
+      for (const project of idleProjects(this.#store.objects, owner, now)) {
+        add(
+          owner,
+          `- Project "${project.title}" (${project.id}) has been quiet since ${project.lastActivity.slice(0, 10)}`,
+        );
+      }
+    }
     return result;
   }
 

@@ -43,7 +43,7 @@ const texts: Record<Exclude<OnboardingStep, 'welcome' | 'done'>, [MessageKey, Me
 
 const explanations: [LucideIcon, MessageKey][] = [
   [House, 'onboarding.done.main'],
-  [MessagesSquare, 'onboarding.done.sub'],
+  [MessagesSquare, 'onboarding.done.projects'],
   [ListChecks, 'onboarding.done.plan'],
   [BookHeart, 'onboarding.done.memory'],
 ];
@@ -87,7 +87,7 @@ function Heading({ title, text }: { title: string; text: string }) {
 /**
  * Das Onboarding in einem eigenen Fenster vor der eigentlichen Oberfläche. Die erste
  * Person richtet alles ein, wer später dazukommt, nur das Eigene. Am Ende erklärt das
- * Wesen, wie Hauptchat, Unterchats und der Plan zusammenspielen.
+ * Wesen, wie Chat, Projekte und der Plan zusammenspielen.
  */
 export function Onboarding({ person, people }: { person: Person; people: Person[] }) {
   const account = useAccount();

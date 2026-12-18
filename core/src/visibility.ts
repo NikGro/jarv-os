@@ -73,7 +73,7 @@ export function ownAction(store: Store, action: Action, accountId: string): Acti
   if (action.type === 'object.create') {
     if (ownable.has(action.kind)) {
       const data = typeof action.data === 'object' && action.data !== null ? action.data : {};
-      const extra = action.kind === 'conversation' ? { kind: 'sub' } : {};
+      const extra = action.kind === 'conversation' ? { kind: 'project' } : {};
       return { ...action, data: { ...data, ...extra, owner: accountId } };
     }
     if (action.kind === 'message') {

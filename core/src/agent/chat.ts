@@ -10,6 +10,7 @@ import type { Journal } from '../journal.js';
 import { excerpt } from '../journal.js';
 import type { Knowledge } from '../knowledge.js';
 import type { Skills } from '../skills.js';
+import { mainChatExcerpt, projectsOf } from '../projects.js';
 import { ActionError, type Store } from '../store.js';
 import { buildSystemPrompt, SILENT_REPLY } from './prompt.js';
 import type { AgentProvider, AgentTool, RunContext } from './provider.js';
@@ -278,6 +279,7 @@ export class ChatService {
       lastFlush = Date.now();
     };
     const { owner } = conversation.data;
+    const main = conversation.data.kind === 'main';
     const context: RunContext = {
       person: owner,
       conversationId,
@@ -326,6 +328,8 @@ export class ChatService {
           people: people(),
           person: owner,
           conversation: conversation.data,
+          projects: main ? projectsOf(store.objects, owner) : [],
+          mainContext: main ? [] : mainChatExcerpt(store.objects, owner),
         }),
         sessionId: conversation.data.sessionId,
         tools,

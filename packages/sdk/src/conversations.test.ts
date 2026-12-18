@@ -22,7 +22,7 @@ function conversation(
     updatedAt: createdAt,
     data: {
       title: id,
-      kind: 'sub',
+      kind: 'project',
       brief: '',
       suggested: false,
       channel: 'web',

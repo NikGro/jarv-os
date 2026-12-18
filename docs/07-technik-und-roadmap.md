@@ -82,12 +82,12 @@ Stand: ✅ erledigt · ⬜ offen
 - ✅ Seite „Gedächtnis“ in der Web-GUI: Charakter, Nutzer, Journal
 - ✅ Skills & Tools: Skills im offenen Agent-Skills-Format, die der Agent selbst schreibt, verbessert und vor passenden Aufgaben liest; Seite mit Suche, Vorschau und Editor (erweiterter Modus) sowie allen Werkzeugen nach Gruppen
 - ✅ Claude-Konto in der Web-GUI verbinden: per Knopf (Core führt `claude setup-token` im Hintergrund aus, Person fügt nur den Code von Claude ein) oder mit eigenem Token; sofort prüfen, sicher speichern, Zustand live
-- ✅ Proaktivität: Herzschlag alle 30 Minuten, im erweiterten Modus wählbar (Vorprüfung ohne Modell), Zeitpläne (einmal, täglich, im Abstand), Webhooks und Beobachter (lang laufender Befehl im Arbeitsplatz mit `grep`-Filter, auch vom Agenten angelegt) als Objekte, Antworten im Hauptchat der Person mit Ereigniskarte, Herzschlag je Person und auch nachts, stilles „Nichts zu melden“, Zeitzone; Ansicht „Auslöser“
+- ✅ Proaktivität: Herzschlag alle 30 Minuten, im erweiterten Modus wählbar (Vorprüfung ohne Modell), Zeitpläne (einmal, täglich, im Abstand), Webhooks und Beobachter (lang laufender Befehl im Arbeitsplatz mit `grep`-Filter, auch vom Agenten angelegt) als Objekte, Antworten im Chat der Person mit Ereigniskarte, Herzschlag je Person und auch nachts, stilles „Nichts zu melden“, Zeitzone; Ansicht „Auslöser“
 - ✅ Anmeldung mit Konten (Benutzername und Passwort) und Rollen (Administrator, Person): erstes Konto beim ersten Öffnen, weitere unter „Personen“ oder per Einladungslink; eigenes Konto löschen, Werkseinstellungen; Sitzungen pro Gerät (Cookie im Browser, Token für Apps), Geräte abmelden, Passwort ändern
 - ✅ Bildschirm am Gerät (`#/geraet`): QR-Code mit selbst geprüfter Adresse, Einladung für ein Administratorkonto, nur vom Gerät selbst abrufbar
 - ✅ Profil je Person (Name, Geburtstag, Wohnort mit OpenStreetMap-Karte); Gespräche, Aufgaben, Zeitpläne, Webhooks, Journal und Nutzerwissen je Person, Charakter für alle
 - ✅ Onboarding in der Web-GUI für jede neue Person: Profil, Claude verbinden, Wesen gestalten, Charakter im Chat erfragen, Zeit; das Wesen folgt dabei dem Mauszeiger
-- ✅ Fester Hauptchat je Person und Unterchats (selbst angelegt oder vom Agenten per Karte vorgeschlagen); Aufgaben (Bezeichnung und Inhalt) als gemeinsamer Plan: Karten im Chat und Vollbildseite aus dem Chatkopf statt eigener Ansicht
+- ✅ Fester Chat je Person und Projekte (kennen den Chat, liegengebliebene bringt der Herzschlag zurück) (selbst angelegt oder vom Agenten per Karte vorgeschlagen); Aufgaben (Bezeichnung und Inhalt) als gemeinsamer Plan: Karten im Chat und Vollbildseite aus dem Chatkopf statt eigener Ansicht
 - ✅ Läuft per `docker compose up` auf jedem Linux: Core mit Web-GUI und Arbeitsplatz als zwei Container, Daten und Zuhause in Volumes
 - ✅ Charakter und Nutzer (je Person) als Dateien mit Zeichenlimits
 - ✅ Journal (Volltextsuche) mit Werkzeug für den Agenten und Lagebild im Prompt

@@ -438,19 +438,25 @@ export function effectiveSettings(data: SettingsData): SettingsData {
   };
 }
 
-/** Hauptchat (einer je Person, bleibt immer) oder Unterchat zu einem Thema. */
-export const ConversationKind = z.enum(['main', 'sub']);
+/**
+ * Der Chat (einer je Person, bleibt immer) oder ein Projekt zu einem Thema. Ältere Gespräche
+ * heißen noch `sub` (Unterchat).
+ */
+export const ConversationKind = z.preprocess(
+  (value) => (value === 'sub' ? 'project' : value),
+  z.enum(['main', 'project']),
+);
 export type ConversationKind = z.infer<typeof ConversationKind>;
 
 /**
  * Ein Gespräch. `sessionId` verbindet es mit der Sitzung des Agenten. Jede Person hat
- * genau einen Hauptchat; Unterchats legt sie selbst an oder der Agent schlägt sie vor
+ * genau einen Chat; Projekte legt sie selbst an oder der Agent schlägt sie vor
  * (`suggested`, bis die Person den Vorschlag annimmt). `brief` sagt dem Agenten, worum
- * es im Unterchat geht.
+ * es im Projekt geht.
  */
 export const ConversationData = z.object({
   title: z.string().max(200).default(''),
-  kind: ConversationKind.default('sub'),
+  kind: ConversationKind.default('project'),
   brief: z.string().max(2000).default(''),
   suggested: z.boolean().default(false),
   channel: Channel.default('web'),

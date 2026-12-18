@@ -268,15 +268,15 @@ describe('ChatService', () => {
     ).toEqual(['Antwort auf eins', 'Antwort auf zwei']);
   });
 
-  it('benennt einen neuen Unterchat nach der ersten Nachricht, den Hauptchat nie', async () => {
+  it('benennt ein neues Projekt nach der ersten Nachricht, den Chat nie', async () => {
     const { store, conversationId, chat } = setup(() => [{ type: 'done', sessionId: 's' }]);
-    const sub = store.dispatch(
+    const project = store.dispatch(
       { type: 'object.create', kind: 'conversation', data: { owner: 'anna' } },
       'user',
     ).id;
     const text =
       'Plane bitte meinen Umzug nach Hamburg im März mit allem, was dazugehört, und noch mehr';
-    for (const id of [sub, conversationId]) {
+    for (const id of [project, conversationId]) {
       store.dispatch(
         {
           type: 'object.create',
@@ -287,30 +287,30 @@ describe('ChatService', () => {
       );
     }
     await chat.idle();
-    const title = (store.get(sub)?.data as { title: string }).title;
+    const title = (store.get(project)?.data as { title: string }).title;
     expect(title).toHaveLength(TITLE_LENGTH);
     expect(title.startsWith('Plane bitte meinen Umzug')).toBe(true);
     expect(store.get(conversationId)?.data).toMatchObject({ kind: 'main', title: '' });
   });
 
-  it('schlägt Unterchats als Karte unter der Antwort vor', async () => {
+  it('schlägt Projekte als Karte unter der Antwort vor', async () => {
     const { send, store, messages } = setup((input) => {
-      const suggest = input.tools.find((t) => t.name === 'suggest_subchat');
+      const suggest = input.tools.find((t) => t.name === 'suggest_project');
       void suggest?.run({ title: 'Umzug', brief: 'Umzug nach Hamburg im März.' }, input.context);
       return [{ type: 'done', sessionId: 's' }];
     });
     await send('Ich ziehe im März um');
-    const sub = Object.values(store.objects).find(
+    const project = Object.values(store.objects).find(
       (o): o is JarvObject<'conversation'> =>
-        o.kind === 'conversation' && (o as JarvObject<'conversation'>).data.kind === 'sub',
+        o.kind === 'conversation' && (o as JarvObject<'conversation'>).data.kind === 'project',
     );
-    expect(sub?.data).toMatchObject({
+    expect(project?.data).toMatchObject({
       title: 'Umzug',
       brief: 'Umzug nach Hamburg im März.',
       suggested: true,
       owner: 'anna',
     });
-    expect(messages().find((m) => m.role === 'agent')?.attachments).toEqual([sub?.id]);
+    expect(messages().find((m) => m.role === 'agent')?.attachments).toEqual([project?.id]);
   });
 
   it('macht das zuletzt benutzte Gespräch einer Person zu ihrem Hauptchat', async () => {
@@ -332,7 +332,7 @@ describe('ChatService', () => {
     );
     await chat.idle();
     expect(chat.ensureMain('ben')).toBe(older);
-    expect(store.get(newer ?? '')?.data).toMatchObject({ kind: 'sub' });
+    expect(store.get(newer ?? '')?.data).toMatchObject({ kind: 'project' });
     expect(chat.ensureMain('ben')).toBe(older);
   });
 

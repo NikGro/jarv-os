@@ -426,7 +426,7 @@ describe('Konten', () => {
     });
     const state = await waitFor(anna, (s) => s.objects[task] !== undefined);
     // Wer etwas anlegt, dem gehört es, egal was mitgeschickt wird
-    expect(state.objects[own]?.data).toMatchObject({ owner: annaId, kind: 'sub' });
+    expect(state.objects[own]?.data).toMatchObject({ owner: annaId, kind: 'project' });
     expect(state.objects[task]?.data).toMatchObject({ owner: annaId });
 
     // Was allen gehört (das Wesen), sieht Ben; Annas Gespräch und Aufgabe nicht

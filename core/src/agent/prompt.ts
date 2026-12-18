@@ -8,6 +8,7 @@ import {
 } from '@jarvos/schema';
 import type { Journal } from '../journal.js';
 import type { Knowledge } from '../knowledge.js';
+import { PROJECT_IDLE_DAYS, type ProjectSummary } from '../projects.js';
 import type { Skills } from '../skills.js';
 
 /** Antwortet der Agent auf ein Ereignis nur damit, verschwinden Ereignis und Antwort wieder. */
@@ -27,6 +28,10 @@ export interface PromptContext {
   person: string | null;
   /** Das Gespräch, in dem der Agent antwortet. */
   conversation: Pick<ObjectData<'conversation'>, 'kind' | 'title' | 'brief'>;
+  /** Im Chat: die Projekte der Person, zuletzt aktive zuerst. */
+  projects: ProjectSummary[];
+  /** In einem Projekt: die letzten Nachrichten aus dem Chat der Person. */
+  mainContext: string[];
 }
 
 /** Wie viele Journal-Einträge das Lagebild zeigt. */
@@ -73,18 +78,39 @@ function userSection(knowledge: Knowledge, people: Person[], id: string | null):
   ].join('\n\n');
 }
 
-/** Wo der Agent gerade spricht: im Hauptchat oder in einem Unterchat zu einem Thema. */
-function conversationSection({ kind, title, brief }: PromptContext['conversation']): string {
+function projectLine({ id, title, brief, lastActivity, messageCount }: ProjectSummary): string {
+  const name = title ? `"${title}"` : '(untitled)';
+  const about = brief ? `: ${brief.replace(/\s+/g, ' ').slice(0, 200)}` : '';
+  return `- ${name} (${id})${about}; ${String(messageCount)} messages, last activity ${lastActivity.slice(0, 10)}`;
+}
+
+/** Wo der Agent gerade spricht: im Chat oder in einem Projekt zu einem Thema. */
+function conversationSection({
+  conversation: { kind, title, brief },
+  projects,
+  mainContext,
+}: Pick<PromptContext, 'conversation' | 'projects' | 'mainContext'>): string {
   if (kind === 'main') {
-    return section(
-      'Conversation',
-      'This is the main conversation: the one persistent place where you and this person talk, and where your heartbeat, schedules, webhooks and watchers arrive. When a topic needs a longer, focused exchange (a project, a research, planning a trip), propose a subchat with suggest_subchat instead of filling the main conversation with it.',
-    );
+    return [
+      section(
+        'Conversation',
+        'This is the chat: the one persistent place where you and this person talk, and where your heartbeat, schedules, webhooks and watchers arrive. When a topic needs a longer, focused exchange (planning a trip, a research, a renovation), propose a project with suggest_project instead of filling the chat with it.',
+      ),
+      section(
+        "This person's projects",
+        projects.length > 0
+          ? `${projects.map(projectLine).join('\n')}\nYou know what goes on in them. When one has been quiet for more than ${String(PROJECT_IDLE_DAYS)} days and looks unfinished, suggest picking it up again.`
+          : 'No projects yet.',
+      ),
+    ].join('\n\n');
   }
-  return section(
-    'Conversation',
-    `This is a subchat${title ? ` titled "${title}"` : ''}, a side conversation about one topic. Stay on it; everyday matters belong in the main conversation.${brief ? `\nBrief: ${brief}` : ''}`,
-  );
+  return [
+    section(
+      'Conversation',
+      `This is a project${title ? ` titled "${title}"` : ''}: a conversation for working on one topic. Stay on it; everyday matters belong in the chat.${brief ? `\nBrief: ${brief}` : ''}`,
+    ),
+    section('Latest in the chat (for context)', mainContext.join('\n')),
+  ].join('\n\n');
 }
 
 /** Die Skills als Liste: nur Name und Beschreibung, die Anleitung liest der Agent bei Bedarf. */
@@ -106,7 +132,7 @@ const UI_BLOCKS_GUIDE = [
  */
 const JARV_OS_GUIDE = [
   'You know Jarv-OS inside out and offer its features on your own when they help:',
-  '- Chat: one main conversation per person plus subchats for bigger topics. The plan (tasks) sits next to it; every open task shows who works on it.',
+  '- Chat: one chat per person plus projects for working on bigger topics. The plan (tasks) sits next to it; every open task shows who works on it.',
   '- Triggers: schedules (a time or interval, optionally with a script that only wakes you when it prints something), webhooks (another system calls a URL), watchers (a long-running command filtered by a pattern, e.g. a log or an event stream) and the heartbeat, which brings back open tasks.',
   '- Skills & Tools: your skills and all your tools. Workspace: your Linux home with Files, a live Terminal of your commands and Subagents (your helpers and processes, separate from the system watchers); in advanced mode the user edits files and opens a shell.',
   "- Memory: your Character, each person's User memory and the journal. Settings: profile, your creature's look, the vault for passwords, people and access, pairing apps, notifications, speech, time zone; approvals for commands in advanced mode.",
@@ -128,6 +154,8 @@ export function buildSystemPrompt({
   people,
   person,
   conversation,
+  projects,
+  mainContext,
 }: PromptContext): string {
   const local = new Intl.DateTimeFormat('en-GB', {
     timeZone,
@@ -152,7 +180,7 @@ export function buildSystemPrompt({
     'When the user wants something at a later time or regularly, or when you promise to follow up later, create a schedule. Never promise to come back to something without a schedule or a task.',
     section('Character', knowledge.read('character')),
     userSection(knowledge, people, person),
-    conversationSection(conversation),
+    conversationSection({ conversation, projects, mainContext }),
     section(
       'Recent journal (situation across all channels)',
       journal.recent(person, RECENT_JOURNAL_ENTRIES).map(journalLine).join('\n'),

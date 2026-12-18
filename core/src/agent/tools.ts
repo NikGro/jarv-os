@@ -305,22 +305,22 @@ export function createTools({
       },
     }),
     defineTool({
-      name: 'suggest_subchat',
+      name: 'suggest_project',
       description:
-        'Propose a subchat: a separate conversation for one larger topic (a project, a research, planning a trip), so the main conversation stays clear. The user sees a card below your reply and decides whether to open it. Write the brief for yourself: what the subchat is for and what you already know.',
+        'Propose a project: a separate conversation for working on one larger topic (planning a trip, a research, a renovation), so the chat stays clear. The user sees a card below your reply and decides whether to open it. Write the brief for yourself: what the project is for and what you already know.',
       input: {
         title: z.string().min(1).max(60).describe('Short topic, e.g. "Kitchen renovation"'),
         brief: z.string().min(1).max(2000),
       },
       run: ({ title, brief }, context) => {
-        if (!context.person) throw new Error('Subchats belong to a person; nobody is talking.');
+        if (!context.person) throw new Error('Projects belong to a person; nobody is talking.');
         const id = dispatch({
           type: 'object.create',
           kind: 'conversation',
-          data: { title, brief, kind: 'sub', suggested: true, owner: context.person },
+          data: { title, brief, kind: 'project', suggested: true, owner: context.person },
         });
         context.attach(id);
-        return `Suggested subchat ${id}`;
+        return `Suggested project ${id}`;
       },
     }),
     defineTool({

@@ -39,7 +39,7 @@ const groupOf: Record<string, ToolGroup> = {
   save_secret: 'vault',
   offer_choices: 'chat',
   gesture: 'chat',
-  suggest_subchat: 'chat',
+  suggest_project: 'chat',
   check_hatching_topic: 'chat',
 };
 

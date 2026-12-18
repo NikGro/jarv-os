@@ -7,10 +7,10 @@ import { navigate, routeHref } from '@/router';
 import { useAction } from '@/useAction';
 
 /**
- * Ein Unterchat unter einer Antwort. Schlägt der Agent ihn vor, entscheidet die Person:
- * öffnen (er erscheint in der Liste) oder ablehnen (er verschwindet).
+ * Ein Projekt unter einer Antwort. Schlägt der Agent es vor, entscheidet die Person:
+ * öffnen (es erscheint in der Liste) oder ablehnen (es verschwindet).
  */
-export function SubchatCard({ conversation }: { conversation: JarvObject<'conversation'> }) {
+export function ProjectCard({ conversation }: { conversation: JarvObject<'conversation'> }) {
   const { t } = useI18n();
   const { run, error } = useAction();
   const { id, data } = conversation;
@@ -31,7 +31,7 @@ export function SubchatCard({ conversation }: { conversation: JarvObject<'conver
         </span>
         <div className="grid min-w-0 gap-0.5">
           <span className="text-xs text-muted-foreground">
-            {t(data.suggested ? 'subchat.suggested' : 'subchat.accepted')}
+            {t(data.suggested ? 'project.suggested' : 'project.accepted')}
           </span>
           <strong className="font-semibold break-words">{data.title}</strong>
           {data.brief && <p className="text-sm text-muted-foreground">{data.brief}</p>}
@@ -40,17 +40,17 @@ export function SubchatCard({ conversation }: { conversation: JarvObject<'conver
       {data.suggested ? (
         <div className="flex flex-wrap justify-end gap-2">
           <Button variant="ghost" size="sm" onClick={() => void run({ type: 'object.delete', id })}>
-            {t('subchat.decline')}
+            {t('project.decline')}
           </Button>
           <Button size="sm" onClick={() => void open()}>
-            {t('subchat.open')}
+            {t('project.open')}
             <ArrowRight />
           </Button>
         </div>
       ) : (
         <Button asChild variant="outline" size="sm" className="justify-self-end">
           <a href={routeHref('chat', id)}>
-            {t('subchat.open')}
+            {t('project.open')}
             <ArrowRight />
           </a>
         </Button>

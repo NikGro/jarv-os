@@ -34,7 +34,7 @@ import { Markdown } from '@/markdown';
 import { routeHref } from '@/router';
 import { ReadAloudButton, useSpeaking } from '@/speech/ReadAloud';
 import { ApprovalCard } from '@/widgets/ApprovalCard';
-import { SubchatCard } from '@/widgets/SubchatCard';
+import { ProjectCard } from '@/widgets/ProjectCard';
 import { TaskItem } from '@/widgets/TaskItem';
 
 const errorKeys = {
@@ -105,7 +105,7 @@ const toolKeys: Record<string, MessageKey | null> = {
   list_vault: 'chat.tool.vault',
   request_secret: 'chat.tool.vault',
   save_secret: 'chat.tool.vault',
-  suggest_subchat: 'chat.tool.suggest_subchat',
+  suggest_project: 'chat.tool.suggest_project',
   search_journal: 'chat.tool.search_journal',
   create_webhook: 'chat.tool.webhook',
   update_webhook: 'chat.tool.webhook',
@@ -140,7 +140,7 @@ function Attachment({ id, creatureName }: { id: string; creatureName: string }) 
   const { objects } = useJarvState();
   const object = objects[id];
   if (object?.kind === 'conversation') {
-    return <SubchatCard conversation={object as JarvObject<'conversation'>} />;
+    return <ProjectCard conversation={object as JarvObject<'conversation'>} />;
   }
   if (object?.kind === 'approval') {
     return <ApprovalCard approval={object as JarvObject<'approval'>} creatureName={creatureName} />;
