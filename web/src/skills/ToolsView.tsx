@@ -12,7 +12,9 @@ import {
   Zap,
   type LucideIcon,
 } from 'lucide-react';
+import { ConnectorProvider } from '@jarvos/schema';
 import { ErrorNote } from '@/components/error-note';
+import { ProviderLogo } from '@/components/provider-logo';
 import { Section } from '@/components/section';
 import { useI18n } from '@/i18n';
 import { useRemote } from '@/jarv';
@@ -49,6 +51,15 @@ export function ToolsView({ creatureName }: { creatureName: string }) {
             icon={icons[group]}
             title={t(`tools.group.${group}`)}
             description={t(`tools.group.${group}.text`)}
+            action={
+              group === 'accounts' && (
+                <span className="flex gap-1.5">
+                  {ConnectorProvider.options.map((provider) => (
+                    <ProviderLogo key={provider} provider={provider} />
+                  ))}
+                </span>
+              )
+            }
           >
             <ul className="flex flex-wrap gap-1.5">
               {names.map((name) => (

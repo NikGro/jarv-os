@@ -569,7 +569,7 @@
   "tools.group.triggers": "Auslöser",
   "tools.group.triggers.text": "Sich selbst später wecken: Auslöser nach Zeit, Webhook oder Skript.",
   "tools.group.memory": "Gedächtnis",
-  "tools.group.memory.text": "Charakter, deinen Namen und Wissen über dich pflegen, im Journal suchen.",
+  "tools.group.memory.text": "Charakter, deinen Namen, Wissen über dich und deine Regeln pflegen, im Journal suchen.",
   "tools.group.skills": "Skills",
   "tools.group.skills.text": "Anleitungen lesen, schreiben und verbessern.",
   "tools.group.workspace": "Arbeitsplatz",

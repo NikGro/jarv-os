@@ -90,7 +90,7 @@ jarvos-prompt "Der Paketstatus hat sich geändert. Sag Bescheid, wenn es zugeste
 
 ## Verbindungen und Ereignis-Wächter
 
-Unter „Skills & Tools → Werkzeuge“ verbindet jede Person ihre Konten (**umgesetzt**). Jede Verbindung gehört der Person, die sie einrichtet; andere sehen sie nicht.
+Unter „Skills & Tools → Werkzeuge“ verbindet jede Person ihre Konten (**umgesetzt**). Jede Verbindung gehört der Person, die sie einrichtet; andere sehen sie nicht. Verbindungen, Knöpfe zum Verbinden und die Werkzeuge der Konten tragen die offiziellen Logos der Anbieter, wie in den Konnektorenlisten anderer KI-Anbieter: das „G“ von Google, die vier Felder von Microsoft und die Wolke von iCloud.
 
 | Anbieter | Dienste | Anmeldung |
 |----------|---------|-----------|

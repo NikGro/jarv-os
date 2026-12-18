@@ -1,4 +1,4 @@
-import type { ConnectorProvider, JarvObject } from '@jarvos/schema';
+import { ConnectorProvider, type JarvObject } from '@jarvos/schema';
 import { objectsOfKind } from '@jarvos/sdk';
 import { ExternalLink, Plug } from 'lucide-react';
 import { useState, type SubmitEvent } from 'react';
@@ -7,6 +7,7 @@ import { ConfirmButton } from '@/components/confirm-button';
 import { CopyButton } from '@/components/copy-button';
 import { ErrorNote } from '@/components/error-note';
 import { Field } from '@/components/field';
+import { ProviderLogo } from '@/components/provider-logo';
 import { Section } from '@/components/section';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -18,8 +19,6 @@ import { useAction } from '@/useAction';
 
 type Connector = JarvObject<'connector'>;
 
-const PROVIDERS: ConnectorProvider[] = ['google', 'microsoft', 'icloud'];
-
 function ConnectorRow({ connector }: { connector: Connector }) {
   const { t, locale } = useI18n();
   const { attempt, client, error } = useAction();
@@ -27,6 +26,7 @@ function ConnectorRow({ connector }: { connector: Connector }) {
   return (
     <li className="grid gap-2 border-t pt-3 first:border-t-0 first:pt-0">
       <div className="flex items-center gap-2">
+        <ProviderLogo provider={provider} className="size-6" />
         <div className="grid min-w-0 flex-1 gap-0.5">
           <strong className="truncate font-medium">{account}</strong>
           <span className="truncate text-sm text-muted-foreground">
@@ -193,7 +193,9 @@ export function Connections({ creatureName }: { creatureName: string }) {
     });
   };
 
-  const missing = PROVIDERS.filter((provider) => available.data?.[provider] === false);
+  const missing = ConnectorProvider.options.filter(
+    (provider) => available.data?.[provider] === false,
+  );
   return (
     <Section
       icon={Plug}
@@ -208,17 +210,20 @@ export function Connections({ creatureName }: { creatureName: string }) {
         </ul>
       )}
       <div className="flex flex-wrap gap-2">
-        {PROVIDERS.filter((provider) => available.data?.[provider]).map((provider) => (
-          <Button
-            key={provider}
-            variant="secondary"
-            onClick={() => {
-              connect(provider);
-            }}
-          >
-            {t('connectors.add', { provider: t(`connectors.provider.${provider}`) })}
-          </Button>
-        ))}
+        {ConnectorProvider.options
+          .filter((provider) => available.data?.[provider])
+          .map((provider) => (
+            <Button
+              key={provider}
+              variant="secondary"
+              onClick={() => {
+                connect(provider);
+              }}
+            >
+              <ProviderLogo provider={provider} />
+              {t('connectors.add', { provider: t(`connectors.provider.${provider}`) })}
+            </Button>
+          ))}
       </div>
       {microsoft && <MicrosoftCode code={microsoft} />}
       {icloud && (

@@ -569,7 +569,7 @@
   "tools.group.triggers": "Triggers",
   "tools.group.triggers.text": "Wake itself up later: triggers by time, webhook or script.",
   "tools.group.memory": "Memory",
-  "tools.group.memory.text": "Keep its character, your name and what it knows about you, search the journal.",
+  "tools.group.memory.text": "Keep its character, your name, what it knows about you and your rules, search the journal.",
   "tools.group.skills": "Skills",
   "tools.group.skills.text": "Read, write and improve instructions.",
   "tools.group.workspace": "Workspace",

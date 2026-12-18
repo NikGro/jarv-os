@@ -4,9 +4,7 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. **Jet
 
 ## Jetzt
 
-### Verbindungen
-
-- **Offizielle Logos der Anbieter** (entschieden): Unter „Skills & Tools → Werkzeuge“ tragen die Verbindungen und die Knöpfe zum Verbinden die offiziellen Logos von Google, Microsoft und Apple (iCloud), wie es in den Konnektorenlisten anderer KI-Anbieter üblich ist; die Werkzeuge der Konten zeigen das Logo ihres Anbieters. Bisher steht dort nur ein allgemeines Symbol.
+Alle konkreten Punkte sind umgesetzt; neue kommen hierher.
 
 ## Zukunft
 

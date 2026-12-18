@@ -30,6 +30,7 @@ const groupOf: Record<string, ToolGroup> = {
   update_script_trigger: 'triggers',
   write_user_memory: 'memory',
   write_character: 'memory',
+  write_rules: 'memory',
   update_profile: 'memory',
   search_journal: 'memory',
   read_skill: 'skills',
