@@ -8,6 +8,7 @@ import {
 import type { Journal } from './journal.js';
 import type { Store } from './store.js';
 import type { OpenWatch } from './watchers.js';
+import { redact } from './workspace.js';
 
 /** Titel der Wächter-Jobs; in der Oberfläche steht der übersetzte Name. */
 const WATCHER_TITLES: Record<WatcherKind, string> = {
@@ -129,18 +130,27 @@ export class Jobs {
     this.#end(id, state, output, quiet && state === 'done');
   }
 
-  /** Startet einen Befehl im Hintergrund. Endet er, weckt er den Agenten im Gespräch. */
-  startProcess(conversationId: string, title: string, command: string): Job {
+  /**
+   * Startet einen Befehl im Hintergrund. Endet er, weckt er den Agenten im Gespräch.
+   * `secrets` kommen als Umgebungsvariablen dazu; in der Ausgabe steht statt ihres Werts
+   * ihr Name.
+   */
+  startProcess(
+    conversationId: string,
+    title: string,
+    command: string,
+    secrets: Record<string, string> = {},
+  ): Job {
     if (!this.#open) throw new Error('Kein Arbeitsplatz eingerichtet.');
     this.#prune();
     const id = this.#create({ conversationId, type: 'process', title, detail: command });
     const process: Process = { stop: () => undefined, lines: [], timer: undefined };
     this.#processes.set(id, process);
     process.stop = this.#open(
-      { command, pattern: '', ignoreCase: false },
+      { command, pattern: '', ignoreCase: false, env: secrets },
       {
         line: (text) => {
-          process.lines.push(text);
+          process.lines.push(redact(text, secrets));
           if (process.lines.length > TAIL_LINES) process.lines.shift();
           process.timer ??= setTimeout(() => {
             process.timer = undefined;
@@ -150,7 +160,7 @@ export class Jobs {
         exit: (code, error) => {
           if (this.#processes.get(id) !== process) return;
           this.#forget(id);
-          const reason = code === null ? error : `Exit code ${String(code)}.`;
+          const reason = code === null ? redact(error, secrets) : `Exit code ${String(code)}.`;
           const output = tail(process.lines) || reason;
           this.#end(id, code === 0 ? 'done' : 'failed', output);
           this.#wake(id, reason, output);

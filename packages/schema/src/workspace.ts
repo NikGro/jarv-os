@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { SecretEnvName } from './vault.js';
 /** Ein Eintrag im Zuhause des Arbeitsplatzes. `path` ist relativ zum Zuhause. */
 export interface WorkspaceEntry {
   name: string;
@@ -67,6 +68,8 @@ export const WatchStart = z.object({
   command: z.string().min(1).max(2000),
   pattern: z.string().max(500).default(''),
   ignoreCase: z.boolean().default(false),
+  /** Zusätzliche Umgebungsvariablen für den Befehl, etwa Passwörter aus dem Tresor. */
+  env: z.record(SecretEnvName, z.string()).optional(),
 });
 export type WatchStart = z.infer<typeof WatchStart>;
 

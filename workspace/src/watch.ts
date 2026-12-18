@@ -20,7 +20,7 @@ export interface WatchHandlers {
  * Prozessgruppe des Befehls.
  */
 export function watch(
-  { command, pattern, ignoreCase }: WatchStart,
+  { command, pattern, ignoreCase, env = {} }: WatchStart,
   cwd: string,
   on: WatchHandlers,
 ) {
@@ -28,7 +28,7 @@ export function watch(
     cwd,
     detached: true,
     stdio: ['ignore', 'pipe', 'pipe'],
-    env: { ...process.env, TERM: 'dumb', PAGER: 'cat' },
+    env: { ...process.env, ...env, TERM: 'dumb', PAGER: 'cat' },
   });
   const grep = spawn('grep', ['--line-buffered', ignoreCase ? '-Ei' : '-E', '-e', pattern], {
     stdio: ['pipe', 'pipe', 'pipe'],

@@ -61,11 +61,17 @@ export function createWorkspaceTools(
       input: {
         title: z.string().trim().min(1).max(200).describe('Short name the user sees'),
         command: z.string().min(1).max(2000),
+        secrets: SecretsInput,
       },
-      run: async ({ title, command }, context) => {
+      run: async ({ title, command, secrets }, context) => {
         const refusal = await approve(approvals, command, context);
         if (refusal) return refusal;
-        const job = jobs.startProcess(context.conversationId, title, command);
+        const job = jobs.startProcess(
+          context.conversationId,
+          title,
+          command,
+          resolveSecrets(vault, context, secrets, command),
+        );
         return `Started background process ${job.id}.`;
       },
     }),

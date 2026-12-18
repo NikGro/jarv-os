@@ -101,7 +101,7 @@ Stand: ✅ erledigt · ⬜ offen
 - ✅ Synchronitäts-Wächter, erste Stufe: prüft jede Stunde (im erweiterten Modus wählbar) die Befehle und Dateien im Arbeitsplatz gegen die Jarv-OS-Wege und gibt dem Agenten Hinweise für den nächsten Lauf
 - ✅ Arbeitsplatz-Reiter „Wächter“: oben immer die Wächter von Jarv-OS mit Takt und Zustand, darunter laufende und nicht fertige Helfer und Prozesse über alle Gespräche
 - ✅ Verbindungen zu Google, Microsoft und iCloud (Kalender, Mail mit Entwürfen, Erinnerungen) per Knopf; Ereignis-Wächter prüft alle 5 Minuten das Neue und weckt Jarv nur für Wichtiges, mit Stufen der Proaktivität im erweiterten Modus
-- ✅ Tresor im Core: Passwörter je Person verschlüsselt, maskiertes Feld im Chat, Übergabe an Befehle als Umgebungsvariablen mit geschwärzter Ausgabe, Eintippen im Browser, Ansicht in den Einstellungen
+- ✅ Tresor im Core: Passwörter je Person verschlüsselt, maskiertes Feld im Chat, Übergabe an Befehle und Hintergrundprozesse als Umgebungsvariablen mit geschwärzter Ausgabe, Eintippen im Browser, Ansicht in den Einstellungen
 - ✅ Standard-Werkzeuge: Websuche und Seiten lesen (Claude Code), Chromium im Arbeitsplatz mit Werkzeugen zum Öffnen, Klicken und Tippen, Reiter „Desktop“ mit dem letzten Bildschirmfoto; Werkzeug-Sammlung `tools/` für Beiträge per Pull-Request, mitgeliefert Texterkennung (Tesseract)
 - ✅ iOS-App (React Native/Expo) über SideStore: Koppeln per QR-Code, zuhause direkt und unterwegs durch den Tunnel, Chat, Aufgaben, Mitteilungen über den Hintergrundabruf; die CI baut die `.ipa` und veröffentlicht jede neue App-Version mit SideStore-Quelle als Release
 - ⬜ Weitere Widgets im Chat (Tabelle, Kacheln, Freigabe, Callout) als eigener Katalog in `@jarvos/widgets`
@@ -118,12 +118,11 @@ Stand: ✅ erledigt · ⬜ offen
 - Wächter: Lern-Wächter ausbauen (Dateien im Zuhause, Charakter-Vorschläge, Lernen mit Rückfrage), Synchronitäts-Wächter mit Werkzeugen außerhalb des Arbeitsplatzes (Browser, Tresor)
 - Zeichenlimits für Charakter und Nutzer
 - Skills & Tools: Lernschleife, Skills aus dem Katalog installieren, eigene MCP-Server verwalten
-- Telegram-Kanal (eigene Gespräche, gemeinsames Gedächtnis, Sprachnachrichten)
+- Telegram-Kanal (eigene Gespräche, gemeinsames Gedächtnis, Sprachnachrichten, Link zum maskierten Feld des Tresors)
 - Inline-Elemente (Chips) im Web-Chat
 - Gesprächsmodus (Sprache) im Web, Vorlesen schon während des Streamens
 - PWA + Web-Push
 - Das Wesen: Muster, Zweitfarbe, weitere Bausteine
-- Tresor: Link zum maskierten Feld für Telegram, Passwörter auch für Hintergrundprozesse
 - Installation als **„Jarv-OS Supervised“** (Debian + Installer-Skript)
 
 ### Phase 2 · Das OS

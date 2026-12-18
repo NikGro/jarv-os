@@ -49,7 +49,12 @@ afterEach(() => {
 describe('Hintergrundprozesse', () => {
   it('laufen ohne Filter, zeigen ihre letzten Zeilen und wecken den Agenten am Ende', () => {
     const { id } = jobs.startProcess(conversationId, 'Build', 'make all');
-    expect(runs[0]?.start).toEqual({ command: 'make all', pattern: '', ignoreCase: false });
+    expect(runs[0]?.start).toEqual({
+      command: 'make all',
+      pattern: '',
+      ignoreCase: false,
+      env: {},
+    });
     expect(job(id).data).toMatchObject({ type: 'process', state: 'running', detail: 'make all' });
 
     for (let i = 0; i < TAIL_LINES + 5; i += 1) runs[0]?.on.line(`Zeile ${String(i)}`);
@@ -66,6 +71,17 @@ describe('Hintergrundprozesse', () => {
     expect(event?.data.text).toContain('Exit code 0.');
     expect(event?.data.event).toMatchObject({ source: 'process', title: 'Build', sourceId: id });
     expect(event?.data.event?.payload).toContain(`Zeile ${String(TAIL_LINES + 4)}`);
+  });
+
+  it('bekommen Passwörter als Umgebungsvariablen und zeigen statt des Werts den Namen', () => {
+    const { id } = jobs.startProcess(conversationId, 'Sync', 'rsync', {
+      NAS_PASSWORD: 'geheim-123',
+    });
+    expect(runs[0]?.start.env).toEqual({ NAS_PASSWORD: 'geheim-123' });
+    runs[0]?.on.line('Anmeldung mit geheim-123');
+    runs[0]?.on.exit(1, '');
+    expect(job(id).data.output).toBe('Anmeldung mit [NAS_PASSWORD]');
+    expect(events()[0]?.data.event?.payload).not.toContain('geheim-123');
   });
 
   it('melden einen Fehler mit dem Grund, wenn nichts ausgegeben wurde', () => {

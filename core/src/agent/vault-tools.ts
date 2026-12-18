@@ -7,14 +7,14 @@ const NO_PERSON = 'The vault belongs to one person; use it only in a personal co
 
 /**
  * Werkzeuge für den Passwort-Tresor. Der Agent sieht nur Namen und Benutzernamen;
- * Passwörter reicht `run_command` über `secrets` als Umgebungsvariablen weiter.
+ * Passwörter reichen Befehle, Hintergrundprozesse und der Browser weiter, ohne sie ihm zu zeigen.
  */
 export function createVaultTools(vault: Vault): AgentTool[] {
   return [
     defineTool({
       name: 'list_vault',
       description:
-        "List the entries in the user's password vault: name, username and note, never the password. Use a name with run_command's secrets to pass a password to a command.",
+        "List the entries in the user's password vault: name, username and note, never the password. Use a name with the secrets of run_command or start_background_process, or with browser_type's secret.",
       input: {},
       run: (_args, context) => {
         const owner = context.person;
