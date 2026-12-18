@@ -92,7 +92,7 @@ export function Background({ creatureName }: { creatureName: string }) {
       <JobGroup
         icon={ShieldCheck}
         title={t('workspace.background.watchers.title')}
-        description={t('workspace.background.watchers.hint')}
+        description={t('workspace.background.watchers.hint', { name })}
         empty={t('workspace.background.watchers.empty')}
         jobs={jobs.filter((job) => job.data.type === 'watcher')}
         conversations={conversations}

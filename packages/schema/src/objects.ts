@@ -322,11 +322,12 @@ export type JobType = z.infer<typeof JobType>;
 
 /**
  * Die Wächter: `learning` legt Gelerntes ab, `sync` hält Oberfläche und Jarv-OS-Wege in
- * Einklang. Ältere Jobs heißen noch `ways`.
+ * Einklang, `heartbeat` schaut auf die offene Arbeit und weckt den Agenten. Ältere Jobs
+ * heißen noch `ways`.
  */
 export const WatcherKind = z.preprocess(
   (value) => (value === 'ways' ? 'sync' : value),
-  z.enum(['learning', 'sync']),
+  z.enum(['learning', 'sync', 'heartbeat']),
 );
 export type WatcherKind = z.infer<typeof WatcherKind>;
 
@@ -468,6 +469,9 @@ export const EventSource = z.enum([
   'hatching',
 ]);
 export type EventSource = z.infer<typeof EventSource>;
+
+/** Ereignisse, die nur im Hintergrund laufen: Sie wecken den Agenten, stehen aber nicht im Chat. */
+export const BACKGROUND_EVENT_SOURCES: ReadonlySet<EventSource> = new Set(['heartbeat']);
 
 /** Worüber der Agent beim Hatching mit einer Person sprechen will. */
 export const HatchingTopic = z.enum(['address', 'details', 'life', 'help', 'character']);

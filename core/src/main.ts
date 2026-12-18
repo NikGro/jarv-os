@@ -76,6 +76,7 @@ const account = new ClaudeAccount(join(config.dataDir, 'geheim'), (token) =>
 const login = new ClaudeLogin(account);
 const proactive = new Proactive({
   store,
+  jobs,
   ready: () => ['unchecked', 'working'].includes(account.status().state),
   mainConversation: (owner): string | null => {
     const person = owner ?? access.people()[0]?.id;

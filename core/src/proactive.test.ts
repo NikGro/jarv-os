@@ -1,5 +1,6 @@
 import { DEFAULT_HEARTBEAT_INTERVAL, type CommandResult, type JarvObject } from '@jarvos/schema';
 import { afterEach, describe, expect, it } from 'vitest';
+import { Jobs } from './jobs.js';
 import { ensureSettings, Proactive } from './proactive.js';
 import { Store } from './store.js';
 
@@ -59,6 +60,7 @@ function setup(
   };
   const proactive = new Proactive({
     store,
+    jobs: new Jobs({ store, open: null }),
     ready: () => ready,
     mainConversation: main,
     runScript,
@@ -236,6 +238,11 @@ describe('Proaktivität', () => {
     proactive.tick();
     expect(events()).toHaveLength(1);
     expect(events()[0]?.data.text).toContain('Fahrrad finden');
+    // Im Arbeitsplatz steht der Durchgang als Wächter.
+    const jobs = Object.values(store.objects).filter((o) => o.kind === 'job');
+    expect(jobs.map((job) => job.data)).toMatchObject([
+      { type: 'watcher', watcher: 'heartbeat', state: 'done' },
+    ]);
 
     // Unverändert: still.
     advance(HEARTBEAT_MS);

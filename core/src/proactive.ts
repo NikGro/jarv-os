@@ -6,6 +6,7 @@ import {
   type JarvObject,
   type ObjectData,
 } from '@jarvos/schema';
+import type { Jobs } from './jobs.js';
 import type { Store } from './store.js';
 import { isTimeZone, nextRun, systemTimeZone } from './time.js';
 
@@ -27,6 +28,8 @@ export type WebhookResult = 'ok' | 'not_found' | 'disabled' | 'too_soon';
 
 export interface ProactiveOptions {
   store: Store;
+  /** Hier erscheint jeder Herzschlag, der den Agenten weckt, als Durchgang eines Wächters. */
+  jobs: Jobs;
   /** Ob der Agent gerade arbeiten kann (Claude verbunden). Sonst schweigt der Herzschlag. */
   ready: () => boolean;
   /**
@@ -53,6 +56,7 @@ export function ensureSettings(store: Store): void {
  */
 export class Proactive {
   readonly #store: Store;
+  readonly #jobs: Jobs;
   readonly #ready: () => boolean;
   readonly #mainConversation: (owner: string | null) => string | null;
   readonly #runScript: ProactiveOptions['runScript'];
@@ -65,12 +69,14 @@ export class Proactive {
 
   constructor({
     store,
+    jobs,
     ready,
     mainConversation,
     runScript,
     now = () => new Date(),
   }: ProactiveOptions) {
     this.#store = store;
+    this.#jobs = jobs;
     this.#ready = ready;
     this.#mainConversation = mainConversation;
     this.#runScript = runScript;
@@ -263,13 +269,17 @@ export class Proactive {
       const known = last[owner] ?? '';
       // Ohne Claude bleibt der alte Stand, damit die Arbeit danach noch weckt.
       if (agenda !== known && ready) {
-        this.#emit(
+        const conversationId = this.#emit(
           owner === '' ? null : owner,
           'heartbeat',
           '',
           `Open work right now:\n${lines.join('\n')}\n\nContinue what you can do yourself now. Remind the user only of what needs their attention.`,
           null,
         );
+        if (conversationId) {
+          const job = this.#jobs.watcherStarted(conversationId, 'heartbeat', lines.join('\n'));
+          this.#jobs.watcherEnded(job, 'done', 'Open work changed: woke the main agent.');
+        }
         agendas[owner] = agenda;
       } else {
         agendas[owner] = known;
@@ -303,9 +313,9 @@ export class Proactive {
     text: string,
     sourceId: string | null,
     payload: string | null = null,
-  ): void {
+  ): string | null {
     const conversationId = this.#mainConversation(owner);
-    if (!conversationId) return;
+    if (!conversationId) return null;
     this.#store.dispatch(
       {
         type: 'object.create',
@@ -319,6 +329,7 @@ export class Proactive {
       },
       'system',
     );
+    return conversationId;
   }
 
   #update(id: string, changes: Record<string, unknown>): void {

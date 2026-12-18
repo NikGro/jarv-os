@@ -82,6 +82,7 @@ async function startCore(relayUrl?: string): Promise<TestCore> {
   });
   const proactive = new Proactive({
     store,
+    jobs: context.jobs,
     ready: () => true,
     mainConversation: (owner) => (owner ? chat.ensureMain(owner) : null),
     runScript: null,

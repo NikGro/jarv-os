@@ -1,4 +1,5 @@
 import {
+  Activity,
   Bot,
   ChevronRight,
   RefreshCw,
@@ -22,6 +23,7 @@ const icons: Record<string, LucideIcon> = {
   process: SquareTerminal,
   learning: Sparkles,
   sync: RefreshCw,
+  heartbeat: Activity,
 };
 
 /**

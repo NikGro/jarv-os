@@ -1,5 +1,6 @@
 import type { MessageKey } from '@jarvos/i18n';
 import {
+  BACKGROUND_EVENT_SOURCES,
   uiBlocksToText,
   type EventSource,
   type JarvObject,
@@ -54,7 +55,7 @@ const eventIcons: Record<EventSource, LucideIcon> = {
 function EventCard({ message }: { message: Message }) {
   const { t, locale } = useI18n();
   const { event, text } = message.data;
-  if (!event) return null;
+  if (!event || BACKGROUND_EVENT_SOURCES.has(event.source)) return null;
   const label = t(`chat.event.${event.source}`);
   const Icon = eventIcons[event.source];
   return (

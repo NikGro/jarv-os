@@ -1,3 +1,4 @@
+import { BACKGROUND_EVENT_SOURCES } from '@jarvos/schema';
 import {
   messagesOf,
   newConversationAction,
@@ -27,6 +28,7 @@ function Bubble({ message }: { message: Message }) {
   const theme = useTheme();
   const { role, text, status, event } = message.data;
   if (role === 'event') {
+    if (event && BACKGROUND_EVENT_SOURCES.has(event.source)) return null;
     return (
       <Text style={[styles.event, { color: theme.textMuted }]}>
         {event?.title || (event ? t(`chat.event.${event.source}`) : '')}

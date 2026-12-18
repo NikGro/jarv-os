@@ -8,6 +8,13 @@ import {
 import type { Store } from './store.js';
 import type { OpenWatch } from './watchers.js';
 
+/** Titel der Wächter-Jobs; in der Oberfläche steht der übersetzte Name. */
+const WATCHER_TITLES: Record<WatcherKind, string> = {
+  learning: 'Learning watcher',
+  sync: 'Sync watcher',
+  heartbeat: 'Heartbeat',
+};
+
 /** So viele Zeilen eines Prozesses behält der Core; der Agent bekommt sie am Ende. */
 export const TAIL_LINES = 40;
 /** So oft schreibt ein laufender Prozess seine letzten Zeilen höchstens fort. */
@@ -101,7 +108,7 @@ export class Jobs {
       conversationId,
       type: 'watcher',
       watcher,
-      title: watcher === 'learning' ? 'Learning watcher' : 'Ways watcher',
+      title: WATCHER_TITLES[watcher],
       detail: detail.slice(0, 4000),
     });
   }
