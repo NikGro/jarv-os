@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { DEVICE_SCREEN_PATH, type DeviceScreen } from '@jarvos/schema';
 import { Access } from './access.js';
-import { isLocalRequest, SelfAddresses } from './device.js';
+import { isLocalAddress, SelfAddresses } from './device.js';
 import { createCoreServer } from './server.js';
 import { Store } from './store.js';
 
@@ -48,11 +48,9 @@ describe('Bildschirm am Gerät', () => {
   });
 
   it('lässt nur Anfragen vom Gerät selbst zu', () => {
-    const request = (remoteAddress: string) =>
-      ({ socket: { remoteAddress } }) as Parameters<typeof isLocalRequest>[0];
-    expect(isLocalRequest(request('127.0.0.1'))).toBe(true);
-    expect(isLocalRequest(request('::ffff:127.0.0.1'))).toBe(true);
-    expect(isLocalRequest(request('::1'))).toBe(true);
-    expect(isLocalRequest(request('192.168.1.20'))).toBe(false);
+    expect(isLocalAddress('127.0.0.1')).toBe(true);
+    expect(isLocalAddress('::ffff:127.0.0.1')).toBe(true);
+    expect(isLocalAddress('::1')).toBe(true);
+    expect(isLocalAddress('192.168.1.20')).toBe(false);
   });
 });

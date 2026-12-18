@@ -66,9 +66,8 @@ export class SelfAddresses {
   }
 }
 
-/** Ob eine Anfrage vom Gerät selbst kommt. */
-export function isLocalRequest(request: IncomingMessage): boolean {
-  const address = request.socket.remoteAddress ?? '';
+/** Ob eine Gegenstelle das Gerät selbst ist. */
+export function isLocalAddress(address = ''): boolean {
   return address === '::1' || /^(::ffff:)?127\./.test(address);
 }
 
@@ -84,7 +83,7 @@ export function handleDevice(
   response: ServerResponse,
 ): boolean {
   if (request.url !== DEVICE_SCREEN_PATH || request.method !== 'GET') return false;
-  if (!isLocalRequest(request)) {
+  if (!isLocalAddress(request.socket.remoteAddress)) {
     response.writeHead(403).end();
     return true;
   }
