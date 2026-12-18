@@ -252,7 +252,7 @@ Die Grundfarbe, die man dem Wesen im Onboarding oder später gibt, wird zur **Ak
 | **🧰 Skills & Tools** | Zwei Reiter: **📘 Skills** (Bibliothek, Versionen, was der Lern-Wächter neu angelegt hat) und **🔧 Werkzeuge** (native Tools, Integrationen, MCP-Server, Berechtigungen) |
 | **🧠 Gedächtnis** | Charakter bearbeiten, Nutzer (durchsuchbare Einträge), Journal (Chronik über alle Kanäle) |
 | **🔌 Verbindungen** | Integrationen, MCP-Katalog, Kanäle, Discovery-Vorschläge, Claude-Konto & Kontingent |
-| **🖥️ Arbeitsplatz** | Zum Zuschauen: Dateien im Zuhause ansehen, im **Terminal** live mitverfolgen, welche Befehle der Agent ausführt (die letzten 50, mit Ausgabe und Exit-Code), und unter **Subagenten** alles, was nebenher läuft (Helfer, Prozesse und die beiden Wächter, siehe unten). Im **erweiterten Modus** (siehe unten) Dateien selbst bearbeiten, anlegen und löschen und eine eigene **Shell** mit Zusatztasten für Touch-Geräte öffnen; später Live-Stream von Desktop/Browser, Werkbänke als Kacheln, Snapshots, Übernehmen-Modus |
+| **🖥️ Arbeitsplatz** | Zum Zuschauen: Dateien im Zuhause ansehen, im **Terminal** live mitverfolgen, welche Befehle der Agent ausführt (die letzten 50, mit Ausgabe und Exit-Code), und unter **Subagenten** alles, was nebenher läuft (Helfer, Prozesse und die beiden Wächter, siehe unten). Im **erweiterten Modus** (siehe unten) Dateien selbst bearbeiten, anlegen und löschen. Eine eigene Shell gibt es bewusst nicht, auch nicht im erweiterten Modus: Damit ließe sich zu leicht etwas kaputt machen, und alles soll über den Agenten auf den Wegen von Jarv-OS laufen. Später Live-Stream von Desktop/Browser, Werkbänke als Kacheln, Snapshots, Übernehmen-Modus |
 | **📁 Dateien** | `~/Dokumente` mit Vorschau, Upload, Teilen |
 
 ## Hintergrundarbeit und Gedanken sichtbar machen
@@ -326,7 +326,7 @@ Jarv-OS soll sich nicht verstellen lassen, wenn man nur damit leben will. Darum 
 |---|---|---|
 | **Freigaben** | fest auf „nur gefährliche“, Bereich ausgeblendet | frei wählbar |
 | **Wer zuhört und vorliest** | Jarv-OS (Whisper und Piper) | Jarv-OS oder dieses Gerät |
-| **Arbeitsplatz** | zuschauen: Dateien ansehen, Terminal mitlesen | Dateien bearbeiten, anlegen, löschen; eigene Shell |
+| **Arbeitsplatz** | zuschauen: Dateien ansehen, Terminal mitlesen | Dateien bearbeiten, anlegen, löschen |
 | **Skills** | lesen; Jarv pflegt sie selbst | anlegen, bearbeiten, löschen |
 | **Herzschlag** | alle 30 Minuten | alle 15, 30, 60 oder 120 Minuten |
 | **Modelle** | Opus für den Hauptagenten, Sonnet für Subagenten, Haiku für Wächter | je Rolle Opus, Sonnet oder Haiku |

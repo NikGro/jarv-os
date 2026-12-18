@@ -78,37 +78,6 @@ describe('Arbeitsplatz', () => {
     expect((await call('/files/list', { path: '' })).body.result).toHaveLength(1);
   });
 
-  it('öffnet ein echtes Terminal mit der gewünschten Größe', async () => {
-    const socket = new WebSocket(`ws://${origin}/terminal?cols=100&rows=30`, {
-      headers: { authorization: `Bearer ${KEY}` },
-    });
-    let output = '';
-    socket.on('message', (data: Buffer) => {
-      output += data.toString('utf8');
-    });
-    await new Promise((resolve) => socket.on('open', resolve));
-    socket.send(JSON.stringify({ type: 'input', data: 'stty size; echo fertig-$((40+2))\n' }));
-    await expect.poll(() => output, { timeout: 5000 }).toMatch(/30 100[\s\S]*fertig-42/);
-    socket.send(JSON.stringify({ type: 'resize', cols: 120, rows: 40 }));
-    await new Promise((resolve) => setTimeout(resolve, 100));
-    socket.send(JSON.stringify({ type: 'input', data: 'stty size\n' }));
-    await expect.poll(() => output, { timeout: 5000 }).toContain('40 120');
-    socket.close();
-  });
-
-  it('lässt kein Terminal ohne Schlüssel zu', async () => {
-    const socket = new WebSocket(`ws://${origin}/terminal`);
-    const failed = await new Promise<boolean>((resolve) => {
-      socket.on('open', () => {
-        resolve(false);
-      });
-      socket.on('error', () => {
-        resolve(true);
-      });
-    });
-    expect(failed).toBe(true);
-  });
-
   it('meldet von einem Beobachter nur die passenden Zeilen und das Ende', async () => {
     const socket = new WebSocket(`ws://${origin}/watch`, {
       headers: { authorization: `Bearer ${KEY}` },

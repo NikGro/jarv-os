@@ -56,20 +56,6 @@ export interface WorkspaceStatus {
 /** Größte Datei, die Arbeitsplatz und Oberfläche als Text lesen und schreiben. */
 export const WORKSPACE_TEXT_LIMIT = 1024 * 1024;
 
-/** Pfad des Terminals: im Core für Browser, im Arbeitsplatz für den Core. */
-export const TERMINAL_PATH = '/terminal';
-
-/** Nachrichten vom Terminal-Client; die Ausgabe kommt als rohe Bytes zurück. */
-export const TerminalInput = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('input'), data: z.string().max(65_536) }),
-  z.object({
-    type: z.literal('resize'),
-    cols: z.number().int().min(10).max(500),
-    rows: z.number().int().min(5).max(500),
-  }),
-]);
-export type TerminalInput = z.infer<typeof TerminalInput>;
-
 /** Pfad, unter dem der Core im Arbeitsplatz einen Beobachter startet. */
 export const WATCH_PATH = '/watch';
 

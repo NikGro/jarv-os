@@ -1,5 +1,5 @@
 import { Server, type RequestListener } from 'node:http';
-import { SYNC_PATH, TERMINAL_PATH } from '@jarvos/schema';
+import { SYNC_PATH } from '@jarvos/schema';
 import { defaultCreatureColor } from '@jarvos/theme';
 import type { Access } from './access.js';
 import { handleAuth } from './auth.js';
@@ -10,8 +10,6 @@ import { serveStatic } from './static.js';
 import { handleSpeech } from './speech-http.js';
 import type { Speech } from './speech.js';
 import type { Store } from './store.js';
-import { createTerminalBridge } from './terminal.js';
-import type { Workspace } from './workspace.js';
 
 /** Legt beim ersten Start das Wesen an, damit die Oberfläche nie ohne Akzentfarbe ist. */
 export function ensureCreature(store: Store): void {
@@ -33,8 +31,6 @@ export interface CoreServerOptions extends GatewayOptions {
   webDir?: string | undefined;
   /** Nimmt Aufrufe von Webhooks an. */
   webhook?: WebhookHandler;
-  /** Arbeitsplatz, dessen Terminal unter `TERMINAL_PATH` erreichbar ist. */
-  workspace?: Workspace | undefined;
   /** Sprach-Pipeline für Diktat und Vorlesen. */
   speech?: Speech | undefined;
   /** Eigene Adressen für den Bildschirm am Gerät; `/health` nennt dann die Kennung des Laufs. */
@@ -70,7 +66,6 @@ export function createCoreServer(
   options: CoreServerOptions = {},
 ): Server {
   const gateway = createGateway(store, access, options);
-  const terminals = options.workspace && createTerminalBridge(access, options.workspace);
   const server = new CoreServer(
     (request, response) => {
       if (request.url === '/health') {
@@ -90,7 +85,6 @@ export function createCoreServer(
     () => {
       gateway.close();
       for (const client of gateway.clients) client.terminate();
-      terminals?.close();
     },
   );
   server.on('upgrade', (request, socket, head) => {
@@ -99,8 +93,6 @@ export function createCoreServer(
       gateway.handleUpgrade(request, socket, head, (client) => {
         gateway.emit('connection', client, request);
       });
-    } else if (pathname === TERMINAL_PATH && terminals) {
-      terminals.handleUpgrade(request, socket, head);
     } else {
       socket.end('HTTP/1.1 404 Not Found\r\n\r\n');
     }

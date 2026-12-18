@@ -1,6 +1,4 @@
 import { SquareTerminal } from 'lucide-react';
-import { lazy, Suspense } from 'react';
-import { useAdvancedMode } from '@/settings';
 import { Page, PageHeader } from '@/components/page';
 import { Section } from '@/components/section';
 import { TabLinks } from '@/components/tab-links';
@@ -13,20 +11,15 @@ import { CommandLog } from '@/workspace/CommandLog';
 import { FileView, FolderView } from '@/workspace/Files';
 import { parseWorkspaceParam } from '@/workspace/paths';
 
-// xterm.js lädt erst, wenn jemand die Shell öffnet.
-const Terminal = lazy(() => import('@/workspace/Terminal'));
-
 /**
  * Der Arbeitsplatz des Agenten: seine Dateien, im Terminal, was er gerade ausführt, und
- * unter „Subagenten“ seine Helfer, Prozesse und Wächter.
- * Im erweiterten Modus bearbeitet man Dateien selbst und hat eine eigene Shell.
+ * unter „Subagenten“ seine Helfer, Prozesse und Wächter. Eine eigene Shell gibt es bewusst
+ * nicht: Alles läuft über den Agenten, damit es auf den Wegen von Jarv-OS bleibt.
  */
 export function Workspace({ param, creatureName }: { param: string | null; creatureName: string }) {
   const { t } = useI18n();
-  const advanced = useAdvancedMode();
   const parsed = parseWorkspaceParam(param);
-  const { folder, file } = parsed;
-  const tab = parsed.tab === 'shell' && !advanced ? 'terminal' : parsed.tab;
+  const { tab, folder, file } = parsed;
   const status = useRemote('workspace.status', {}, null);
   const state = status.data?.state;
 
@@ -55,15 +48,6 @@ export function Workspace({ param, creatureName }: { param: string | null; creat
             label: t('workspace.tab.background'),
             active: tab === 'background',
           },
-          ...(advanced
-            ? [
-                {
-                  href: routeHref('workspace', 'shell'),
-                  label: t('workspace.tab.shell'),
-                  active: tab === 'shell',
-                },
-              ]
-            : []),
         ]}
       />
       {unavailable ? (
@@ -83,10 +67,6 @@ export function Workspace({ param, creatureName }: { param: string | null; creat
         <Background creatureName={creatureName} />
       ) : tab === 'terminal' ? (
         <CommandLog creatureName={creatureName} />
-      ) : tab === 'shell' ? (
-        <Suspense fallback={<p className="text-muted-foreground">{t('common.loading')}</p>}>
-          <Terminal />
-        </Suspense>
       ) : file ? (
         <FileView key={file} path={file} />
       ) : (

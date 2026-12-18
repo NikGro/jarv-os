@@ -10,7 +10,6 @@ describe('Arbeitsplatz in der Oberfläche', () => {
       folder: '',
       file: null,
     });
-    expect(parseWorkspaceParam('shell')).toEqual({ tab: 'shell', folder: '', file: null });
     expect(parseWorkspaceParam('files/a/b')).toEqual({ tab: 'files', folder: 'a/b', file: null });
     expect(parseWorkspaceParam('file/a/b.txt')).toEqual({
       tab: 'files',

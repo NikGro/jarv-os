@@ -1,8 +1,8 @@
 /** Pfade und Anzeige für den Arbeitsplatz, ohne Abhängigkeit von der Oberfläche. */
 
-export type WorkspaceTab = 'files' | 'terminal' | 'background' | 'shell';
+export type WorkspaceTab = 'files' | 'terminal' | 'background';
 
-/** Unterpfade: `terminal`, `background`, `shell`, `files/<ordner>` oder `file/<datei>`. */
+/** Unterpfade: `terminal`, `background`, `files/<ordner>` oder `file/<datei>`. */
 export function parseWorkspaceParam(param: string | null): {
   tab: WorkspaceTab;
   folder: string;
@@ -10,8 +10,7 @@ export function parseWorkspaceParam(param: string | null): {
 } {
   const [first = '', ...rest] = (param ?? '').split('/');
   const path = rest.join('/');
-  if (first === 'terminal' || first === 'background' || first === 'shell')
-    return { tab: first, folder: '', file: null };
+  if (first === 'terminal' || first === 'background') return { tab: first, folder: '', file: null };
   if (first === 'file' && path) return { tab: 'files', folder: '', file: path };
   return { tab: 'files', folder: first === 'files' ? path : '', file: null };
 }

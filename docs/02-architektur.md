@@ -129,7 +129,7 @@ Die Grenze zum Kern ist trotzdem hart: unprivilegierte Container (User-Namespace
 Solange es kein OS-Image gibt, läuft das Zuhause als **eigener Docker-Container** neben dem Core (`docker compose up`). Darin arbeitet der **Arbeitsplatz-Dienst** (`workspace/`, Paket `@jarvos/workspace`):
 
 - **Debian mit Shell und Werkzeugen** (bash, git, curl, Python, Node, jq, ripgrep …). Der Dienst läuft als Nutzer `jarv` ohne Root-Rechte. Programme installiert der Agent mit pip oder npm in sein Zuhause, das in einem eigenen Volume liegt.
-- **Eine kleine HTTP-API** im internen Compose-Netz: Befehle ausführen (mit Zeitlimit; bei Ablauf wird die ganze Prozessgruppe beendet), Dateien auflisten, lesen, schreiben, anlegen und löschen, außerdem ein Terminal per WebSocket (echtes PTY). Alle Pfade bleiben im Zuhause.
+- **Eine kleine HTTP-API** im internen Compose-Netz: Befehle ausführen (mit Zeitlimit; bei Ablauf wird die ganze Prozessgruppe beendet), Dateien auflisten, lesen, schreiben, anlegen und löschen, außerdem Beobachter per WebSocket. Alle Pfade bleiben im Zuhause.
 - **Ein gemeinsamer Schlüssel:** Der Core legt ihn beim Start in einem Volume an, das nur Core und Arbeitsplatz einbinden. Ohne ihn lehnt der Dienst jede Anfrage ab. Der Arbeitsplatz sieht weder die Daten noch die Zugangsdaten des Cores.
 - **Der Core als einziger Weg hinein:** Der Agent bekommt die Werkzeuge `run_command`, `start_background_process`, `stop_background_process`, `list_files`, `read_file` und `write_file`. Der Core führt die letzten Befehle mit Ausgabe als Verlauf, den die Web-GUI live im Terminal zeigt. Dateien und die eigene Shell (im erweiterten Modus) reicht er nach Prüfung der Sitzung durch.
 

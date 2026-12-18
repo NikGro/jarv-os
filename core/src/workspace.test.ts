@@ -5,15 +5,11 @@ import { join } from 'node:path';
 import type { Server } from 'node:http';
 import { createWorkspaceServer } from '@jarvos/workspace/server';
 import { afterEach, describe, expect, it } from 'vitest';
-import WebSocket from 'ws';
-import { TERMINAL_PATH, TOKEN_PROTOCOL_PREFIX, SYNC_PROTOCOL } from '@jarvos/schema';
-import { Access } from './access.js';
 import type { RunContext } from './agent/provider.js';
 import { createWorkspaceTools } from './agent/workspace-tools.js';
 import { Approvals } from './approvals.js';
 import { Jobs } from './jobs.js';
 import { ensureSettings } from './settings.js';
-import { createCoreServer } from './server.js';
 import { Store } from './store.js';
 import { Vault } from './vault.js';
 import { ensureWorkspaceKey, Workspace, WorkspaceError } from './workspace.js';
@@ -122,46 +118,5 @@ describe('Arbeitsplatz', () => {
     ]);
     expect(changes).toBe(3);
     await expect(workspace.read('../ausbruch')).rejects.toBeInstanceOf(WorkspaceError);
-  });
-
-  it('reicht das Terminal nur angemeldeten Sitzungen durch', async () => {
-    const { workspace } = await startWorkspace();
-    const dir = mkdtempSync(join(tmpdir(), 'jarvos-'));
-    const access = new Access(join(dir, 'geheim'));
-    const token = await access.setup('anna', 'richtig-geheim', { kind: 'app', name: 'Test' });
-    const store = new Store(':memory:');
-    cleanups.push(() => {
-      store.close();
-    });
-    const address = await listen(createCoreServer(store, access, { workspace }));
-    const url = `ws://${address}${TERMINAL_PATH}?cols=80&rows=24`;
-
-    const refused = new WebSocket(url, [SYNC_PROTOCOL]);
-    const status = await new Promise<number | undefined>((resolve) => {
-      refused.on('unexpected-response', (_request, response) => {
-        resolve(response.statusCode);
-      });
-      refused.on('open', () => {
-        resolve(undefined);
-      });
-    });
-    expect(status).toBe(401);
-
-    const terminal = new WebSocket(url, [SYNC_PROTOCOL, `${TOKEN_PROTOCOL_PREFIX}${token}`]);
-    cleanups.push(() => {
-      terminal.close();
-    });
-    let output = '';
-    const seen = new Promise<void>((resolve) => {
-      terminal.on('message', (data: Buffer) => {
-        output += data.toString('utf8');
-        if (output.includes('jarvos-42')) resolve();
-      });
-    });
-    terminal.on('open', () => {
-      terminal.send(JSON.stringify({ type: 'input', data: 'echo jarvos-$((40+2))\n' }));
-    });
-    await seen;
-    expect(output).toContain('jarvos-42');
   });
 });

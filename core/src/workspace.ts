@@ -4,7 +4,6 @@ import { dirname } from 'node:path';
 import {
   COMMAND_HISTORY_LIMIT,
   COMMAND_HISTORY_OUTPUT,
-  TERMINAL_PATH,
   WATCH_PATH,
   WatchOutput,
   type CommandRecord,
@@ -190,15 +189,6 @@ export class Workspace {
   async clear(): Promise<void> {
     await this.#call('/clear', {});
     this.changes.emit();
-  }
-
-  /** Öffnet ein Terminal im Arbeitsplatz. */
-  terminal(cols: number, rows: number): WebSocket {
-    const url = new URL(TERMINAL_PATH, this.url);
-    url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
-    url.searchParams.set('cols', String(cols));
-    url.searchParams.set('rows', String(rows));
-    return new WebSocket(url, { headers: { authorization: `Bearer ${this.key}` } });
   }
 
   /**

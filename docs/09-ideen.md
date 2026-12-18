@@ -21,7 +21,6 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. Neue 
 - **Farbwahl des Wesens** bricht zu früh um, lange bevor der Platz im Container ausgeht.
 - **Menü unten:** „Chat“ etwas hervorgehoben.
 - **Journal** lässt sich auf dem Handy seitwärts scrollen; das darf nicht sein.
-- **Shell ganz raus,** auch im erweiterten Modus: zu viel lässt sich damit kaputt machen. Alles geht über den Agenten auf dem sauberen Weg.
 
 ### Agent und Umgebung
 

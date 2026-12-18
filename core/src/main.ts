@@ -172,7 +172,6 @@ if (workspace) {
 const server = createCoreServer(store, access, {
   webDir: config.webDir,
   addresses: new SelfAddresses({ port: config.port, publicUrls: config.publicUrls }),
-  workspace,
   speech,
   rpc: createRpcHandler({
     ...context,

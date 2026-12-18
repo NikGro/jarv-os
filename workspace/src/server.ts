@@ -1,21 +1,11 @@
-import { spawn } from 'node:child_process';
 import { timingSafeEqual } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
-import { fileURLToPath } from 'node:url';
-import {
-  TERMINAL_PATH,
-  TerminalInput,
-  WATCH_PATH,
-  WatchStart,
-  WORKSPACE_TEXT_LIMIT,
-  type WatchOutput,
-} from '@jarvos/schema';
+import { WATCH_PATH, WatchStart, WORKSPACE_TEXT_LIMIT, type WatchOutput } from '@jarvos/schema';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { execute } from './exec.js';
 import { FilesError, HomeFiles } from './files.js';
 import { watch } from './watch.js';
 
-const TERMINAL_SCRIPT = fileURLToPath(new URL('./terminal.py', import.meta.url));
 const MAX_BODY = WORKSPACE_TEXT_LIMIT + 64 * 1024;
 
 export interface WorkspaceServerOptions {
@@ -75,7 +65,7 @@ const stringRecord = (value: unknown): Record<string, string> =>
     : {};
 
 /**
- * Der Dienst im Arbeitsplatz: Befehle, Dateien, ein Terminal und Beobachter, nur für den Core.
+ * Der Dienst im Arbeitsplatz: Befehle, Dateien und Beobachter, nur für den Core.
  * Er läuft als der Nutzer, dem der Arbeitsplatz gehört, und kann daher nicht mehr als
  * dessen Befehle.
  */
@@ -175,48 +165,7 @@ export function createWorkspaceServer({ home, key }: WorkspaceServerOptions): Se
     });
   };
 
-  /** Ein Terminal mit Shell im Zuhause, solange die Verbindung steht. */
-  const openTerminal = (ws: WebSocket, url: URL) => {
-    const size = (name: string, fallback: number) =>
-      String(Math.min(Math.max(Number(url.searchParams.get(name)) || fallback, 10), 500));
-    const shell = spawn('python3', ['-I', TERMINAL_SCRIPT, size('cols', 80), size('rows', 24)], {
-      cwd: home,
-      stdio: ['pipe', 'pipe', 'inherit', 'pipe'],
-      env: { ...process.env, HOME: home },
-    });
-    const [stdin, stdout, , control] = shell.stdio as unknown as [
-      NodeJS.WritableStream,
-      NodeJS.ReadableStream,
-      null,
-      NodeJS.WritableStream,
-    ];
-    stdout.on('data', (chunk: Buffer) => {
-      if (ws.readyState === ws.OPEN) ws.send(chunk);
-    });
-    shell.on('close', () => {
-      ws.close(1000, 'Shell beendet');
-    });
-    ws.on('message', (raw, isBinary) => {
-      if (isBinary || !Buffer.isBuffer(raw)) return;
-      let parsed: ReturnType<typeof TerminalInput.safeParse>;
-      try {
-        parsed = TerminalInput.safeParse(JSON.parse(raw.toString('utf8')));
-      } catch {
-        return;
-      }
-      if (!parsed.success) return;
-      const message = parsed.data;
-      if (message.type === 'input') stdin.write(message.data);
-      else control.write(`${JSON.stringify({ cols: message.cols, rows: message.rows })}\n`);
-    });
-    ws.on('close', () => {
-      stdin.end();
-      shell.kill('SIGHUP');
-    });
-  };
-
   const channels: Partial<Record<string, (ws: WebSocket, url: URL) => void>> = {
-    [TERMINAL_PATH]: openTerminal,
     [WATCH_PATH]: openWatch,
   };
 
