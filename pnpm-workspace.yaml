@@ -3,7 +3,5 @@ packages:
   - core
   - web
   - workspace
-  - relay
-  - apps/*
 onlyBuiltDependencies:
   - esbuild

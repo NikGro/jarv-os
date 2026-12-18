@@ -45,16 +45,17 @@ jarv-os/
 │   ├── theme/              # Design-Tokens: Palette aus der Farbe des Wesens, Dunkel/Hell
 │   ├── widgets/            # Widget-Renderer (Web) + Text-Fallbacks
 │   ├── sdk/                # Client-SDK (Sync, Subscribe, Actions)
-│   ├── tunnel/             # Geräteschlüssel, Ende-zu-Ende-Handschlag, Protokoll des Projekt-Servers
+│   ├── tunnel/             # Geräteschlüssel, Ende-zu-Ende-Handschlag, Protokoll des Projekt-Servers (vorerst in parked/)
 │   └── avatar/             # Zustandsmaschine, prozedurale 3D-Figur, Fell-Shader, Render-Pipeline für Clips
 ├── web/                    # Web-GUI / PWA / Telegram Mini App
-├── apps/mobile/            # Expo (iOS + Android)
+├── apps/mobile/            # Expo (iOS + Android), vorerst in parked/
 ├── workspace/              # Arbeitsplatz-Dienst (Befehle, Dateien, Browser, laufende Befehle mit jarvos-prompt); später Images für Zuhause und Werkbänke
-├── relay/                  # Projekt-Server: reicht verschlüsselte Nachrichten weiter, später Katalog
+├── relay/                  # Projekt-Server: reicht verschlüsselte Nachrichten weiter, später Katalog (vorerst in parked/)
 ├── extensions/             # offizielle Integrationen, Kanäle, MCP-Pakete
 ├── skills/builtin/         # mitgelieferte Skills
 ├── evals/                  # Eval-Suite pro Anbieter/Modellrolle
 ├── scripts/                # Prüf- und Hilfsskripte (z. B. check_docs.py)
+├── parked/                 # Code auf Halde für spätere Vorhaben, nicht gebaut und nicht geprüft
 ├── Dockerfile, compose.yaml # Jarv-OS ohne eigenes OS-Image auf jedem Linux
 ├── .github/workflows/      # CI: Format, Lint, Typen, Tests, Doku-Prüfung
 └── docs/
@@ -67,7 +68,7 @@ Die Reihenfolge folgt einem Grundsatz: **erst das Erlebnis beweisen, dann das OS
 ### Phase 0 · Fundament (Prototyp)
 *Ziel: Der Kern-Loop mit Objekten und Widgets funktioniert.*
 
-Stand: ✅ erledigt · ⬜ offen
+Stand: ✅ erledigt · ⏸ auf Halde · ⬜ offen
 
 - ✅ Monorepo mit Format-, Lint-, Typ- und Testprüfung in der CI
 - ✅ Objektmodell + Event-Log (SQLite) + WebSocket-Sync mit JSON-Patches
@@ -92,8 +93,8 @@ Stand: ✅ erledigt · ⬜ offen
 - ✅ Charakter und Nutzer (je Person) als Dateien mit Zeichenlimits
 - ✅ Journal: gemeinsam, je Gespräch eine Zusammenfassung des Lern-Wächters, dazu Helfer, Prozesse und Wächter; Volltextsuche auch im Wortlaut, Werkzeug für den Agenten und Lagebild im Prompt
 - ✅ Ein Arbeitsplatz mit Shell und Dateien: eigener Debian-Container ohne Root-Rechte, Werkzeuge `run_command`, `list_files`, `read_file`, `write_file`, dazu Hintergrundprozesse; Ansicht „Arbeitsplatz“ mit Dateibrowser und Terminal, das live zeigt, was der Agent ausführt; Editor im erweiterten Modus, bewusst ohne eigene Shell. Im OS-Image tritt Incus an die Stelle des Containers.
-- ✅ Jarv meldet sich im Chat: proaktive Antworten mit Inhalt erscheinen als Mitteilung, die den Chat öffnet (Browser pro Gerät, App); stille Zeiten regelt das Gerät
-- ✅ Projekt-Server als Container (`relay/`): Gerät verbindet sich ausgehend und weist sich mit seinem Schlüssel aus, Apps erreichen es Ende-zu-Ende-verschlüsselt; Kopplung per QR-Code mit Einmal-Code in den Einstellungen
+- ✅ Jarv meldet sich im Chat: proaktive Antworten mit Inhalt erscheinen als Mitteilung, die den Chat öffnet (Browser pro Gerät); stille Zeiten regelt das Gerät
+- ⏸ Projekt-Server als Container mit Ende-zu-Ende-verschlüsselter Weiterleitung und Kopplung per QR-Code: gebaut, liegt aber mit der iOS-App auf Halde in `parked/`, bis die Web-Oberfläche eine solide Basis ist
 - ✅ Diktat und Vorlesen im Web: Mikrofon im Chat, Vorlesen-Knopf an jeder Antwort, auf Wunsch automatisch; wählbar Whisper und Piper auf dem Gerät (Wyoming-Container im Compose-Betrieb) oder die Sprache des Browsers
 - ✅ Hintergrundarbeit: Helfer (Subagenten mit Sonnet 5.5) und Hintergrundprozesse im Arbeitsplatz, sichtbar im Arbeitsplatz unter „Wächter“; Aufgaben zeigen, wer gerade daran arbeitet
 - ✅ UI-Bausteine im Chat: Callout, Kennzahlen, Fortschritt, Liste, Schritte, Plaketten, Link-Karten, Balken, Akkordeon, Bild, Karte und Reiter als `ui`-Codeblock mitten in der Antwort, mit Textfassung für andere Kanäle
@@ -103,7 +104,8 @@ Stand: ✅ erledigt · ⬜ offen
 - ✅ Verbindungen zu Google, Microsoft und iCloud (Kalender, Mail mit Entwürfen, Erinnerungen; bei Google alle eingeblendeten Kalender, bei Microsoft auch To Do) per Knopf; Ereignis-Wächter prüft alle 5 Minuten das Neue und weckt Jarv nur für Wichtiges, mit Stufen der Proaktivität und Meldungen sofort oder gebündelt im erweiterten Modus
 - ✅ Tresor im Core: Passwörter je Person verschlüsselt, maskiertes Feld im Chat, Übergabe an Befehle und Hintergrundprozesse als Umgebungsvariablen mit geschwärzter Ausgabe, Eintippen im Browser, Ansicht in den Einstellungen
 - ✅ Standard-Werkzeuge: Websuche und Seiten lesen (Claude Code), Chromium im Arbeitsplatz mit Werkzeugen zum Öffnen, Klicken und Tippen, Reiter „Desktop“ mit dem letzten Bildschirmfoto; Werkzeug-Sammlung `tools/` für Beiträge per Pull-Request, mitgeliefert Texterkennung (Tesseract)
-- ✅ iOS-App (React Native/Expo) über SideStore: Koppeln per QR-Code, zuhause direkt und unterwegs durch den Tunnel, Chat, Aufgaben, Mitteilungen über den Hintergrundabruf; die CI baut die `.ipa` und veröffentlicht jede neue App-Version mit SideStore-Quelle als Release
+- ⏸ iOS-App (React Native/Expo) über SideStore: gebaut, liegt auf Halde in `parked/`
+- ✅ Web-App fürs Handy: installierbar, auf Android mit Knopf, auf dem iPhone mit Anleitung
 - ✅ Skill-Katalog: Skills von Anthropic und OpenAI lesen und bewusst übernehmen (mit Quelle, aktualisierbar), Suche für den Agenten
 - ✅ Umzug von einem früheren Assistenten: Text für den Export, Antwort einfügen oder als Datei wählen, ein Helfer sortiert sie in Gedächtnis, Charakter, Skills und auf Wunsch frühere Gespräche ins Journal
 - ⬜ Weitere Widgets im Chat (Tabelle, Kacheln, Freigabe, Callout) als eigener Katalog in `@jarvos/widgets`

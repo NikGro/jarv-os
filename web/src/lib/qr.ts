@@ -14,8 +14,3 @@ export function qrPath(text: string, margin = 2): { size: number; path: string }
   }
   return { size: count + 2 * margin, path };
 }
-
-/** Adressen, unter denen ein Handy dieses Gerät nicht erreicht. */
-export function isLoopback(hostname: string): boolean {
-  return hostname === 'localhost' || hostname === '[::1]' || hostname.startsWith('127.');
-}

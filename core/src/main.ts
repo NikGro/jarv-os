@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { SYNC_PATH, type ToolInfo } from '@jarvos/schema';
+import type { ToolInfo } from '@jarvos/schema';
 import { ChatService } from './agent/chat.js';
 import { Access } from './access.js';
 import { ClaudeAccount } from './account.js';
@@ -30,7 +30,6 @@ import { announceReply } from './announce.js';
 import { Approvals } from './approvals.js';
 import { Proactive } from './proactive.js';
 import { currentSettings, ensureSettings } from './settings.js';
-import { loadDeviceKey, RemoteLink } from './remote.js';
 import { createRpcHandler } from './rpc.js';
 import { SelfAddresses } from './device.js';
 import { createCoreServer, ensureCreature } from './server.js';
@@ -45,8 +44,6 @@ import { Watchers, type OpenWatch } from './watchers.js';
 import { ensureWorkspaceKey, Workspace } from './workspace.js';
 
 const config = loadConfig();
-/** Wo der Core sich selbst erreicht, wenn er auf allen Adressen lauscht. */
-const localHost = (host: string) => (host === '0.0.0.0' || host === '::' ? '127.0.0.1' : host);
 const dir = (name: string) => {
   const path = join(config.dataDir, name);
   mkdirSync(path, { recursive: true });
@@ -113,17 +110,6 @@ const proactive = new Proactive({
     return person ? chat.ensureMain(person) : null;
   },
   open: openWatch,
-});
-const remote = new RemoteLink({
-  relayUrl: config.relayUrl,
-  key: loadDeviceKey(join(config.dataDir, 'geheim', 'geraet-schluessel')),
-  access,
-  syncUrl: () => `ws://${localHost(config.host)}:${String(config.port)}${SYNC_PATH}`,
-});
-remote.changes.subscribe(() => {
-  const { state, relay, deviceId } = remote.status();
-  if (state === 'online')
-    console.log(`Projekt-Server verbunden, Gerät ${deviceId} über ${String(relay)}`);
 });
 const ownTools = [
   ...createTools(context),
@@ -258,7 +244,6 @@ const server = createCoreServer(store, access, {
     },
     login,
     access,
-    remote,
     workspace,
     speech,
   }),
@@ -270,7 +255,6 @@ const server = createCoreServer(store, access, {
     skills: context.skills.changes,
     account: account.changes,
     access: access.changes,
-    remote: remote.changes,
     vault: context.vault.changes,
     ...(workspace && {
       workspace: workspace.changes,
@@ -281,7 +265,6 @@ const server = createCoreServer(store, access, {
 });
 server.listen(config.port, config.host, () => {
   console.log(`Jarv-OS Core läuft auf http://${config.host}:${String(config.port)}`);
-  remote.start();
 });
 
 const shutdown = (): void => {
@@ -295,7 +278,6 @@ const shutdown = (): void => {
   syncWatcher.close();
   eventWatcher.close();
   connectors.close();
-  remote.close();
   chat.close();
   login.cancel();
   server.close(() => {

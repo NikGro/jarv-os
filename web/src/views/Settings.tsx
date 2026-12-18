@@ -14,7 +14,6 @@ import {
   LockKeyhole,
   UserRound,
   UsersRound,
-  Smartphone,
   SunMoon,
   type LucideIcon,
   Truck,
@@ -51,7 +50,6 @@ import { useI18n } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { ModelSettings } from '@/models/ModelSettings';
 import { NotificationSettings } from '@/notifications/NotificationSettings';
-import { PairingSettings } from '@/pairing/PairingSettings';
 import { CREATURE_PLACES, saveCreaturePlace } from '@/preferences';
 import { routeHref } from '@/router';
 import { useAdvancedMode, useSettings } from '@/settings';
@@ -189,7 +187,6 @@ const sections = [
   'people',
   'access',
   'vault',
-  'pairing',
   'notifications',
   'speech',
   'time',
@@ -206,7 +203,6 @@ const sectionIcons: Record<SettingsSection, LucideIcon> = {
   people: UsersRound,
   access: ShieldCheck,
   vault: LockKeyhole,
-  pairing: Smartphone,
   notifications: Bell,
   speech: Mic,
   time: Clock,
@@ -309,7 +305,6 @@ export function Settings({
         {active === 'vault' && (
           <VaultSettings creatureName={creature?.data.name ?? t('app.name')} />
         )}
-        {active === 'pairing' && <PairingSettings />}
         {active === 'notifications' && (
           <NotificationSettings creatureName={creature?.data.name ?? t('app.name')} />
         )}

@@ -9,7 +9,6 @@ import type {
 } from './workspace.js';
 import { WORKSPACE_TEXT_LIMIT } from './workspace.js';
 import type { SpeechStatus } from './speech.js';
-import type { PairingInvite, RemoteStatus } from './remote.js';
 import { VaultInput, type VaultEntry } from './vault.js';
 import {
   ApprovalScope,
@@ -208,9 +207,6 @@ export const rpcMethods = {
   }),
   'connectors.remove': z.object({ id: ObjectId }),
   'speech.status': z.object({}),
-  'remote.status': z.object({}),
-  /** Erzeugt einen Kopplungs-Link für die App; `local` ist die Adresse im Heimnetz. */
-  'remote.invite': z.object({ local: z.url({ protocol: /^https?$/ }).nullable() }),
   'workspace.status': z.object({}),
   /** Was der Browser im Arbeitsplatz zuletzt gezeigt hat. */
   'workspace.browser': z.object({}),
@@ -277,8 +273,6 @@ export interface RpcResults {
   'connectors.icloud': null;
   'connectors.remove': null;
   'speech.status': SpeechStatus;
-  'remote.status': RemoteStatus;
-  'remote.invite': PairingInvite;
   'workspace.status': WorkspaceStatus;
   'workspace.browser': BrowserView | null;
   'workspace.history': CommandRecord[];
@@ -300,7 +294,6 @@ export const Topic = z.enum([
   'access',
   'workspace',
   'commands',
-  'remote',
   'vault',
   'browser',
 ]);

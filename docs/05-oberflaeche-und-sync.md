@@ -168,7 +168,6 @@ Hat Jarv-OS von sich aus etwas zu sagen, schreibt es in den Chat. Der Chat ist d
 - **Mitteilungen:** Gekennzeichnete Antworten zeigen die Geräte als Mitteilung mit dem Namen des Wesens und einem kurzen Text ohne Markdown; ein Tipp öffnet den Chat. Gemeldet wird nur, was frisch ist.
 - **Stille Zeiten:** regelt das Gerät mit Fokus oder Schlafmodus; Jarv-OS hat keine eigenen Ruhezeiten.
 - **Web:** Mitteilungen im Browser schaltet man pro Gerät in den Einstellungen ein. Sie kommen, solange Jarv-OS in einem Tab offen ist, der gerade nicht zu sehen ist. Wie das Mikrofon gibt der Browser sie nur über HTTPS oder auf `localhost` frei.
-- **iOS-App:** Mitteilungen des Handys beim Öffnen und im Hintergrundabruf (siehe [Apps](#ios--und-android-apps)).
 
 ## Gestaltung der Oberfläche
 
@@ -339,20 +338,13 @@ Jarv-OS soll sich nicht verstellen lassen, wenn man nur damit leben will. Darum 
 | **Meldungen des Ereignis-Wächters** | sofort (höchstens alle 15 Minuten, dazwischen gesammelt) | sofort oder gebündelt um 07:30 und 18:00 Uhr |
 | **Modelle** | Opus für den Hauptagenten, Sonnet für Helfer, Haiku für Wächter | je Rolle Opus, Sonnet oder Haiku |
 
-Vorlieben bleiben in beiden Modi sichtbar: Mitteilungen, Antworten vorlesen, Darstellung, Sprache, Wesen, Profil, Personen, Zugang und Apps. Die Werte des erweiterten Modus bleiben gespeichert; der Core wendet im empfohlenen Modus nur die Empfehlung an (`effectiveSettings` in `packages/schema`), und beim Zurückschalten gilt wieder, was eingestellt war.
+Vorlieben bleiben in beiden Modi sichtbar: Mitteilungen, Antworten vorlesen, Darstellung, Sprache, Wesen, Profil, Personen und Zugang. Die Werte des erweiterten Modus bleiben gespeichert; der Core wendet im empfohlenen Modus nur die Empfehlung an (`effectiveSettings` in `packages/schema`), und beim Zurückschalten gilt wieder, was eingestellt war.
 
-### iOS- und Android-Apps
-Gemeinsame Codebasis mit React Native/Expo in `apps/mobile`, komplett nativ. Sync-Client, Gesprächs- und Mitteilungshelfer (`@jarvos/sdk`), Übersetzungen (`@jarvos/i18n`), Farben (`@jarvos/theme`) und Tunnel (`@jarvos/tunnel`) sind dieselben Pakete wie in der Web-GUI.
+### Aufs Handy: Web-App und später eigene Apps
 
-**Umgesetzt** (iOS, Phase 0):
+**Umgesetzt:** Aufs Handy kommt Jarv-OS als **Web-App**. Die Oberfläche ist für Handys gebaut und bringt ein Web-App-Manifest mit, sodass sie installiert wie eine App ohne Browserleiste läuft. Auf Android bietet Jarv-OS das selbst an, sobald Chrome die Installation erlaubt: Ein Hinweis über dem Chat hat einen Knopf „Installieren“, der die Abfrage des Browsers öffnet. Auf dem iPhone gibt es keine solche Abfrage; dort erklärt der Hinweis in Safari den Weg über „Teilen → Zum Home-Bildschirm“. Läuft Jarv-OS schon installiert oder schließt man den Hinweis, erscheint er nicht wieder. Installieren lässt sich die Web-App nur über HTTPS oder `localhost`.
 
-- **Koppeln:** QR-Code aus „Apps koppeln“ mit der Kamera scannen, den Link einfügen oder ihn auf dem Handy antippen (`jarvos://pair?…`). Die App holt sich dafür ein eigenes Sitzungs-Token und legt es mit dem Geräteschlüssel in der Schlüsselbund-Ablage des Handys ab. Entkoppeln löscht beides.
-- **Weg zum Gerät:** Beim Start und jedes Mal, wenn die App nach vorne kommt, prüft sie, ob das Gerät im Heimnetz antwortet. Wenn ja, redet sie direkt mit ihm, sonst durch den verschlüsselten Tunnel über den Projekt-Server. Die Kopfzeile zeigt, welcher Weg gerade gilt.
-- **Chat** mit dem zuletzt aktiven Gespräch, Antworten erscheinen live; **Aufgaben** anlegen und abhaken; **Einstellungen** mit Verbindung, Mitteilungen und Entkoppeln. Farben folgen dem Wesen, Hell und Dunkel folgen dem Handy, die Sprache der Systemsprache.
-- **Mitteilungen ohne Apple-Pushes:** Die App fragt beim Öffnen und im Hintergrundabruf von iOS (frühestens alle 15 Minuten, wann genau, entscheidet iOS) nach Nachrichten, mit denen [Jarv sich gemeldet hat](#jarv-meldet-sich), und zeigt sie als Mitteilungen des Handys; ein Tipp öffnet den Chat.
-- **Installation über SideStore:** Die CI baut die App unsigniert als `Jarv-OS.ipa` (Workflow `iOS-App`); SideStore signiert sie beim Installieren mit der eigenen Apple-ID. Gibt es zur Version in `apps/mobile/app.json` noch kein Release, legt die CI es an (Tag `v<Version>`) und hängt `.ipa` und SideStore-Quelle an (`sidestore-source.json`, erzeugt von `scripts/sidestore_source.py`). SideStore findet die Quelle immer unter `releases/latest/download/sidestore-source.json`; ein Update gibt es, sobald die Version steigt. Die Push-Berechtigung wird beim Bauen entfernt, weil SideStore sie nicht signieren kann.
-
-**Geplant:**
+**Geplant:** Eigene Apps für iOS und Android mit React Native/Expo, sobald die Web-Oberfläche eine solide Basis ist, auf iOS mit Liquid-Glass-Elementen, auf Android mit den nativen Material-Elementen (siehe [Ideen](09-ideen.md#apps)). Eine erste iOS-App (Koppeln per QR-Code, Chat, Aufgaben, Mitteilungen über den Hintergrundabruf, Installation über SideStore ohne Apple-Entwicklerkonto) liegt auf Halde in [`parked/`](../parked/README.md). Was die Apps können sollen:
 
 - **Android-App** aus derselben Codebasis
 - **Widgets** im Chat wie in der Web-GUI, mehrere Gespräche, Gedächtnis
@@ -367,6 +359,8 @@ Gemeinsame Codebasis mit React Native/Expo in `apps/mobile`, komplett nativ. Syn
 Siehe [Kanäle](#kanäle-getrennte-gespräche-gemeinsames-gedächtnis). Jeder Kanal-Account wird einmalig mit dem Nutzer verknüpft (Code im Onboarding). Nachrichten von Unbekannten landen in einer Quarantäne-Ansicht.
 
 ### Verbindung zwischen Jarv-OS und dem Handy
+
+**Heute** erreicht man Jarv-OS im Heimnetz und von unterwegs über einen eigenen Weg ins Heimnetz, etwa ein VPN. Der folgende Weg über einen Server des Projekts ist geplant; eine erste Umsetzung liegt auf Halde in [`parked/`](../parked/README.md).
 
 **Zuhause im WLAN** finden sich App und Gerät direkt (mDNS, `jarv-os.local`). Dafür braucht es nichts.
 
@@ -385,7 +379,7 @@ Siehe [Kanäle](#kanäle-getrennte-gespräche-gemeinsames-gedächtnis). Jeder Ka
 - **Mitteilungen unterwegs:** Die iOS-App kommt über SideStore aufs Handy und kann deshalb keine Pushes von Apple empfangen. Sie holt [neue Meldungen](#jarv-meldet-sich) beim Öffnen und im Hintergrundabruf über denselben Weg und zeigt sie als Mitteilungen des Handys.
 - **Derselbe Server** soll später auch den [Katalog](03-agent-und-wissen.md#skills-teilen-der-eigene-katalog) beherbergen.
 
-Technisch ist der Projekt-Server das Paket `relay/` (ein Container, Betrieb siehe [relay/README.md](../relay/README.md)); Schlüssel, Handschlag und Protokoll liegen in `@jarvos/tunnel` und werden von Core, Server und App gemeinsam genutzt.
+In der Umsetzung auf Halde ist der Projekt-Server das Paket `parked/relay/` (ein Container); Schlüssel, Handschlag und Protokoll liegen in `parked/packages/tunnel/` und werden von Core, Server und App gemeinsam genutzt.
 
 **Warum kein Tunnel?** Ein Tunnel (direkte Verbindung per Hole Punching, z. B. iroh) hätte nur Bandbreite gespart. Die ist bei Chat-Nachrichten, Objekt-Änderungen und Sprache aber gering. Ein einfacher Weiterleitungs-Server ist deutlich leichter zu bauen und zu betreiben. Nur große Datenströme (Live-Ansicht des Browsers, große Dateien) fallen dabei ins Gewicht; die Live-Ansicht wird unterwegs deshalb mit niedrigerer Bildrate übertragen.
 

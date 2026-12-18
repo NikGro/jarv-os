@@ -5,7 +5,6 @@ import {
   type ToolInfo,
   type UsageWindow,
 } from '@jarvos/schema';
-import { encodeInvite } from '@jarvos/tunnel';
 import type { z } from 'zod';
 import type { Access } from './access.js';
 import type { ClaudeAccount } from './account.js';
@@ -18,7 +17,6 @@ import type { ClaudeLogin } from './claude-login.js';
 import { hatchingAgenda, startHatching } from './hatching.js';
 import type { Journal } from './journal.js';
 import { pillars, type Knowledge } from './knowledge.js';
-import type { RemoteLink } from './remote.js';
 import type { SkillCatalog } from './skill-catalog.js';
 import type { Skills } from './skills.js';
 import type { Speech } from './speech.js';
@@ -51,7 +49,6 @@ export interface RpcContext {
   reset: () => Promise<void>;
   login: ClaudeLogin;
   access: Access;
-  remote: RemoteLink;
   /** Fehlt, wenn kein Arbeitsplatz eingerichtet ist. */
   workspace?: Workspace | undefined;
   speech?: Speech | undefined;
@@ -88,7 +85,6 @@ function createHandlers({
   reset,
   login,
   access,
-  remote,
   workspace,
   speech,
 }: RpcContext): Handlers {
@@ -227,15 +223,6 @@ function createHandlers({
     'access.changePassword': async ({ current, next }, { sessionId, accountId }) => {
       await access.changePassword(accountId, current, next, sessionId);
       return null;
-    },
-    'remote.status': () => remote.status(),
-    'remote.invite': ({ local }, { accountId }) => {
-      const { relay } = remote.status();
-      if (!local && !relay) {
-        throw new RpcError('Ohne Projekt-Server lässt sich die App nur im Heimnetz koppeln.');
-      }
-      const { code, expiresAt } = access.createPairingCode(accountId);
-      return { link: encodeInvite({ publicKey: remote.publicKey, code, local, relay }), expiresAt };
     },
     'speech.status': () => speech?.status() ?? { recognition: 'missing', synthesis: 'missing' },
     'workspace.status': () => workspace?.status() ?? { state: 'missing', home: null },

@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { cn } from '@/lib/utils';
-import { qrPath } from '@/pairing/qr';
+import { qrPath } from '@/lib/qr';
 
 /** Ein QR-Code als SVG, schwarz auf weiß, damit ihn jede Kamera liest. */
 export function QrCode({

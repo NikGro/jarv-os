@@ -27,6 +27,7 @@ import { useCreaturePlace } from '@/creature/place';
 import { useGesture, useMood } from '@/creature/useMood';
 import { formatDay, groupByDay } from '@/format';
 import { useI18n } from '@/i18n';
+import { InstallHint } from '@/install/InstallHint';
 import { useJarvState } from '@/jarv';
 import { Plan } from '@/plan/Plan';
 import { navigate } from '@/router';
@@ -309,6 +310,7 @@ export function Chat({ creatureName, param }: { creatureName: string; param: str
             {t('chat.jump')}
           </Button>
         )}
+        <InstallHint />
         <LimitBanner />
         <ErrorNote error={error} className="px-2" />
         <div className="flex items-end gap-2">

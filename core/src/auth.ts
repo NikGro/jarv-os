@@ -1,7 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
   LoginRequest,
-  PairRequest,
   RegisterRequest,
   SESSION_COOKIE,
   TOKEN_PROTOCOL_PREFIX,
@@ -205,14 +204,6 @@ export function handleAuth(
         case 'POST /register':
           await signIn(access, request, response, 'register');
           return;
-        case 'POST /pair': {
-          const parsed = PairRequest.safeParse(await readJson(request));
-          if (!parsed.success) throw new AccessError('Ungültige Anfrage.');
-          const { code, name } = parsed.data;
-          const token = access.pair(code, name, request.socket.remoteAddress ?? '');
-          send(response, 200, { token } satisfies LoginResponse);
-          return;
-        }
         case 'POST /logout': {
           const session = authenticate(access, request);
           if (session) access.revoke(session.id, session.accountId);

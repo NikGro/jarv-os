@@ -119,13 +119,6 @@ export interface DeviceScreen {
   invite: Invite | null;
 }
 
-/** Anfrage an `/auth/pair`: Eine App tauscht den Code aus dem QR-Code gegen ein Token. */
-export const PairRequest = z.object({
-  code: z.string().min(1).max(200),
-  name: z.string().trim().min(1).max(80),
-});
-export type PairRequest = z.input<typeof PairRequest>;
-
 /** Antwort von `/auth/status`. */
 export interface AuthStatus {
   /** Ob es schon ein Konto gibt. Vorher ist nur die Einrichtung möglich. */

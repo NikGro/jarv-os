@@ -83,7 +83,7 @@ Aufgaben:
 | **Updates** | OS (A/B), Core, Erweiterungen; mit Rückfall |
 | **Backups** | Verschlüsselt, vollständig oder partiell, lokal, NAS oder Cloud |
 | **Hardware & Discovery** | mDNS/SSDP-Scan im Heimnetz, USB-Geräte, Speicher |
-| **Fernzugriff** | Ausgehende Verbindung zum Projekt-Server, der Ende-zu-Ende-verschlüsselte Nachrichten an die App weiterreicht (heute hält der Core sie selbst); Kopplung per QR-Code (siehe [Kapitel 5](05-oberflaeche-und-sync.md#verbindung-zwischen-jarv-os-und-dem-handy)) |
+| **Fernzugriff** | Ausgehende Verbindung zum Projekt-Server, der Ende-zu-Ende-verschlüsselte Nachrichten an die App weiterreicht (geplant, eine erste Umsetzung liegt auf Halde); Kopplung per QR-Code (siehe [Kapitel 5](05-oberflaeche-und-sync.md#verbindung-zwischen-jarv-os-und-dem-handy)) |
 
 **Sprache:** Rust oder Go. Der Supervisor ist klein, stabil und gut auditierbar.
 

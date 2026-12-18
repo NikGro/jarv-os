@@ -95,8 +95,6 @@ const TOUCH_INTERVAL_MS = 60 * 60 * 1000;
 /** Fehlversuche, ab denen jede weitere Anmeldung warten muss. */
 const FREE_ATTEMPTS = 5;
 const MAX_LOCK_SECONDS = 15 * 60;
-/** So lange gilt ein Kopplungscode. */
-const PAIRING_MS = 10 * 60 * 1000;
 /** So lange gilt ein Einladungslink. */
 const INVITE_MS = 7 * 24 * 60 * 60 * 1000;
 /** So lange gilt die Einladung auf dem Bildschirm am Gerät; ab der Hälfte gibt es eine neue. */
@@ -149,7 +147,6 @@ export class Access {
   #data: StoredAccess;
   readonly #failures = new Map<string, { count: number; until: number }>();
   /** Der eine gültige Kopplungscode, nur als Hash und nur im Speicher. */
-  #pairing: { hash: string; expiresAt: number; accountId: string } | null = null;
   /** Die Einladung des Bildschirms am Gerät, nur im Speicher. */
   #deviceInvite: { code: string; expiresAt: number } | null = null;
   /** Wird verglichen, wenn es den Benutzernamen nicht gibt, damit die Antwort gleich lange dauert. */
@@ -321,36 +318,6 @@ export class Access {
     this.#save();
     this.changes.emit();
     return this.#person(account, id);
-  }
-
-  /**
-   * Erzeugt einen Einmal-Code für den QR-Code, mit dem sich eine App ohne Passwort
-   * im Konto von `accountId` anmeldet. Ein neuer Code ersetzt den alten.
-   */
-  createPairingCode(accountId: string): { code: string; expiresAt: string } {
-    const code = randomBytes(24).toString('base64url');
-    const expiresAt = this.now() + PAIRING_MS;
-    this.#pairing = { hash: sha256(code), expiresAt, accountId };
-    return { code, expiresAt: new Date(expiresAt).toISOString() };
-  }
-
-  /** Tauscht den Kopplungscode gegen das Token einer App; der Code gilt danach nicht mehr. */
-  pair(code: string, name: string, address: string): string {
-    this.#throttle(address);
-    const pairing = this.#pairing;
-    const actual = Buffer.from(sha256(code));
-    if (
-      !pairing ||
-      pairing.expiresAt < this.now() ||
-      !timingSafeEqual(actual, Buffer.from(pairing.hash)) ||
-      !this.#account(pairing.accountId)
-    ) {
-      this.#fail(address);
-      throw new AccessError('Der Kopplungscode ist ungültig oder abgelaufen.');
-    }
-    this.#pairing = null;
-    this.#failures.delete(address);
-    return this.#open(pairing.accountId, { kind: 'app', name });
   }
 
   /** Findet die Sitzung zu einem Token; verfallene werden dabei entfernt. */
