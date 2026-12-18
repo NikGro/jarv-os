@@ -28,7 +28,14 @@ export interface Skill extends SkillSummary {
   files: string[];
 }
 
+/**
+ * Woher ein Werkzeug kommt: aus Jarv-OS selbst, eingebaut in Claude Code (Websuche) oder aus
+ * der Werkzeug-Sammlung `tools/` im Repository.
+ */
+export type ToolSource = 'jarvos' | 'claude' | 'collection';
+
 /** Ein Werkzeug des Agenten, wie es die Oberfläche zeigt. */
 export interface ToolInfo {
   name: string;
+  source: ToolSource;
 }

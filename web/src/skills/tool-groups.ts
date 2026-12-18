@@ -1,3 +1,5 @@
+import type { ToolInfo } from '@jarvos/schema';
+
 /** Gruppen, in denen die Oberfläche die Werkzeuge des Agenten zeigt, in dieser Reihenfolge. */
 export const TOOL_GROUPS = [
   'plan',
@@ -5,9 +7,11 @@ export const TOOL_GROUPS = [
   'memory',
   'skills',
   'workspace',
+  'web',
   'accounts',
   'vault',
   'chat',
+  'collection',
   'other',
 ] as const;
 export type ToolGroup = (typeof TOOL_GROUPS)[number];
@@ -35,6 +39,15 @@ const groupOf: Record<string, ToolGroup> = {
   list_files: 'workspace',
   read_file: 'workspace',
   write_file: 'workspace',
+  start_background_process: 'workspace',
+  stop_background_process: 'workspace',
+  browser_open: 'web',
+  browser_click: 'web',
+  browser_type: 'web',
+  browser_press: 'web',
+  browser_back: 'web',
+  browser_read: 'web',
+  browser_close: 'web',
   list_calendar_events: 'accounts',
   create_calendar_event: 'accounts',
   search_mail: 'accounts',
@@ -52,11 +65,20 @@ const groupOf: Record<string, ToolGroup> = {
   check_hatching_topic: 'chat',
 };
 
-/** Ordnet Werkzeuge ihren Gruppen zu; leere Gruppen fehlen, Unbekanntes landet unter „Weitere“. */
-export function groupTools(names: readonly string[]): [ToolGroup, string[]][] {
+/**
+ * Ordnet Werkzeuge ihren Gruppen zu: eingebaute Werkzeuge von Claude Code
+ * (Websuche) zusammen mit dem Browser unter „Web“, die
+ * der Sammlung unter „Sammlung“. Leere Gruppen fehlen, Unbekanntes landet unter „Weitere“.
+ */
+export function groupTools(tools: readonly ToolInfo[]): [ToolGroup, string[]][] {
   const groups = new Map<ToolGroup, string[]>();
-  for (const name of names) {
-    const group = groupOf[name] ?? 'other';
+  for (const { name, source } of tools) {
+    const group =
+      source === 'claude'
+        ? 'web'
+        : source === 'collection'
+          ? 'collection'
+          : (groupOf[name] ?? 'other');
     groups.set(group, [...(groups.get(group) ?? []), name]);
   }
   return TOOL_GROUPS.flatMap((group) => {

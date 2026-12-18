@@ -14,7 +14,7 @@
 | **Web-GUI** | React + Vite, Bausteine aus **shadcn/ui** (Radix + Tailwind CSS), Symbole von Lucide, Schrift Figtree, Karten mit Leaflet und OpenStreetMap; Farben aus `@jarvos/theme` als CSS-Variablen | Zugängliche, geprüfte Bausteine statt eigener; einheitliche Abstände und Höhen auf allen Seiten. Wiederverwendbar in PWA und Telegram Mini App |
 | **Apps** | Expo / React Native, mit nativen Modulen für Live Activities, Widgets, Share-Extension | Ein Team, zwei Plattformen, geteilte Widget-Logik |
 | **Avatar** | Prozedurales 3D-Wesen in **three.js** (WebGL), Fell per Shell-Texturing; in den Apps über `expo-gl`; 2D-Figur (SVG) ohne WebGL | Keine Modelldateien und keine 3D-Artists nötig, Farbe und Stimmungen direkt im Code; gleiches Aussehen überall; vorgerenderte Clips für Widgets & Co. |
-| **Browser im Arbeitsplatz** | Chromium + CDP; Steuerung über eigene Tools (Snapshot/Accessibility-Tree + Screenshot); Stream via WebRTC (z. B. Neko/KasmVNC-artig) oder noVNC | Nativ, beobachtbar, übernehmbar |
+| **Browser im Arbeitsplatz** | Chromium mit `playwright-core`; Steuerung über eigene Tools (ARIA-Snapshot + Bildschirmfoto); später Stream via WebRTC (z. B. Neko/KasmVNC-artig) oder noVNC | Nativ, beobachtbar, übernehmbar |
 | **Mehrsprachigkeit** | Übersetzungsschlüssel im ICU-MessageFormat, gemeinsames Paket `packages/i18n`; Web/Apps mit i18next bzw. FormatJS, Supervisor (Rust) liest dieselben Dateien; Formatierung über `Intl` | Eine Quelle für alle Oberflächen; neue Sprache = neue Datei |
 | **Tools** | MCP als internes und externes Protokoll | Ein Werkzeugmodell für alles |
 | **Sprache** | Eine Pipeline auf dem Gerät für alle Kanäle: STT `faster-whisper`/`whisper.cpp`, TTS Piper, VAD Silero; austauschbar gegen Anthropic-Sprachdienste, sobald es sie gibt | Überall gleich, ohne Konto, Audio bleibt zuhause |
@@ -101,7 +101,8 @@ Stand: ✅ erledigt · ⬜ offen
 - ✅ Synchronitäts-Wächter, erste Stufe: prüft jede Stunde (im erweiterten Modus wählbar) die Befehle und Dateien im Arbeitsplatz gegen die Jarv-OS-Wege und gibt dem Agenten Hinweise für den nächsten Lauf
 - ✅ Arbeitsplatz-Reiter „Wächter“: oben immer die Wächter von Jarv-OS mit Takt und Zustand, darunter laufende und nicht fertige Helfer und Prozesse über alle Gespräche
 - ✅ Verbindungen zu Google, Microsoft und iCloud (Kalender, Mail mit Entwürfen, Erinnerungen) per Knopf; Ereignis-Wächter prüft alle 5 Minuten das Neue und weckt Jarv nur für Wichtiges, mit Stufen der Proaktivität im erweiterten Modus
-- ✅ Tresor im Core: Passwörter je Person verschlüsselt, maskiertes Feld im Chat, Übergabe an Befehle als Umgebungsvariablen mit geschwärzter Ausgabe, Ansicht in den Einstellungen
+- ✅ Tresor im Core: Passwörter je Person verschlüsselt, maskiertes Feld im Chat, Übergabe an Befehle als Umgebungsvariablen mit geschwärzter Ausgabe, Eintippen im Browser, Ansicht in den Einstellungen
+- ✅ Standard-Werkzeuge: Websuche und Seiten lesen (Claude Code), Chromium im Arbeitsplatz mit Werkzeugen zum Öffnen, Klicken und Tippen, Reiter „Desktop“ mit dem letzten Bildschirmfoto; Werkzeug-Sammlung `tools/` für Beiträge per Pull-Request, mitgeliefert Texterkennung (Tesseract)
 - ✅ iOS-App (React Native/Expo) über SideStore: Koppeln per QR-Code, zuhause direkt und unterwegs durch den Tunnel, Chat, Aufgaben, Mitteilungen über den Hintergrundabruf; die CI baut die `.ipa` und veröffentlicht jede neue App-Version mit SideStore-Quelle als Release
 - ⬜ Weitere Widgets im Chat (Tabelle, Kacheln, Freigabe, Callout) als eigener Katalog in `@jarvos/widgets`
 
@@ -109,7 +110,7 @@ Stand: ✅ erledigt · ⬜ offen
 *Ziel: Early Adopters nutzen es täglich.*
 
 - Eval-Suite v1 (Widgets, Wahl der nativen Wege, Respekt vor Nutzervorgaben, Zusagen, Lernen, Sicherheit)
-- Chromium im Zuhause + Live-Ansicht + Übernahme
+- Live-Ansicht des Browsers + Übernahme
 - Wächter-Ansicht ausbauen: Baum der Helfer, Tool-Aufrufe live, Verbrauch, Pausieren; Auslöser-Läufe im Verlauf
 - Proaktivität: Kontingent-Steuerung
 - Offene Arbeit mit unabhängigem Prüfer; Hook gegen leere Ankündigungen
@@ -122,7 +123,7 @@ Stand: ✅ erledigt · ⬜ offen
 - Gesprächsmodus (Sprache) im Web, Vorlesen schon während des Streamens
 - PWA + Web-Push
 - Das Wesen: Muster, Zweitfarbe, weitere Bausteine
-- Tresor: Link zum maskierten Feld für Telegram, Passwörter auch für Browser und Hintergrundprozesse
+- Tresor: Link zum maskierten Feld für Telegram, Passwörter auch für Hintergrundprozesse
 - Installation als **„Jarv-OS Supervised“** (Debian + Installer-Skript)
 
 ### Phase 2 · Das OS

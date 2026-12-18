@@ -184,6 +184,7 @@
   "workspace.hint": "{name} has a Linux computer of its own with a shell and a home. Here you see its files, what it runs in the terminal, live, and what runs on the side.",
   "workspace.tab.files": "Files",
   "workspace.tab.terminal": "Terminal",
+  "workspace.tab.desktop": "Desktop",
   "workspace.missing.title": "No workspace set up",
   "workspace.missing.text": "The workspace runs as its own container. “docker compose up -d” starts it together with Jarv-OS.",
   "workspace.offline.title": "Workspace unreachable",
@@ -202,6 +203,8 @@
   "workspace.log.running": "running …",
   "workspace.log.exit": "Exited with code {code}",
   "workspace.log.timeout": "Time limit reached, stopped",
+  "workspace.desktop.empty": "As soon as {name} works in the browser, you see here what it sees.",
+  "workspace.desktop.screenshot": "Screenshot: {title}",
   "creature.label": "{name} · {mood}",
   "creature.mood.awake": "awake",
   "creature.mood.listening": "listening",
@@ -749,5 +752,9 @@
   "connectors.icloud.username": "Apple ID",
   "connectors.icloud.password": "App-specific password",
   "connectors.icloud.checking": "Checking …",
-  "connectors.setup": "{providers} can be connected once the admin has added the app registration (see README)."
+  "connectors.setup": "{providers} can be connected once the admin has added the app registration (see README).",
+  "tools.group.web": "Web",
+  "tools.group.web.text": "Search the web, read pages and click and fill in forms in the workspace browser.",
+  "tools.group.collection": "Collection",
+  "tools.group.collection.text": "Tools from the Jarv-OS tool collection, such as reading text in images. They run in the workspace."
 }

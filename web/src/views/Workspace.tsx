@@ -7,14 +7,16 @@ import { useI18n } from '@/i18n';
 import { useRemote } from '@/jarv';
 import { routeHref } from '@/router';
 import { CommandLog } from '@/workspace/CommandLog';
+import { Desktop } from '@/workspace/Desktop';
 import { FileView, FolderView } from '@/workspace/Files';
-import { parseWorkspaceParam } from '@/workspace/paths';
+import { parseWorkspaceParam, WORKSPACE_TABS } from '@/workspace/paths';
 import { Watchers } from '@/workspace/Watchers';
 
 /**
- * Der Arbeitsplatz des Agenten: seine Dateien, im Terminal, was er gerade ausführt, und
- * unter „Wächter“ die Wächter von Jarv-OS und die Helfer und Prozesse des Agenten. Eine eigene Shell gibt es bewusst
- * nicht: Alles läuft über den Agenten, damit es auf den Wegen von Jarv-OS bleibt.
+ * Der Arbeitsplatz des Agenten: seine Dateien, im Terminal, was er gerade ausführt, unter
+ * „Desktop“, was sein Browser zeigt, und unter „Wächter“ die Wächter von Jarv-OS und die
+ * Helfer und Prozesse des Agenten. Eine eigene Shell gibt es bewusst nicht: Alles läuft über
+ * den Agenten, damit es auf den Wegen von Jarv-OS bleibt.
  */
 export function Workspace({ param, creatureName }: { param: string | null; creatureName: string }) {
   const { t } = useI18n();
@@ -32,23 +34,11 @@ export function Workspace({ param, creatureName }: { param: string | null; creat
       <p className="-mt-2 text-muted-foreground">{t('workspace.hint', { name: creatureName })}</p>
       <TabLinks
         label={t('workspace.title')}
-        tabs={[
-          {
-            href: routeHref('workspace', 'files'),
-            label: t('workspace.tab.files'),
-            active: tab === 'files',
-          },
-          {
-            href: routeHref('workspace', 'terminal'),
-            label: t('workspace.tab.terminal'),
-            active: tab === 'terminal',
-          },
-          {
-            href: routeHref('workspace', 'watchers'),
-            label: t('workspace.tab.watchers'),
-            active: tab === 'watchers',
-          },
-        ]}
+        tabs={WORKSPACE_TABS.map((id) => ({
+          href: routeHref('workspace', id),
+          label: t(`workspace.tab.${id}`),
+          active: tab === id,
+        }))}
       />
       {unavailable ? (
         <Section
@@ -65,6 +55,8 @@ export function Workspace({ param, creatureName }: { param: string | null; creat
         />
       ) : tab === 'watchers' ? (
         <Watchers creatureName={creatureName} />
+      ) : tab === 'desktop' ? (
+        <Desktop creatureName={creatureName} />
       ) : tab === 'terminal' ? (
         <CommandLog creatureName={creatureName} />
       ) : file ? (

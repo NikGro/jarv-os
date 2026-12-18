@@ -33,7 +33,8 @@ RUN pnpm --filter @jarvos/web build
 FROM base AS workspace
 RUN apt-get update \
   && apt-get install -y --no-install-recommends \
-    bash ca-certificates curl git jq less nano procps python3 python3-pip ripgrep unzip wget \
+    bash ca-certificates chromium curl fonts-liberation fonts-noto-color-emoji git jq less nano \
+    poppler-utils procps python3 python3-pip ripgrep tesseract-ocr tesseract-ocr-deu tesseract-ocr-eng unzip wget \
   && rm -rf /var/lib/apt/lists/* \
   && groupmod -n jarv node && usermod -l jarv -d /home/jarv -m node \
   && mkdir -p /run/jarvos && chown jarv:jarv /run/jarvos
@@ -85,6 +86,7 @@ RUN --mount=type=cache,id=pnpm,target=/pnpm-store \
 COPY tsconfig.base.json ./
 COPY packages packages
 COPY core core
+COPY tools tools
 COPY --from=web /app/web/dist web/dist
 
 ENV NODE_ENV=production \

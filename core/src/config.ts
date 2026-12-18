@@ -5,6 +5,8 @@ import type { OAuthConfig } from './connectors/oauth.js';
 
 /** Die gebaute Web-GUI im Repository, relativ zu dieser Datei. */
 const bundledWebDir = resolve(fileURLToPath(import.meta.url), '../../../web/dist');
+/** Die Werkzeug-Sammlung im Repository. */
+const bundledToolsDir = resolve(fileURLToPath(import.meta.url), '../../../tools');
 
 export interface Config {
   port: number;
@@ -12,6 +14,8 @@ export interface Config {
   dataDir: string;
   /** Gebaute Web-GUI, die der Core selbst ausliefert; fehlt sie, nur die API. */
   webDir: string | undefined;
+  /** Die Werkzeug-Sammlung (`tools/` im Repository); ihre Werkzeuge laufen im Arbeitsplatz. */
+  toolsDir: string;
   /** Adresse des Arbeitsplatz-Dienstes; ohne gibt es keinen Arbeitsplatz. */
   workspaceUrl: string | undefined;
   /** Gemeinsamer Schlüssel mit dem Arbeitsplatz; der Core legt ihn an. */
@@ -45,6 +49,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     host: env.JARVOS_HOST ?? '0.0.0.0',
     dataDir,
     webDir: env.JARVOS_WEB_DIR ?? (existsSync(bundledWebDir) ? bundledWebDir : undefined),
+    toolsDir: env.JARVOS_TOOLS_DIR ?? bundledToolsDir,
     workspaceUrl: env.JARVOS_WORKSPACE_URL || undefined,
     workspaceKeyFile:
       env.JARVOS_WORKSPACE_KEY_FILE ?? join(dataDir, 'geheim', 'arbeitsplatz-schluessel'),

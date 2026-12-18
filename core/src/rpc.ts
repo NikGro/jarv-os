@@ -1,4 +1,10 @@
-import { rpcMethods, type RpcMethod, type RpcResults, type UsageWindow } from '@jarvos/schema';
+import {
+  rpcMethods,
+  type RpcMethod,
+  type RpcResults,
+  type ToolInfo,
+  type UsageWindow,
+} from '@jarvos/schema';
 import { encodeInvite } from '@jarvos/tunnel';
 import type { z } from 'zod';
 import type { Access } from './access.js';
@@ -31,8 +37,8 @@ export interface RpcContext {
   jobs: Jobs;
   vault: Vault;
   connectors: Connectors;
-  /** Die Werkzeuge des Agenten. */
-  tools: readonly { name: string }[];
+  /** Die Werkzeuge des Agenten mit ihrer Herkunft. */
+  tools: readonly ToolInfo[];
   chat: ChatService;
   account: ClaudeAccount;
   /** Liest die Kontingente des Abos; `null`, wenn sie nicht zu bekommen sind. */
@@ -110,7 +116,7 @@ function createHandlers({
       skills.delete(name);
       return null;
     },
-    'tools.list': () => tools.map(({ name }) => ({ name })),
+    'tools.list': () => [...tools],
     'approvals.decide': ({ id, decision }, { accountId }) => {
       requireVisible(id, accountId);
       approvals.decide(id, decision);
@@ -217,6 +223,7 @@ function createHandlers({
     },
     'speech.status': () => speech?.status() ?? { recognition: 'missing', synthesis: 'missing' },
     'workspace.status': () => workspace?.status() ?? { state: 'missing', home: null },
+    'workspace.browser': () => workspace?.browserView() ?? null,
     'workspace.history': () => workspace?.history() ?? [],
     'workspace.list': ({ path }) => requireWorkspace().list(path),
     'workspace.read': ({ path }) => requireWorkspace().read(path),

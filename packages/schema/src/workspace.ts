@@ -76,3 +76,31 @@ export const WatchOutput = z.discriminatedUnion('type', [
   z.object({ type: z.literal('exit'), code: z.number().int().nullable(), error: z.string() }),
 ]);
 export type WatchOutput = z.infer<typeof WatchOutput>;
+
+/** Was der Browser im Arbeitsplatz tun soll. Selektoren sind Playwright-Selektoren. */
+export const BrowserAction = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('open'), url: z.url({ protocol: /^https?$/ }) }),
+  z.object({ type: z.literal('click'), selector: z.string().min(1).max(1000) }),
+  z.object({
+    type: z.literal('type'),
+    selector: z.string().min(1).max(1000),
+    text: z.string().max(10_000),
+    submit: z.boolean().default(false),
+  }),
+  z.object({ type: z.literal('press'), key: z.string().min(1).max(50) }),
+  z.object({ type: z.literal('back') }),
+  z.object({ type: z.literal('read') }),
+  z.object({ type: z.literal('close') }),
+]);
+export type BrowserAction = z.input<typeof BrowserAction>;
+
+/** Was der Browser nach einer Aktion zeigt; ohne offene Seite `null`. */
+export interface BrowserView {
+  url: string;
+  title: string;
+  /** Die Seite als Baum der Bedienelemente (Playwright-ARIA-Snapshot), gekürzt. */
+  snapshot: string;
+  /** Bildschirmfoto als JPEG in Base64. */
+  screenshot: string;
+  at: string;
+}

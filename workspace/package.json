@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@jarvos/schema": "workspace:*",
+    "playwright-core": "1.63.0",
     "tsx": "4.23.16",
     "ws": "8.23.2"
   },

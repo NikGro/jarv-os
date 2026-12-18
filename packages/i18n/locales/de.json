@@ -184,6 +184,7 @@
   "workspace.hint": "{name} hat einen eigenen Linux-Rechner mit Shell und Zuhause. Hier siehst du seine Dateien, im Terminal live, was er ausführt, und was nebenher läuft.",
   "workspace.tab.files": "Dateien",
   "workspace.tab.terminal": "Terminal",
+  "workspace.tab.desktop": "Desktop",
   "workspace.missing.title": "Kein Arbeitsplatz eingerichtet",
   "workspace.missing.text": "Der Arbeitsplatz läuft als eigener Container. Mit „docker compose up -d“ startet er zusammen mit Jarv-OS.",
   "workspace.offline.title": "Arbeitsplatz nicht erreichbar",
@@ -202,6 +203,8 @@
   "workspace.log.running": "läuft …",
   "workspace.log.exit": "Beendet mit Code {code}",
   "workspace.log.timeout": "Zeitlimit erreicht, abgebrochen",
+  "workspace.desktop.empty": "Sobald {name} im Browser arbeitet, siehst du hier, was er sieht.",
+  "workspace.desktop.screenshot": "Bildschirmfoto: {title}",
   "creature.label": "{name} · {mood}",
   "creature.mood.awake": "wach",
   "creature.mood.listening": "hört zu",
@@ -749,5 +752,9 @@
   "connectors.icloud.username": "Apple-ID",
   "connectors.icloud.password": "App-spezifisches Passwort",
   "connectors.icloud.checking": "Wird geprüft …",
-  "connectors.setup": "{providers} lässt sich verbinden, sobald die Verwaltung die App-Registrierung eingetragen hat (siehe README)."
+  "connectors.setup": "{providers} lässt sich verbinden, sobald die Verwaltung die App-Registrierung eingetragen hat (siehe README).",
+  "tools.group.web": "Web",
+  "tools.group.web.text": "Im Web suchen, Seiten lesen und im Browser des Arbeitsplatzes klicken und Formulare ausfüllen.",
+  "tools.group.collection": "Sammlung",
+  "tools.group.collection.text": "Werkzeuge aus der Werkzeug-Sammlung von Jarv-OS, etwa Text in Bildern lesen. Sie laufen im Arbeitsplatz."
 }

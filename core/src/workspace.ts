@@ -2,6 +2,8 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import {
+  type BrowserAction,
+  type BrowserView,
   COMMAND_HISTORY_LIMIT,
   COMMAND_HISTORY_OUTPUT,
   WATCH_PATH,
@@ -31,6 +33,8 @@ export class WorkspaceError extends Error {}
 
 /** Wie lange eine Anfrage an den Arbeitsplatz höchstens dauert (Befehle bringen ihr eigenes Limit mit). */
 const REQUEST_TIMEOUT_MS = 30_000;
+/** Ein Browser-Schritt darf länger dauern: Start, Laden und Bildschirmfoto. */
+const BROWSER_TIMEOUT_MS = 60_000;
 
 /**
  * Liest den gemeinsamen Schlüssel mit dem Arbeitsplatz oder legt ihn an. Er liegt in einem
@@ -58,7 +62,10 @@ export class Workspace {
   readonly changes = new Emitter();
   /** Meldet, wenn ein Befehl beginnt oder endet. */
   readonly commands = new Emitter();
+  /** Meldet, wenn der Browser etwas Neues zeigt. */
+  readonly browserViews = new Emitter();
   #home: string | null = null;
+  #browserView: BrowserView | null = null;
   readonly #history: CommandRecord[] = [];
 
   constructor(
@@ -183,6 +190,25 @@ export class Workspace {
   async remove(path: string): Promise<void> {
     await this.#call('/files/delete', { path });
     this.changes.emit();
+  }
+
+  /**
+   * Steuert den Browser im Arbeitsplatz. Die Werte der `secrets` sind im Seitenbaum durch
+   * ihren Namen ersetzt.
+   */
+  async browser(
+    action: BrowserAction,
+    secrets: Record<string, string> = {},
+  ): Promise<BrowserView | null> {
+    const view = await this.#call<BrowserView | null>('/browser', action, BROWSER_TIMEOUT_MS);
+    this.#browserView = view && { ...view, snapshot: redact(view.snapshot, secrets) };
+    this.browserViews.emit();
+    return this.#browserView;
+  }
+
+  /** Was der Browser zuletzt gezeigt hat. */
+  browserView(): BrowserView | null {
+    return this.#browserView;
   }
 
   /** Leert das Zuhause des Arbeitsplatzes. */

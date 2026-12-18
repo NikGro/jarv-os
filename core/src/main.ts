@@ -1,11 +1,12 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { SYNC_PATH } from '@jarvos/schema';
+import { SYNC_PATH, type ToolInfo } from '@jarvos/schema';
 import { ChatService } from './agent/chat.js';
 import { Access } from './access.js';
 import { ClaudeAccount } from './account.js';
 import { ClaudeLogin } from './claude-login.js';
-import { ClaudeProvider, readClaudeUsage, verifyClaudeToken } from './agent/claude.js';
+import { ClaudeProvider, readClaudeUsage, verifyClaudeToken, WEB_TOOLS } from './agent/claude.js';
+import { createCollectionTools, loadCollection } from './agent/collection-tools.js';
 import { Learner } from './agent/learner.js';
 import { SyncWatcher } from './agent/sync-watcher.js';
 import { EventWatcher } from './agent/event-watcher.js';
@@ -14,6 +15,7 @@ import { Connectors } from './connectors/connectors.js';
 import { createProfileTools } from './agent/profile-tools.js';
 import { createTools } from './agent/tools.js';
 import { createVaultTools } from './agent/vault-tools.js';
+import { createBrowserTools } from './agent/browser-tools.js';
 import { createWorkspaceTools } from './agent/workspace-tools.js';
 import { loadConfig } from './config.js';
 import { Jobs } from './jobs.js';
@@ -117,12 +119,27 @@ remote.changes.subscribe(() => {
   if (state === 'online')
     console.log(`Projekt-Server verbunden, Gerät ${deviceId} über ${String(relay)}`);
 });
-const tools = [
+const ownTools = [
   ...createTools(context),
   ...createProfileTools(access),
   ...createVaultTools(context.vault),
   ...createConnectorTools(connectors),
-  ...(workspace ? createWorkspaceTools(workspace, approvals, jobs, context.vault) : []),
+  ...(workspace
+    ? [
+        ...createWorkspaceTools(workspace, approvals, jobs, context.vault),
+        ...createBrowserTools(workspace, context.vault),
+      ]
+    : []),
+];
+// Die Werkzeug-Sammlung läuft im Arbeitsplatz; ohne ihn gibt es sie nicht.
+const collection = workspace
+  ? loadCollection(config.toolsDir, new Set(ownTools.map((tool) => tool.name)))
+  : [];
+const tools = [...ownTools, ...(workspace ? createCollectionTools(collection, workspace) : [])];
+const toolInfo: ToolInfo[] = [
+  ...ownTools.map(({ name }) => ({ name, source: 'jarvos' as const })),
+  ...collection.map(({ name }) => ({ name, source: 'collection' as const })),
+  ...WEB_TOOLS.map((name) => ({ name, source: 'claude' as const })),
 ];
 const provider = new ClaudeProvider({
   ...claude,
@@ -207,7 +224,7 @@ const server = createCoreServer(store, access, {
   speech,
   rpc: createRpcHandler({
     ...context,
-    tools,
+    tools: toolInfo,
     chat,
     account,
     // Gelöscht wird beim nächsten Start; Docker startet den Core nach dem Beenden neu.
@@ -238,7 +255,11 @@ const server = createCoreServer(store, access, {
     access: access.changes,
     remote: remote.changes,
     vault: context.vault.changes,
-    ...(workspace && { workspace: workspace.changes, commands: workspace.commands }),
+    ...(workspace && {
+      workspace: workspace.changes,
+      commands: workspace.commands,
+      browser: workspace.browserViews,
+    }),
   },
 });
 server.listen(config.port, config.host, () => {

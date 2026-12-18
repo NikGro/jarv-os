@@ -1,7 +1,14 @@
 import { timingSafeEqual } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
-import { WATCH_PATH, WatchStart, WORKSPACE_TEXT_LIMIT, type WatchOutput } from '@jarvos/schema';
+import {
+  BrowserAction,
+  WATCH_PATH,
+  WatchStart,
+  WORKSPACE_TEXT_LIMIT,
+  type WatchOutput,
+} from '@jarvos/schema';
 import { WebSocketServer, type WebSocket } from 'ws';
+import { Browser, BrowserError } from './browser.js';
 import { execute } from './exec.js';
 import { FilesError, HomeFiles } from './files.js';
 import { watch } from './watch.js';
@@ -13,6 +20,8 @@ export interface WorkspaceServerOptions {
   home: string;
   /** Gemeinsamer Schlüssel mit dem Core. */
   key: () => string | undefined;
+  /** Pfad zu Chromium; ohne Angabe `JARVOS_CHROMIUM` oder `/usr/bin/chromium`. */
+  chromium?: string;
 }
 
 class RequestError extends Error {
@@ -69,8 +78,9 @@ const stringRecord = (value: unknown): Record<string, string> =>
  * Er läuft als der Nutzer, dem der Arbeitsplatz gehört, und kann daher nicht mehr als
  * dessen Befehle.
  */
-export function createWorkspaceServer({ home, key }: WorkspaceServerOptions): Server {
+export function createWorkspaceServer({ home, key, chromium }: WorkspaceServerOptions): Server {
   const files = new HomeFiles(home);
+  const browser = new Browser(home, chromium);
 
   const routes: Record<string, (body: Record<string, unknown>) => Promise<unknown>> = {
     '/exec': async (body) =>
@@ -92,6 +102,11 @@ export function createWorkspaceServer({ home, key }: WorkspaceServerOptions): Se
     '/files/delete': async (body) => {
       await files.remove(text(body.path, 'path'));
       return null;
+    },
+    '/browser': (body) => {
+      const action = BrowserAction.safeParse(body);
+      if (!action.success) throw new RequestError(400, 'Ungültige Browser-Aktion.');
+      return browser.run(action.data);
     },
     '/clear': async () => {
       await files.clear();
@@ -126,7 +141,8 @@ export function createWorkspaceServer({ home, key }: WorkspaceServerOptions): Se
         },
         (error: unknown) => {
           if (error instanceof RequestError) send(error.status, { error: error.message });
-          else if (error instanceof FilesError) send(400, { error: error.message });
+          else if (error instanceof FilesError || error instanceof BrowserError)
+            send(400, { error: error.message });
           else {
             console.error('Anfrage fehlgeschlagen', error);
             send(500, { error: 'Interner Fehler' });
@@ -183,6 +199,7 @@ export function createWorkspaceServer({ home, key }: WorkspaceServerOptions): Se
   });
   server.on('close', () => {
     sockets.close();
+    void browser.close();
   });
   return server;
 }

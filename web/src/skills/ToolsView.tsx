@@ -3,9 +3,11 @@ import {
   BookOpen,
   Brain,
   CalendarDays,
+  Globe,
   ListChecks,
   LockKeyhole,
   MessageCircle,
+  Package,
   SquareTerminal,
   Zap,
   type LucideIcon,
@@ -23,6 +25,8 @@ const icons: Record<ToolGroup, LucideIcon> = {
   memory: Brain,
   skills: BookOpen,
   workspace: SquareTerminal,
+  web: Globe,
+  collection: Package,
   accounts: CalendarDays,
   vault: LockKeyhole,
   chat: MessageCircle,
@@ -39,7 +43,7 @@ export function ToolsView({ creatureName }: { creatureName: string }) {
       <Connections creatureName={creatureName} />
       <ErrorNote error={tools.error} />
       <div className="grid items-start gap-4 md:grid-cols-2">
-        {groupTools((tools.data ?? []).map((tool) => tool.name)).map(([group, names]) => (
+        {groupTools(tools.data ?? []).map(([group, names]) => (
           <Section
             key={group}
             icon={icons[group]}

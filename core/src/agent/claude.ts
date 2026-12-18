@@ -20,6 +20,8 @@ const SERVER_NAME = 'jarvos';
 const TOOL_PREFIX = `mcp__${SERVER_NAME}__`;
 /** Das eingebaute Werkzeug von Claude Code, mit dem der Agent Subagenten startet. */
 const AGENT_TOOL = 'Agent';
+/** Eingebaute Werkzeuge von Claude Code für das Web: suchen und Seiten lesen. */
+export const WEB_TOOLS = ['WebSearch', 'WebFetch'] as const;
 
 const toolName = (name: string) =>
   name.startsWith(TOOL_PREFIX) ? name.slice(TOOL_PREFIX.length) : name;
@@ -338,10 +340,10 @@ export class ClaudeProvider implements AgentProvider {
         systemPrompt: input.systemPrompt,
         ...(input.standalone
           ? { tools: [], persistSession: false }
-          : { tools: [AGENT_TOOL], agents: subagents(models.worker) }),
+          : { tools: [AGENT_TOOL, ...WEB_TOOLS], agents: subagents(models.worker) }),
         mcpServers: { [SERVER_NAME]: server },
         allowedTools: [
-          ...(input.standalone ? [] : [AGENT_TOOL]),
+          ...(input.standalone ? [] : [AGENT_TOOL, ...WEB_TOOLS]),
           ...input.tools.map((t) => `${TOOL_PREFIX}${t.name}`),
         ],
         permissionMode: 'dontAsk',

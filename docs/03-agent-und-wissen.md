@@ -130,7 +130,13 @@ Skills und Werkzeuge liegen in der GUI in **einem gemeinsamen Bereich „Skills 
 
 Eine gute Faustregel für die UI: **Skills liest der Agent, Werkzeuge ruft er auf.** Ein Skill kann Werkzeuge *benutzen* („Öffne im `browser` …“), aber nie eins sein.
 
-**Umgesetzt:** Skills liegen als Ordner mit `SKILL.md` im Datenverzeichnis. Der Agent schreibt und verbessert sie selbst (`write_skill`), liest sie vor passenden Aufgaben (`read_skill`, auch einzelne Zusatzdateien) und löscht veraltete (`delete_skill`). In der Web-GUI zeigt „Skills & Tools“ die Skills mit Suche und Vorschau (anlegen, bearbeiten und löschen nur im erweiterten Modus, sonst pflegt Jarv sie selbst) sowie alle Werkzeuge des Agenten nach Gruppen. Externe Skills legt man als Ordner dazu; eigene MCP-Server kommen später in denselben Bereich. Über den Werkzeugen stehen dort die **Verbindungen** zu Konten bei Google, Microsoft und iCloud; ihre Werkzeuge (Kalender, Mail, Erinnerungen) bilden die Gruppe „Konten“ (siehe [Kapitel 4](04-proaktivitaet.md#verbindungen-und-ereignis-wächter)).
+**Umgesetzt:** Skills liegen als Ordner mit `SKILL.md` im Datenverzeichnis. Der Agent schreibt und verbessert sie selbst (`write_skill`), liest sie vor passenden Aufgaben (`read_skill`, auch einzelne Zusatzdateien) und löscht veraltete (`delete_skill`). In der Web-GUI zeigt „Skills & Tools“ die Skills mit Suche und Vorschau (anlegen, bearbeiten und löschen nur im erweiterten Modus, sonst pflegt Jarv sie selbst) sowie alle Werkzeuge des Agenten nach Gruppen. Externe Skills legt man als Ordner dazu; eigene MCP-Server kommen später in denselben Bereich. Die Werkzeuge kommen aus drei Quellen:
+
+- **Jarv-OS** selbst: Aufgaben, Auslöser, Gedächtnis, Skills, Arbeitsplatz, Browser, Konten, Tresor und Chat.
+- **Claude Code:** die Websuche (`WebSearch`) und das Lesen von Seiten (`WebFetch`). Zusammen mit dem Browser im Arbeitsplatz bilden sie die Gruppe „Web“: Für einfache Fragen sucht und liest der Agent, für Seiten mit Klicks, Formularen oder Anmeldung nimmt er den Browser. Passwörter tippt er dort direkt aus dem Tresor (`browser_type` mit `secret`); im Seitenbaum, den er zurückbekommt, steht statt des Werts dessen Name.
+- **Die Werkzeug-Sammlung** im Repository (`tools/`): je Werkzeug ein Ordner mit `tool.json` (Name, Beschreibung, Eingaben) und `run.sh`, das im Arbeitsplatz läuft und die Eingaben als Umgebungsvariablen bekommt. Neue Werkzeuge kommen per Pull-Request dazu; das Format beschreibt [`tools/README.md`](../tools/README.md). Mitgeliefert ist `read_image_text` (Texterkennung in Bildern und gescannten PDFs mit Tesseract, Deutsch und Englisch).
+
+Über den Werkzeugen stehen dort die **Verbindungen** zu Konten bei Google, Microsoft und iCloud; ihre Werkzeuge (Kalender, Mail, Erinnerungen) bilden die Gruppe „Konten“ (siehe [Kapitel 4](04-proaktivitaet.md#verbindungen-und-ereignis-wächter)).
 
 ### Skill-Format
 

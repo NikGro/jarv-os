@@ -1,6 +1,12 @@
 import { z } from 'zod';
 import { Profile, Role, Username, type Invite, type Person, type SessionInfo } from './access.js';
-import type { CommandRecord, WorkspaceEntry, WorkspaceFile, WorkspaceStatus } from './workspace.js';
+import type {
+  BrowserView,
+  CommandRecord,
+  WorkspaceEntry,
+  WorkspaceFile,
+  WorkspaceStatus,
+} from './workspace.js';
 import { WORKSPACE_TEXT_LIMIT } from './workspace.js';
 import type { SpeechStatus } from './speech.js';
 import type { PairingInvite, RemoteStatus } from './remote.js';
@@ -187,6 +193,8 @@ export const rpcMethods = {
   /** Erzeugt einen Kopplungs-Link für die App; `local` ist die Adresse im Heimnetz. */
   'remote.invite': z.object({ local: z.url({ protocol: /^https?$/ }).nullable() }),
   'workspace.status': z.object({}),
+  /** Was der Browser im Arbeitsplatz zuletzt gezeigt hat. */
+  'workspace.browser': z.object({}),
   'workspace.history': z.object({}),
   'workspace.list': z.object({ path: z.string().max(1000).default('') }),
   'workspace.read': z.object({ path: z.string().min(1).max(1000) }),
@@ -249,6 +257,7 @@ export interface RpcResults {
   'remote.status': RemoteStatus;
   'remote.invite': PairingInvite;
   'workspace.status': WorkspaceStatus;
+  'workspace.browser': BrowserView | null;
   'workspace.history': CommandRecord[];
   'workspace.list': WorkspaceEntry[];
   'workspace.read': WorkspaceFile;
@@ -270,5 +279,6 @@ export const Topic = z.enum([
   'commands',
   'remote',
   'vault',
+  'browser',
 ]);
 export type Topic = z.infer<typeof Topic>;
