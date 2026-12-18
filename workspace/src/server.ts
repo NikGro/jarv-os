@@ -74,7 +74,7 @@ const stringRecord = (value: unknown): Record<string, string> =>
     : {};
 
 /**
- * Der Dienst im Arbeitsplatz: Befehle, Dateien und Beobachter, nur für den Core.
+ * Der Dienst im Arbeitsplatz: Befehle, Dateien, Browser und laufende Befehle, nur für den Core.
  * Er läuft als der Nutzer, dem der Arbeitsplatz gehört, und kann daher nicht mehr als
  * dessen Befehle.
  */
@@ -151,7 +151,7 @@ export function createWorkspaceServer({ home, key, chromium }: WorkspaceServerOp
       );
   });
 
-  /** Ein Beobachter: Die erste Nachricht sagt, was läuft; er endet mit der Verbindung. */
+  /** Ein laufender Befehl: Die erste Nachricht sagt, welcher; er endet mit der Verbindung. */
   const openWatch = (ws: WebSocket) => {
     const send = (output: WatchOutput) => {
       if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(output));
@@ -163,12 +163,15 @@ export function createWorkspaceServer({ home, key, chromium }: WorkspaceServerOp
         if (isBinary || !Buffer.isBuffer(raw)) throw new Error();
         start = WatchStart.parse(JSON.parse(raw.toString('utf8')));
       } catch {
-        ws.close(1008, 'Ungültiger Beobachter');
+        ws.close(1008, 'Ungültiger Befehl');
         return;
       }
       stop = watch(start, home, {
         line: (text) => {
           send({ type: 'line', text });
+        },
+        prompt: (text, data) => {
+          send({ type: 'prompt', text, data });
         },
         exit: (code, error) => {
           send({ type: 'exit', code, error });

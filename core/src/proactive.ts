@@ -2,7 +2,6 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import {
   effectiveSettings,
   PAYLOAD_LIMIT,
-  type CommandResult,
   type EventSource,
   type JarvObject,
   type ObjectData,
@@ -11,6 +10,7 @@ import type { Jobs } from './jobs.js';
 import { idleProjects } from './projects.js';
 import { findSettings } from './settings.js';
 import type { Store } from './store.js';
+import type { OpenWatch } from './watchers.js';
 import { isTimeZone, nextRun, systemTimeZone } from './time.js';
 
 /** Wie oft der Core nach fälligen Zeitplänen schaut. */
@@ -19,8 +19,10 @@ const TICK_MS = 20_000;
 const CATCH_UP_MS = 60 * 60_000;
 /** Mindestabstand zwischen zwei Aufrufen desselben Webhooks. */
 const WEBHOOK_COOLDOWN_MS = 10_000;
-/** Wie lange das Filter-Skript eines Auslösers laufen darf. */
-const SCRIPT_TIMEOUT_MS = 120_000;
+/** So viele Abläufe desselben Auslösers laufen höchstens gleichzeitig. */
+export const MAX_RUNS = 3;
+/** So lange darf ein Ablauf laufen, Wartezeiten eingeschlossen. */
+export const RUN_LIMIT_MS = 24 * 60 * 60_000;
 
 type Schedule = JarvObject<'schedule'>;
 type TriggerKind = 'schedule' | 'webhook' | 'watcher';
@@ -39,32 +41,30 @@ export interface ProactiveOptions {
    * jemandem) heißt die erste Person. Ohne Konto gibt es keinen und das Ereignis entfällt.
    */
   mainConversation: (owner: string | null) => string | null;
-  /**
-   * Führt das Filter-Skript eines Auslösers im Arbeitsplatz aus, mit `env` als zusätzlichen
-   * Umgebungsvariablen; `null` ohne Arbeitsplatz.
-   */
-  runScript:
-    | ((script: string, timeoutMs: number, env: Record<string, string>) => Promise<CommandResult>)
-    | null;
+  /** Startet den Ablauf eines Auslösers im Arbeitsplatz; `null` ohne Arbeitsplatz. */
+  open: OpenWatch | null;
   now?: () => Date;
 }
 
 /**
- * Proaktivität: Herzschlag, Zeitpläne, Webhooks und Beobachter wecken den Agenten im Chat der
- * Person, der sie gehören. Zwischen Ereignis und Agent können bei jedem Auslöser ein
- * Filter-Skript und eine Verzögerung liegen (siehe `#fire`). Dafür legt der Core dort eine Ereignis-Nachricht an; der
- * Chat-Dienst beantwortet sie wie eine Nachricht der Person, mit dem aktuellen Kontext.
+ * Proaktivität: Der Herzschlag und die Auslöser (Zeit, Webhook, Skript) wecken den Agenten im
+ * Chat der Person, der sie gehören. Schlägt ein Auslöser an, startet sein Ablauf, ein freies
+ * Skript im Arbeitsplatz; erst wenn es `jarvos-prompt` aufruft, legt der Core im Chat eine
+ * Ereignis-Nachricht an. Der Chat-Dienst beantwortet sie wie eine Nachricht der Person, mit
+ * dem aktuellen Kontext.
  */
 export class Proactive {
   readonly #store: Store;
   readonly #jobs: Jobs;
   readonly #ready: () => boolean;
   readonly #mainConversation: (owner: string | null) => string | null;
-  readonly #runScript: ProactiveOptions['runScript'];
+  readonly #open: OpenWatch | null;
   readonly #now: () => Date;
   /** Wofür `nextRunAt` zuletzt berechnet wurde, je Zeitplan. */
   readonly #planned = new Map<string, string>();
   readonly #lastWebhook = new Map<string, number>();
+  /** Laufende Abläufe je Auslöser, jeweils mit der Funktion, die ihn beendet. */
+  readonly #runs = new Map<string, Set<() => void>>();
   #timer: ReturnType<typeof setInterval> | undefined;
   #unsubscribe: (() => void) | undefined;
 
@@ -73,14 +73,14 @@ export class Proactive {
     jobs,
     ready,
     mainConversation,
-    runScript,
+    open,
     now = () => new Date(),
   }: ProactiveOptions) {
     this.#store = store;
     this.#jobs = jobs;
     this.#ready = ready;
     this.#mainConversation = mainConversation;
-    this.#runScript = runScript;
+    this.#open = open;
     this.#now = now;
   }
 
@@ -90,9 +90,12 @@ export class Proactive {
     this.#unsubscribe = this.#store.subscribe(({ event }) => {
       if (event.type === 'object.deleted') {
         this.#planned.delete(event.id);
+        this.#halt(event.id);
         return;
       }
       const { kind } = event.object;
+      // Ein ausgeschalteter Auslöser beendet auch seine laufenden Abläufe.
+      if (isTrigger(event.object) && !event.object.data.enabled) this.#halt(event.object.id);
       // Erst nach dem laufenden Event planen, damit die Clients die Änderungen in Reihenfolge sehen.
       if (kind === 'schedule' || kind === 'settings') {
         queueMicrotask(() => {
@@ -108,6 +111,7 @@ export class Proactive {
   stop(): void {
     clearInterval(this.#timer);
     this.#unsubscribe?.();
+    for (const id of [...this.#runs.keys()]) this.#halt(id);
   }
 
   /** Die Zeitzone von Jarv-OS: aus den Einstellungen, sonst die des Systems. */
@@ -116,15 +120,9 @@ export class Proactive {
     return zone && isTimeZone(zone) ? zone : systemTimeZone();
   }
 
-  /** Führt fällige Zeitpläne und verzögerte Weckungen aus und schlägt, wenn es Zeit ist. */
+  /** Führt fällige Zeitpläne aus und schlägt, wenn es Zeit ist. */
   tick(): void {
     const now = this.#now();
-    for (const trigger of this.#triggers()) {
-      const { pending, enabled } = trigger.data;
-      if (!pending || Date.parse(pending.at) > now.getTime()) continue;
-      this.#update(trigger.id, { pending: null });
-      if (enabled) this.#wake(trigger, pending.payload);
-    }
     for (const schedule of this.#schedules()) {
       const { enabled, nextRunAt } = schedule.data;
       if (!enabled || !nextRunAt || Date.parse(nextRunAt) > now.getTime()) continue;
@@ -147,26 +145,22 @@ export class Proactive {
     this.#lastWebhook.set(id, now.getTime());
 
     this.#update(id, { lastCalledAt: now.toISOString() });
-    void this.#fire(id, payload.trim().slice(0, PAYLOAD_LIMIT) || null);
+    this.#fire(id, payload.trim().slice(0, PAYLOAD_LIMIT) || null);
     return 'ok';
   }
 
-  /** Ein Beobachter hat passende Zeilen gefunden. */
+  /** Ein Skript-Auslöser hat Zeilen ausgegeben. */
   watched(id: string, lines: readonly string[], skipped = 0): void {
     const watcher = this.#store.get(id) as JarvObject<'watcher'> | undefined;
     if (watcher?.kind !== 'watcher' || !watcher.data.enabled || lines.length === 0) return;
-    const more = skipped > 0 ? `\n… ${String(skipped)} more matching lines` : '';
+    const more = skipped > 0 ? `\n… ${String(skipped)} more lines` : '';
     const payload = (lines.join('\n').slice(0, PAYLOAD_LIMIT) + more).trim();
     this.#update(id, { lastMatchAt: this.#now().toISOString() });
-    void this.#fire(id, payload);
+    this.#fire(id, payload);
   }
 
   #schedules(): Schedule[] {
     return Object.values(this.#store.objects).filter((o): o is Schedule => o.kind === 'schedule');
-  }
-
-  #triggers(): Trigger[] {
-    return Object.values(this.#store.objects).filter((o): o is Trigger => isTrigger(o));
   }
 
   #planAll(): void {
@@ -194,7 +188,7 @@ export class Proactive {
 
   #run(schedule: Schedule, now: Date): void {
     const { repeat } = schedule.data;
-    void this.#fire(schedule.id, null);
+    this.#fire(schedule.id, null);
     const next = nextRun(repeat, now, this.timeZone(), now);
     const changes: Partial<ObjectData<'schedule'>> = {
       lastRunAt: now.toISOString(),
@@ -209,60 +203,76 @@ export class Proactive {
   }
 
   /**
-   * Ein Auslöser hat angeschlagen. Erst läuft sein Filter-Skript, wenn er eines hat: Bleibt
-   * es still, endet der Durchgang; gibt es etwas aus, wird die Ausgabe zum Inhalt; schlägt
-   * es fehl, steht der Grund am Auslöser. Dann wartet er die Verzögerung ab (als `pending`,
-   * das `tick` später einlöst) oder weckt den Agenten sofort.
+   * Ein Auslöser hat angeschlagen: Sein Ablauf startet im Arbeitsplatz, mit dem Inhalt des
+   * Ereignisses in `$JARVOS_PAYLOAD`. Jeder Aufruf von `jarvos-prompt` darin weckt den Agenten
+   * mit dem Auftrag und den Daten (ohne eigene: dem Inhalt). Was der Ablauf sonst ausgibt,
+   * bleibt im Arbeitsplatz. Endet er mit Fehler, steht der Grund am Auslöser.
    */
-  async #fire(id: string, payload: string | null): Promise<void> {
-    const script = (this.#store.get(id) as Trigger | undefined)?.data.script;
-    let content = payload;
-    if (script) {
-      const { output, error } = await this.#filter(script, payload);
-      const trigger = this.#store.get(id) as Trigger | undefined;
-      if (!trigger || !isTrigger(trigger)) return;
-      if (trigger.data.scriptError !== error) this.#update(id, { scriptError: error });
-      if (!output) return;
-      content = output.slice(0, PAYLOAD_LIMIT);
-    }
+  #fire(id: string, payload: string | null): void {
     const trigger = this.#store.get(id) as Trigger | undefined;
     if (!trigger || !isTrigger(trigger)) return;
-    const { delayMinutes } = trigger.data;
-    if (delayMinutes > 0) {
-      const at = new Date(this.#now().getTime() + delayMinutes * 60_000).toISOString();
-      this.#update(id, { pending: { at, payload: content } });
+    if (!this.#open) {
+      this.#setRunError(id, 'Kein Arbeitsplatz eingerichtet.');
       return;
     }
-    this.#wake(trigger, content);
-  }
-
-  /** Führt ein Filter-Skript mit dem Inhalt in `$JARVOS_PAYLOAD` aus. */
-  async #filter(
-    script: string,
-    payload: string | null,
-  ): Promise<{ output: string; error: string | null }> {
-    if (!this.#runScript) return { output: '', error: 'Kein Arbeitsplatz eingerichtet.' };
-    try {
-      const result = await this.#runScript(script, SCRIPT_TIMEOUT_MS, {
-        JARVOS_PAYLOAD: payload ?? '',
-      });
-      if (result.timedOut) {
-        return { output: '', error: `Nach ${String(SCRIPT_TIMEOUT_MS / 1000)} s abgebrochen.` };
-      }
-      if (result.exitCode !== 0) {
-        const reason = `Exit-Code ${String(result.exitCode)}: ${result.stderr.trim()}`;
-        return { output: '', error: reason.slice(0, 1000) };
-      }
-      return { output: result.stdout.trim(), error: null };
-    } catch (cause) {
-      const reason = cause instanceof Error ? cause.message : String(cause);
-      return { output: '', error: reason.slice(0, 1000) };
+    const runs = this.#runs.get(id) ?? new Set<() => void>();
+    if (runs.size >= MAX_RUNS) {
+      this.#setRunError(
+        id,
+        `Schon ${String(MAX_RUNS)} Abläufe liefen gleichzeitig; dieses Ereignis fiel weg.`,
+      );
+      return;
     }
+    this.#runs.set(id, runs);
+
+    let stop: () => void = () => undefined;
+    const finish = () => {
+      clearTimeout(timer);
+      runs.delete(cancel);
+      if (runs.size === 0 && this.#runs.get(id) === runs) this.#runs.delete(id);
+    };
+    const cancel = () => {
+      finish();
+      stop();
+    };
+    runs.add(cancel);
+    const timer = setTimeout(() => {
+      cancel();
+      this.#setRunError(id, 'Nach 24 Stunden abgebrochen.');
+    }, RUN_LIMIT_MS);
+    timer.unref();
+    stop = this.#open(
+      { command: trigger.data.run, env: { JARVOS_PAYLOAD: payload ?? '' }, prompts: true },
+      {
+        line: () => undefined,
+        prompt: (text, data) => {
+          const current = this.#store.get(id) as Trigger | undefined;
+          if (!current || !isTrigger(current) || !current.data.enabled) return;
+          const { owner, title } = current.data;
+          this.event(owner, current.kind, title, text, id, data ?? payload);
+        },
+        exit: (code, error) => {
+          finish();
+          const reason =
+            code === 0
+              ? null
+              : error || (code === null ? 'Abgebrochen.' : `Exit-Code ${String(code)}.`);
+          this.#setRunError(id, reason);
+        },
+      },
+    );
   }
 
-  #wake(trigger: Trigger, payload: string | null): void {
-    const { owner, title, instruction } = trigger.data;
-    this.event(owner, trigger.kind, title, instruction, trigger.id, payload);
+  /** Beendet die laufenden Abläufe eines Auslösers. */
+  #halt(id: string): void {
+    for (const cancel of [...(this.#runs.get(id) ?? [])]) cancel();
+  }
+
+  #setRunError(id: string, runError: string | null): void {
+    const trigger = this.#store.get(id) as Trigger | undefined;
+    if (!trigger || !isTrigger(trigger)) return;
+    const error = runError?.slice(0, 1000) ?? null;
+    if (trigger.data.runError !== error) this.#update(id, { runError: error });
   }
 
   /**

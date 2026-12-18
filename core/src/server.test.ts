@@ -99,7 +99,12 @@ async function startCore(relayUrl?: string): Promise<TestCore> {
     jobs: context.jobs,
     ready: () => true,
     mainConversation: (owner) => (owner ? chat.ensureMain(owner) : null),
-    runScript: null,
+    // Ein Arbeitsplatz, in dem jeder Ablauf den Agenten sofort weckt.
+    open: (_start, on) => {
+      on.prompt?.('Melde das Paket.', null);
+      on.exit(0, '');
+      return () => undefined;
+    },
   });
   let syncUrl = '';
   const remote = new RemoteLink({
@@ -474,7 +479,7 @@ describe('Webhooks', () => {
     const id = await client.dispatch({
       type: 'object.create',
       kind: 'webhook',
-      data: { title: 'Paket', instruction: 'Melde das Paket.' },
+      data: { title: 'Paket', run: "jarvos-prompt 'Melde das Paket.'" },
     });
     const { key } = (await waitFor(client, (s) => s.objects[id] !== undefined)).objects[id]
       ?.data as { key: string };

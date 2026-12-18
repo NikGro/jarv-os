@@ -28,7 +28,7 @@ function isOwned(object: JarvObject): object is Owned {
 }
 
 /**
- * Wer was sieht: Gespräche, Aufgaben, Auslöser (Zeitpläne, Webhooks, Beobachter), Bitten um
+ * Wer was sieht: Gespräche, Aufgaben, Auslöser (Zeit, Webhook, Skript), Bitten um
  * ein Passwort und Verbindungen gehören einer Person; Nachrichten, Rückfragen und Jobs folgen ihrem Gespräch. Was niemandem gehört,
  * sehen alle, ebenso Wesen und Einstellungen.
  */

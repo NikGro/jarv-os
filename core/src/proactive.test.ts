@@ -1,9 +1,10 @@
-import { DEFAULT_HEARTBEAT_INTERVAL, type CommandResult, type JarvObject } from '@jarvos/schema';
+import { DEFAULT_HEARTBEAT_INTERVAL, type JarvObject, type WatchStart } from '@jarvos/schema';
 import { afterEach, describe, expect, it } from 'vitest';
 import { Jobs } from './jobs.js';
-import { Proactive, type ProactiveOptions } from './proactive.js';
+import { MAX_RUNS, Proactive } from './proactive.js';
 import { ensureSettings } from './settings.js';
 import { Store } from './store.js';
+import type { OpenWatch, WatchHandlers } from './watchers.js';
 
 const HEARTBEAT_MS = DEFAULT_HEARTBEAT_INTERVAL * 60_000;
 
@@ -14,30 +15,37 @@ afterEach(() => {
   for (const s of stores.splice(0)) s.close();
 });
 
-/** Ein Arbeitsplatz, der für jedes Skript das nächste vorbereitete Ergebnis liefert. */
-function scripts(...results: Partial<CommandResult>[]) {
-  const ran: string[] = [];
-  const payloads: string[] = [];
-  const run = (script: string, _timeoutMs: number, env: Record<string, string>) => {
-    ran.push(script);
-    payloads.push(env.JARVOS_PAYLOAD ?? '');
-    return Promise.resolve({
-      exitCode: 0,
-      stdout: '',
-      stderr: '',
-      timedOut: false,
-      truncated: false,
-      durationMs: 5,
-      ...results.shift(),
-    });
+interface Opened {
+  start: WatchStart;
+  on: WatchHandlers;
+  stopped: boolean;
+}
+
+/**
+ * Ein Arbeitsplatz für Abläufe. Mit `auto` arbeitet er Abläufe der Form
+ * `jarvos-prompt 'Auftrag'` sofort ab; alle anderen steuert der Test über `opened`.
+ */
+function fakeWorkspace({ auto = true } = {}) {
+  const opened: Opened[] = [];
+  const open: OpenWatch = (start, on) => {
+    const entry: Opened = { start, on, stopped: false };
+    opened.push(entry);
+    const simple = /^jarvos-prompt '([^']*)'$/.exec(start.command);
+    if (auto && simple?.[1] !== undefined) {
+      on.prompt?.(simple[1], null);
+      on.exit(0, '');
+    }
+    return () => {
+      entry.stopped = true;
+    };
   };
-  return { ran, payloads, run };
+  return { opened, open };
 }
 
 function setup(
   start = '2026-12-16T09:00:00Z',
   ready = true,
-  runScript: ProactiveOptions['runScript'] = null,
+  open: OpenWatch | null = fakeWorkspace().open,
 ) {
   let now = new Date(start);
   const store = new Store(':memory:', () => now);
@@ -66,7 +74,7 @@ function setup(
     jobs: new Jobs({ store, open: null }),
     ready: () => ready,
     mainConversation: main,
-    runScript,
+    open,
     now: () => now,
   });
   runs.push(proactive);
@@ -100,7 +108,7 @@ describe('Proaktivität', () => {
         kind: 'schedule',
         data: {
           title: 'Zählerstand',
-          instruction: 'Erinnere an den Zählerstand.',
+          run: "jarvos-prompt 'Erinnere an den Zählerstand.'",
           repeat: { type: 'once', at: '2026-12-16T11:00:00+01:00' },
           owner: 'ben',
         },
@@ -127,73 +135,6 @@ describe('Proaktivität', () => {
     expect(events()).toHaveLength(1);
   });
 
-  it('weckt mit Filter-Skript nur, wenn das Skript etwas ausgibt, und merkt sich Fehler', async () => {
-    const workspace = scripts(
-      { stdout: '' },
-      { stdout: 'Paket ist da\n' },
-      { exitCode: 2, stderr: 'curl: not found' },
-    );
-    const { store, proactive, advance, events } = setup(undefined, true, workspace.run);
-    proactive.start();
-    const id = store.dispatch(
-      {
-        type: 'object.create',
-        kind: 'schedule',
-        data: {
-          title: 'Sendung',
-          instruction: 'Sag Bescheid, wenn das Paket da ist.',
-          repeat: { type: 'interval', minutes: 30 },
-          script: 'check-paket',
-        },
-      },
-      'agent',
-    ).id;
-    await flush();
-    const schedule = () => store.get(id) as JarvObject<'schedule'>;
-    const run = async () => {
-      advance(30 * 60_000);
-      proactive.tick();
-      await flush();
-    };
-
-    await run();
-    expect(workspace.ran).toEqual(['check-paket']);
-    expect(events()).toHaveLength(0);
-
-    await run();
-    expect(events()[0]?.data.event).toMatchObject({ source: 'schedule', payload: 'Paket ist da' });
-
-    await run();
-    expect(events()).toHaveLength(1);
-    expect(schedule().data.scriptError).toBe('Exit-Code 2: curl: not found');
-  });
-
-  it('meldet ein Filter-Skript ohne Arbeitsplatz als Fehler', async () => {
-    const { store, proactive, advance, events } = setup();
-    proactive.start();
-    const id = store.dispatch(
-      {
-        type: 'object.create',
-        kind: 'schedule',
-        data: {
-          title: 'Sendung',
-          instruction: 'Prüfen.',
-          repeat: { type: 'interval', minutes: 30 },
-          script: 'check-paket',
-        },
-      },
-      'agent',
-    ).id;
-    await flush();
-    advance(30 * 60_000);
-    proactive.tick();
-    await flush();
-    expect(events()).toHaveLength(0);
-    expect((store.get(id) as JarvObject<'schedule'>).data.scriptError).toBe(
-      'Kein Arbeitsplatz eingerichtet.',
-    );
-  });
-
   it('wiederholt tägliche Zeitpläne und überspringt lange verpasste Läufe', async () => {
     const { store, proactive, advance, events } = setup('2026-12-16T05:00:00Z');
     proactive.start();
@@ -203,7 +144,7 @@ describe('Proaktivität', () => {
         kind: 'schedule',
         data: {
           title: 'Briefing',
-          instruction: 'Morgenbriefing',
+          run: "jarvos-prompt 'Morgenbriefing'",
           repeat: { type: 'daily', time: '07:00' },
         },
       },
@@ -320,7 +261,7 @@ describe('Proaktivität', () => {
       {
         type: 'object.create',
         kind: 'webhook',
-        data: { title: 'Paket', instruction: 'Sag Bescheid, wenn das Paket da ist.' },
+        data: { title: 'Paket', run: "jarvos-prompt 'Sag Bescheid, wenn das Paket da ist.'" },
       },
       'user',
     ).id;
@@ -340,68 +281,92 @@ describe('Proaktivität', () => {
   });
 });
 
-describe('Bausteine eines Auslösers', () => {
-  it('filtern einen Webhook mit dem Inhalt als Umgebungsvariable', async () => {
-    const workspace = scripts({ stdout: '' }, { stdout: 'Status: zugestellt\n' });
-    const { store, proactive, advance, events } = setup(undefined, true, workspace.run);
-    const id = store.dispatch(
-      {
-        type: 'object.create',
-        kind: 'webhook',
-        data: { title: 'Paket', instruction: 'Sag Bescheid.', script: 'jq .status' },
-      },
+describe('Ablauf eines Auslösers', () => {
+  const webhook = (store: Store, run: string) => {
+    const { id } = store.dispatch(
+      { type: 'object.create', kind: 'webhook', data: { title: 'Paket', run, owner: 'ben' } },
       'agent',
-    ).id;
-    const { key } = (store.get(id) as JarvObject<'webhook'>).data;
+    );
+    return { id, key: (store.get(id) as JarvObject<'webhook'>).data.key };
+  };
 
-    expect(proactive.webhook(id, key, '{"status":"unterwegs"}')).toBe('ok');
-    await flush();
+  it('läuft mit dem Inhalt als Umgebungsvariable und weckt nur über jarvos-prompt', () => {
+    const workspace = fakeWorkspace({ auto: false });
+    const { store, proactive, main, events } = setup(undefined, true, workspace.open);
+    const { id, key } = webhook(store, 'mein-ablauf');
+
+    proactive.webhook(id, key, '{"status":"zugestellt"}');
+    const [run] = workspace.opened;
+    expect(run?.start).toEqual({
+      command: 'mein-ablauf',
+      env: { JARVOS_PAYLOAD: '{"status":"zugestellt"}' },
+      prompts: true,
+    });
+    run?.on.line('nur im Arbeitsplatz');
     expect(events()).toHaveLength(0);
 
-    advance(60_000);
-    proactive.webhook(id, key, '{"status":"zugestellt"}');
-    await flush();
-    expect(workspace.payloads).toEqual(['{"status":"unterwegs"}', '{"status":"zugestellt"}']);
-    expect(events()[0]?.data.event?.payload).toBe('Status: zugestellt');
+    run?.on.prompt?.('Sag Bescheid.', null);
+    run?.on.prompt?.('Und das hier.', 'eigene Daten');
+    expect(events().map((e) => e.data)).toMatchObject([
+      {
+        conversationId: main('ben'),
+        text: 'Sag Bescheid.',
+        event: {
+          source: 'webhook',
+          title: 'Paket',
+          sourceId: id,
+          payload: '{"status":"zugestellt"}',
+        },
+      },
+      { text: 'Und das hier.', event: { payload: 'eigene Daten' } },
+    ]);
   });
 
-  it('warten die Verzögerung ab, auch über einen Neustart, und verfallen ausgeschaltet', () => {
-    const { store, proactive, advance, events } = setup();
-    const id = store.dispatch(
-      {
-        type: 'object.create',
-        kind: 'webhook',
-        data: { title: 'Nachtmodus aus', instruction: 'Briefing.', delayMinutes: 20 },
-      },
-      'agent',
-    ).id;
-    const { key } = (store.get(id) as JarvObject<'webhook'>).data;
-    const pending = () => (store.get(id) as JarvObject<'webhook'>).data.pending;
+  it('zeigt Fehler am Auslöser, bis ein Lauf gelingt', () => {
+    const workspace = fakeWorkspace({ auto: false });
+    const { store, proactive, advance } = setup(undefined, true, workspace.open);
+    const { id, key } = webhook(store, 'x');
+    const runError = () => (store.get(id) as JarvObject<'webhook'>).data.runError;
 
-    proactive.webhook(id, key, 'aus');
-    expect(events()).toHaveLength(0);
-    expect(pending()?.payload).toBe('aus');
-
-    advance(19 * 60_000);
-    proactive.tick();
-    expect(events()).toHaveLength(0);
-    advance(60_000);
-    proactive.tick();
-    expect(events()[0]?.data.event).toMatchObject({ source: 'webhook', payload: 'aus' });
-    expect(pending()).toBeNull();
-
+    proactive.webhook(id, key, '');
+    workspace.opened[0]?.on.exit(2, 'curl: not found');
+    expect(runError()).toBe('curl: not found');
     advance(60_000);
     proactive.webhook(id, key, '');
+    workspace.opened[1]?.on.exit(0, '');
+    expect(runError()).toBeNull();
+  });
+
+  it('meldet einen Ablauf ohne Arbeitsplatz als Fehler', () => {
+    const { store, proactive, events } = setup(undefined, true, null);
+    const { id, key } = webhook(store, "jarvos-prompt 'x'");
+    proactive.webhook(id, key, '');
+    expect(events()).toHaveLength(0);
+    expect((store.get(id) as JarvObject<'webhook'>).data.runError).toBe(
+      'Kein Arbeitsplatz eingerichtet.',
+    );
+  });
+
+  it('begrenzt gleichzeitige Abläufe und beendet sie mit dem Auslöser', () => {
+    const workspace = fakeWorkspace({ auto: false });
+    const { store, proactive, advance } = setup(undefined, true, workspace.open);
+    proactive.start();
+    const { id, key } = webhook(store, 'sleep 1200; jarvos-prompt x');
+    for (let i = 0; i <= MAX_RUNS; i += 1) {
+      proactive.webhook(id, key, '');
+      advance(60_000);
+    }
+    expect(workspace.opened).toHaveLength(MAX_RUNS);
+    expect((store.get(id) as JarvObject<'webhook'>).data.runError).toMatch(/gleichzeitig/);
+
+    // Ausgeschaltet enden alle laufenden Abläufe.
     store.dispatch({ type: 'object.update', id, changes: { enabled: false } }, 'user');
-    advance(20 * 60_000);
-    proactive.tick();
-    expect(events()).toHaveLength(1);
-    expect(pending()).toBeNull();
+    expect(workspace.opened.every((run) => run.stopped)).toBe(true);
   });
 });
 
-describe('Beobachter-Treffer', () => {
-  it('wecken den Agenten im Hauptchat des Besitzers mit den Zeilen als Daten', () => {
+describe('Skript-Auslöser', () => {
+  it('starten den Ablauf mit den neuen Zeilen als Inhalt', () => {
     const { store, proactive, main, events } = setup();
     const id = store.dispatch(
       {
@@ -409,9 +374,8 @@ describe('Beobachter-Treffer', () => {
         kind: 'watcher',
         data: {
           title: 'Container',
-          instruction: 'Prüf, was los ist.',
           command: 'docker events',
-          pattern: 'die',
+          run: "jarvos-prompt 'Prüf, was los ist.'",
           owner: 'ben',
         },
       },
@@ -423,7 +387,7 @@ describe('Beobachter-Treffer', () => {
       text: 'Prüf, was los ist.',
       event: { source: 'watcher', title: 'Container', sourceId: id },
     });
-    expect(events()[0]?.data.event?.payload).toBe('web die\ndb die\n… 2 more matching lines');
+    expect(events()[0]?.data.event?.payload).toBe('web die\ndb die\n… 2 more lines');
     expect((store.get(id) as JarvObject<'watcher'>).data.lastMatchAt).not.toBeNull();
 
     store.dispatch({ type: 'object.update', id, changes: { enabled: false } }, 'user');

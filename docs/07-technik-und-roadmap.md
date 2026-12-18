@@ -49,7 +49,7 @@ jarv-os/
 │   └── avatar/             # Zustandsmaschine, prozedurale 3D-Figur, Fell-Shader, Render-Pipeline für Clips
 ├── web/                    # Web-GUI / PWA / Telegram Mini App
 ├── apps/mobile/            # Expo (iOS + Android)
-├── workspace/              # Arbeitsplatz-Dienst (Befehle, Dateien, Beobachter); später Images für Zuhause und Werkbänke
+├── workspace/              # Arbeitsplatz-Dienst (Befehle, Dateien, Browser, laufende Befehle mit jarvos-prompt); später Images für Zuhause und Werkbänke
 ├── relay/                  # Projekt-Server: reicht verschlüsselte Nachrichten weiter, später Katalog
 ├── extensions/             # offizielle Integrationen, Kanäle, MCP-Pakete
 ├── skills/builtin/         # mitgelieferte Skills
@@ -82,7 +82,7 @@ Stand: ✅ erledigt · ⬜ offen
 - ✅ Seite „Gedächtnis“ in der Web-GUI: Charakter, Nutzer, Journal
 - ✅ Skills & Tools: Skills im offenen Agent-Skills-Format, die der Agent selbst schreibt, verbessert und vor passenden Aufgaben liest; Seite mit Suche, Vorschau und Editor (erweiterter Modus) sowie allen Werkzeugen nach Gruppen
 - ✅ Claude-Konto in der Web-GUI verbinden: per Knopf (Core führt `claude setup-token` im Hintergrund aus, Person fügt nur den Code von Claude ein) oder mit eigenem Token; sofort prüfen, sicher speichern, Zustand live
-- ✅ Proaktivität: Herzschlag alle 30 Minuten, im erweiterten Modus wählbar (Vorprüfung ohne Modell), Zeitpläne (einmal, täglich, im Abstand), Webhooks und Beobachter (lang laufender Befehl im Arbeitsplatz mit `grep`-Filter, auch vom Agenten angelegt) als Objekte, jeder mit Filter-Skript und Verzögerung als Bausteinen ohne Modell, Antworten im Chat der Person mit Ereigniskarte, Herzschlag je Person und auch nachts, stilles „Nichts zu melden“, Zeitzone; Ansicht „Auslöser“, der Herzschlag bei den Wächtern im Arbeitsplatz
+- ✅ Proaktivität: Herzschlag alle 30 Minuten, im erweiterten Modus wählbar (Vorprüfung ohne Modell), Auslöser mit genau einem Anlass (Zeit: einmal, täglich, im Abstand; Webhook; Skript: lang laufender Befehl im Arbeitsplatz) und einem frei gestalteten Ablauf, der den Agenten mit `jarvos-prompt` weckt, auch vom Agenten angelegt, Antworten im Chat der Person mit Ereigniskarte, Herzschlag je Person und auch nachts, stilles „Nichts zu melden“, Zeitzone; Ansicht „Auslöser“, der Herzschlag bei den Wächtern im Arbeitsplatz
 - ✅ Anmeldung mit Konten (Benutzername und Passwort) und Rollen (Administrator, Person): erstes Konto beim ersten Öffnen, weitere unter „Personen“ oder per Einladungslink; eigenes Konto löschen, Werkseinstellungen; Sitzungen pro Gerät (Cookie im Browser, Token für Apps), Geräte abmelden, Passwort ändern
 - ✅ Bildschirm am Gerät (`#/geraet`): QR-Code mit selbst geprüfter Adresse, Einladung für ein Administratorkonto, nur vom Gerät selbst abrufbar
 - ✅ Profil je Person (Name, Geburtstag, Wohnort mit OpenStreetMap-Karte); Gespräche, Aufgaben, Zeitpläne, Webhooks und Nutzerwissen je Person, Charakter und Journal für alle

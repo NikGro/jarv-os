@@ -6,13 +6,13 @@ Proaktive Nachrichten wirken oft „dumm“, wenn sie in einer frischen, leeren 
 
 > **Herzschlag, Zeitpläne und Ereignis-Auslöser lösen ihre Antwort im Chat aus**, mit dem aktuellen, frischen Kontext.
 
-- **Chat:** Jede Person hat genau einen, fest und dauerhaft (siehe [Chat und Projekte](05-oberflaeche-und-sync.md#chat-und-projekte)). Zeitpläne, Webhooks, Beobachter und Aufgaben gehören einer Person; ihre Ereignisse kommen in deren Chat. Was aus der Zeit vor den Konten niemandem gehört, gehört der ersten Person.
+- **Chat:** Jede Person hat genau einen, fest und dauerhaft (siehe [Chat und Projekte](05-oberflaeche-und-sync.md#chat-und-projekte)). Auslöser und Aufgaben gehören einer Person; ihre Ereignisse kommen in deren Chat. Was aus der Zeit vor den Konten niemandem gehört, gehört der ersten Person.
 - Ein Auslöser erscheint dort als kleine **Ereigniskarte** (z. B. `⏰ Zeitplan: Morgenbriefing` oder `✉️ Neue Mail von Stadtwerke`), und der Agent antwortet direkt darunter, so als hätte man ihm gerade etwas gesagt.
 - **Läuft gerade ein Gespräch**, wartet das Ereignis, bis der Agent seine aktuelle Antwort fertig hat, und kommt dann dran. Dringendes (z. B. Wasseralarm) darf sofort dazwischen.
 - **Größere Arbeit** (eine lange Recherche, ein Build, ein Bericht) gibt der Agent an **Helfer** ab, die parallel arbeiten, oder startet sie als **Hintergrundprozess**. Ist ein Prozess fertig, kommt sein Ergebnis als Ereignis zurück ins Gespräch, und der Agent formuliert die Nachricht mit dem aktuellen Kontext. Kurz gesagt: Die Arbeit läuft im Hintergrund, die Antwort kommt im Gespräch.
 - Mit Ereignissen, die nichts Neues bringen, bleibt der Agent still: Er antwortet nur mit `NOTHING_TO_REPORT`, und Ereigniskarte und Antwort verschwinden wieder, damit das Gespräch nicht zugemüllt wird.
 
-**Umgesetzt:** Der Core legt für jedes Ereignis eine Nachricht mit der Rolle `event` im Chat der Person an, der der Auslöser gehört (Herkunft, Titel, Auftrag, bei Webhooks der mitgeschickte Inhalt, bei Beobachtern die passenden Zeilen). Der Chat-Dienst beantwortet sie wie eine Nachricht des Nutzers, in derselben Warteschlange; im Prompt ist sie als „nicht vom Nutzer geschrieben“ markiert. In der Web-GUI erscheint sie als kleine, aufklappbare Karte über der Antwort. Eine Ausnahme ist ein beendeter **Hintergrundprozess**: Er weckt den Agenten in dem Gespräch, in dem er gestartet wurde, mit Exit-Code und letzten Zeilen als Daten.
+**Umgesetzt:** Der Core legt für jedes Ereignis eine Nachricht mit der Rolle `event` im Chat der Person an, der der Auslöser gehört (Herkunft, Titel, Auftrag und Daten, siehe [Ablauf](#der-ablauf)). Der Chat-Dienst beantwortet sie wie eine Nachricht des Nutzers, in derselben Warteschlange; im Prompt ist sie als „nicht vom Nutzer geschrieben“ markiert. In der Web-GUI erscheint sie als kleine, aufklappbare Karte über der Antwort. Eine Ausnahme ist ein beendeter **Hintergrundprozess**: Er weckt den Agenten in dem Gespräch, in dem er gestartet wurde, mit Exit-Code und letzten Zeilen als Daten.
 
 ## Die Auslöser
 
@@ -25,7 +25,11 @@ Proaktive Nachrichten wirken oft „dumm“, wenn sie in einer frischen, leeren 
 - Er arbeitet **auch nachts**. Ist Claude nicht verbunden, schweigt er; was dabei anstand, weckt ihn danach.
 - Sobald es [offene Arbeit](#offene-arbeit-dranbleiben-bis-es-erledigt-ist) als eigenes Objekt gibt, kommt sie in diese Zusammenstellung, und ein erster Blick mit **Haiku 5.5** entscheidet, ob es etwas zu tun gibt.
 
-### Zeitpläne
+### Aufbau eines Auslösers: Anlass und Ablauf
+
+Jeder Auslöser (**umgesetzt**) hat genau **einen Anlass**: eine **Zeit**, einen **Webhook** oder ein **Skript**. Danach kommt sein **Ablauf**, ein freies Bash-Skript, das der Agent selbst gestaltet. Erst der Ablauf entscheidet, ob, wann und womit der Agent geweckt wird; so lassen sich Filtern, Warten, Daten holen und mehrere Weckrufe frei kombinieren, ohne dafür eigene Bausteine in der Oberfläche.
+
+### Zeit
 
 Einmalig oder wiederkehrend („Werktags 7:00 Morgenbriefing“, „In 2 Stunden“, „Alle 30 Minuten“). Der Agent legt sie selbst an (`create_schedule`), wenn er gebeten wird oder etwas für später zusagt; seine Anweisungen verbieten ihm, ein Wiederkommen zu versprechen, ohne einen Zeitplan oder eine eigene Aufgabe dafür anzulegen. Alle stehen unter „Auslöser“, wo man sie auch selbst anlegt, pausiert und löscht.
 
@@ -33,38 +37,48 @@ Einmalig oder wiederkehrend („Werktags 7:00 Morgenbriefing“, „In 2 Stunden
 - **Zeitzone:** Uhrzeiten gelten in der Zeitzone von Jarv-OS. Die übernimmt die Web-GUI beim ersten Öffnen aus dem Browser; ändern lässt sie sich in den Einstellungen. Die Sommerzeit wird beachtet.
 - **Nächster Lauf:** Den berechnet der Core und speichert ihn am Zeitplan, damit alle Geräte ihn zeigen. Ein einmaliger Zeitplan schaltet sich nach dem Lauf ab. Abstände zählen ab der Erstellung, damit ein Neustart sie nicht verschiebt.
 - **Verpasst:** War der Core aus, wird ein Lauf nachgeholt, wenn er höchstens eine Stunde her ist. Ältere werden übersprungen, damit nach einem langen Ausfall nicht alles auf einmal kommt.
-- **Bausteine:** Wie jeder Auslöser kann ein Zeitplan ein Filter-Skript und eine Verzögerung haben (siehe [Bausteine](#bausteine-filter-skript-und-verzögerung)). So prüft „alle 30 Minuten: ist das Paket da?“ billig selbst und weckt nur bei Neuigkeiten.
+- **Prüfen ohne Modell:** Der Ablauf eines Zeitplans kann selbst nachsehen und nur bei Neuigkeiten wecken, etwa „alle 30 Minuten: ist das Paket da?“.
 
-### Ereignis-Auslöser
+### Webhook
 
-- **Webhooks** mit eigener Adresse und Geheimschlüssel (**umgesetzt**), angelegt unter „Auslöser“ oder vom Agenten selbst (`create_webhook`, `update_webhook`), der dann sagt, wo die Adresse hingehört: `POST /hooks/<id>`, der Schlüssel als `Authorization: Bearer`, Kopfzeile `X-Jarvos-Key` oder `?key=`. Unbekannte Webhooks und falsche Schlüssel sehen gleich aus (404); pausierte antworten mit 409, Aufrufe im Abstand unter 10 Sekunden mit 429. Mitgeschickter Inhalt (bis 4000 Zeichen) kommt als nicht vertrauenswürdige Daten zum Auftrag, nie als Anweisung.
-- **Verbindungen** zu Konten (Mail und Kalender, **umgesetzt**, siehe [unten](#verbindungen-und-ereignis-wächter)); später auch Home Assistant und RSS
-- **Filter ohne Modell** vor dem Wecken (Absender, `grep` auf den Betreff, Grenzwerte)
+Ein **Webhook** hat eine eigene Adresse mit Geheimschlüssel. Angelegt wird er unter „Auslöser“ oder vom Agenten selbst (`create_webhook`, `update_webhook`), der dann sagt, wo die Adresse hingehört: `POST /hooks/<id>`, der Schlüssel als `Authorization: Bearer`, Kopfzeile `X-Jarvos-Key` oder `?key=`. Unbekannte Webhooks und falsche Schlüssel sehen gleich aus (404); pausierte antworten mit 409, Aufrufe im Abstand unter 10 Sekunden mit 429. Der mitgeschickte Inhalt (bis 4000 Zeichen) ist der Inhalt des Ereignisses.
 
-### Beobachter: Befehl plus Filter
+Daneben wecken **Verbindungen** zu Konten (Mail und Kalender, **umgesetzt**, siehe [unten](#verbindungen-und-ereignis-wächter)) den Agenten; später auch Home Assistant und RSS.
 
-Ein **Beobachter** (**umgesetzt**) hält einen lang laufenden Befehl im Arbeitsplatz am Laufen, etwa `tail -F ~/app/log.txt` oder `journalctl -f`, und schickt jede Zeile seiner Ausgabe (stdout und stderr) durch einen Filter wie bei `grep -E`, auf Wunsch ohne Rücksicht auf Groß- und Kleinschreibung. Nur passende Zeilen wecken den Agenten, ohne Modell davor.
+### Skript
 
-- **Anlegen:** in der Web-GUI unter „Auslöser“ oder durch den Agenten selbst (`create_watcher`, `update_watcher`), etwa wenn man ihn bittet, „ein Auge auf die Logs zu haben“. Er probiert den Befehl vorher mit `run_command` aus.
-- **Sammeln statt Fluten:** Treffer sammelt der Core 5 Sekunden lang und weckt höchstens **einmal pro Minute** je Beobachter, mit bis zu 50 Zeilen; was darüber hinausgeht, wird nur gezählt. Die Zeilen kommen als nicht vertrauenswürdige Daten zum Auftrag, nie als Anweisung.
-- **Neustart:** Endet der Befehl, zeigt der Beobachter den Exit-Code und die letzten Zeilen der Ausgabe als Grund und startet ihn neu, erst nach 30 Sekunden, dann mit wachsendem Abstand bis 15 Minuten. Ändert man Befehl oder Filter, startet er sofort neu.
-- **Sicher filtern:** Gefiltert wird mit `grep` im Arbeitsplatz. Dessen Ausdrücke kommen ohne Rückverfolgung aus; ein ungünstiger Filter kann also weder den Core noch den Arbeitsplatz lahmlegen. Ein ungültiger Filter beendet den Beobachter mit der Meldung von `grep`.
+Ein **Skript-Auslöser** hält einen lang laufenden Befehl im Arbeitsplatz am Laufen, etwa `tail -F ~/app/log.txt | grep --line-buffered -E "error|fatal"` oder `journalctl -f`. Jede Zeile, die er ausgibt (stdout und stderr), ist ein Ereignis; was kein Ereignis ist, filtert der Befehl selbst heraus.
+
+- **Anlegen:** unter „Auslöser“ oder durch den Agenten selbst (`create_script_trigger`, `update_script_trigger`), etwa wenn man ihn bittet, „ein Auge auf die Logs zu haben“. Er probiert den Befehl vorher mit `run_command` aus.
+- **Sammeln statt Fluten:** Neue Zeilen sammelt der Core 5 Sekunden lang und startet den Ablauf höchstens **einmal pro Minute** je Auslöser, mit bis zu 50 Zeilen als Inhalt; was darüber hinausgeht, wird nur gezählt.
+- **Neustart:** Endet der Befehl, zeigt der Auslöser den Exit-Code und die letzten Zeilen der Ausgabe als Grund und startet ihn neu, erst nach 30 Sekunden, dann mit wachsendem Abstand bis 15 Minuten. Ändert man den Befehl, startet er sofort neu.
 - **Grenze:** Der Befehl läuft mit den Rechten des Arbeitsplatzes. Die Docker-Container des Geräts sieht er dort nicht; das Beobachten von Container-Logs („welcher Dienst ist abgestürzt?“) kommt mit dem Supervisor des OS.
 
-### Bausteine: Filter-Skript und Verzögerung
+### Der Ablauf
 
-Die Auslöser bleiben nach ihrem Anlass getrennt (Zeitplan, Webhook, Beobachter). Jeder lässt sich mit denselben Bausteinen erweitern, die ohne Modell und ohne Tokens laufen (**umgesetzt**):
+Schlägt ein Auslöser an, startet der Core seinen Ablauf im Arbeitsplatz, in einer Login-Shell im Zuhause des Agenten. Der Inhalt des Ereignisses steht in `$JARVOS_PAYLOAD`: der Body des Webhooks, die neuen Zeilen des Skripts, bei Zeitplänen nichts.
 
-1. **Filter-Skript:** Schlägt der Auslöser an, läuft zuerst ein Skript im Arbeitsplatz (höchstens zwei Minuten). Es bekommt den Inhalt des Ereignisses in `$JARVOS_PAYLOAD`: den Body des Webhooks oder die passenden Zeilen des Beobachters; bei Zeitplänen ist er leer. Gibt das Skript nichts aus, endet der Durchgang still. Sonst ersetzt seine Ausgabe den Inhalt und kommt als nicht vertrauenswürdige Daten zum Auftrag. Schlägt es fehl, steht der Grund am Auslöser, und der Agent schläft weiter.
-2. **Verzögerung:** Danach wartet der Auslöser auf Wunsch bis zu einem Tag, bevor er den Agenten weckt. Die wartende Weckung steht am Auslöser (`pending`) und übersteht einen Neustart; schaltet man den Auslöser in der Zwischenzeit aus, verfällt sie.
+- **Wecken:** Nur `jarvos-prompt "Auftrag" ["Daten"]` weckt den Agenten. Der Auftrag kommt als Ereignis in den Chat, die Daten (ohne eigene: der Inhalt des Ereignisses) hängen als nicht vertrauenswürdige Daten daran, nie als Anweisung. Ein Ablauf darf `jarvos-prompt` beliebig oft aufrufen oder gar nicht. Was er sonst ausgibt, bleibt im Arbeitsplatz.
+- **Frei kombinieren:** Filtern (`[ -n "$x" ] || exit 0`), warten (`sleep 1200`), Daten holen, mit einem früheren Stand in einer Datei vergleichen. Alles davor läuft ohne Modell und ohne Tokens.
+- **Grenzen:** Ein Ablauf läuft höchstens 24 Stunden, von jedem Auslöser höchstens drei gleichzeitig; ein weiteres Ereignis fällt dann weg und steht als Fehler am Auslöser. Schaltet man den Auslöser aus oder löscht ihn, enden seine laufenden Abläufe. Ein Neustart von Jarv-OS beendet sie ebenfalls; ein wartendes `sleep` geht dabei verloren.
+- **Fehler:** Endet der Ablauf mit einem Exit-Code ungleich 0, steht der Grund (die letzten Zeilen) am Auslöser, bis ein Lauf gelingt.
+- **Sicherheit:** Einen neuen oder geänderten Ablauf prüft die [Freigabe](06-sicherheit-und-vertrauen.md#freigabe-von-befehlen), bevor der Agent ihn speichert; testen kann er Teile vorher mit `run_command`.
+- **Übernahme:** Auslöser aus älteren Versionen mit Auftrag, Filter-Skript und Verzögerung bekommen beim Start einmalig den gleichwertigen Ablauf; der Filter eines früheren Beobachters wandert als `grep --line-buffered` in seinen Befehl.
 
-Beispiel: Webhook „Nachtmodus endet“ → 20 Minuten warten → Morgenbriefing. Unter „Auslöser“ beschreibt jede Zeile ihre Kombination in einem Satz („Bei jedem Aufruf, wenn das Skript etwas ausgibt, meldet sich Jarv nach 20 Minuten.“), darunter steht der Zustand, bei einer wartenden Weckung ihre Uhrzeit. Der Agent setzt die Bausteine selbst (`script` und `delay_minutes` an allen `create_…`- und `update_…`-Werkzeugen der Auslöser); Skripte prüft vorher die [Freigabe](06-sicherheit-und-vertrauen.md#freigabe-von-befehlen), und er testet sie mit `run_command`.
+Beispiel: Webhook „Nachtmodus endet“, 20 Minuten warten, dann das Morgenbriefing:
 
-```yaml
-name: Rechnungen ablegen
-quelle: email
-filter: { from: "*@stadtwerke.de", subject_grep: "(?i)rechnung" }
-auftrag: "PDF ablegen unter Dokumente/Rechnungen und Aufgabe 'Bezahlen' mit Frist anlegen."
+```bash
+sleep 1200
+jarvos-prompt "Gib das Morgenbriefing."
+```
+
+Oder ein Zeitplan alle 30 Minuten, der nur bei einer Änderung weckt:
+
+```bash
+status=$(curl -s https://example.com/sendung/123 | jq -r .status)
+[ "$status" != "$(cat ~/.paket 2>/dev/null)" ] || exit 0
+echo "$status" > ~/.paket
+jarvos-prompt "Der Paketstatus hat sich geändert. Sag Bescheid, wenn es zugestellt ist." "$status"
 ```
 
 ## Verbindungen und Ereignis-Wächter

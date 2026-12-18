@@ -1,13 +1,12 @@
 import {
-  TRIGGER_DELAY_LIMIT,
-  TRIGGER_SCRIPT_LIMIT,
+  PROMPT_COMMAND,
+  TRIGGER_RUN_LIMIT,
   WATCHER_COMMAND_LIMIT,
-  WATCHER_PATTERN_LIMIT,
   type JarvObject,
   type Repeat,
 } from '@jarvos/schema';
 import { objectsOfKind } from '@jarvos/sdk';
-import { ChevronRight, CircleAlert, Clock, Eye, Link, Plus } from 'lucide-react';
+import { ChevronRight, CircleAlert, Clock, Link, Plus, SquareTerminal } from 'lucide-react';
 import { useId, useState, type SubmitEvent } from 'react';
 import { ConfirmButton } from '@/components/confirm-button';
 import { CopyButton } from '@/components/copy-button';
@@ -18,8 +17,6 @@ import { Section } from '@/components/section';
 import { Segmented } from '@/components/segmented';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
@@ -27,6 +24,7 @@ import { formatDateTime } from '@/format';
 import { useI18n } from '@/i18n';
 import { useJarvState } from '@/jarv';
 import { cn } from '@/lib/utils';
+import { useAdvancedMode } from '@/settings';
 import { useAction } from '@/useAction';
 
 type Schedule = JarvObject<'schedule'>;
@@ -76,119 +74,90 @@ function inAnHour(): string {
   return `${String(date.getFullYear())}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:00`;
 }
 
-function TextFields({
-  title,
-  instruction,
-  placeholder,
-  onTitle,
-  onInstruction,
-}: {
-  title: string;
-  instruction: string;
-  placeholder: string;
-  onTitle: (value: string) => void;
-  onInstruction: (value: string) => void;
-}) {
+/** Was die Formulare aller Auslöser teilen: Name und Ablauf. */
+function useTriggerFields(kind: TriggerKind) {
   const { t } = useI18n();
-  return (
-    <>
-      <Field label={t('triggers.field.title')}>
-        <Input
-          value={title}
-          maxLength={200}
-          required
-          onChange={(e) => {
-            onTitle(e.target.value);
-          }}
-        />
-      </Field>
-      <Field label={t('triggers.field.instruction')}>
-        <Textarea
-          value={instruction}
-          placeholder={placeholder}
-          rows={3}
-          maxLength={4000}
-          required
-          onChange={(e) => {
-            onInstruction(e.target.value);
-          }}
-        />
-      </Field>
-    </>
-  );
-}
-
-/** Filter-Skript und Verzögerung eines neuen Auslösers. */
-function useSteps() {
-  const [script, setScript] = useState('');
-  const [delay, setDelay] = useState(0);
+  const [title, setTitle] = useState('');
+  const [run, setRun] = useState(() => `${PROMPT_COMMAND} "${t(`triggers.run.example.${kind}`)}"`);
   return {
-    script,
-    delay,
-    setScript,
-    setDelay,
-    data: { script: script.trim() || null, delayMinutes: delay },
+    title,
+    run,
+    setTitle,
+    setRun,
+    complete: Boolean(title.trim() && run.trim()),
+    data: { title: title.trim(), run: run.trim() },
   };
 }
 
-/** Die Bausteine zwischen Ereignis und Agent, gleich für jede Art von Auslöser. */
-function StepFields({
-  steps,
+function TitleField({ fields }: { fields: ReturnType<typeof useTriggerFields> }) {
+  const { t } = useI18n();
+  return (
+    <Field label={t('triggers.field.title')}>
+      <Input
+        value={fields.title}
+        maxLength={200}
+        required
+        onChange={(e) => {
+          fields.setTitle(e.target.value);
+        }}
+      />
+    </Field>
+  );
+}
+
+/** Der Ablauf: ein freies Skript, gleich für jede Art von Auslöser. */
+function RunField({
+  fields,
   creatureName,
 }: {
-  steps: ReturnType<typeof useSteps>;
+  fields: ReturnType<typeof useTriggerFields>;
   creatureName: string;
 }) {
   const { t } = useI18n();
   return (
-    <>
-      <Field
-        label={t('triggers.field.script')}
-        hint={t('triggers.field.script.hint', { name: creatureName })}
-      >
-        <Textarea
-          value={steps.script}
-          rows={3}
-          className="font-mono text-xs"
-          placeholder={t('triggers.field.script.placeholder')}
-          maxLength={TRIGGER_SCRIPT_LIMIT}
-          spellCheck={false}
-          autoCapitalize="off"
-          onChange={(e) => {
-            steps.setScript(e.target.value);
-          }}
-        />
-      </Field>
-      <Field
-        label={t('triggers.field.delay')}
-        hint={t('triggers.field.delay.hint', { name: creatureName })}
-      >
-        <Input
-          type="number"
-          className="w-32"
-          min={0}
-          max={TRIGGER_DELAY_LIMIT}
-          value={steps.delay}
-          onChange={(e) => {
-            steps.setDelay(Math.max(0, Math.floor(Number(e.target.value))));
-          }}
-        />
-      </Field>
-    </>
+    <Field
+      label={t('triggers.field.run')}
+      hint={t('triggers.field.run.hint', { name: creatureName, command: PROMPT_COMMAND })}
+    >
+      <Textarea
+        value={fields.run}
+        rows={4}
+        className="font-mono text-xs"
+        maxLength={TRIGGER_RUN_LIMIT}
+        required
+        spellCheck={false}
+        autoCapitalize="off"
+        onChange={(e) => {
+          fields.setRun(e.target.value);
+        }}
+      />
+    </Field>
+  );
+}
+
+function FormButtons({ complete, onDone }: { complete: boolean; onDone: () => void }) {
+  const { t } = useI18n();
+  return (
+    <div className="flex gap-2">
+      <Button type="submit" disabled={!complete}>
+        {t('triggers.create')}
+      </Button>
+      <Button type="button" variant="ghost" onClick={onDone}>
+        {t('triggers.cancel')}
+      </Button>
+    </div>
   );
 }
 
 function ScheduleForm({ creatureName, onDone }: { creatureName: string; onDone: () => void }) {
   const { t, locale } = useI18n();
   const { run, error } = useAction();
-  const [title, setTitle] = useState('');
-  const [instruction, setInstruction] = useState('');
+  const fields = useTriggerFields('schedule');
   const [type, setType] = useState<RepeatType>('daily');
   const [at, setAt] = useState(inAnHour);
   const [time, setTime] = useState('07:00');
   const [days, setDays] = useState<number[]>([1, 2, 3, 4, 5]);
   const [minutes, setMinutes] = useState(60);
-  const steps = useSteps();
 
   const repeat = (): Repeat => {
     if (type === 'once') return { type, at: new Date(at).toISOString() };
@@ -201,12 +170,7 @@ function ScheduleForm({ creatureName, onDone }: { creatureName: string; onDone: 
     void run({
       type: 'object.create',
       kind: 'schedule',
-      data: {
-        title: title.trim(),
-        instruction: instruction.trim(),
-        repeat: repeat(),
-        ...steps.data,
-      },
+      data: { ...fields.data, repeat: repeat() },
     }).then((id) => {
       if (id) onDone();
     });
@@ -214,13 +178,7 @@ function ScheduleForm({ creatureName, onDone }: { creatureName: string; onDone: 
 
   return (
     <form className="grid gap-3 rounded-xl bg-secondary p-4" onSubmit={submit}>
-      <TextFields
-        title={title}
-        instruction={instruction}
-        placeholder={t('triggers.field.instruction.schedule', { name: creatureName })}
-        onTitle={setTitle}
-        onInstruction={setInstruction}
-      />
+      <TitleField fields={fields} />
       <Field as="div" label={t('triggers.field.repeat')}>
         <Segmented
           label={t('triggers.field.repeat')}
@@ -294,54 +252,27 @@ function ScheduleForm({ creatureName, onDone }: { creatureName: string; onDone: 
           />
         </Field>
       )}
-      <StepFields steps={steps} creatureName={creatureName} />
-      <div className="flex gap-2">
-        <Button type="submit" disabled={!title.trim() || !instruction.trim()}>
-          {t('triggers.create')}
-        </Button>
-        <Button type="button" variant="ghost" onClick={onDone}>
-          {t('triggers.cancel')}
-        </Button>
-      </div>
+      <RunField fields={fields} creatureName={creatureName} />
+      <FormButtons complete={fields.complete} onDone={onDone} />
       <ErrorNote error={error} />
     </form>
   );
 }
 
 function WebhookForm({ creatureName, onDone }: { creatureName: string; onDone: () => void }) {
-  const { t } = useI18n();
   const { run, error } = useAction();
-  const [title, setTitle] = useState('');
-  const [instruction, setInstruction] = useState('');
-  const steps = useSteps();
+  const fields = useTriggerFields('webhook');
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
-    void run({
-      type: 'object.create',
-      kind: 'webhook',
-      data: { title: title.trim(), instruction: instruction.trim(), ...steps.data },
-    }).then((id) => {
+    void run({ type: 'object.create', kind: 'webhook', data: fields.data }).then((id) => {
       if (id) onDone();
     });
   };
   return (
     <form className="grid gap-3 rounded-xl bg-secondary p-4" onSubmit={submit}>
-      <TextFields
-        title={title}
-        instruction={instruction}
-        placeholder={t('triggers.field.instruction.webhook', { name: creatureName })}
-        onTitle={setTitle}
-        onInstruction={setInstruction}
-      />
-      <StepFields steps={steps} creatureName={creatureName} />
-      <div className="flex gap-2">
-        <Button type="submit" disabled={!title.trim() || !instruction.trim()}>
-          {t('triggers.create')}
-        </Button>
-        <Button type="button" variant="ghost" onClick={onDone}>
-          {t('triggers.cancel')}
-        </Button>
-      </div>
+      <TitleField fields={fields} />
+      <RunField fields={fields} creatureName={creatureName} />
+      <FormButtons complete={fields.complete} onDone={onDone} />
       <ErrorNote error={error} />
     </form>
   );
@@ -350,33 +281,22 @@ function WebhookForm({ creatureName, onDone }: { creatureName: string; onDone: (
 function WatcherForm({ creatureName, onDone }: { creatureName: string; onDone: () => void }) {
   const { t } = useI18n();
   const { run, error } = useAction();
-  const [title, setTitle] = useState('');
-  const [instruction, setInstruction] = useState('');
+  const fields = useTriggerFields('watcher');
   const [command, setCommand] = useState('');
-  const [pattern, setPattern] = useState('');
-  const [ignoreCase, setIgnoreCase] = useState(false);
-  const steps = useSteps();
-  const complete = [title, instruction, command, pattern].every((value) => value.trim());
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     void run({
       type: 'object.create',
       kind: 'watcher',
-      data: {
-        title: title.trim(),
-        instruction: instruction.trim(),
-        command: command.trim(),
-        pattern,
-        ignoreCase,
-        ...steps.data,
-      },
+      data: { ...fields.data, command: command.trim() },
     }).then((id) => {
       if (id) onDone();
     });
   };
   return (
     <form className="grid gap-3 rounded-xl bg-secondary p-4" onSubmit={submit}>
-      <Field label={t('triggers.field.command')}>
+      <TitleField fields={fields} />
+      <Field label={t('triggers.field.command')} hint={t('triggers.field.command.hint')}>
         <Input
           value={command}
           className="font-mono"
@@ -390,44 +310,8 @@ function WatcherForm({ creatureName, onDone }: { creatureName: string; onDone: (
           }}
         />
       </Field>
-      <Field label={t('triggers.field.pattern')} hint={t('triggers.field.pattern.hint')}>
-        <Input
-          value={pattern}
-          className="font-mono"
-          maxLength={WATCHER_PATTERN_LIMIT}
-          required
-          spellCheck={false}
-          autoCapitalize="off"
-          onChange={(e) => {
-            setPattern(e.target.value);
-          }}
-        />
-      </Field>
-      <Label className="flex items-center gap-2 font-normal">
-        <Checkbox
-          checked={ignoreCase}
-          onCheckedChange={(checked) => {
-            setIgnoreCase(checked === true);
-          }}
-        />
-        {t('triggers.field.ignore_case')}
-      </Label>
-      <TextFields
-        title={title}
-        instruction={instruction}
-        placeholder={t('triggers.field.instruction.watcher', { name: creatureName })}
-        onTitle={setTitle}
-        onInstruction={setInstruction}
-      />
-      <StepFields steps={steps} creatureName={creatureName} />
-      <div className="flex gap-2">
-        <Button type="submit" disabled={!complete}>
-          {t('triggers.create')}
-        </Button>
-        <Button type="button" variant="ghost" onClick={onDone}>
-          {t('triggers.cancel')}
-        </Button>
-      </div>
+      <RunField fields={fields} creatureName={creatureName} />
+      <FormButtons complete={fields.complete && Boolean(command.trim())} onDone={onDone} />
       <ErrorNote error={error} />
     </form>
   );
@@ -444,48 +328,33 @@ function Failure({ text }: { text: string }) {
 }
 
 /**
- * Beschreibt in einem Satz, was zwischen Ereignis und Agent passiert, z. B. „Bei jedem
- * Aufruf, wenn das Skript etwas ausgibt, meldet sich Jarv nach 20 Minuten.“
- */
-function useFlow(trigger: Trigger, when: string, creatureName: string): string {
-  const { t } = useI18n();
-  const { script, delayMinutes } = trigger.data;
-  const key = `triggers.flow${script ? '.filter' : ''}${delayMinutes > 0 ? '.delay' : ''}` as const;
-  return t(key, { when, name: creatureName, minutes: delayMinutes });
-}
-
-/**
- * Zeile eines Auslösers, zugeklappt: Titel, ein Satz über den Ablauf und eine Zeile Zustand,
- * daneben Schalter und Löschen. Aufgeklappt zeigt sie Auftrag, Filter-Skript und
- * Einzelheiten in voller Breite. Ein Fehler bleibt immer sichtbar. Ausgeschaltete treten
- * zurück.
+ * Zeile eines Auslösers, zugeklappt: Titel, sein Anlass und eine Zeile Zustand, daneben
+ * Schalter und Löschen. Aufgeklappt zeigt sie Einzelheiten zum Anlass und den Ablauf in
+ * voller Breite. Ein Fehler bleibt immer sichtbar. Ausgeschaltete treten zurück.
  */
 function Row({
   trigger,
-  when,
+  cause,
   icon: Icon,
-  creatureName,
   status,
   failure,
   children,
 }: {
   trigger: Trigger;
-  /** Der Anlass, mit dem der Satz über den Ablauf beginnt. */
-  when: string;
+  /** Wann der Auslöser anschlägt, in wenigen Worten. */
+  cause: React.ReactNode;
   icon: typeof Clock;
-  creatureName: string;
   status: React.ReactNode;
   failure?: string | null | undefined;
   children?: React.ReactNode;
 }) {
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   const { run, error } = useAction();
   const [open, setOpen] = useState(false);
   const details = useId();
-  const flow = useFlow(trigger, when, creatureName);
   const { id } = trigger;
-  const { title, instruction, enabled, script, scriptError, pending } = trigger.data;
-  const problem = enabled ? (failure ?? scriptError) : null;
+  const { title, enabled, runError } = trigger.data;
+  const problem = enabled ? (failure ?? runError) : null;
   return (
     <li
       className={cn(
@@ -511,13 +380,9 @@ function Row({
             <strong className="font-medium break-words">{title}</strong>
             <span className="flex items-start gap-1.5 text-sm">
               <Icon className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden="true" />
-              <span className="min-w-0">{flow}</span>
+              <span className="min-w-0 break-words">{cause}</span>
             </span>
-            <span className="pl-5 text-sm text-muted-foreground">
-              {enabled && pending
-                ? t('triggers.pending', { time: formatDateTime(pending.at, locale) })
-                : status}
-            </span>
+            <span className="pl-5 text-sm text-muted-foreground">{status}</span>
           </span>
         </button>
         <Switch
@@ -538,12 +403,14 @@ function Row({
       {open && (
         <div id={details} className="grid gap-2 pl-7">
           {children}
-          {script && (
-            <code className="line-clamp-3 rounded-lg bg-muted px-2.5 py-1.5 font-mono text-xs break-all whitespace-pre-wrap">
-              {script}
+          <div className="grid gap-1">
+            <span className="text-xs font-medium text-muted-foreground">
+              {t('triggers.field.run')}
+            </span>
+            <code className="max-h-64 overflow-auto rounded-lg bg-muted px-2.5 py-1.5 font-mono text-xs break-all whitespace-pre-wrap">
+              {trigger.data.run}
             </code>
-          )}
-          <p className="text-sm whitespace-pre-wrap text-muted-foreground">{instruction}</p>
+          </div>
         </div>
       )}
       <ErrorNote error={error} />
@@ -551,7 +418,7 @@ function Row({
   );
 }
 
-function ScheduleRow({ schedule, creatureName }: { schedule: Schedule; creatureName: string }) {
+function ScheduleRow({ schedule }: { schedule: Schedule }) {
   const { t, locale } = useI18n();
   const { repeat, enabled, nextRunAt, lastRunAt } = schedule.data;
   const status = enabled
@@ -562,24 +429,22 @@ function ScheduleRow({ schedule, creatureName }: { schedule: Schedule; creatureN
   return (
     <Row
       trigger={schedule}
-      when={describeRepeat(repeat, locale, t)}
+      cause={describeRepeat(repeat, locale, t)}
       icon={Clock}
-      creatureName={creatureName}
       status={status}
     />
   );
 }
 
-function WebhookRow({ webhook, creatureName }: { webhook: Webhook; creatureName: string }) {
+function WebhookRow({ webhook }: { webhook: Webhook }) {
   const { t, locale } = useI18n();
   const { key, lastCalledAt } = webhook.data;
   const url = `${location.origin}/hooks/${webhook.id}?key=${key}`;
   return (
     <Row
       trigger={webhook}
-      when={t('triggers.flow.when.webhook')}
+      cause={t('triggers.webhook.cause')}
       icon={Link}
-      creatureName={creatureName}
       status={
         lastCalledAt
           ? t('triggers.webhook.last', { time: formatDateTime(lastCalledAt, locale) })
@@ -597,15 +462,14 @@ function WebhookRow({ webhook, creatureName }: { webhook: Webhook; creatureName:
   );
 }
 
-function WatcherRow({ watcher, creatureName }: { watcher: Watcher; creatureName: string }) {
+function WatcherRow({ watcher }: { watcher: Watcher }) {
   const { t, locale } = useI18n();
-  const { command, pattern, ignoreCase, enabled, state, lastMatchAt } = watcher.data;
+  const { command, enabled, state, lastMatchAt } = watcher.data;
   return (
     <Row
       trigger={watcher}
-      when={t('triggers.flow.when.watcher')}
-      icon={Eye}
-      creatureName={creatureName}
+      cause={<code className="font-mono text-xs">{command}</code>}
+      icon={SquareTerminal}
       failure={state === 'failed' ? watcher.data.error : null}
       status={
         <>
@@ -616,112 +480,83 @@ function WatcherRow({ watcher, creatureName }: { watcher: Watcher; creatureName:
             : t('triggers.watcher.never')}
         </>
       }
-    >
-      <code className="grid gap-0.5 rounded-lg bg-muted px-2.5 py-1.5 font-mono text-xs break-all">
-        <span>
-          <span className="text-muted-foreground select-none">$ </span>
-          {command}
-        </span>
-        <span>
-          <span className="text-muted-foreground select-none">
-            {ignoreCase ? '| grep -Ei ' : '| grep -E '}
-          </span>
-          {pattern}
-        </span>
-      </code>
-    </Row>
+    />
   );
 }
 
 export function Triggers({ creatureName }: { creatureName: string }) {
   const { t } = useI18n();
   const { objects, status } = useJarvState();
+  const advanced = useAdvancedMode();
   const [adding, setAdding] = useState<TriggerKind | null>(null);
-  const schedules = objectsOfKind(objects, 'schedule');
-  const webhooks = objectsOfKind(objects, 'webhook');
-  const watchers = objectsOfKind(objects, 'watcher');
   const done = () => {
     setAdding(null);
   };
   const online = status === 'online';
-
-  const addButton = (kind: TriggerKind) =>
-    adding !== kind && (
-      <Button
-        variant="secondary"
-        size="sm"
-        disabled={!online}
-        onClick={() => {
-          setAdding(kind);
-        }}
-      >
-        <Plus />
-        {t(`triggers.${kind}.new`)}
-      </Button>
-    );
+  const sections = [
+    { kind: 'schedule', icon: Clock, items: objectsOfKind(objects, 'schedule') },
+    { kind: 'watcher', icon: SquareTerminal, items: objectsOfKind(objects, 'watcher') },
+    { kind: 'webhook', icon: Link, items: objectsOfKind(objects, 'webhook') },
+  ] as const;
 
   return (
     <Page>
       <PageHeader title={t('triggers.title')} />
       <p className="-mt-2 text-muted-foreground">{t('triggers.hint', { name: creatureName })}</p>
 
-      <Section icon={Clock} title={t('triggers.schedules.title')} action={addButton('schedule')}>
-        {adding === 'schedule' && <ScheduleForm creatureName={creatureName} onDone={done} />}
-        {schedules.length === 0 && adding !== 'schedule' ? (
-          <p className="text-sm text-muted-foreground">
-            {t('triggers.schedules.empty', { name: creatureName })}
-          </p>
-        ) : (
-          <ul className="grid gap-3">
-            {schedules.map((schedule) => (
-              <ScheduleRow key={schedule.id} schedule={schedule} creatureName={creatureName} />
+      {sections.map(({ kind, icon, items }) => (
+        <Section
+          key={kind}
+          icon={icon}
+          title={t(`triggers.${kind}s.title`)}
+          description={t(`triggers.${kind}s.hint`, { name: creatureName })}
+          action={
+            advanced &&
+            adding !== kind && (
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={!online}
+                onClick={() => {
+                  setAdding(kind);
+                }}
+              >
+                <Plus />
+                {t(`triggers.${kind}.new`)}
+              </Button>
+            )
+          }
+        >
+          {adding === kind &&
+            (kind === 'schedule' ? (
+              <ScheduleForm creatureName={creatureName} onDone={done} />
+            ) : kind === 'watcher' ? (
+              <WatcherForm creatureName={creatureName} onDone={done} />
+            ) : (
+              <WebhookForm creatureName={creatureName} onDone={done} />
             ))}
-          </ul>
-        )}
-      </Section>
-
-      <Section
-        icon={Eye}
-        title={t('triggers.watchers.title')}
-        description={t('triggers.watchers.hint', { name: creatureName })}
-        action={addButton('watcher')}
-      >
-        {adding === 'watcher' && <WatcherForm creatureName={creatureName} onDone={done} />}
-        {watchers.length === 0 && adding !== 'watcher' ? (
-          <p className="text-sm text-muted-foreground">
-            {t('triggers.watchers.empty', { name: creatureName })}
-          </p>
-        ) : (
-          <ul className="grid gap-3">
-            {watchers.map((watcher) => (
-              <WatcherRow key={watcher.id} watcher={watcher} creatureName={creatureName} />
-            ))}
-          </ul>
-        )}
-      </Section>
-
-      <Section
-        icon={Link}
-        title={t('triggers.webhooks.title')}
-        description={t('triggers.webhooks.hint', { name: creatureName })}
-        action={addButton('webhook')}
-      >
-        {adding === 'webhook' && <WebhookForm creatureName={creatureName} onDone={done} />}
-        {webhooks.length === 0 && adding !== 'webhook' ? (
-          <p className="text-sm text-muted-foreground">{t('triggers.webhooks.empty')}</p>
-        ) : (
-          <>
+          {items.length === 0 && adding !== kind ? (
+            <p className="text-sm text-muted-foreground">
+              {t(`triggers.${kind}s.empty`, { name: creatureName })}
+            </p>
+          ) : (
             <ul className="grid gap-3">
-              {webhooks.map((webhook) => (
-                <WebhookRow key={webhook.id} webhook={webhook} creatureName={creatureName} />
-              ))}
+              {items.map((trigger) =>
+                trigger.kind === 'schedule' ? (
+                  <ScheduleRow key={trigger.id} schedule={trigger} />
+                ) : trigger.kind === 'watcher' ? (
+                  <WatcherRow key={trigger.id} watcher={trigger} />
+                ) : (
+                  <WebhookRow key={trigger.id} webhook={trigger} />
+                ),
+              )}
             </ul>
-            {webhooks.length > 0 && (
-              <p className="text-xs text-muted-foreground">{t('triggers.webhook.secret')}</p>
-            )}
-          </>
-        )}
-      </Section>
+          )}
+          {kind === 'webhook' && items.length > 0 && (
+            <p className="text-xs text-muted-foreground">{t('triggers.webhook.secret')}</p>
+          )}
+        </Section>
+      ))}
     </Page>
   );
 }

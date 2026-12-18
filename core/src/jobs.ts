@@ -147,7 +147,7 @@ export class Jobs {
     const process: Process = { stop: () => undefined, lines: [], timer: undefined };
     this.#processes.set(id, process);
     process.stop = this.#open(
-      { command, pattern: '', ignoreCase: false, env: secrets },
+      { command, env: secrets },
       {
         line: (text) => {
           process.lines.push(redact(text, secrets));

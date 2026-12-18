@@ -169,45 +169,33 @@ export const Repeat = z.discriminatedUnion('type', [
 ]);
 export type Repeat = z.infer<typeof Repeat>;
 
-/** Höchstlänge des Filter-Skripts eines Auslösers. */
-export const TRIGGER_SCRIPT_LIMIT = 4000;
-/** So viel vom Inhalt eines Webhooks, Beobachters oder Filter-Skripts bekommt der Agent zu sehen. */
+/** Höchstlänge des Ablaufs eines Auslösers. */
+export const TRIGGER_RUN_LIMIT = 10_000;
+/** So viel vom Inhalt eines Ereignisses bekommen Ablauf und Agent zu sehen. */
 export const PAYLOAD_LIMIT = 4000;
-/** Längste Verzögerung eines Auslösers: ein Tag. */
-export const TRIGGER_DELAY_LIMIT = 24 * 60;
+/** Mit diesem Befehl weckt der Ablauf eines Auslösers den Agenten. */
+export const PROMPT_COMMAND = 'jarvos-prompt';
 
 /**
- * Die Bausteine, die jeder Auslöser (Zeitplan, Webhook, Beobachter) zwischen Ereignis und
- * Agent schalten kann:
- * - `script`: ein Filter-Skript im Arbeitsplatz. Es bekommt den Inhalt des Ereignisses in
- *   `$JARVOS_PAYLOAD`. Gibt es nichts aus, endet der Durchgang still; sonst ersetzt seine
- *   Ausgabe den Inhalt.
- * - `delayMinutes`: so lange wartet der Auslöser danach, bevor er den Agenten weckt.
- *   Die wartende Weckung steht in `pending` und übersteht einen Neustart.
+ * Was jeder Auslöser (Zeitplan, Webhook, Skript) nach seinem Anlass tut: `run` ist ein
+ * Bash-Skript, das bei jedem Anlass im Arbeitsplatz läuft, mit dem Inhalt des Ereignisses
+ * in `$JARVOS_PAYLOAD`. Mit `jarvos-prompt "Auftrag" ["Daten"]` weckt es den Agenten im
+ * Chat der Person, so oft und wann es will; ohne Aufruf bleibt es still.
  */
-const triggerSteps = {
-  script: z.string().trim().min(1).max(TRIGGER_SCRIPT_LIMIT).nullable().default(null),
-  /** Warum das Filter-Skript zuletzt fehlschlug; `null`, wenn es durchlief. */
-  scriptError: z.string().max(1000).nullable().default(null),
-  delayMinutes: z.number().int().min(0).max(TRIGGER_DELAY_LIMIT).default(0),
-  pending: z
-    .object({
-      at: z.iso.datetime({ offset: true }),
-      payload: z.string().max(PAYLOAD_LIMIT).nullable(),
-    })
-    .nullable()
-    .default(null),
+const triggerRun = {
+  run: z.string().trim().min(1).max(TRIGGER_RUN_LIMIT),
+  /** Warum der Ablauf zuletzt fehlschlug; `null`, wenn er durchlief. */
+  runError: z.string().max(1000).nullable().default(null),
 };
 
 /**
- * Ein Zeitplan: Zur geplanten Zeit bekommt der Agent den Auftrag im Hauptgespräch.
- * `nextRunAt` berechnet der Core; ein einmaliger Zeitplan schaltet sich danach ab.
+ * Ein Zeitplan: Zur geplanten Zeit läuft sein Ablauf. `nextRunAt` berechnet der Core; ein
+ * einmaliger Zeitplan schaltet sich danach ab.
  */
 export const ScheduleData = z.object({
   title: z.string().trim().min(1).max(200),
-  instruction: z.string().trim().min(1).max(4000),
   repeat: Repeat,
-  ...triggerSteps,
+  ...triggerRun,
   enabled: z.boolean().default(true),
   nextRunAt: z.iso.datetime({ offset: true }).nullable().default(null),
   lastRunAt: z.iso.datetime({ offset: true }).nullable().default(null),
@@ -216,52 +204,46 @@ export const ScheduleData = z.object({
 });
 
 /**
- * Ein Webhook: Ein Aufruf von `/hooks/<id>` mit dem Schlüssel weckt den Agenten mit dem
- * Auftrag; der mitgeschickte Inhalt kommt als nicht vertrauenswürdige Daten dazu.
+ * Ein Webhook: Ein Aufruf von `/hooks/<id>` mit dem Schlüssel startet den Ablauf; der
+ * mitgeschickte Inhalt ist nicht vertrauenswürdig.
  */
 export const WebhookData = z.object({
   title: z.string().trim().min(1).max(200),
-  instruction: z.string().trim().min(1).max(4000),
   key: z
     .string()
     .min(16)
     .max(200)
     .default(() => createId()),
-  ...triggerSteps,
+  ...triggerRun,
   enabled: z.boolean().default(true),
   lastCalledAt: z.iso.datetime({ offset: true }).nullable().default(null),
   /** Die Person, in deren Hauptchat der Webhook weckt. */
   owner: z.string().nullable().default(null),
 });
 
-/** Längen für Beobachter: Befehl, Filter und eine gemeldete Zeile. */
-export const WATCHER_COMMAND_LIMIT = 2000;
-export const WATCHER_PATTERN_LIMIT = 500;
+/** Längen für Skript-Auslöser: Befehl und eine gemeldete Zeile. */
+export const WATCHER_COMMAND_LIMIT = 4000;
 export const WATCHER_LINE_LIMIT = 1000;
 
-/** Ob der Befehl eines Beobachters gerade läuft; `failed` mit Grund in `error`. */
+/** Ob der Befehl eines Skript-Auslösers gerade läuft; `failed` mit Grund in `error`. */
 export const WatcherState = z.enum(['starting', 'running', 'failed']);
 export type WatcherState = z.infer<typeof WatcherState>;
 
 /**
- * Ein Beobachter: Ein lang laufender Befehl im Arbeitsplatz (etwa `docker events` oder
- * `tail -F`), dessen Ausgabe durch einen Filter (`grep -E`) läuft. Passende Zeilen wecken
- * den Agenten mit dem Auftrag; die Zeilen kommen als nicht vertrauenswürdige Daten dazu.
+ * Ein Skript-Auslöser (intern `watcher`): Ein lang laufender Befehl im Arbeitsplatz (etwa
+ * `docker events` oder `tail -F … | grep --line-buffered error`). Jede Zeile, die er
+ * ausgibt, löst aus; der Core sammelt sie kurz und startet den Ablauf mit ihnen als Inhalt.
  * Zustand und Fehler pflegt der Core.
  */
 export const WatcherData = z.object({
   title: z.string().trim().min(1).max(200),
-  instruction: z.string().trim().min(1).max(4000),
   command: z.string().trim().min(1).max(WATCHER_COMMAND_LIMIT),
-  /** Erweiterter regulärer Ausdruck wie bei `grep -E`. */
-  pattern: z.string().min(1).max(WATCHER_PATTERN_LIMIT),
-  ignoreCase: z.boolean().default(false),
-  ...triggerSteps,
+  ...triggerRun,
   enabled: z.boolean().default(true),
   state: WatcherState.default('starting'),
   error: z.string().max(1000).nullable().default(null),
   lastMatchAt: z.iso.datetime({ offset: true }).nullable().default(null),
-  /** Die Person, in deren Hauptchat der Beobachter weckt. */
+  /** Die Person, in deren Hauptchat der Skript-Auslöser weckt. */
   owner: z.string().nullable().default(null),
 });
 
@@ -602,9 +584,9 @@ export type AgendaItem = z.infer<typeof AgendaItem>;
 export const MessageEvent = z.object({
   source: EventSource,
   title: z.string().max(200),
-  /** Zeitplan, Webhook, Beobachter oder Hintergrundprozess, der es ausgelöst hat. */
+  /** Auslöser (Zeit, Webhook, Skript) oder Hintergrundprozess, der es ausgelöst hat. */
   sourceId: ObjectId.nullable().default(null),
-  /** Was ein Webhook mitgeschickt, ein Beobachter gefunden oder ein Prozess ausgegeben hat: Daten, nie Anweisungen. */
+  /** Daten zum Ereignis, etwa vom Ablauf eines Auslösers oder die Ausgabe eines Prozesses: Daten, nie Anweisungen. */
   payload: z.string().max(8000).nullable().default(null),
   /** Die Punkte des Gesprächs; ist alles abgehakt, ist es vorbei (bisher nur beim Hatching). */
   agenda: z.array(AgendaItem).max(10).default([]),

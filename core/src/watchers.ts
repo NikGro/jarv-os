@@ -1,20 +1,21 @@
 import type { JarvObject, ObjectData, WatchStart } from '@jarvos/schema';
 import type { Store } from './store.js';
 
-/** Was ein laufender Beobachter meldet. */
+/** Was ein Befehl im Arbeitsplatz meldet; `prompt` nur, wenn er mit `prompts` lief. */
 export interface WatchHandlers {
   line: (text: string) => void;
+  prompt?: (text: string, data: string | null) => void;
   exit: (code: number | null, error: string) => void;
 }
 
-/** Startet einen Beobachter (im Arbeitsplatz) und gibt zurück, wie man ihn beendet. */
+/** Startet einen Befehl im Arbeitsplatz und gibt zurück, wie man ihn beendet. */
 export type OpenWatch = (start: WatchStart, on: WatchHandlers) => () => void;
 
-/** So lange sammelt der Core Treffer, bevor er den Agenten weckt. */
+/** So lange sammelt der Core Zeilen, bevor er den Ablauf startet. */
 export const BATCH_MS = 5_000;
-/** Mindestabstand zwischen zwei Weckrufen desselben Beobachters. */
+/** Mindestabstand zwischen zwei Abläufen desselben Skript-Auslösers. */
 export const COOLDOWN_MS = 60_000;
-/** So viele Zeilen bekommt der Agent je Weckruf höchstens; der Rest wird nur gezählt. */
+/** So viele Zeilen bekommt ein Ablauf höchstens; der Rest wird nur gezählt. */
 export const MAX_LINES = 50;
 /** Wartezeit bis zum Neustart eines beendeten Befehls; verdoppelt sich bis zum Höchstwert. */
 export const RETRY_MS = 30_000;
@@ -35,17 +36,18 @@ interface Run {
 
 export interface WatchersOptions {
   store: Store;
-  /** Ohne Arbeitsplatz `null`: Beobachter melden dann, dass sie nicht laufen können. */
+  /** Ohne Arbeitsplatz `null`: Skript-Auslöser melden dann, dass sie nicht laufen können. */
   open: OpenWatch | null;
-  /** Weckt den Agenten mit den gesammelten Zeilen. */
+  /** Startet den Ablauf mit den gesammelten Zeilen. */
   wake: (id: string, lines: string[], skipped: number) => void;
   now?: () => number;
 }
 
 /**
- * Hält für jeden eingeschalteten Beobachter seinen Befehl am Laufen. Treffer sammelt er
- * kurz und weckt den Agenten höchstens einmal pro Minute damit. Endet ein Befehl,
- * startet er ihn mit wachsendem Abstand neu und zeigt den Grund am Beobachter.
+ * Skript-Auslöser: Hält für jeden eingeschalteten seinen Befehl am Laufen. Jede Zeile der
+ * Ausgabe ist ein Ereignis; die Zeilen sammelt er kurz und startet höchstens einmal pro Minute
+ * den Ablauf damit. Endet ein Befehl, startet er ihn mit wachsendem Abstand neu und zeigt den
+ * Grund am Auslöser.
  */
 export class Watchers {
   readonly #store: Store;
@@ -53,9 +55,9 @@ export class Watchers {
   readonly #wake: WatchersOptions['wake'];
   readonly #now: () => number;
   readonly #runs = new Map<string, Run>();
-  /** Beendete Befehle, die auf ihren Neustart warten, mit Befehl und Filter von damals. */
+  /** Beendete Befehle, die auf ihren Neustart warten, mit dem Befehl von damals. */
   readonly #waiting = new Map<string, { key: string; timer: ReturnType<typeof setTimeout> }>();
-  /** Die zuletzt gewartete Zeit je Beobachter, für den wachsenden Abstand. */
+  /** Die zuletzt gewartete Zeit je Skript-Auslöser, für den wachsenden Abstand. */
   readonly #backoff = new Map<string, number>();
   readonly #lastWake = new Map<string, number>();
   #unsubscribe: (() => void) | undefined;
@@ -84,7 +86,7 @@ export class Watchers {
     for (const id of [...this.#waiting.keys()]) this.#forget(id);
   }
 
-  /** Bringt die laufenden Befehle mit den Beobachtern in Einklang. */
+  /** Bringt die laufenden Befehle mit den Skript-Auslösern in Einklang. */
   sync(): void {
     const watchers = new Map(
       Object.values(this.#store.objects)
@@ -112,7 +114,7 @@ export class Watchers {
       this.#update(id, { state: 'failed', error: 'Kein Arbeitsplatz eingerichtet.' });
       return;
     }
-    const { command, pattern, ignoreCase } = watcher.data;
+    const { command } = watcher.data;
     const run: Run = {
       key: keyOf(watcher),
       stop: () => undefined,
@@ -123,7 +125,7 @@ export class Watchers {
     };
     this.#runs.set(id, run);
     run.stop = this.#open(
-      { command, pattern, ignoreCase },
+      { command },
       {
         line: (text) => {
           if (this.#runs.get(id) === run) this.#collect(id, run, text);
@@ -203,6 +205,6 @@ export class Watchers {
   }
 }
 
-function keyOf({ data: { command, pattern, ignoreCase } }: Watcher): string {
-  return JSON.stringify([command, pattern, ignoreCase]);
+function keyOf({ data: { command } }: Watcher): string {
+  return command;
 }

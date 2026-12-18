@@ -23,6 +23,7 @@ import { Jobs } from './jobs.js';
 import { Journal } from './journal.js';
 import { Knowledge } from './knowledge.js';
 import { moveNotebook } from './legacy-notebook.js';
+import { migrateTriggers } from './legacy-triggers.js';
 import { Skills } from './skills.js';
 import { announceReply } from './announce.js';
 import { Approvals } from './approvals.js';
@@ -39,7 +40,7 @@ import { requestReset, resetIfRequested } from './reset.js';
 import { TaskSweeper } from './tasks.js';
 import { claimUnowned } from './visibility.js';
 import { Vault } from './vault.js';
-import { Watchers } from './watchers.js';
+import { Watchers, type OpenWatch } from './watchers.js';
 import { ensureWorkspaceKey, Workspace } from './workspace.js';
 
 const config = loadConfig();
@@ -57,17 +58,20 @@ const database = join(dir('.'), 'jarvos.db');
 const store = new Store(database);
 ensureCreature(store);
 ensureSettings(store);
+const migrated = migrateTriggers(store);
+if (migrated > 0) console.log(`${String(migrated)} Auslöser ins neue Format übernommen`);
 
 const workspace =
   config.workspaceUrl === undefined
     ? undefined
     : new Workspace(config.workspaceUrl, ensureWorkspaceKey(config.workspaceKeyFile));
+const openWatch: OpenWatch | null = workspace ? (start, on) => workspace.watch(start, on) : null;
 const approvals = new Approvals({ store, timeZone: () => proactive.timeZone() });
 const journal = new Journal(database);
 const jobs = new Jobs({
   store,
   journal,
-  open: workspace ? (start, on) => workspace.watch(start, on) : null,
+  open: openWatch,
 });
 const connectors = new Connectors({
   store,
@@ -107,9 +111,7 @@ const proactive = new Proactive({
     const person = owner ?? access.people()[0]?.id;
     return person ? chat.ensureMain(person) : null;
   },
-  runScript: workspace
-    ? (script, timeoutMs, env) => workspace.exec(script, { timeoutMs, env })
-    : null,
+  open: openWatch,
 });
 const remote = new RemoteLink({
   relayUrl: config.relayUrl,
@@ -205,7 +207,7 @@ const sweeper = new TaskSweeper(store);
 sweeper.start();
 const watchers = new Watchers({
   store,
-  open: workspace ? (start, on) => workspace.watch(start, on) : null,
+  open: openWatch,
   wake: (id, lines, skipped) => {
     proactive.watched(id, lines, skipped);
   },

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { TRIGGER_RUN_LIMIT } from './objects.js';
 import { SecretEnvName } from './vault.js';
 /** Ein Eintrag im Zuhause des Arbeitsplatzes. `path` ist relativ zum Zuhause. */
 export interface WorkspaceEntry {
@@ -57,26 +58,28 @@ export interface WorkspaceStatus {
 /** Größte Datei, die Arbeitsplatz und Oberfläche als Text lesen und schreiben. */
 export const WORKSPACE_TEXT_LIMIT = 1024 * 1024;
 
-/** Pfad, unter dem der Core im Arbeitsplatz einen Beobachter startet. */
+/** Pfad, unter dem der Core im Arbeitsplatz einen laufenden Befehl startet. */
 export const WATCH_PATH = '/watch';
 
 /**
- * Erste Nachricht an `WATCH_PATH`: welcher Befehl durch welchen Filter läuft. Ohne Filter kommt
- * jede Zeile an, so laufen auch Hintergrundprozesse.
+ * Erste Nachricht an `WATCH_PATH`: welcher Befehl läuft. Jede Zeile seiner Ausgabe kommt an;
+ * so laufen Hintergrundprozesse, Skript-Auslöser und die Abläufe von Auslösern.
  */
 export const WatchStart = z.object({
-  command: z.string().min(1).max(2000),
-  pattern: z.string().max(500).default(''),
-  ignoreCase: z.boolean().default(false),
+  command: z.string().min(1).max(TRIGGER_RUN_LIMIT),
   /** Zusätzliche Umgebungsvariablen für den Befehl, etwa Passwörter aus dem Tresor. */
   env: z.record(SecretEnvName, z.string()).optional(),
+  /** Ob der Befehl mit `jarvos-prompt` den Agenten wecken darf (Ablauf eines Auslösers). */
+  prompts: z.boolean().optional(),
 });
 export type WatchStart = z.infer<typeof WatchStart>;
 
-/** Was der Arbeitsplatz von einem Beobachter meldet: passende Zeilen und das Ende. */
+/** Was der Arbeitsplatz von einem laufenden Befehl meldet: Zeilen, Weckrufe und das Ende. */
 export const WatchOutput = z.discriminatedUnion('type', [
   z.object({ type: z.literal('line'), text: z.string() }),
   z.object({ type: z.literal('exit'), code: z.number().int().nullable(), error: z.string() }),
+  /** Der Befehl hat mit `jarvos-prompt` einen Auftrag (und auf Wunsch Daten) geschickt. */
+  z.object({ type: z.literal('prompt'), text: z.string(), data: z.string().nullable() }),
 ]);
 export type WatchOutput = z.infer<typeof WatchOutput>;
 

@@ -51,8 +51,6 @@ describe('Hintergrundprozesse', () => {
     const { id } = jobs.startProcess(conversationId, 'Build', 'make all');
     expect(runs[0]?.start).toEqual({
       command: 'make all',
-      pattern: '',
-      ignoreCase: false,
       env: {},
     });
     expect(job(id).data).toMatchObject({ type: 'process', state: 'running', detail: 'make all' });

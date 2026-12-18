@@ -218,8 +218,9 @@ export class Workspace {
   }
 
   /**
-   * Startet einen Beobachter im Arbeitsplatz. Bricht die Verbindung ab, meldet er das als
-   * Ende mit Fehler. Gibt zurück, wie man ihn beendet.
+   * Startet einen Befehl im Arbeitsplatz, der jede Zeile meldet: Skript-Auslöser,
+   * Hintergrundprozesse und Abläufe von Auslösern. Bricht die Verbindung ab, meldet er das
+   * als Ende mit Fehler. Gibt zurück, wie man ihn beendet.
    */
   watch(start: WatchStart, on: WatchHandlers): () => void {
     const url = new URL(WATCH_PATH, this.url);
@@ -243,6 +244,7 @@ export class Workspace {
         return;
       }
       if (output.type === 'line') on.line(output.text);
+      else if (output.type === 'prompt') on.prompt?.(output.text, output.data);
       else end(output.code, output.error);
     });
     socket.on('error', () => {
