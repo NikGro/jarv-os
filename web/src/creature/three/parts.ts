@@ -261,6 +261,8 @@ interface GlassesDesign {
   outline: Outline;
   frame: string;
   lens: { color: string; opacity: number };
+  /** Breite des Rahmens; ohne Angabe die übliche. */
+  thickness?: number;
   /** Nur ein Glas, rechts. */
   single?: boolean;
 }
@@ -305,6 +307,7 @@ const glassesDesigns: Record<Exclude<CreatureGlasses, 'none'>, GlassesDesign> = 
     outline: outlines.circle(LENS * 1.1),
     frame: '#141318',
     lens: { color: '#ffffff', opacity: 0.12 },
+    thickness: 0.028,
     single: true,
   },
 };
@@ -332,7 +335,7 @@ export function createGlasses(
     const holder = new Group();
     const glass = new Mesh(new ShapeGeometry(shapeOf(design.outline)), lensMaterial);
     glass.position.z = -0.004;
-    holder.add(frame(design.outline, 0.014, frameMaterial), glass);
+    holder.add(frame(design.outline, design.thickness ?? 0.014, frameMaterial), glass);
     const { position, normal } = surface.onFace(x, y, lift);
     group.add(placeFacing(holder, position, normal));
   }

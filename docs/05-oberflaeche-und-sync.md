@@ -397,10 +397,10 @@ Das Aussehen wird in den Einstellungen in einem **Baukasten** zusammengestellt u
 
 | Was | Auswahl | im Schema |
 |-----|---------|-----------|
-| **Farbe** | 15 Farben in der Palette (auch Weiß, Grau, Schwarz), mit dem freien Farbwähler zusammen zwei volle Reihen, oder frei gewählt; daraus entsteht die Akzentfarbe der Oberfläche. Iris und Stoffe (Mützen, Schal) nehmen die Gegenfarbe, auf sehr dunklem Fell werden die Augen hell | `color` |
+| **Farbe** | 15 Farben in der Palette (auch Weiß, Grau, Schwarz) und ein freier Farbwähler, in einer Reihe, die erst am Rand umbricht; daraus entsteht die Akzentfarbe der Oberfläche. Iris und Stoffe (Mützen, Schal) nehmen die Gegenfarbe, auf sehr dunklem Fell werden die Augen hell | `color` |
 | **Form** | Kugel, Kissen, Bohne, Tropfen, Dreieck, Herz, Wolke, Blüte, Stern, Bär, Katze, Hase | `shape` |
 | **Augen** | Bohnen, Pünktchen, Kulleraugen, funkelnd mit farbiger Iris, Wackelaugen, mit Wimpern, verschlafen, weit auseinander, Sterne | `eyes` |
-| **Brille** | keine, rund, eckig, Sonnenbrille, Herzbrille, Sternbrille, Pilotenbrille, Lesebrille, Monokel | `glasses` |
+| **Brille** | keine, rund, eckig, Sonnenbrille, Herzbrille, Sternbrille, Pilotenbrille, Lesebrille, Monokel (mit kräftigem Rahmen) | `glasses` |
 | **Oberfläche** | flauschig, zottelig, kurzer Plüsch, glänzend glatt, matt wie Knete | `texture` |
 | **Extras** | je eines am Kopf (Mütze, Baskenmütze, Krone, Partyhut, Kopfhörer, Spross, Heiligenschein), an der Seite (Schleife, Blume), am Hals (Schal, Fliege) und im Gesicht (rosige Wangen, Sommersprossen) | `accessories` |
 | **Stimme** | passend zum Charakter, siehe Sprache | – |

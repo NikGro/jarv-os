@@ -141,7 +141,7 @@ const glassesIcons: Record<CreatureGlasses, ReactNode> = {
   ),
   monocle: (
     <g className="icon-line">
-      <circle cx={C + 8} cy={32} r={6} />
+      <circle cx={C + 8} cy={32} r={6} strokeWidth={3.4} />
       <path className="thin" d="M43 36.5 Q46 44 50 45" />
     </g>
   ),
