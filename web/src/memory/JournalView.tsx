@@ -32,7 +32,7 @@ function Entry({ entry }: { entry: JournalEntry }) {
   const [expanded, setExpanded] = useState(false);
   const conversation = entry.conversationId ? objects[entry.conversationId] : undefined;
   return (
-    <li className="grid grid-cols-[3rem_1fr] gap-3 py-3">
+    <li className="grid grid-cols-[3rem_minmax(0,1fr)] gap-3 py-3">
       <time dateTime={entry.at} className="pt-0.5 text-sm text-muted-foreground tabular-nums">
         {formatTime(entry.at, locale)}
       </time>
@@ -41,7 +41,7 @@ function Entry({ entry }: { entry: JournalEntry }) {
           <Badge variant="secondary" className="mt-0.5 text-muted-foreground">
             {entry.channel}
           </Badge>
-          <span className="min-w-0 break-words">
+          <span className="min-w-0 wrap-anywhere">
             {entry.source
               ? [t(`chat.event.${entry.source}`), entry.request].filter(Boolean).join(': ')
               : entry.request}
@@ -50,7 +50,7 @@ function Entry({ entry }: { entry: JournalEntry }) {
         <button
           type="button"
           className={cn(
-            'rounded-md text-left text-sm whitespace-pre-wrap text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50',
+            'rounded-md text-left text-sm wrap-anywhere whitespace-pre-wrap text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50',
             !expanded && 'line-clamp-3',
           )}
           aria-expanded={expanded}
