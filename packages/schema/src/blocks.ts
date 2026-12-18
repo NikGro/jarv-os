@@ -113,6 +113,110 @@ const Image = z.object({
   caption: short.optional(),
 });
 
+const Heading = z.object({
+  type: z.literal('heading'),
+  text: short,
+  /** Ein Untertitel unter der Überschrift. */
+  description: text.optional(),
+});
+
+/** Symbole für Kacheln; die Oberfläche bildet sie auf ihre Icon-Bibliothek ab. */
+export const BLOCK_ICONS = [
+  'calendar',
+  'clock',
+  'mail',
+  'phone',
+  'map',
+  'home',
+  'car',
+  'plane',
+  'train',
+  'shopping',
+  'money',
+  'chart',
+  'heart',
+  'star',
+  'sun',
+  'cloud',
+  'rain',
+  'snow',
+  'bolt',
+  'flame',
+  'leaf',
+  'book',
+  'music',
+  'film',
+  'food',
+  'gift',
+  'user',
+  'users',
+  'work',
+  'school',
+  'health',
+  'sport',
+  'tool',
+  'code',
+  'device',
+  'lock',
+  'bell',
+  'check',
+  'alert',
+  'info',
+] as const;
+export const BlockIcon = z.enum(BLOCK_ICONS);
+export type BlockIcon = z.infer<typeof BlockIcon>;
+
+const Tiles = z.object({
+  type: z.literal('tiles'),
+  items: z
+    .array(
+      z.object({
+        title: short,
+        value: short.optional(),
+        description: text.optional(),
+        icon: BlockIcon.optional(),
+        tone: BlockTone.default('neutral'),
+        url: url.optional(),
+      }),
+    )
+    .min(1)
+    .max(12),
+});
+
+const Table = z.object({
+  type: z.literal('table'),
+  caption: short.optional(),
+  columns: z.array(short).min(1).max(8),
+  rows: z
+    .array(z.array(z.string().trim().max(500)).max(8))
+    .min(1)
+    .max(50),
+});
+
+const Facts = z.object({
+  type: z.literal('facts'),
+  items: z
+    .array(z.object({ label: short, value: text }))
+    .min(1)
+    .max(20),
+});
+
+const Quote = z.object({
+  type: z.literal('quote'),
+  text,
+  source: short.optional(),
+});
+
+const Timeline = z.object({
+  type: z.literal('timeline'),
+  items: z
+    .array(z.object({ time: short, title: short, description: text.optional() }))
+    .min(1)
+    .max(20),
+});
+
+const Divider = z.object({ type: z.literal('divider') });
+
 /** Bausteine ohne Kinder. */
 const Leaf = z.discriminatedUnion('type', [
   Callout,
@@ -125,9 +229,16 @@ const Leaf = z.discriminatedUnion('type', [
   Bars,
   Accordion,
   Image,
+  Heading,
+  Tiles,
+  Table,
+  Facts,
+  Quote,
+  Timeline,
+  Divider,
 ]);
 
-/** Karte und Reiter fassen andere Bausteine zusammen, eine Ebene tief. */
+/** Karte, Reiter und Raster fassen andere Bausteine zusammen, eine Ebene tief. */
 const Card = z.object({
   type: z.literal('card'),
   title: short.optional(),
@@ -143,7 +254,14 @@ const Tabs = z.object({
     .max(6),
 });
 
-export const UiBlock = z.discriminatedUnion('type', [...Leaf.options, Card, Tabs]);
+/** Bausteine nebeneinander; auf schmalen Bildschirmen untereinander. */
+const Grid = z.object({
+  type: z.literal('grid'),
+  columns: z.union([z.literal(2), z.literal(3)]).default(2),
+  blocks: z.array(Leaf).min(2).max(12),
+});
+
+export const UiBlock = z.discriminatedUnion('type', [...Leaf.options, Card, Tabs, Grid]);
 export type UiBlock = z.infer<typeof UiBlock>;
 export type UiLeaf = z.infer<typeof Leaf>;
 
@@ -189,11 +307,35 @@ function leafText(block: UiLeaf): string[] {
       return block.items.map((i) => `${i.title}: ${i.text}`);
     case 'image':
       return [block.caption ?? block.alt];
+    case 'heading':
+      return [block.text, ...(block.description ? [block.description] : [])];
+    case 'tiles':
+      return block.items.map(
+        (i) =>
+          `- ${i.title}${i.value ? `: ${i.value}` : ''}${i.description ? ` (${i.description})` : ''}`,
+      );
+    case 'table':
+      return [
+        ...(block.caption ? [block.caption] : []),
+        block.columns.join(' | '),
+        ...block.rows.map((row) => row.join(' | ')),
+      ];
+    case 'facts':
+      return block.items.map((i) => `${i.label}: ${i.value}`);
+    case 'quote':
+      return [`„${block.text}“${block.source ? ` (${block.source})` : ''}`];
+    case 'timeline':
+      return block.items.map(
+        (i) => `${i.time}: ${i.title}${i.description ? ` (${i.description})` : ''}`,
+      );
+    case 'divider':
+      return ['---'];
   }
 }
 
 /** Die Textfassung eines Bausteins, für Kanäle ohne Bausteine, das Journal und Mitteilungen. */
 export function uiBlockText(block: UiBlock): string {
+  if (block.type === 'grid') return block.blocks.flatMap(leafText).join('\n');
   if (block.type === 'card') {
     return [block.title, block.description, ...block.blocks.flatMap(leafText)]
       .filter(Boolean)

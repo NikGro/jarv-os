@@ -29,6 +29,25 @@ describe('UI-Bausteine', () => {
     ).toBeNull();
   });
 
+  it('kennt Raster, Kacheln, Tabellen und Fakten samt Textfassung', () => {
+    const [grid] =
+      parseUiBlocks(
+        JSON.stringify({
+          type: 'grid',
+          blocks: [
+            { type: 'tiles', items: [{ title: 'Strom', value: '42 €', icon: 'bolt' }] },
+            { type: 'table', columns: ['Tarif', 'Preis'], rows: [['Grün', '31 ct']] },
+            { type: 'facts', items: [{ label: 'Zähler', value: '1234' }] },
+          ],
+        }),
+      ) ?? [];
+    expect(grid).toMatchObject({ type: 'grid', columns: 2 });
+    expect(uiBlocksToText('```ui\n' + JSON.stringify(grid) + '\n```')).toBe(
+      '- Strom: 42 €\nTarif | Preis\nGrün | 31 ct\nZähler: 1234',
+    );
+    expect(parseUiBlocks('{"type":"tiles","items":[{"title":"x","icon":"rakete"}]}')).toBeNull();
+  });
+
   it('zerlegt Antworten an ui-Blöcken, auch mitten im Streamen', () => {
     expect(splitUiFences('Hallo\n```ui\n{}\n```\nTschüss\n```ui\n{"ty')).toEqual([
       { kind: 'markdown', text: 'Hallo' },

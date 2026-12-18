@@ -4,10 +4,6 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. Neue 
 
 ## Nächster Release
 
-### Chat und Projekte
-
-- **UI-Bausteine ausbauen:** Der Agent bekommt möglichst die ganze Komponentenbibliothek der Oberfläche als Bausteine (Kacheln, Überschriften, Raster, Tabellen, Abzeichen …) und nutzt sie von sich aus für Übersicht. Die Bausteine sind von sich aus responsiv; der Agent kennt den Rahmen (Chatbreite, Gerät) und die Regeln dafür.
-
 ### Agent und Umgebung
 
 - **Auslöser mit Bausteinen:** Die Kategorien nach dem eigentlichen Anlass bleiben: Zeitpläne, Webhooks, Beobachter (ein laufender Befehl mit Filter, etwa ein Log oder ein Home-Assistant-Ereignisstrom) und später Ereignisse aus Konnektoren. In jeder Kategorie lässt sich der Auslöser mit Bausteinen erweitern, alles ohne Modell und ohne Tokens: ein Filter-Skript (läuft, bevor Jarv geweckt wird, und kann den Lauf auslassen) und eine Verzögerung. Beispiel: Webhook „Nachtmodus endet“ → 20 Minuten warten → Briefing. Die Zeile beschreibt jede Kombination in einem Satz („Wenn …, dann nach 20 Minuten …“).

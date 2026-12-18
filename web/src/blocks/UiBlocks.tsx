@@ -1,15 +1,52 @@
-import type { BlockTone, UiBlock, UiLeaf } from '@jarvos/schema';
+import type { BlockIcon, BlockTone, UiBlock, UiLeaf } from '@jarvos/schema';
 import {
+  Bell,
+  BookOpen,
+  Briefcase,
+  Calendar,
+  Car,
+  ChartColumn,
   Check,
   ChevronRight,
   CircleAlert,
   CircleCheck,
+  Clock,
+  Cloud,
+  CloudRain,
+  Code,
+  Dumbbell,
   ExternalLink,
+  Film,
+  Flame,
+  Gift,
+  GraduationCap,
+  Heart,
+  HeartPulse,
+  House,
   Info,
+  Leaf as LeafIcon,
+  Lock,
+  Mail,
+  Map as MapIcon,
   Minus,
+  Music,
+  Phone,
+  Plane,
+  ShoppingCart,
+  Smartphone,
+  Snowflake,
+  Star,
+  Sun,
+  Train,
   TrendingDown,
   TrendingUp,
   TriangleAlert,
+  User,
+  Users,
+  Utensils,
+  Wallet,
+  Wrench,
+  Zap,
   type LucideIcon,
 } from 'lucide-react';
 import { Meter } from '@/components/meter';
@@ -35,6 +72,49 @@ const toneIcons: Record<BlockTone, LucideIcon> = {
 };
 
 const trendIcons = { up: TrendingUp, down: TrendingDown, flat: Minus } as const;
+
+const blockIcons: Record<BlockIcon, LucideIcon> = {
+  calendar: Calendar,
+  clock: Clock,
+  mail: Mail,
+  phone: Phone,
+  map: MapIcon,
+  home: House,
+  car: Car,
+  plane: Plane,
+  train: Train,
+  shopping: ShoppingCart,
+  money: Wallet,
+  chart: ChartColumn,
+  heart: Heart,
+  star: Star,
+  sun: Sun,
+  cloud: Cloud,
+  rain: CloudRain,
+  snow: Snowflake,
+  bolt: Zap,
+  flame: Flame,
+  leaf: LeafIcon,
+  book: BookOpen,
+  music: Music,
+  film: Film,
+  food: Utensils,
+  gift: Gift,
+  user: User,
+  users: Users,
+  work: Briefcase,
+  school: GraduationCap,
+  health: HeartPulse,
+  sport: Dumbbell,
+  tool: Wrench,
+  code: Code,
+  device: Smartphone,
+  lock: Lock,
+  bell: Bell,
+  check: CircleCheck,
+  alert: TriangleAlert,
+  info: Info,
+};
 
 const panel = 'rounded-2xl border bg-card';
 
@@ -265,10 +345,173 @@ function Leaf({ block }: { block: UiLeaf }) {
           )}
         </figure>
       );
+    case 'heading':
+      return (
+        <div className="grid gap-0.5 pt-1">
+          <h3 className="text-base font-semibold tracking-tight">{block.text}</h3>
+          {block.description && (
+            <p className="text-sm text-muted-foreground">{block.description}</p>
+          )}
+        </div>
+      );
+    case 'tiles':
+      return (
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,10rem),1fr))] gap-2">
+          {block.items.map((item, index) => {
+            const Icon = item.icon ? blockIcons[item.icon] : null;
+            const body = (
+              <>
+                {Icon && (
+                  <span
+                    className={cn(
+                      'grid size-8 place-items-center rounded-xl',
+                      toneClasses[item.tone === 'neutral' ? 'info' : item.tone],
+                    )}
+                  >
+                    <Icon className="size-4" aria-hidden="true" />
+                  </span>
+                )}
+                <span className="text-sm text-muted-foreground">{item.title}</span>
+                {item.value && (
+                  <span className="text-lg font-semibold tabular-nums">{item.value}</span>
+                )}
+                {item.description && (
+                  <span className="text-sm whitespace-pre-line text-muted-foreground">
+                    {item.description}
+                  </span>
+                )}
+              </>
+            );
+            const classes = cn(panel, 'grid content-start justify-items-start gap-1 p-3');
+            return item.url ? (
+              <a
+                key={index}
+                href={item.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={cn(
+                  classes,
+                  'transition-colors hover:border-primary/50 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none',
+                )}
+              >
+                {body}
+              </a>
+            ) : (
+              <div key={index} className={classes}>
+                {body}
+              </div>
+            );
+          })}
+        </div>
+      );
+    case 'table':
+      return (
+        <figure className={cn(panel, 'grid gap-0 overflow-hidden')}>
+          {block.caption && (
+            <figcaption className="border-b px-4 py-2.5 text-sm font-medium">
+              {block.caption}
+            </figcaption>
+          )}
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="bg-muted/50 text-left text-muted-foreground">
+                <tr>
+                  {block.columns.map((column, index) => (
+                    <th key={index} scope="col" className="px-4 py-2 font-medium whitespace-nowrap">
+                      {column}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y">
+                {block.rows.map((row, rowIndex) => (
+                  <tr key={rowIndex}>
+                    {block.columns.map((_, index) => (
+                      <td key={index} className="px-4 py-2 align-top">
+                        {row[index] ?? ''}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </figure>
+      );
+    case 'facts':
+      return (
+        <dl
+          className={cn(
+            panel,
+            'grid grid-cols-1 gap-x-4 gap-y-1 px-4 py-3 text-sm @md:grid-cols-[minmax(0,auto)_minmax(0,1fr)]',
+          )}
+        >
+          {block.items.map((item, index) => (
+            <div key={index} className="contents">
+              <dt className="text-muted-foreground">{item.label}</dt>
+              <dd className="pb-1.5 whitespace-pre-line @md:pb-0">{item.value}</dd>
+            </div>
+          ))}
+        </dl>
+      );
+    case 'quote':
+      return (
+        <blockquote className="grid gap-1 border-l-4 border-primary/40 py-1 pl-4">
+          <p className="whitespace-pre-line italic">{block.text}</p>
+          {block.source && (
+            <footer className="text-sm text-muted-foreground">{block.source}</footer>
+          )}
+        </blockquote>
+      );
+    case 'timeline':
+      return (
+        <ol className="grid">
+          {block.items.map((item, index) => (
+            <li
+              key={index}
+              className="relative grid grid-cols-[4.5rem_1rem_minmax(0,1fr)] gap-x-2 pb-3 after:absolute after:top-5 after:bottom-0 after:left-[calc(5rem+6px)] after:w-0.5 after:bg-border last:pb-0 last:after:hidden"
+            >
+              <span className="pt-0.5 text-right text-xs text-muted-foreground tabular-nums">
+                {item.time}
+              </span>
+              <span
+                className="mt-1.5 size-3.5 rounded-full border-2 border-primary bg-card"
+                aria-hidden="true"
+              />
+              <div className="grid gap-0.5">
+                <span className="text-sm font-medium">{item.title}</span>
+                {item.description && (
+                  <span className="text-sm whitespace-pre-line text-muted-foreground">
+                    {item.description}
+                  </span>
+                )}
+              </div>
+            </li>
+          ))}
+        </ol>
+      );
+    case 'divider':
+      return <hr className="border-border" />;
   }
 }
 
 function Block({ block }: { block: UiBlock }) {
+  if (block.type === 'grid') {
+    return (
+      <div
+        className={cn(
+          'grid grid-cols-1 gap-3 @md:grid-cols-2',
+          block.columns === 3 && '@2xl:grid-cols-3',
+        )}
+      >
+        {block.blocks.map((child, index) => (
+          <div key={index} className="grid min-w-0 content-start gap-3">
+            <Leaf block={child} />
+          </div>
+        ))}
+      </div>
+    );
+  }
   if (block.type === 'card') {
     return (
       <Card className="gap-3 p-4">
@@ -307,10 +550,14 @@ function Block({ block }: { block: UiBlock }) {
   return <Leaf block={block} />;
 }
 
-/** Die UI-Bausteine aus einem `ui`-Codeblock des Agenten. */
+/**
+ * Die UI-Bausteine aus einem `ui`-Codeblock des Agenten. Sie richten sich nach der Breite
+ * ihres Platzes (Container-Abfragen), nicht des Bildschirms: Raster und Fakten stehen auf
+ * schmalem Platz untereinander, Kacheln brechen um, Tabellen scrollen seitlich.
+ */
 export function UiBlocks({ blocks }: { blocks: readonly UiBlock[] }) {
   return (
-    <div className="grid gap-3">
+    <div className="@container grid min-w-0 gap-3">
       {blocks.map((block, index) => (
         <Block key={index} block={block} />
       ))}
