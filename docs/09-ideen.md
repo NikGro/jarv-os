@@ -24,13 +24,13 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. Neue 
 ### Einstellungen
 
 - **Erweiterter Modus mit Warnung:** Wer umschaltet, bestätigt erst einen Hinweis: Jarv-OS ist „Tinker-free, yet powerful“, und eigene Einstellungen im erweiterten Modus können vom gedachten Erlebnis abweichen.
-- **Drei Wächter, klar getrennt nach dem, was sie anschauen:** Der *Lern-Wächter* schaut auf das Gesagte und legt Gelerntes ab. Der *Wege-Wächter* schaut auf das Getane und hält Oberfläche und Jarv-OS-Wege in Einklang. Der *Ereignis-Wächter* schaut auf das Hereinkommende: Konnektor-Meldungen, Webhooks und den Herzschlag, der damit in ihm aufgeht. Der Umzug eines alten Agenten ist ein einmaliger Hintergrundjob, kein Wächter.
-- **Ereignis-Wächter lernt über Regeln, nicht über sich selbst:** Seine Anweisung ist fest. Dazu liest er eine sichtbare, begrenzte Liste von Ereignis-Regeln („Newsletter von X nicht melden“). Die Liste pflegt der Hauptagent, wenn die Person so etwas sagt; man sieht sie in den Einstellungen, kann einzelne Regeln löschen oder alle zurücksetzen. Regeln dürfen nur leiser machen, nie den Wächter umbauen. Was er wegfiltert, steht kurz zusammengefasst im Journal, damit man nachschauen kann.
+- **Drei Wächter, klar getrennt nach dem, was sie anschauen:** Der *Lern-Wächter* schaut auf das Gesagte und legt Gelerntes ab. Der *Synchronitäts-Wächter* (bisher „Wege-Wächter“, überall umbenennen) schaut auf das Getane und hält Oberfläche und Jarv-OS-Wege in Einklang. Der *Ereignis-Wächter* schaut auf das Hereinkommende: Konnektor-Meldungen, Webhooks und den Herzschlag, der damit in ihm aufgeht. Der Umzug eines alten Agenten ist ein einmaliger Hintergrundjob, kein Wächter.
+- **Ereignis-Wächter verwirft nichts:** Seine Anweisung ist fest, niemand kann sie umschreiben. Er sortiert jedes Ereignis nur in „sofort melden“ oder „in die Sammelmeldung“, die Jarv gebündelt (etwa morgens und abends) durchgeht. Was dich nicht interessiert, merkt sich Jarv im Nutzer-Gedächtnis, und der Wächter legt solche Ereignisse künftig in die Sammelmeldung statt dich zu wecken. Schlimmstenfalls kommt etwas also später, verloren geht nie etwas, und kaputt spielen lässt sich der Wächter so nicht.
 - **Stufen der Proaktivität (erweiterter Modus, Standard „mittel“):** Wie sehr Jarv von sich aus auf Ereignisse eingeht, für die niemand ausdrücklich einen Auslöser angelegt hat.
   - *Niedrig:* Nur ausdrücklich angelegte Auslöser wecken Jarv. Beim Verbinden eines Dienstes richtet er nichts von selbst ein, Meldungen der Konnektoren werden verworfen.
   - *Mittel:* Konnektoren mit Push (neue Mail, neuer Kalendertermin) wecken einen sparsamen **Ereignis-Wächter** (kleines Modell, ohne Chat). Er entscheidet, ob es Handlungsbedarf gibt, und weckt nur dann den Hauptagenten. Bei wichtigen Diensten wie Kalender und Mail darf Jarv sich passende Auslöser selbst anlegen.
   - *Hoch:* Wie mittel, nur schaut der Wächter großzügiger hin und Jarv schlägt öfter von sich aus etwas vor.
-  - Der Ereignis-Wächter ist neu. Der Lern- und der Wege-Wächter bewerten nur, was im Gespräch passiert ist, nicht was von außen hereinkommt. Später kann auch der Herzschlag als Hintergrundarbeit über ihn laufen.
+  - Der Ereignis-Wächter ist neu. Der Lern- und der Synchronitäts-Wächter bewerten nur, was im Gespräch passiert ist, nicht was von außen hereinkommt. Später kann auch der Herzschlag als Hintergrundarbeit über ihn laufen.
 - **Herzschlag-Abstand (erweiterter Modus):** wie oft der Herzschlag schaut, statt fest alle 30 Minuten.
 
 - **Kontingente:** Bei der Verbindung zum Abo (Claude, später weitere Anbieter) die verbleibenden Kontingente zeigen.
@@ -42,7 +42,7 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. Neue 
 ### Konnektoren
 
 - Standard-Anbindungen als Werkzeuge (nicht Skills): Gmail, Google Kalender, Google Tasks, Outlook-Mail und -Kalender, iCloud-Kalender, Apple Erinnerungen.
-- **Einrichtung per Knopf:** Anmelden beim Anbieter in einem kleinen Fenster (OAuth), danach ist die Verbindung gespeichert. Bittet man im Chat darum („richte Outlook ein“), startet der Agent genau diesen Ablauf. Baut er stattdessen etwas Eigenes, meldet der Wege-Wächter das, und der Agent bietet den Umzug auf den eingebauten Konnektor an.
+- **Einrichtung per Knopf:** Anmelden beim Anbieter in einem kleinen Fenster (OAuth), danach ist die Verbindung gespeichert. Bittet man im Chat darum („richte Outlook ein“), startet der Agent genau diesen Ablauf. Baut er stattdessen etwas Eigenes, meldet der Synchronitäts-Wächter das, und der Agent bietet den Umzug auf den eingebauten Konnektor an.
 
 ### Aus früheren Runden
 
