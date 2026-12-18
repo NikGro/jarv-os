@@ -1,0 +1,45 @@
+# 9 · Ideen und nächste Schritte
+
+Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. Neue Ideen kommen hierher, damit zwischendurch Releases möglich sind. Was umgesetzt ist, verschwindet von der Liste und steht im betroffenen Kapitel. Grundsatzfragen ohne Entscheidung stehen in [Kapitel 8](08-offene-fragen.md).
+
+## Nächster Release
+
+### Chat und Projekte
+
+- **Getipptes bleibt:** Ein angefangener Text im Eingabefeld bleibt erhalten, wenn man den Tab wechselt oder die Seite neu lädt (Entwurf je Gespräch).
+- **Projekte statt Unterchats:** Unterchats heißen „Projekte“ und dienen dem Arbeiten an einem Thema. Der Hauptchat heißt dann einfach „Chat“. Projekte kennen den Kontext des Hauptchats; der Hauptagent sieht in die Projekte hinein (offene Punkte, letzte Aktivität) und schlägt von sich aus vor, ein lange liegengebliebenes Projekt wieder aufzunehmen.
+- **Token-Limit:** Ist das Kontingent des Abos erschöpft, sagt der Chat das deutlich und zeigt ein Banner, wann es wieder weitergeht.
+- **UI-Bausteine ausbauen:** Der Agent bekommt möglichst die ganze Komponentenbibliothek der Oberfläche als Bausteine (Kacheln, Überschriften, Raster, Tabellen, Abzeichen …) und nutzt sie von sich aus für Übersicht. Die Bausteine sind von sich aus responsiv; der Agent kennt den Rahmen (Chatbreite, Gerät) und die Regeln dafür.
+
+### Agent und Umgebung
+
+- **Der Agent kennt Jarv-OS:** Eine kurze, gepflegte Beschreibung aller Bereiche und Möglichkeiten (Auslöser-Arten, Tresor, Arbeitsplatz, Einstellungen, Projekte) gehört zu seinen Anweisungen, damit er sie von sich aus anbietet.
+- **Nicht alles ist Cron:** Der Agent wählt bewusst den passenden Auslöser (Webhook, Beobachter, Ereignis) statt regelmäßiger Abfragen.
+- **Auslöser als Bausteine:** Statt fester Arten setzt sich ein Auslöser aus Bausteinen zusammen: ein Anlass (Zeit, Webhook, Beobachter, Ereignis), optional ein Filter-Skript und optional eine Verzögerung, alles ohne Modell und ohne Tokens. Beispiel: Briefing 20 Minuten, nachdem der Nachtmodus in Home Assistant endet (Webhook → Verzögerung → Agent). Die Oberfläche beschreibt jede Kombination in einem Satz („Wenn …, dann nach 20 Minuten …“).
+- **Herzschlag als Hintergrundarbeit:** Der Herzschlag erscheint nicht mehr im Chat, sondern läuft als Wächter im Hintergrund und weckt den Hauptagenten nur, wenn er etwas findet.
+- **Arbeitsplatz „Subagenten“:** System-Wächter (Lernen, Wege, Herzschlag) optisch klar getrennt von den Helfern, die der Agent selbst beauftragt.
+- **Journal:** Wächterläufe und Herzschläge kurz zusammengefasst im Journal; prüfen, ob das Journal je Person getrennt und eher als Zusammenfassung des Gelernten statt aller Chats geführt wird.
+
+### Einstellungen
+
+- **Kontingente:** Bei der Verbindung zum Abo (Claude, später weitere Anbieter) die verbleibenden Kontingente zeigen.
+- **Modelle wählen (erweiterter Modus):** je ein Modell für den Hauptagenten, für Subagenten und für Wächter; im empfohlenen Modus fest.
+- **Vorlesen:** Ladeanzeige, solange die Stimme erzeugt wird; beim Abspielen Pause, Weiter, schneller, langsamer. Die Stimme gehört zum Wesen und ist in dessen Einstellungen wählbar.
+- **Wesen-Seite:** Ladezeit verbessern; das 3D-Fell kostet bei großen Darstellungen viel Grafikleistung.
+
+### Konnektoren
+
+- Standard-Anbindungen als Werkzeuge (nicht Skills): Gmail, Google Kalender, Google Tasks, Outlook-Mail und -Kalender, iCloud-Kalender, Apple Erinnerungen.
+- **Einrichtung per Knopf:** Anmelden beim Anbieter in einem kleinen Fenster (OAuth), danach ist die Verbindung gespeichert. Bittet man im Chat darum („richte Outlook ein“), startet der Agent genau diesen Ablauf. Baut er stattdessen etwas Eigenes, meldet der Wege-Wächter das, und der Agent bietet den Umzug auf den eingebauten Konnektor an.
+
+### Aus früheren Runden
+
+- **Konten:** Rollen (Administrator, normale Person), eigenes Konto löschen, Werksreset (das letzte Konto zu löschen setzt alles zurück), Einladungslinks. Ein halbfertiger Stand liegt im Git-Stash „Konten: Rollen, Einladungen, Werksreset (halbfertig)“.
+- **Bildschirm am Gerät:** QR-Code nur mit einer Adresse, unter der Jarv-OS sich selbst erreicht, dazu ein zweiter QR-Code mit einem Einladungslink für ein Administratorkonto (falls man sich ausgesperrt hat).
+- **Standard-Werkzeuge:** Chromium für den Agenten, Websuche, OCR; ein Bereich `tools/` im Repo, über den andere per Pull-Request Werkzeuge beitragen; Entscheidung über eine Skill-Bibliothek von außen; eventuell ein Reiter „Desktop“ im Arbeitsplatz.
+- **Alten Agenten umziehen:** eine Seite über den Projekt-Server, die einen fertigen Text für den alten Agenten erzeugt, damit er Wissen, Persönlichkeit, Skills und auf Wunsch Chatverläufe herüberschickt; ein Hintergrund-Worker sortiert alles in die Bereiche von Jarv-OS. Im empfohlenen Modus mit Persönlichkeit und Skills, ohne Chatverläufe.
+- **Tresor:** Link zum maskierten Feld für Telegram; Passwörter auch für Browser und Hintergrundprozesse.
+
+## Später
+
+- Gesundheitsdaten: Apple Health und Google Health Connect, ebenfalls per Knopf verbunden, soweit die Anbieter das zulassen.

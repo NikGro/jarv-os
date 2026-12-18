@@ -6,8 +6,8 @@ import {
   type Repeat,
 } from '@jarvos/schema';
 import { objectsOfKind } from '@jarvos/sdk';
-import { Activity, CircleAlert, Clock, Eye, Link, Plus } from 'lucide-react';
-import { useState, type SubmitEvent } from 'react';
+import { Activity, ChevronRight, CircleAlert, Clock, Eye, Link, Plus } from 'lucide-react';
+import { useId, useState, type SubmitEvent } from 'react';
 import { ConfirmButton } from '@/components/confirm-button';
 import { CopyButton } from '@/components/copy-button';
 import { ErrorNote } from '@/components/error-note';
@@ -393,31 +393,55 @@ function Failure({ text }: { text: string }) {
 }
 
 /**
- * Zeile eines Auslösers: oben Titel, Schalter und Löschen, darunter die Angaben in voller
- * Breite. Ausgeschaltete treten zurück.
+ * Zeile eines Auslösers, zugeklappt: Titel und eine Zeile Zustand, daneben Schalter und
+ * Löschen. Aufgeklappt zeigt sie die Angaben in voller Breite. Ein Fehler bleibt immer
+ * sichtbar. Ausgeschaltete treten zurück.
  */
 function Row({
   id,
   title,
   enabled,
+  summary,
+  failure,
   children,
 }: {
   id: string;
   title: string;
   enabled: boolean;
+  summary: React.ReactNode;
+  failure?: string | null | undefined;
   children: React.ReactNode;
 }) {
   const { t } = useI18n();
   const { run, error } = useAction();
+  const [open, setOpen] = useState(false);
+  const details = useId();
   return (
     <li
       className={cn(
-        'grid gap-1 border-t pt-3 first:border-t-0 first:pt-0',
+        'grid gap-2 border-t pt-3 first:border-t-0 first:pt-0',
         !enabled && 'opacity-60',
       )}
     >
       <div className="flex items-center gap-3">
-        <strong className="min-w-0 flex-1 font-medium break-words">{title}</strong>
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={details}
+          className="group/row -m-1 flex min-w-0 flex-1 items-start gap-2 rounded-lg p-1 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          onClick={() => {
+            setOpen(!open);
+          }}
+        >
+          <ChevronRight
+            className="mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform group-aria-expanded/row:rotate-90"
+            aria-hidden="true"
+          />
+          <span className="grid min-w-0 gap-0.5">
+            <strong className="font-medium break-words">{title}</strong>
+            <span className="text-sm text-muted-foreground">{summary}</span>
+          </span>
+        </button>
         <Switch
           checked={enabled}
           aria-label={t('triggers.enabled')}
@@ -432,7 +456,12 @@ function Row({
           }}
         />
       </div>
-      {children}
+      {failure && <Failure text={failure} />}
+      {open && (
+        <div id={details} className="grid gap-2 pl-7">
+          {children}
+        </div>
+      )}
       <ErrorNote error={error} />
     </li>
   );
@@ -456,21 +485,27 @@ function ScheduleRow({ schedule }: { schedule: Schedule }) {
       ? t('triggers.ran', { time: formatDateTime(lastRunAt, locale) })
       : t('triggers.paused').toLocaleLowerCase(locale);
   return (
-    <Row id={schedule.id} title={title} enabled={enabled}>
-      <span className="flex items-start gap-1.5 text-sm">
-        <Clock className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden="true" />
-        <span>
-          {describeRepeat(repeat, locale, t)}
-          {status && <span className="text-muted-foreground">, {status}</span>}
+    <Row
+      id={schedule.id}
+      title={title}
+      enabled={enabled}
+      failure={enabled ? failure : null}
+      summary={
+        <span className="flex items-start gap-1.5">
+          <Clock className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden="true" />
+          <span>
+            <span className="text-foreground">{describeRepeat(repeat, locale, t)}</span>
+            {status && <>, {status}</>}
+          </span>
         </span>
-      </span>
+      }
+    >
       {script && (
         <code className="line-clamp-3 rounded-lg bg-muted px-2.5 py-1.5 font-mono text-xs break-all whitespace-pre-wrap">
           {script}
         </code>
       )}
-      {enabled && failure && <Failure text={failure} />}
-      <p className="line-clamp-2 text-sm text-muted-foreground">{instruction}</p>
+      <p className="text-sm whitespace-pre-wrap text-muted-foreground">{instruction}</p>
     </Row>
   );
 }
@@ -480,16 +515,22 @@ function WebhookRow({ webhook }: { webhook: Webhook }) {
   const { title, instruction, key, enabled, lastCalledAt } = webhook.data;
   const url = `${location.origin}/hooks/${webhook.id}?key=${key}`;
   return (
-    <Row id={webhook.id} title={title} enabled={enabled}>
-      <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
-        <Link className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
-        <span>
-          {lastCalledAt
-            ? t('triggers.webhook.last', { time: formatDateTime(lastCalledAt, locale) })
-            : t('triggers.webhook.never')}
+    <Row
+      id={webhook.id}
+      title={title}
+      enabled={enabled}
+      summary={
+        <span className="flex items-center gap-1.5">
+          <Link className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
+          <span>
+            {lastCalledAt
+              ? t('triggers.webhook.last', { time: formatDateTime(lastCalledAt, locale) })
+              : t('triggers.webhook.never')}
+          </span>
         </span>
-      </span>
-      <p className="line-clamp-2 text-sm text-muted-foreground">{instruction}</p>
+      }
+    >
+      <p className="text-sm whitespace-pre-wrap text-muted-foreground">{instruction}</p>
       <div className="flex min-w-0 items-center gap-1 rounded-lg bg-muted py-0.5 pr-0.5 pl-2.5">
         <code
           className="min-w-0 flex-1 truncate font-mono text-xs"
@@ -507,17 +548,24 @@ function WatcherRow({ watcher }: { watcher: Watcher }) {
     watcher.data;
   const failed = enabled && state === 'failed';
   return (
-    <Row id={watcher.id} title={title} enabled={enabled}>
-      <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
-        <Eye className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
-        <span>
-          {enabled ? t(`triggers.watcher.state.${state}`) : t('triggers.paused')}
-          {', '}
-          {lastMatchAt
-            ? t('triggers.watcher.last', { time: formatDateTime(lastMatchAt, locale) })
-            : t('triggers.watcher.never')}
+    <Row
+      id={watcher.id}
+      title={title}
+      enabled={enabled}
+      failure={failed ? watcher.data.error : null}
+      summary={
+        <span className="flex items-center gap-1.5">
+          <Eye className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
+          <span>
+            {enabled ? t(`triggers.watcher.state.${state}`) : t('triggers.paused')}
+            {', '}
+            {lastMatchAt
+              ? t('triggers.watcher.last', { time: formatDateTime(lastMatchAt, locale) })
+              : t('triggers.watcher.never')}
+          </span>
         </span>
-      </span>
+      }
+    >
       <code className="grid gap-0.5 rounded-lg bg-muted px-2.5 py-1.5 font-mono text-xs break-all">
         <span>
           <span className="text-muted-foreground select-none">$ </span>
@@ -530,8 +578,7 @@ function WatcherRow({ watcher }: { watcher: Watcher }) {
           {pattern}
         </span>
       </code>
-      {failed && watcher.data.error && <Failure text={watcher.data.error} />}
-      <p className="line-clamp-2 text-sm text-muted-foreground">{instruction}</p>
+      <p className="text-sm whitespace-pre-wrap text-muted-foreground">{instruction}</p>
     </Row>
   );
 }

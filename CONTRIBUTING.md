@@ -12,7 +12,7 @@ Diese Regeln gelten für alle Beiträge, von Menschen wie von KI-Agenten.
 ## Checkliste für jeden Schritt (Definition of Done)
 
 1. Die Änderung ist an der richtigen Stelle umgesetzt, nicht daneben angehängt.
-2. Alle betroffenen Stellen sind angepasst: [Entscheidungen](docs/00-entscheidungen.md), Kapitel, Roadmap, [offene Fragen](docs/08-offene-fragen.md) (entschiedene Fragen werden gelöscht), README.
+2. Alle betroffenen Stellen sind angepasst: [Entscheidungen](docs/00-entscheidungen.md), Kapitel, Roadmap, [offene Fragen](docs/08-offene-fragen.md) (entschiedene Fragen werden gelöscht), [Ideen](docs/09-ideen.md) (Umgesetztes wird gestrichen), README.
 3. Begriffe sind überall einheitlich (siehe Glossar unten).
 4. Keine Reste: nichts Veraltetes, nichts Doppeltes, keine TODOs ohne Eintrag in den offenen Fragen.
 5. Alle Prüfungen laufen grün: `pnpm check` (Format, Lint, Typen, Tests, Doku-Links).
