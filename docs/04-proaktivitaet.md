@@ -87,17 +87,29 @@ Unter „Skills & Tools → Werkzeuge“ verbindet jede Person ihre Konten (**um
 
 | Anbieter | Dienste | Anmeldung |
 |----------|---------|-----------|
-| **Google** | Gmail, Google Kalender (Hauptkalender), Google Tasks | OAuth mit PKCE in einem kleinen Fenster; Google leitet auf `/connect/google/callback` zurück |
-| **Microsoft** | Outlook-Mail, Outlook-Kalender | Gerätecode: Jarv-OS zeigt einen Code, man gibt ihn auf der Seite von Microsoft ein |
+| **Google** | Gmail, alle in Google Kalender eingeblendeten Kalender (neue Termine landen im Hauptkalender), Google Tasks | OAuth mit PKCE in einem kleinen Fenster; Google leitet auf `/connect/google/callback` zurück |
+| **Microsoft** | Outlook-Mail, Outlook-Kalender, Microsoft To Do (alle Listen; neue Aufgaben landen in der Standardliste) | Gerätecode: Jarv-OS zeigt einen Code, man gibt ihn auf der Seite von Microsoft ein |
 | **iCloud** | iCloud-Kalender, Apple Erinnerungen (CalDAV) | Apple-ID und app-spezifisches Passwort, das Jarv-OS beim Verbinden gleich prüft |
 
 - **Werkzeuge des Agenten:** `list_calendar_events`, `create_calendar_event`, `search_mail`, `read_mail`, `draft_mail`, `list_reminders`, `add_reminder`, `complete_reminder`. Mails liest er und legt **Entwürfe** an; abschicken tut die Person selbst. Ohne passende Verbindung antworten die Werkzeuge mit einem Link auf die Verbindungen, den der Agent weitergibt; im Systemprompt stehen die verbundenen Konten der Person und die Stufe der Proaktivität.
 - **Abholen:** Alle 5 Minuten fragt der Core jedes Konto, was seit dem letzten Mal neu ist: neue Mails im Posteingang und neue oder geänderte Termine. Beim ersten Mal merkt er sich nur den Stand. Schlägt das fehl, steht die Verbindung mit dem Grund auf „Fehler“; das nächste Abholen versucht es wieder. Abgelaufene Zugänge erneuert er selbst.
+- **Neue Berechtigungen:** Die Kalenderliste bei Google (`calendar.calendarlist.readonly`) und Microsoft To Do (`Tasks.ReadWrite`) brauchen Berechtigungen, die ältere Verbindungen noch nicht haben. Bis man sie neu verbindet, bleibt es bei Google beim Hauptkalender und bei Microsoft bei Mail und Kalender.
 - **App-Registrierung:** Google und Microsoft verlangen eine registrierte App. Ihre Kennungen kommen über Umgebungsvariablen (`JARVOS_GOOGLE_CLIENT_ID`, `JARVOS_GOOGLE_CLIENT_SECRET`, `JARVOS_MICROSOFT_CLIENT_ID`, siehe README); fehlen sie, bietet die Oberfläche nur iCloud an und nennt, was fehlt.
 
 ### Der Ereignis-Wächter
 
 Was das Abholen findet, geht an den **Ereignis-Wächter**: einen Lauf mit Haiku 5.5 ohne Sitzung und ohne Charakter, mit fester Anweisung, die niemand umschreiben kann. Er hat nur eine Aufgabe: Für jeden Eintrag, den die Person bald wissen sollte, ruft er `notify_agent` mit einem Satz auf. Nur dann weckt der Core den Hauptagenten im Chat der Person, mit den Sätzen als Auftrag und den neuen Einträgen als nicht vertrauenswürdige Daten. Der Hauptagent entscheidet mit seinem Wissen über die Person, ob er sich meldet, etwas tut oder still bleibt (`NOTHING_TO_REPORT`). Jeder Durchgang steht im Arbeitsplatz unter „Wächter“; Durchgänge ohne Meldung kommen nicht ins Journal.
+
+**Meldungen** (erweiterter Modus, Standard „sofort“, `eventDelivery` in den Einstellungen): Damit der Hauptagent nicht zu oft geweckt wird, gibt der Ereignis-Wächter Wichtiges auf eine von zwei Arten weiter:
+
+| Art | Wann der Agent geweckt wird |
+|-----|-----------------------------|
+| **Sofort** | gleich, aber höchstens alle 15 Minuten je Person; was in dieser Zeit dazukommt, folgt danach als **Sammelmeldung** |
+| **Gebündelt** | als Sammelmeldung um 07:30 und 18:00 Uhr Ortszeit |
+
+Eine Sammelmeldung nennt alle Sätze mit ihrem Konto und hängt die Einträge aller Durchgänge an. Was noch wartet, liegt nur im Speicher; ein Neustart des Cores verwirft es.
+
+Webhooks und der Herzschlag laufen bewusst **nicht** über den Ereignis-Wächter: Ein Webhook bringt seinen Filter selbst mit, denn sein Ablauf entscheidet ohne Modell, ob er den Agenten mit `jarvos-prompt` weckt (siehe [Der Ablauf](#der-ablauf)); der Herzschlag prüft schon vorab ohne Modell, ob sich an der offenen Arbeit etwas geändert hat. Ein zweiter Filter davor würde nur Zeit und Kontingent kosten.
 
 **Stufen der Proaktivität** (erweiterter Modus, Standard „mittel“, `proactivity` in den Einstellungen):
 

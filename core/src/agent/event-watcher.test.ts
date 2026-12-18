@@ -1,5 +1,5 @@
-import type { JarvObject, Proactivity } from '@jarvos/schema';
-import { describe, expect, it } from 'vitest';
+import type { EventDelivery, JarvObject, Proactivity } from '@jarvos/schema';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Connector } from '../connectors/connectors.js';
 import { Jobs } from '../jobs.js';
 import { Store } from '../store.js';
@@ -18,21 +18,27 @@ class FilterProvider implements AgentProvider {
   }
 }
 
-function setup(proactivity: Proactivity = 'medium') {
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+function setup(proactivity: Proactivity = 'medium', delivery: EventDelivery = 'immediate') {
   const store = new Store(':memory:');
   const provider = new FilterProvider();
   const conversationId = store.dispatch(
     { type: 'object.create', kind: 'conversation', data: { kind: 'main', owner: 'anna' } },
     'system',
   ).id;
-  const woken: { owner: string; text: string; payload: string }[] = [];
+  const woken: { owner: string; title: string; text: string; payload: string }[] = [];
   const watcher = new EventWatcher({
     provider,
     jobs: new Jobs({ store, open: null }),
     ready: () => true,
     proactivity: () => proactivity,
+    delivery: () => delivery,
+    timeZone: () => 'Europe/Berlin',
     mainConversation: () => conversationId,
-    wake: (owner, _title, text, payload) => woken.push({ owner, text, payload }),
+    wake: (owner, title, text, payload) => woken.push({ owner, title, text, payload }),
   });
   const { id } = store.dispatch(
     {
@@ -54,8 +60,8 @@ describe('Ereignis-Wächter', () => {
     const { watcher, provider, woken, connector, jobs } = setup();
     await watcher.review(connector, ['New mail from shop: "Rechnung" — bitte zahlen']);
     expect(woken).toHaveLength(1);
-    expect(woken[0]).toMatchObject({ owner: 'anna' });
-    expect(woken[0]?.text).toContain('- An invoice is due.');
+    expect(woken[0]).toMatchObject({ owner: 'anna', title: 'anna@example.org' });
+    expect(woken[0]?.text).toContain('- google anna@example.org: An invoice is due.');
     expect(woken[0]?.payload).toContain('Rechnung');
     expect(provider.runs[0]?.model).toBe('fast');
     expect(provider.runs[0]?.systemPrompt).toContain('Skip newsletters');
@@ -74,5 +80,33 @@ describe('Ereignis-Wächter', () => {
     await low.watcher.review(low.connector, ['New mail: "Rechnung"']);
     expect(low.provider.runs).toHaveLength(0);
     expect(low.woken).toHaveLength(0);
+  });
+
+  it('weckt höchstens alle 15 Minuten und sammelt dazwischen', async () => {
+    vi.useFakeTimers({ now: new Date('2026-06-01T10:00:00Z') });
+    const { watcher, woken, connector } = setup();
+    await watcher.review(connector, ['"Rechnung" 1']);
+    await watcher.review(connector, ['"Rechnung" 2']);
+    await watcher.review(connector, ['"Rechnung" 3']);
+    expect(woken).toHaveLength(1);
+    vi.advanceTimersByTime(15 * 60_000);
+    expect(woken).toHaveLength(2);
+    expect(woken[1]?.text.match(/An invoice is due/g)).toHaveLength(2);
+    expect(woken[1]?.payload).toContain('"Rechnung" 2');
+    expect(woken[1]?.payload).toContain('"Rechnung" 3');
+    watcher.close();
+  });
+
+  it('meldet gebündelt morgens und abends', async () => {
+    // 10:00 in Berlin; die nächste Sammelmeldung kommt um 18:00.
+    vi.useFakeTimers({ now: new Date('2026-06-01T08:00:00Z') });
+    const { watcher, woken, connector } = setup('medium', 'bundled');
+    await watcher.review(connector, ['"Rechnung" 1']);
+    expect(woken).toHaveLength(0);
+    vi.advanceTimersByTime(8 * 60 * 60_000 - 1);
+    expect(woken).toHaveLength(0);
+    vi.advanceTimersByTime(1);
+    expect(woken).toHaveLength(1);
+    watcher.close();
   });
 });

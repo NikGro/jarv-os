@@ -382,6 +382,16 @@ export const Proactivity = z.enum(['low', 'medium', 'high']);
 export type Proactivity = z.infer<typeof Proactivity>;
 export const DEFAULT_PROACTIVITY: Proactivity = 'medium';
 
+/**
+ * Wie der Ereignis-Wächter Wichtiges weitergibt: `immediate` sofort, aber höchstens alle
+ * `EVENT_COOLDOWN_MINUTES` je Person (was dazwischen kommt, folgt gesammelt); `bundled`
+ * gesammelt zu den festen Zeiten `EVENT_DIGEST_TIMES` (Ortszeit).
+ */
+export const EventDelivery = z.enum(['immediate', 'bundled']);
+export type EventDelivery = z.infer<typeof EventDelivery>;
+export const EVENT_COOLDOWN_MINUTES = 15;
+export const EVENT_DIGEST_TIMES = ['07:30', '18:00'] as const;
+
 /** Die Anbieter, mit denen sich Jarv-OS verbindet. */
 export const ConnectorProvider = z.enum(['google', 'microsoft', 'icloud']);
 export type ConnectorProvider = z.infer<typeof ConnectorProvider>;
@@ -393,7 +403,7 @@ export type ConnectorService = z.infer<typeof ConnectorService>;
 /** Welche Dienste jeder Anbieter mitbringt. */
 export const CONNECTOR_SERVICES: Record<ConnectorProvider, readonly ConnectorService[]> = {
   google: ['mail', 'calendar', 'tasks'],
-  microsoft: ['mail', 'calendar'],
+  microsoft: ['mail', 'calendar', 'tasks'],
   icloud: ['calendar', 'tasks'],
 };
 
@@ -460,6 +470,7 @@ export const SettingsData = z.object({
     .object({ intervalMinutes: WatcherInterval.default(DEFAULT_SYNC_INTERVAL) })
     .default({ intervalMinutes: DEFAULT_SYNC_INTERVAL }),
   proactivity: Proactivity.default(DEFAULT_PROACTIVITY),
+  eventDelivery: EventDelivery.default('immediate'),
   models: ModelChoice.default(DEFAULT_MODELS),
   speech: z
     .object({
@@ -483,7 +494,7 @@ export type SettingsData = z.output<typeof SettingsData>;
  * Die Einstellungen, die tatsächlich gelten: Im empfohlenen Modus fragt der Agent bei
  * gefährlichen Befehlen nach, Jarv-OS hört selbst zu und liest selbst vor, der
  * Herzschlag schaut alle 30 Minuten, der Synchronitäts-Wächter jede Stunde, die Proaktivität
- * steht auf „mittel“, und jede Rolle hat ihr empfohlenes Modell.
+ * steht auf „mittel“, der Ereignis-Wächter meldet sofort, und jede Rolle hat ihr empfohlenes Modell.
  */
 export function effectiveSettings(data: SettingsData): SettingsData {
   if (data.advanced) return data;
@@ -492,6 +503,7 @@ export function effectiveSettings(data: SettingsData): SettingsData {
     heartbeat: { ...data.heartbeat, intervalMinutes: DEFAULT_HEARTBEAT_INTERVAL },
     sync: { intervalMinutes: DEFAULT_SYNC_INTERVAL },
     proactivity: DEFAULT_PROACTIVITY,
+    eventDelivery: 'immediate',
     models: DEFAULT_MODELS,
     speech: { ...data.speech, engine: 'local' },
     approvals: { ...data.approvals, mode: 'ask' },

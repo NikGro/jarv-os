@@ -16,10 +16,12 @@ const GOOGLE_SCOPES = [
   'https://www.googleapis.com/auth/gmail.readonly',
   'https://www.googleapis.com/auth/gmail.compose',
   'https://www.googleapis.com/auth/calendar.events',
+  'https://www.googleapis.com/auth/calendar.calendarlist.readonly',
   'https://www.googleapis.com/auth/tasks',
 ];
 const MICROSOFT = 'https://login.microsoftonline.com/common/oauth2/v2.0';
-const MICROSOFT_SCOPES = 'offline_access User.Read Mail.ReadWrite Calendars.ReadWrite';
+const MICROSOFT_SCOPES =
+  'offline_access User.Read Mail.ReadWrite Calendars.ReadWrite Tasks.ReadWrite';
 
 interface TokenResponse {
   access_token: string;

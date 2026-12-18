@@ -172,6 +172,8 @@ const eventWatcher = new EventWatcher({
   jobs,
   ready: () => ['unchecked', 'working'].includes(account.status().state),
   proactivity: () => currentSettings(store).proactivity,
+  delivery: () => currentSettings(store).eventDelivery,
+  timeZone: () => proactive.timeZone(),
   mainConversation: (owner) => chat.ensureMain(owner),
   wake: (owner, title, text, payload) => {
     proactive.event(owner, 'connector', title, text, null, payload);

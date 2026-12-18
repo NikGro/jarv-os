@@ -11,7 +11,7 @@ import type {
 } from './types.js';
 
 const GMAIL = 'https://gmail.googleapis.com/gmail/v1/users/me';
-const CALENDAR = 'https://www.googleapis.com/calendar/v3/calendars/primary';
+const CALENDAR = 'https://www.googleapis.com/calendar/v3';
 const TASKS = 'https://tasks.googleapis.com/tasks/v1';
 /** So viele neue Einträge holt ein Abholen höchstens. */
 const NEWS_LIMIT = 20;
@@ -40,6 +40,12 @@ interface GoogleEvent {
   description?: string;
   start?: { dateTime?: string; date?: string };
   end?: { dateTime?: string; date?: string };
+}
+
+interface GoogleCalendar {
+  id: string;
+  primary?: boolean;
+  selected?: boolean;
 }
 
 interface GoogleTask {
@@ -145,25 +151,54 @@ function toEvent(event: GoogleEvent): CalendarEvent {
   };
 }
 
+/**
+ * Die Kalender, die die Person in Google Kalender eingeblendet hat. Fehlt einer Verbindung
+ * aus der Zeit vor der Kalenderliste die Berechtigung, bleibt es beim Hauptkalender.
+ */
+async function calendarIds(token: Token): Promise<string[]> {
+  try {
+    const { items = [] } = await requestJson<{ items?: GoogleCalendar[] }>(
+      withQuery(`${CALENDAR}/users/me/calendarList`, { minAccessRole: 'reader' }),
+      { token: await token() },
+    );
+    const shown = items.filter((c) => c.selected === true || c.primary === true).map((c) => c.id);
+    return shown.length > 0 ? shown : ['primary'];
+  } catch {
+    return ['primary'];
+  }
+}
+
+const eventsOf = (id: string) => `${CALENDAR}/calendars/${encodeURIComponent(id)}/events`;
+
 function calendar(token: Token, now: () => Date): CalendarService {
+  /** Fragt alle eingeblendeten Kalender ab und legt die Termine zusammen. */
+  const across = async (query: Record<string, string | number>) => {
+    const found = await Promise.all(
+      (await calendarIds(token)).map(async (id) => {
+        const { items = [] } = await requestJson<{ items?: GoogleEvent[] }>(
+          withQuery(eventsOf(id), query),
+          { token: await token() },
+        );
+        return items.map(toEvent);
+      }),
+    );
+    return found.flat();
+  };
   return {
     async list(from, to) {
-      const { items = [] } = await requestJson<{ items?: GoogleEvent[] }>(
-        withQuery(`${CALENDAR}/events`, {
-          timeMin: from.toISOString(),
-          timeMax: to.toISOString(),
-          singleEvents: 'true',
-          orderBy: 'startTime',
-          maxResults: 100,
-        }),
-        { token: await token() },
-      );
-      return items.map(toEvent);
+      const events = await across({
+        timeMin: from.toISOString(),
+        timeMax: to.toISOString(),
+        singleEvents: 'true',
+        orderBy: 'startTime',
+        maxResults: 100,
+      });
+      return events.sort((a, b) => a.start.localeCompare(b.start));
     },
     async create(event) {
       const at = (value: string) =>
         event.allDay ? { date: value.slice(0, 10) } : { dateTime: value };
-      const created = await requestJson<GoogleEvent>(`${CALENDAR}/events`, {
+      const created = await requestJson<GoogleEvent>(eventsOf('primary'), {
         method: 'POST',
         token: await token(),
         body: {
@@ -179,18 +214,13 @@ function calendar(token: Token, now: () => Date): CalendarService {
     async news(cursor) {
       const at = now().toISOString();
       if (!cursor) return { lines: [], cursor: at };
-      const { items = [] } = await requestJson<{ items?: GoogleEvent[] }>(
-        withQuery(`${CALENDAR}/events`, {
-          updatedMin: cursor,
-          singleEvents: 'true',
-          showDeleted: 'false',
-          maxResults: NEWS_LIMIT,
-        }),
-        { token: await token() },
-      );
-      const lines = items
-        .map(toEvent)
-        .map((e) => `New or changed event: "${e.title}" at ${e.start}`);
+      const events = await across({
+        updatedMin: cursor,
+        singleEvents: 'true',
+        showDeleted: 'false',
+        maxResults: NEWS_LIMIT,
+      });
+      const lines = events.map((e) => `New or changed event: "${e.title}" at ${e.start}`);
       return { lines, cursor: at };
     },
   };
@@ -242,7 +272,7 @@ function tasks(token: Token): TasksService {
   };
 }
 
-/** Ein Google-Konto: Gmail, der Hauptkalender und Google Tasks. */
+/** Ein Google-Konto: Gmail, die eingeblendeten Kalender und Google Tasks. */
 export function googleClient(token: Token, now: () => Date = () => new Date()): ProviderClient {
   return { mail: gmail(token), calendar: calendar(token, now), tasks: tasks(token) };
 }

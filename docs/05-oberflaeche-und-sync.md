@@ -336,6 +336,7 @@ Jarv-OS soll sich nicht verstellen lassen, wenn man nur damit leben will. Darum 
 | **Herzschlag** | alle 30 Minuten | alle 15, 30, 60 oder 120 Minuten |
 | **Synchronitäts-Wächter** | jede Stunde | alle 15, 30, 60 oder 120 Minuten |
 | **Eigeninitiative** | mittel | niedrig, mittel oder hoch |
+| **Meldungen des Ereignis-Wächters** | sofort (höchstens alle 15 Minuten, dazwischen gesammelt) | sofort oder gebündelt um 07:30 und 18:00 Uhr |
 | **Modelle** | Opus für den Hauptagenten, Sonnet für Helfer, Haiku für Wächter | je Rolle Opus, Sonnet oder Haiku |
 
 Vorlieben bleiben in beiden Modi sichtbar: Mitteilungen, Antworten vorlesen, Darstellung, Sprache, Wesen, Profil, Personen, Zugang und Apps. Die Werte des erweiterten Modus bleiben gespeichert; der Core wendet im empfohlenen Modus nur die Empfehlung an (`effectiveSettings` in `packages/schema`), und beim Zurückschalten gilt wieder, was eingestellt war.

@@ -1,4 +1,4 @@
-import { requestJson, withQuery } from './http.js';
+import { ConnectorError, requestJson, withQuery } from './http.js';
 import { htmlToText, mailLine } from './mail.js';
 import type {
   CalendarEvent,
@@ -6,6 +6,8 @@ import type {
   MailService,
   MailSummary,
   ProviderClient,
+  Reminder,
+  TasksService,
 } from './types.js';
 
 const GRAPH = 'https://graph.microsoft.com/v1.0/me';
@@ -35,6 +37,19 @@ interface GraphEvent {
   end?: { dateTime?: string };
   location?: { displayName?: string };
   bodyPreview?: string;
+}
+
+interface GraphTaskList {
+  id: string;
+  displayName?: string;
+  wellknownListName?: string;
+}
+
+interface GraphTask {
+  id: string;
+  title?: string;
+  body?: { content?: string };
+  dueDateTime?: { dateTime?: string };
 }
 
 function summary(message: GraphMessage): MailSummary {
@@ -182,7 +197,73 @@ function calendar(token: Token, now: () => Date): CalendarService {
   };
 }
 
-/** Ein Microsoft-Konto: Outlook-Mail und der Outlook-Kalender. */
+/**
+ * Eine Aufgabe heißt nach Liste und Aufgabe; beide Teile sind für die Adresse kodiert, so
+ * stört kein Zeichen der Graph-Kennungen.
+ */
+const taskId = (list: string, task: string) =>
+  `${encodeURIComponent(list)}/${encodeURIComponent(task)}`;
+
+/** Microsoft To Do: offene Aufgaben aus allen Listen; neue landen in der Standardliste. */
+function tasks(token: Token): TasksService {
+  const lists = async () =>
+    (
+      await requestJson<{ value?: GraphTaskList[] }>(`${GRAPH}/todo/lists`, {
+        token: await token(),
+      })
+    ).value ?? [];
+  return {
+    async list() {
+      const all = await Promise.all(
+        (await lists()).map(async (list) => {
+          const { value = [] } = await requestJson<{ value?: GraphTask[] }>(
+            withQuery(`${GRAPH}/todo/lists/${encodeURIComponent(list.id)}/tasks`, {
+              $filter: "status ne 'completed'",
+              $top: 100,
+            }),
+            { token: await token() },
+          );
+          return value.map((task): Reminder => ({
+            id: taskId(list.id, task.id),
+            title: task.title ?? '',
+            notes: task.body?.content ?? '',
+            due: task.dueDateTime?.dateTime?.slice(0, 10) ?? null,
+            list: list.displayName ?? '',
+          }));
+        }),
+      );
+      return all.flat();
+    },
+    async create({ title, notes, due }) {
+      const found = await lists();
+      const list = found.find((l) => l.wellknownListName === 'defaultList') ?? found[0];
+      if (!list) throw new ConnectorError('Dieses Microsoft-Konto hat keine Aufgabenliste.');
+      const task = await requestJson<GraphTask>(
+        `${GRAPH}/todo/lists/${encodeURIComponent(list.id)}/tasks`,
+        {
+          method: 'POST',
+          token: await token(),
+          body: {
+            title,
+            body: notes ? { content: notes, contentType: 'text' } : undefined,
+            dueDateTime: due ? { dateTime: `${due}T00:00:00`, timeZone: 'UTC' } : undefined,
+          },
+        },
+      );
+      return { id: taskId(list.id, task.id), title, notes, due, list: list.displayName ?? '' };
+    },
+    async complete(id) {
+      const [list = '', task = ''] = id.split('/');
+      await requestJson(`${GRAPH}/todo/lists/${list}/tasks/${task}`, {
+        method: 'PATCH',
+        token: await token(),
+        body: { status: 'completed' },
+      });
+    },
+  };
+}
+
+/** Ein Microsoft-Konto: Outlook-Mail, der Outlook-Kalender und Microsoft To Do. */
 export function microsoftClient(token: Token, now: () => Date = () => new Date()): ProviderClient {
-  return { mail: mail(token, now), calendar: calendar(token, now) };
+  return { mail: mail(token, now), calendar: calendar(token, now), tasks: tasks(token) };
 }

@@ -70,6 +70,41 @@ describe('Google', () => {
     await tasks?.complete('L1/T1');
     expect(seen.at(-1)).toMatchObject({ method: 'PATCH', body: '{"status":"completed"}' });
   });
+
+  it('liest Termine aus allen eingeblendeten Kalendern', async () => {
+    fakeFetch(({ url }) => {
+      if (url.includes('/calendarList'))
+        return {
+          body: {
+            items: [
+              { id: 'anna@example.org', primary: true, selected: true },
+              { id: 'familie#group@example.org', selected: true },
+              { id: 'ausgeblendet', selected: false },
+            ],
+          },
+        };
+      const at = (id: string, start: string) => ({
+        body: {
+          items: [{ id, summary: id, start: { dateTime: start }, end: { dateTime: start } }],
+        },
+      });
+      if (url.includes('/calendars/anna%40example.org/events'))
+        return at('Arzt', '2026-06-02T09:00:00Z');
+      if (url.includes('/calendars/familie%23group%40example.org/events'))
+        return at('Kita', '2026-06-01T15:00:00Z');
+      return undefined;
+    });
+    const events = await googleClient(token, now).calendar?.list(now(), now());
+    expect(events?.map((e) => e.title)).toEqual(['Kita', 'Arzt']);
+  });
+
+  it('bleibt ohne Kalenderliste beim Hauptkalender', async () => {
+    const seen = fakeFetch(({ url }) =>
+      url.includes('/calendars/primary/events') ? { body: { items: [] } } : undefined,
+    );
+    expect(await googleClient(token, now).calendar?.list(now(), now())).toEqual([]);
+    expect(seen.some((r) => r.url.includes('/calendars/primary/events'))).toBe(true);
+  });
 });
 
 describe('Microsoft', () => {
@@ -126,6 +161,41 @@ describe('Microsoft', () => {
     expect(new URL(seen[0]?.url ?? '').searchParams.get('$filter')).toBe(
       'receivedDateTime gt 2026-06-01T08:00:00Z',
     );
+  });
+});
+
+describe('Microsoft To Do', () => {
+  it('liest offene Aufgaben, legt neue in der Standardliste an und hakt ab', async () => {
+    const seen = fakeFetch(({ url, method }) => {
+      if (url.endsWith('/todo/lists'))
+        return {
+          body: {
+            value: [
+              { id: 'L1', displayName: 'Einkauf' },
+              { id: 'L/2', displayName: 'Aufgaben', wellknownListName: 'defaultList' },
+            ],
+          },
+        };
+      if (method === 'POST') return { body: { id: 'T9' } };
+      if (method === 'PATCH') return { body: {} };
+      if (url.includes('/todo/lists/L1/tasks?'))
+        return {
+          body: {
+            value: [{ id: 'T1', title: 'Milch', dueDateTime: { dateTime: '2026-06-02T00:00:00' } }],
+          },
+        };
+      if (url.includes('/tasks?')) return { body: { value: [] } };
+      return undefined;
+    });
+    const tasks = microsoftClient(token, now).tasks;
+    expect(await tasks?.list()).toEqual([
+      { id: 'L1/T1', title: 'Milch', notes: '', due: '2026-06-02', list: 'Einkauf' },
+    ]);
+    const created = await tasks?.create({ title: 'Anrufen', notes: '', due: null });
+    expect(created?.id).toBe('L%2F2/T9');
+    await tasks?.complete(created?.id ?? '');
+    expect(seen.at(-1)).toMatchObject({ method: 'PATCH', body: '{"status":"completed"}' });
+    expect(seen.at(-1)?.url).toContain('/todo/lists/L%2F2/tasks/T9');
   });
 });
 
