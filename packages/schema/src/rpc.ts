@@ -94,6 +94,9 @@ export interface UsageWindow {
  * Anfragen, die keine Objekte verändern: Gedächtnis und Skills lesen und pflegen, Läufe steuern.
  * Jede Methode hat ein Schema für ihre Parameter; die Ergebnistypen stehen in `RpcResults`.
  */
+/** So lang darf der Export eines früheren Assistenten beim Umzug höchstens sein. */
+export const MIGRATION_TEXT_LIMIT = 200_000;
+
 export const rpcMethods = {
   'memory.read': z.object({ pillar: Pillar }),
   'memory.write': z.object({ pillar: Pillar, content: z.string() }),
@@ -118,6 +121,14 @@ export const rpcMethods = {
   'skills.catalogRead': z.object({ source: CatalogSource, name: SkillName }),
   /** Übernimmt einen Skill aus dem Katalog mit allen Dateien. */
   'skills.adopt': z.object({ source: CatalogSource, name: SkillName }),
+  /**
+   * Umzug von einem früheren Assistenten: Ein Helfer sortiert dessen Export in Gedächtnis,
+   * Charakter, Skills und, mit `chats`, frühere Gespräche ins Journal.
+   */
+  'migration.import': z.object({
+    text: z.string().trim().min(1).max(MIGRATION_TEXT_LIMIT),
+    chats: z.boolean(),
+  }),
   /** Die Werkzeuge, die der Agent gerade hat. */
   'tools.list': z.object({}),
   'chat.stop': z.object({ conversationId: ObjectId }),
@@ -236,6 +247,7 @@ export interface RpcResults {
   'skills.catalog': CatalogSkill[];
   'skills.catalogRead': string;
   'skills.adopt': null;
+  'migration.import': null;
   'tools.list': ToolInfo[];
   'chat.stop': null;
   'chat.retry': null;

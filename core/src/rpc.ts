@@ -22,6 +22,7 @@ import type { RemoteLink } from './remote.js';
 import type { SkillCatalog } from './skill-catalog.js';
 import type { Skills } from './skills.js';
 import type { Speech } from './speech.js';
+import type { Migration } from './agent/migration.js';
 import type { Store } from './store.js';
 import { isVisible, removeOwned } from './visibility.js';
 import type { Workspace } from './workspace.js';
@@ -35,6 +36,7 @@ export interface RpcContext {
   journal: Journal;
   skills: Skills;
   catalog: SkillCatalog;
+  migration: Migration;
   approvals: Approvals;
   jobs: Jobs;
   vault: Vault;
@@ -74,6 +76,7 @@ function createHandlers({
   journal,
   skills,
   catalog,
+  migration,
   approvals,
   jobs,
   vault,
@@ -123,6 +126,10 @@ function createHandlers({
     'skills.catalogRead': ({ source, name }) => catalog.read(source, name),
     'skills.adopt': async ({ source, name }) => {
       await catalog.adopt(source, name);
+      return null;
+    },
+    'migration.import': ({ text, chats }, { accountId }) => {
+      migration.start(accountId, text, chats);
       return null;
     },
     'tools.list': () => [...tools],

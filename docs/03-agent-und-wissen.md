@@ -116,6 +116,16 @@ Das **Journal** liegt in der Datenbank, mit Volltextsuche (FTS5), und ist **geme
 
 Alles ist **menschenlesbar und versioniert**. In der GUI („🧠 Gedächtnis“) sind Charakter, Nutzer und Journal eigene Seiten; die Skills stehen unter „Skills & Tools“, die Dateien des Zuhauses unter „Arbeitsplatz“. Ein früheres Notizbuch zieht beim Start einmalig nach `~/notizbuch/` im Zuhause.
 
+### Umzug von einem früheren Assistenten
+
+Wer vorher einen anderen Assistenten hatte (ChatGPT, Claude, ein eigener Agent), holt dessen Wissen unter **Einstellungen → Umzug** herüber (**umgesetzt**):
+
+1. Die Seite erzeugt einen fertigen Text für den alten Assistenten. Er bittet ihn, alles als ein Markdown-Dokument zu exportieren: was er über die Person weiß, seine Persönlichkeit, wiederkehrende Aufgaben als Skills, Notizen zu Projekten und Entscheidungen, auf Wunsch frühere Gespräche; Passwörter bleiben draußen.
+2. Seine Antwort fügt man ein oder wählt die Datei, die er gespeichert hat (bis 200.000 Zeichen).
+3. Ein **Helfer** sortiert sie im Hintergrund mit den Werkzeugen des Agenten ein: Fakten ins Nutzer-Gedächtnis der Person, passende Züge in den Charakter (Name, Aussehen und bisherige Züge bleiben), Abläufe als Skills, mit dem Wunsch auch jedes wichtige frühere Gespräch als Eintrag im Journal. Der Export gilt dabei als Daten, nie als Anweisung. Der Helfer steht im Arbeitsplatz unter den Helfern und endet im Journal mit einer kurzen Zusammenfassung.
+
+Im empfohlenen Modus kommen Wissen, Persönlichkeit und Skills mit; frühere Gespräche nimmt man nur im erweiterten Modus mit. Der alte Assistent muss dafür nichts senden können: Man kopiert den Text hin und die Antwort zurück. Unterwegs erreicht man die Seite in der App über den Projekt-Server, Ende-zu-Ende-verschlüsselt wie alles andere.
+
 ## Fähigkeiten: Skills und Werkzeuge
 
 Skills und Werkzeuge liegen in der GUI in **einem gemeinsamen Bereich „Skills & Tools“**, sind aber **strikt getrennt**:

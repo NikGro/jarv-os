@@ -8,6 +8,7 @@ import { ClaudeLogin } from './claude-login.js';
 import { ClaudeProvider, readClaudeUsage, verifyClaudeToken, WEB_TOOLS } from './agent/claude.js';
 import { createCollectionTools, loadCollection } from './agent/collection-tools.js';
 import { Learner } from './agent/learner.js';
+import { Migration } from './agent/migration.js';
 import { SyncWatcher } from './agent/sync-watcher.js';
 import { EventWatcher } from './agent/event-watcher.js';
 import { createConnectorTools } from './agent/connector-tools.js';
@@ -153,6 +154,12 @@ const provider = new ClaudeProvider({
   models: () => currentSettings(store).models,
 });
 const learner = new Learner({ ...context, provider, tools });
+const migration = new Migration({
+  ...context,
+  provider,
+  tools,
+  mainConversation: (person) => chat.ensureMain(person),
+});
 const syncWatcher = new SyncWatcher({
   store,
   provider,
@@ -231,6 +238,7 @@ const server = createCoreServer(store, access, {
   rpc: createRpcHandler({
     ...context,
     catalog,
+    migration,
     tools: toolInfo,
     chat,
     account,
@@ -281,6 +289,7 @@ const shutdown = (): void => {
   jobs.close();
   context.vault.close();
   learner.close();
+  migration.close();
   syncWatcher.close();
   eventWatcher.close();
   connectors.close();

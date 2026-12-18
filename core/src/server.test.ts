@@ -22,6 +22,7 @@ import { ClaudeLogin } from './claude-login.js';
 import { Connectors } from './connectors/connectors.js';
 import { Journal } from './journal.js';
 import { Knowledge } from './knowledge.js';
+import { Migration } from './agent/migration.js';
 import { SkillCatalog } from './skill-catalog.js';
 import { Skills } from './skills.js';
 import { Approvals } from './approvals.js';
@@ -84,16 +85,13 @@ async function startCore(relayUrl?: string): Promise<TestCore> {
   );
   const access = new Access(join(dir, 'geheim'));
   const token = await access.setup(USERNAME, PASSWORD, { kind: 'app', name: 'Test' });
-  const chat = new ChatService({
-    ...context,
-    tools: [],
-    provider: {
-      // eslint-disable-next-line require-yield -- dieser Anbieter antwortet nie
-      async *run() {
-        await Promise.resolve();
-      },
+  const provider = {
+    // eslint-disable-next-line require-yield -- dieser Anbieter antwortet nie
+    async *run() {
+      await Promise.resolve();
     },
-  });
+  };
+  const chat = new ChatService({ ...context, tools: [], provider });
   const proactive = new Proactive({
     store,
     jobs: context.jobs,
@@ -118,6 +116,12 @@ async function startCore(relayUrl?: string): Promise<TestCore> {
     rpc: createRpcHandler({
       ...context,
       catalog: new SkillCatalog(context.skills, []),
+      migration: new Migration({
+        ...context,
+        tools: [],
+        provider,
+        mainConversation: (person) => chat.ensureMain(person),
+      }),
       tools: [],
       chat,
       account,

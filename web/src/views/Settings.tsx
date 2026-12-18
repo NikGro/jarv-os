@@ -17,11 +17,13 @@ import {
   Smartphone,
   SunMoon,
   type LucideIcon,
+  Truck,
 } from 'lucide-react';
 import { useState } from 'react';
 import { AccountSettings } from '@/account';
 import { ApprovalSettings } from '@/approvals/ApprovalSettings';
 import { VaultSettings } from '@/vault/VaultSettings';
+import { MigrationSettings } from '@/migration/MigrationSettings';
 import { AccessSettings } from '@/auth';
 import { PeopleSettings } from '@/profile/PeopleSettings';
 import { ProfileSettings } from '@/profile/ProfileSettings';
@@ -191,6 +193,7 @@ const sections = [
   'notifications',
   'speech',
   'time',
+  'migration',
 ] as const;
 type SettingsSection = (typeof sections)[number];
 
@@ -207,6 +210,7 @@ const sectionIcons: Record<SettingsSection, LucideIcon> = {
   notifications: Bell,
   speech: Mic,
   time: Clock,
+  migration: Truck,
 };
 
 /** Untermenü der Einstellungen: am Desktop links daneben, am Handy als eigene Liste. */
@@ -311,6 +315,9 @@ export function Settings({
         )}
         {active === 'speech' && <SpeechSettings />}
         {active === 'time' && <TimeSettings />}
+        {active === 'migration' && (
+          <MigrationSettings creatureName={creature?.data.name ?? t('app.name')} />
+        )}
       </div>
     </Page>
   );

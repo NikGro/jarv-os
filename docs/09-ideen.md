@@ -12,10 +12,6 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. Neue 
 
 - **Ereignis-Wächter ausbauen:** Auch Webhooks und der Herzschlag laufen über ihn, sodass er alles Hereinkommende sieht. Wird der Hauptagent zu oft geweckt, kommt eine Sammelmeldung dazu (sofort melden oder gebündelt, etwa morgens und abends). Weitere Verbindungen: Microsoft To Do, weitere Kalender als den Hauptkalender bei Google.
 
-### Aus früheren Runden
-
-- **Alten Agenten umziehen:** eine Seite über den Projekt-Server, die einen fertigen Text für den alten Agenten erzeugt, damit er Wissen, Persönlichkeit, Skills und auf Wunsch Chatverläufe herüberschickt; ein Hintergrund-Worker sortiert alles in die Bereiche von Jarv-OS. Im empfohlenen Modus mit Persönlichkeit und Skills, ohne Chatverläufe.
-
 ## Später
 
 - Gesundheitsdaten: Apple Health und Google Health Connect, ebenfalls per Knopf verbunden, soweit die Anbieter das zulassen.
