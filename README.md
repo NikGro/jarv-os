@@ -26,7 +26,7 @@ Angetrieben von **Claude** (Opus, Sonnet und Haiku 5.5, je nach Aufgabe) über d
 | 2 | [Systemarchitektur](docs/02-architektur.md) | Schichten, Supervisor, Core, Arbeitsplätze (Incus), Erweiterungen, Jarv-OS-Werkzeuge zuerst |
 | 3 | [Agent, Wissen & Lernen](docs/03-agent-und-wissen.md) | Ein Agent und Subagenten, Charakter · Nutzer · Journal, Zeichenlimits, mehrere Personen, Skills vs. Werkzeuge, Katalog, Lern- und Synchronitäts-Wächter, Modelle |
 | 4 | [Proaktivität](docs/04-proaktivitaet.md) | Hauptchat, Herzschlag, Zeitpläne, Ereignis-Auslöser, offene Arbeit |
-| 5 | [Oberfläche, Widgets, Sprache & Sync](docs/05-oberflaeche-und-sync.md) | Objektmodell, Kanäle, Mini-UI, Sprachein- und -ausgabe, Gestaltung (Akzent aus dem Wesen, Dunkel/Hell), Mehrsprachigkeit, Hintergrund-Fenster & Gedanken, Verbindung zum Handy, 3D-Wesen, Bildschirm am Gerät |
+| 5 | [Oberfläche, Widgets, Sprache & Sync](docs/05-oberflaeche-und-sync.md) | Objektmodell, Kanäle, Mini-UI, Sprachein- und -ausgabe, Gestaltung (Akzent aus dem Wesen, Dunkel/Hell), Mehrsprachigkeit, Hintergrundarbeit & Gedanken, Verbindung zum Handy, 3D-Wesen, Bildschirm am Gerät |
 | 6 | [Sicherheit & Vertrauen](docs/06-sicherheit-und-vertrauen.md) | Berechtigungen (proaktiv als Standard), Tresor, Prompt-Injection, Undo |
 | 7 | [Technik & Roadmap](docs/07-technik-und-roadmap.md) | Stack-Empfehlung, Repo-Struktur, Lizenz, Meilensteine |
 | 8 | [Offene Fragen](docs/08-offene-fragen.md) | Entscheidungen, die noch ausstehen |
