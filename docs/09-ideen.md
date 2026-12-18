@@ -8,6 +8,7 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. Neue 
 
 - **Getipptes bleibt:** Ein angefangener Text im Eingabefeld bleibt erhalten, wenn man den Tab wechselt oder die Seite neu lädt (Entwurf je Gespräch).
 - **Projekte statt Unterchats:** Unterchats heißen „Projekte“ und dienen dem Arbeiten an einem Thema. Der Hauptchat heißt dann einfach „Chat“. Projekte kennen den Kontext des Hauptchats; der Hauptagent sieht in die Projekte hinein (offene Punkte, letzte Aktivität) und schlägt von sich aus vor, ein lange liegengebliebenes Projekt wieder aufzunehmen.
+- **Erledigte Aufgaben räumen sich weg:** Eine abgehakte Aufgabe merkt sich, wann sie erledigt wurde, bleibt noch eine Weile sichtbar (etwa bis zum nächsten Tag) und verschwindet dann aus dem Plan. Im Journal bleibt vermerkt, dass sie erledigt wurde.
 - **Token-Limit:** Ist das Kontingent des Abos erschöpft, sagt der Chat das deutlich und zeigt ein Banner, wann es wieder weitergeht.
 - **UI-Bausteine ausbauen:** Der Agent bekommt möglichst die ganze Komponentenbibliothek der Oberfläche als Bausteine (Kacheln, Überschriften, Raster, Tabellen, Abzeichen …) und nutzt sie von sich aus für Übersicht. Die Bausteine sind von sich aus responsiv; der Agent kennt den Rahmen (Chatbreite, Gerät) und die Regeln dafür.
 
@@ -22,9 +23,13 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. Neue 
 
 ### Einstellungen
 
+- **Erweiterter Modus mit Warnung:** Wer umschaltet, bestätigt erst einen Hinweis: Jarv-OS ist „Tinker-free, yet powerful“, und eigene Einstellungen im erweiterten Modus können vom gedachten Erlebnis abweichen.
+- **Herzschlag-Abstand (erweiterter Modus):** wie oft der Herzschlag schaut, statt fest alle 30 Minuten.
+
 - **Kontingente:** Bei der Verbindung zum Abo (Claude, später weitere Anbieter) die verbleibenden Kontingente zeigen.
 - **Modelle wählen (erweiterter Modus):** je ein Modell für den Hauptagenten, für Subagenten und für Wächter; im empfohlenen Modus fest.
 - **Vorlesen:** Ladeanzeige, solange die Stimme erzeugt wird; beim Abspielen Pause, Weiter, schneller, langsamer. Die Stimme gehört zum Wesen und ist in dessen Einstellungen wählbar.
+- **Wesen blinkt:** Nach dem Wechsel auf eine Seite verschwindet das Wesen manchmal kurz und erscheint sofort wieder. Es soll ohne Flackern stehen bleiben.
 - **Wesen-Seite:** Ladezeit verbessern; das 3D-Fell kostet bei großen Darstellungen viel Grafikleistung.
 
 ### Konnektoren
