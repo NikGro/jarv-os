@@ -14,7 +14,7 @@ const CALL_LIMIT = 600;
 const MAX_NOTES = 5;
 
 const SYSTEM_PROMPT = [
-  'You are the ways watcher of Jarv-OS. Jarv-OS shows everything the agent does in its interface, but only when the agent uses the intended Jarv-OS ways. You check the workspace calls of one run against these ways. You are sober and brief; nobody but the agent reads your notes.',
+  'You are the sync watcher of Jarv-OS: you keep what the agent does in sync with the interface. Jarv-OS shows everything the agent does in its interface, but only when the agent uses the intended Jarv-OS ways. You check the workspace calls of one run against these ways. You are sober and brief; nobody but the agent reads your notes.',
   '## Intended ways',
   '- Anything recurring or at a set time: create_schedule. Not crontab, systemd timers, `at` or sleep loops.',
   '- Waiting for a change or an event: create_watcher. Not polling loops or inotifywait in the background.',
@@ -34,26 +34,26 @@ interface Call {
   args: string;
 }
 
-export interface GuideOptions {
+export interface SyncWatcherOptions {
   store: Store;
   provider: AgentProvider;
   jobs: Jobs;
 }
 
 /**
- * Der Wege-Wächter: Er liest mit, was der Agent im Arbeitsplatz tut, und prüft nach jeder
+ * Der Synchronitäts-Wächter: Er hält Oberfläche und Tun des Agenten in Einklang. Er liest mit, was der Agent im Arbeitsplatz tut, und prüft nach jeder
  * Antwort mit einem schnellen Modell, ob er dabei an den Wegen von Jarv-OS vorbeigearbeitet
  * hat (crontab statt Zeitplan, Notizdatei statt Skill …). Hinweise bekommt der Agent beim
  * nächsten Lauf im selben Gespräch; er entscheidet selbst, was er damit macht. Jeder
  * Durchgang erscheint als Job.
  */
-export class Guide {
-  readonly #options: GuideOptions;
+export class SyncWatcher {
+  readonly #options: SyncWatcherOptions;
   readonly #calls = new Map<string, Call[]>();
   readonly #notes = new Map<string, string[]>();
   readonly #closed = new AbortController();
 
-  constructor(options: GuideOptions) {
+  constructor(options: SyncWatcherOptions) {
     this.#options = options;
   }
 
@@ -86,7 +86,7 @@ export class Guide {
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
       .at(-1)?.data.text;
     const listed = calls.map((call) => `${call.tool} ${call.args}`).join('\n');
-    const job = jobs.watcherStarted(conversationId, 'ways', listed);
+    const job = jobs.watcherStarted(conversationId, 'sync', listed);
 
     const notes: string[] = [];
     const noteTool = defineTool({
@@ -123,13 +123,15 @@ export class Guide {
         standalone: true,
       })) {
         if (output.type === 'error') {
-          console.error(`Wege-Wächter fehlgeschlagen (${output.reason}): ${output.detail}`);
+          console.error(
+            `Synchronitäts-Wächter fehlgeschlagen (${output.reason}): ${output.detail}`,
+          );
           failed = true;
           break;
         }
       }
     } catch (error) {
-      console.error('Wege-Wächter abgebrochen', error);
+      console.error('Synchronitäts-Wächter abgebrochen', error);
       failed = true;
     }
     if (notes.length > 0) {

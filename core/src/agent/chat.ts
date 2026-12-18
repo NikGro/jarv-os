@@ -34,7 +34,7 @@ export interface ChatServiceOptions {
   onReply?: (conversationId: string) => void;
   /** Alle Personen mit Konto, damit der Agent weiß, mit wem er spricht. */
   people?: () => Person[];
-  /** Hinweise des Wege-Wächters, die der nächste Lauf im Gespräch mitbekommt. */
+  /** Hinweise des Synchronitäts-Wächters, die der nächste Lauf im Gespräch mitbekommt. */
   notes?: (conversationId: string) => string[];
 }
 
@@ -68,11 +68,11 @@ function promptFor(message: Message): string {
   return `[Event from ${eventLabels[event.source]}${title}, not written by the user]\n${text}${payload}`;
 }
 
-/** Hängt Hinweise des Wege-Wächters an; der Agent entscheidet selbst, was er damit macht. */
+/** Hängt Hinweise des Synchronitäts-Wächters an; der Agent entscheidet selbst, was er damit macht. */
 function withNotes(prompt: string, notes: readonly string[]): string {
   if (notes.length === 0) return prompt;
   const list = notes.map((note) => `- ${note}`).join('\n');
-  return `${prompt}\n\n[Notes from the ways watcher about your last run, not written by the user. Correct it if you chose the way yourself, tell the person briefly if they asked for it, or ignore it if they already said it is fine.]\n${list}`;
+  return `${prompt}\n\n[Notes from the sync watcher about your last run, not written by the user. Correct it if you chose the way yourself, tell the person briefly if they asked for it, or ignore it if they already said it is fine.]\n${list}`;
 }
 
 type Message = JarvObject<'message'>;

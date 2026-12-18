@@ -312,8 +312,14 @@ export const JOB_OUTPUT_LIMIT = 4000;
 export const JobType = z.enum(['agent', 'process', 'watcher']);
 export type JobType = z.infer<typeof JobType>;
 
-/** Die Wächter: `learning` legt Gelerntes ab, `ways` achtet auf die vorgesehenen Jarv-OS-Wege. */
-export const WatcherKind = z.enum(['learning', 'ways']);
+/**
+ * Die Wächter: `learning` legt Gelerntes ab, `sync` hält Oberfläche und Jarv-OS-Wege in
+ * Einklang. Ältere Jobs heißen noch `ways`.
+ */
+export const WatcherKind = z.preprocess(
+  (value) => (value === 'ways' ? 'sync' : value),
+  z.enum(['learning', 'sync']),
+);
 export type WatcherKind = z.infer<typeof WatcherKind>;
 
 /** Ob ein Hintergrundjob noch läuft oder wie er geendet hat. */

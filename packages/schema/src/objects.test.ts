@@ -34,6 +34,17 @@ describe('parseObjectData', () => {
     expect(parseObjectData('creature', old)).not.toHaveProperty('ears');
   });
 
+  it('liest Wächter-Jobs älterer Versionen unter dem neuen Namen', () => {
+    const job = {
+      conversationId: 'c1',
+      type: 'watcher',
+      title: 'Prüfung',
+      detail: '',
+      watcher: 'ways',
+    };
+    expect(parseObjectData('job', job).watcher).toBe('sync');
+  });
+
   it('lehnt ungültige Farben des Wesens ab', () => {
     expect(() => parseObjectData('creature', { name: 'Nova', color: 'orange' })).toThrow();
   });

@@ -41,6 +41,6 @@ Werden in der CI erzwungen (`pnpm check`):
 | **Auslöser** | Herzschlag, Zeitpläne, Webhooks, Beobachter |
 | **Hauptchat** | der feste Chat je Person, in dem alle Auslöser antworten |
 | **Offene Arbeit** | übernommene Aufgabe, bis ein Prüfer sie schließt |
-| **Lern-Wächter / Wege-Wächter** | unabhängige Prüfer im Hintergrund |
+| **Lern-Wächter / Synchronitäts-Wächter** | unabhängige Prüfer im Hintergrund |
 | **Zuhause / Werkbank** | Haupt-Arbeitsplatz des Agenten / zusätzliche Arbeitsplätze |
 | **Projekt-Server** | Weiterleitung, Push und Katalog |

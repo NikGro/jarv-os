@@ -96,7 +96,7 @@ Ein Container, in dem der Agent „denkt“. Er enthält:
 - **Objekt-Store & Event-Log:** die eine Wahrheit (Aufgaben, Trigger, Läufe, Widgets …)
 - **Wissen:** Charakter, Nutzer, Journal, Skills (siehe [Kapitel 3](03-agent-und-wissen.md))
 - **Event-Bus, Herzschlag, Zeitpläne, Ereignis-Auslöser & offene Arbeit:** alles, was den Agenten proaktiv macht; Antworten entstehen im Hauptchat der Person
-- **Wächter:** Lern-Wächter und Wege-Wächter als unabhängige Hintergrundprüfer (siehe [Kapitel 4](04-proaktivitaet.md))
+- **Wächter:** Lern-Wächter und Synchronitäts-Wächter als unabhängige Hintergrundprüfer (siehe [Kapitel 4](04-proaktivitaet.md))
 - **Sprachdienst:** lokale Spracherkennung und Sprachausgabe (siehe [Kapitel 5](05-oberflaeche-und-sync.md#sprache-zuhören-und-vorlesen)); kann als eigener Container laufen
 
 Der Core hat **keinen** direkten Zugriff auf Incus/Podman, den Host oder das Claude-Token. Er spricht mit dem Supervisor über eine schmale, typisierte API, etwa `workspace.exec`, `workspace.snapshot`, `workspace.create_bench` oder `vault.get(name)`.
@@ -208,7 +208,7 @@ Einfache Regel: **Der Agent nutzt von sich aus die Werkzeuge von Jarv-OS**, also
 
 **Will der Nutzer es ausdrücklich anders, macht der Agent es so.** Es gibt keine Sperren, keine Umleitungen und keine Belehrungen.
 
-Ein unabhängiger **Wege-Wächter** beobachtet im Hintergrund, ob Aufgaben auf dem vorgesehenen Weg gelöst werden, und weist den Hauptagenten auf Abweichungen hin. Der Hauptagent entscheidet, ob er korrigiert, den Nutzer informiert oder es verwirft, weil der Nutzer schon ein generelles Okay gegeben hat (siehe [Kapitel 3](03-agent-und-wissen.md#der-wege-wächter)).
+Ein unabhängiger **Synchronitäts-Wächter** beobachtet im Hintergrund, ob Aufgaben auf dem vorgesehenen Weg gelöst werden, und weist den Hauptagenten auf Abweichungen hin. Der Hauptagent entscheidet, ob er korrigiert, den Nutzer informiert oder es verwirft, weil der Nutzer schon ein generelles Okay gegeben hat (siehe [Kapitel 3](03-agent-und-wissen.md#der-synchronitäts-wächter)).
 
 **Kaputtmachen kann man dabei nichts Wichtiges:** Die Jarv-OS-Dienste (Core, Browser-Dienst, Tresor, Auslöser) laufen außerhalb des Arbeitsplatzes. Was im Zuhause passiert, betrifft nur das Zuhause, und dafür gibt es Snapshots.
 

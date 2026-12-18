@@ -1,7 +1,7 @@
 import {
   Bot,
   ChevronRight,
-  Compass,
+  RefreshCw,
   Layers,
   LoaderCircle,
   Sparkles,
@@ -24,7 +24,7 @@ const icons: Record<string, LucideIcon> = {
   agent: Bot,
   process: SquareTerminal,
   learning: Sparkles,
-  ways: Compass,
+  sync: RefreshCw,
 };
 
 /**

@@ -40,7 +40,7 @@ Jeder Knoten lässt sich aufklappen (Tool-Aufrufe, Screenshots, Verbrauch), anha
 Ereignis → Kontext bauen → Modell → [Tool-Aufrufe → Berechtigung → Ausführen]* → Antwort (kanalgerecht)
                                                 ↘ Subagent starten (eigener Loop, eigenes Kontingent)
 → Nachbereitung durch das System: Journal · Lern-Wächter (asynchron)
-   parallel: Wege-Wächter beobachtet die Tool-Aufrufe
+   parallel: Synchronitäts-Wächter beobachtet die Tool-Aufrufe
 ```
 
 **Runtime-Empfehlung:** Weil Jarv-OS zum Start ausschließlich **Claude über ein Abo** nutzt (siehe [Modelle](#modelle-nur-claude-fest-vorgegeben)), bauen wir auf dem **Claude Agent SDK** (TypeScript) auf. Es bringt Subagenten, MCP, Skills, Hooks und Kontext-Kompaktierung bereits mit. Jarv-OS ergänzt darüber, was spezifisch ist: Objekte, Widgets, Kanäle, Proaktivität und Rechte. Die Anbindung kapseln wir hinter einer eigenen Schnittstelle (`provider`), damit später API-Keys oder weitere Anbieter möglich sind.
@@ -199,23 +199,23 @@ Jarv-OS hat zwei **Wächter**. Beide sind bewusst **losgelöst vom Hauptagenten*
 | Wächter | Wann | Prüft | Ergebnis |
 |---------|------|-------|----------|
 | **📚 Lern-Wächter** | nach jeder abgeschlossenen Aufgabe, sobald das Gespräch still ist | Wurde etwas gelernt, das abgelegt werden sollte? | legt in Nutzer, Zuhause oder Skills ab (siehe oben) |
-| **🧭 Wege-Wächter** | laufend, während der Agent arbeitet | Wird die Aufgabe auf dem vorgesehenen Jarv-OS-Weg gelöst? | Hinweis an den Hauptagenten |
+| **🔄 Synchronitäts-Wächter** | laufend, während der Agent arbeitet | Wird die Aufgabe auf dem vorgesehenen Jarv-OS-Weg gelöst, sodass sie in der Oberfläche sichtbar ist? | Hinweis an den Hauptagenten |
 
-### Der Wege-Wächter
+### Der Synchronitäts-Wächter
 
-Er liest die Tool-Aufrufe und Befehle des Hauptagenten und seiner Subagenten mit und vergleicht sie mit dem Register der vorgesehenen Wege (siehe [Kapitel 2](02-architektur.md#jarv-os-werkzeuge-zuerst)). Bei einer Abweichung schickt er dem Hauptagenten eine kurze, sachliche Notiz:
+Er hält Oberfläche und Tun des Agenten in Einklang: Jarv-OS zeigt alles, was der Agent tut, aber nur, wenn er die vorgesehenen Wege nutzt. Dazu liest er die Tool-Aufrufe und Befehle des Hauptagenten und seiner Subagenten mit und vergleicht sie mit dem Register der vorgesehenen Wege (siehe [Kapitel 2](02-architektur.md#jarv-os-werkzeuge-zuerst)). Bei einer Abweichung schickt er dem Hauptagenten eine kurze, sachliche Notiz:
 
-> 🧭 *Abweichung:* `crontab -e` für einen täglichen Bericht. Vorgesehen: ein Zeitplan (`create_schedule`). Folge: Der Zeitplan ist nicht in der GUI sichtbar.
+> 🔄 *Abweichung:* `crontab -e` für einen täglichen Bericht. Vorgesehen: ein Zeitplan (`create_schedule`). Folge: Der Zeitplan ist nicht in der GUI sichtbar.
 
 **Der Hauptagent entscheidet**, was er damit macht:
 
 - **Korrigieren**, wenn er den Weg selbst ohne Grund gewählt hat
 - **Den Nutzer kurz darauf hinweisen**, wenn der Nutzer den Umweg verlangt hat und die Folge vielleicht nicht kennt
-- **Verwerfen**, wenn der Nutzer dafür schon ein generelles Okay gegeben hat. Solche Okays stehen unter *Nutzer* („crontab ist für ihn okay“), und der Wege-Wächter sieht sie und meldet diese Fälle gar nicht erst.
+- **Verwerfen**, wenn der Nutzer dafür schon ein generelles Okay gegeben hat. Solche Okays stehen unter *Nutzer* („crontab ist für ihn okay“), und der Synchronitäts-Wächter sieht sie und meldet diese Fälle gar nicht erst.
 
-Der Wege-Wächter blockiert nie etwas, er gibt nur Hinweise.
+Der Synchronitäts-Wächter blockiert nie etwas, er gibt nur Hinweise.
 
-**Umgesetzt (erste Stufe):** Der Wege-Wächter liest die Aufrufe von `run_command`, `start_background_process` und `write_file` mit, auch die der Helfer. Nach jeder fertigen Antwort, in der es solche Aufrufe gab, prüft er sie mit Haiku 5.5 in einem eigenen Lauf ohne Sitzung gegen die vorgesehenen Wege: Zeitpläne statt crontab, Beobachter statt Abfrageschleifen, Hintergrundprozesse statt `nohup`, Aufgaben statt Notizdateien, Nutzer-Gedächtnis und Skills statt Lern-Dateien, Dateien für die Person im Zuhause statt in `/tmp`, keine Passwörter in Dateien. Er sieht dazu die letzte Nachricht der Person, damit ausdrücklich Gewünschtes keine Abweichung ist. Hinweise (`note_deviation`) bekommt der Hauptagent beim nächsten Lauf im selben Gespräch als gekennzeichneten Zusatz. Jeder Durchgang beider Wächter steht als Job im Arbeitsplatz unter „Subagenten“; der Wege-Wächter prüft dort sichtbar, was er gesehen und bemerkt hat.
+**Umgesetzt (erste Stufe):** Der Synchronitäts-Wächter liest die Aufrufe von `run_command`, `start_background_process` und `write_file` mit, auch die der Helfer. Nach jeder fertigen Antwort, in der es solche Aufrufe gab, prüft er sie mit Haiku 5.5 in einem eigenen Lauf ohne Sitzung gegen die vorgesehenen Wege: Zeitpläne statt crontab, Beobachter statt Abfrageschleifen, Hintergrundprozesse statt `nohup`, Aufgaben statt Notizdateien, Nutzer-Gedächtnis und Skills statt Lern-Dateien, Dateien für die Person im Zuhause statt in `/tmp`, keine Passwörter in Dateien. Er sieht dazu die letzte Nachricht der Person, damit ausdrücklich Gewünschtes keine Abweichung ist. Hinweise (`note_deviation`) bekommt der Hauptagent beim nächsten Lauf im selben Gespräch als gekennzeichneten Zusatz. Jeder Durchgang beider Wächter steht als Job im Arbeitsplatz unter „Subagenten“; der Synchronitäts-Wächter prüft dort sichtbar, was er gesehen und bemerkt hat.
 
 ## Kontext-Management
 
@@ -232,7 +232,7 @@ Der Wege-Wächter blockiert nie etwas, er gibt nur Hinweise.
 |-------|--------|------------|
 | `haupt` | **Claude Opus 5.5** | Hauptagent: Gespräche, Planung, schwierige Subagenten-Aufträge |
 | `arbeiter` | **Claude Sonnet 5.5** | Standard-Subagenten, Browser-Steuerung, Code, Recherche |
-| `schnell` | **Claude Haiku 5.5** | erster Blick beim Herzschlag, Einschätzung von Ereignissen, Lern-Wächter, Wege-Wächter, Prüfer für offene Arbeit und Ankündigungen, Zusammenfassungen, Titel, Kanal-Formatierung |
+| `schnell` | **Claude Haiku 5.5** | erster Blick beim Herzschlag, Einschätzung von Ereignissen, Lern-Wächter, Synchronitäts-Wächter, Prüfer für offene Arbeit und Ankündigungen, Zusammenfassungen, Titel, Kanal-Formatierung |
 
 - Die Zuordnung ist ein **Jarv-OS-Release-Bestandteil** und wird mit der Eval-Suite getestet. Neue Modellversionen kommen per Update.
 - **Kontingent statt Euro:** Abos haben Nutzungsgrenzen statt Kosten pro Token. Jarv-OS zeigt die Auslastung des Abo-Kontingents an und plant danach: Proaktives läuft möglichst mit Haiku, und wenn das Kontingent knapp wird, stuft Jarv-OS automatisch herab (z. B. Hauptagent zeitweise auf Sonnet, weniger Herzschläge) und sagt das dem Nutzer.

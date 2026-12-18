@@ -24,7 +24,7 @@ Der **aktuelle Stand** aller Grundsatzentscheidungen. Ändert sich eine Entschei
 | **Mehrere Personen** | Vorerst per Prompting und **eine Nutzer-Datei pro Person**; die Kanal-Identität bestimmt, wer spricht. | [Kap. 3](03-agent-und-wissen.md#mehrere-personen) |
 | **Skills & Tools** | Ein gemeinsamer Bereich **„Skills & Tools“** mit strikter Trennung: **Skills** (wie ich etwas selbst mache, offenes Agent-Skills-Format, der Agent schreibt und verbessert sie selbst) vs. **Werkzeuge** (wen ich frage: native Jarv-OS-Werkzeuge, später eigene MCP-Server). Hierher kommen auch externe Skills. | [Kap. 3](03-agent-und-wissen.md#fähigkeiten-skills-und-werkzeuge) |
 | **Katalog** | Skills, Werkzeuge und Erweiterungen werden direkt über einen **Katalog** auf dem Projekt-Server geteilt. | [Kap. 3](03-agent-und-wissen.md#skills-teilen-der-katalog) |
-| **Wächter** | Zwei unabhängige Hintergrundprüfer ohne Charakter: **Lern-Wächter** nach jeder Aufgabe, **Wege-Wächter** weist auf Abweichungen vom vorgesehenen Weg hin; der Hauptagent entscheidet. | [Kap. 3](03-agent-und-wissen.md#wächter-unabhängige-prüfer-im-hintergrund) |
+| **Wächter** | Zwei unabhängige Hintergrundprüfer ohne Charakter: **Lern-Wächter** nach jeder Aufgabe, **Synchronitäts-Wächter** weist auf Abweichungen vom vorgesehenen Weg hin; der Hauptagent entscheidet. | [Kap. 3](03-agent-und-wissen.md#wächter-unabhängige-prüfer-im-hintergrund) |
 | **Jarv-OS-Werkzeuge zuerst** | Der Agent nutzt von sich aus die Jarv-OS-Werkzeuge; will der Nutzer es anders, macht er es anders. Keine Sperren, keine Umleitungen. | [Kap. 2](02-architektur.md#jarv-os-werkzeuge-zuerst) |
 
 ## Proaktivität & Arbeit
