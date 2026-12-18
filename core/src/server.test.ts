@@ -101,6 +101,7 @@ async function startCore(relayUrl?: string): Promise<TestCore> {
       tools: [],
       chat,
       account,
+      usage: () => Promise.resolve(null),
       login: new ClaudeLogin(account),
       access,
       remote,

@@ -1,4 +1,12 @@
-import { createSdkMcpServer, query, tool, type SDKMessage } from '@anthropic-ai/claude-agent-sdk';
+import {
+  createSdkMcpServer,
+  query,
+  tool,
+  type SDKControlGetUsageResponse,
+  type SDKMessage,
+  type SDKUserMessage,
+} from '@anthropic-ai/claude-agent-sdk';
+import type { UsageWindow } from '@jarvos/schema';
 import { TOKEN_ENV, type Credentials, type Verdict } from '../account.js';
 import { models } from './models.js';
 import type {
@@ -221,6 +229,78 @@ export async function verifyClaudeToken(
     return 'unreachable';
   } finally {
     clearTimeout(timer);
+  }
+}
+
+type RateLimits = NonNullable<SDKControlGetUsageResponse['rate_limits']>;
+interface RateWindow {
+  utilization: number | null;
+  resets_at: string | null;
+}
+
+/** Bringt die Kontingente, wie Claude Code sie meldet, in die Form von Jarv-OS. */
+export function usageWindows(limits: RateLimits): UsageWindow[] {
+  const windows: UsageWindow[] = [];
+  const add = (kind: UsageWindow['kind'], label: string | null, window?: RateWindow | null) => {
+    if (window?.utilization == null) return;
+    windows.push({ kind, label, utilization: window.utilization, resetsAt: window.resets_at });
+  };
+  add('five_hour', null, limits.five_hour);
+  add('seven_day', null, limits.seven_day);
+  add('model', 'Opus', limits.seven_day_opus);
+  add('model', 'Sonnet', limits.seven_day_sonnet);
+  for (const window of limits.model_scoped ?? []) add('model', window.display_name, window);
+  return windows;
+}
+
+/** Wie lange das Abfragen der Kontingente höchstens dauern darf. */
+const USAGE_TIMEOUT_MS = 20_000;
+
+/**
+ * Fragt die Kontingente des Abos ab. Das SDK bietet dafür nur eine ausdrücklich
+ * experimentelle Abfrage; sie bleibt deshalb hier gekapselt, und jeder Fehler ergibt `null`.
+ */
+export async function readClaudeUsage(
+  token: string,
+  options: Pick<ClaudeProviderOptions, 'workDir' | 'configDir'>,
+): Promise<UsageWindow[] | null> {
+  const abortController = new AbortController();
+  const timer = setTimeout(() => {
+    abortController.abort();
+  }, USAGE_TIMEOUT_MS);
+  // Die Abfrage braucht eine offene Sitzung; dieser Eingang schickt nie eine Nachricht.
+  const idle: AsyncIterable<SDKUserMessage> = {
+    [Symbol.asyncIterator]: () => ({
+      next: () =>
+        new Promise<IteratorResult<SDKUserMessage>>((resolve) => {
+          abortController.signal.addEventListener('abort', () => {
+            resolve({ done: true, value: undefined });
+          });
+        }),
+    }),
+  };
+  try {
+    const session = query({
+      prompt: idle,
+      options: {
+        model: models.fast,
+        tools: [],
+        settingSources: [],
+        persistSession: false,
+        cwd: options.workDir,
+        env: claudeEnv(token, options.configDir),
+        abortController,
+      },
+    });
+    const usage = await session.usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET({
+      skipBehaviors: true,
+    });
+    return usage.rate_limits ? usageWindows(usage.rate_limits) : null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+    abortController.abort();
   }
 }
 

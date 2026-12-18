@@ -1,6 +1,6 @@
 import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk';
 import { describe, expect, it } from 'vitest';
-import { limitOf, mapSdkMessage } from './claude.js';
+import { limitOf, mapSdkMessage, usageWindows } from './claude.js';
 
 const as = (value: unknown) => value as SDKMessage;
 
@@ -141,5 +141,23 @@ describe('mapSdkMessage', () => {
         as({ type: 'result', subtype: 'error_max_turns', errors: ['zu viele'], session_id: 's1' }),
       ),
     ).toEqual({ type: 'error', reason: 'failed', detail: 'zu viele' });
+  });
+});
+
+describe('usageWindows', () => {
+  it('nimmt bekannte Fenster und Modell-Fenster, lässt leere weg', () => {
+    expect(
+      usageWindows({
+        five_hour: { utilization: 42, resets_at: '2026-12-18T15:00:00Z' },
+        seven_day: { utilization: null, resets_at: null },
+        seven_day_opus: null,
+        seven_day_sonnet: { utilization: 10, resets_at: '2026-12-21T08:00:00Z' },
+        model_scoped: [{ display_name: 'Fable', utilization: 95, resets_at: null }],
+      }),
+    ).toEqual([
+      { kind: 'five_hour', label: null, utilization: 42, resetsAt: '2026-12-18T15:00:00Z' },
+      { kind: 'model', label: 'Sonnet', utilization: 10, resetsAt: '2026-12-21T08:00:00Z' },
+      { kind: 'model', label: 'Fable', utilization: 95, resetsAt: null },
+    ]);
   });
 });

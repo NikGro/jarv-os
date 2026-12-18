@@ -5,7 +5,7 @@ import { ChatService } from './agent/chat.js';
 import { Access } from './access.js';
 import { ClaudeAccount } from './account.js';
 import { ClaudeLogin } from './claude-login.js';
-import { ClaudeProvider, verifyClaudeToken } from './agent/claude.js';
+import { ClaudeProvider, readClaudeUsage, verifyClaudeToken } from './agent/claude.js';
 import { Learner } from './agent/learner.js';
 import { SyncWatcher } from './agent/sync-watcher.js';
 import { createProfileTools } from './agent/profile-tools.js';
@@ -167,6 +167,10 @@ const server = createCoreServer(store, access, {
     tools,
     chat,
     account,
+    usage: () => {
+      const token = account.token();
+      return token ? readClaudeUsage(token, claude) : Promise.resolve(null);
+    },
     login,
     access,
     remote,

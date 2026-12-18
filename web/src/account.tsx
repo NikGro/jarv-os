@@ -1,9 +1,10 @@
-import type { AccountState, AccountStatus } from '@jarvos/schema';
+import type { AccountState, AccountStatus, UsageWindow } from '@jarvos/schema';
 import { useEffect, useState, type SubmitEvent } from 'react';
 import { ExternalLink, Eye, EyeOff, Loader2, LogIn, RotateCcw, Unplug } from 'lucide-react';
 import { ConfirmButton } from '@/components/confirm-button';
 import { CopyButton } from '@/components/copy-button';
 import { ErrorNote } from '@/components/error-note';
+import { Meter } from '@/components/meter';
 import { Section } from '@/components/section';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -288,6 +289,46 @@ export function ConnectForm({ onConnected }: { onConnected?: () => void }) {
   );
 }
 
+/** Ab diesem Anteil wird ein Kontingent als knapp hervorgehoben. */
+const USAGE_WARNING_PERCENT = 80;
+
+/**
+ * Wie viel von den Kontingenten des Abos verbraucht ist und wann sie wieder frei werden.
+ * Nennt Claude keine Zahlen, bleibt der Bereich weg.
+ */
+function UsageWindows() {
+  const { t, locale } = useI18n();
+  const windows = useRemote('account.usage', {}, 'account').data;
+  if (!windows?.length) return null;
+  const label = (window: UsageWindow) =>
+    window.kind === 'model'
+      ? t('account.usage.model', { model: window.label ?? '' })
+      : t(`account.usage.${window.kind}`);
+  return (
+    <div className="grid gap-3">
+      <h3 className="text-sm font-medium">{t('account.usage.title')}</h3>
+      {windows.map((window) => (
+        <Meter
+          key={`${window.kind}-${window.label ?? ''}`}
+          label={label(window)}
+          value={window.utilization}
+          hint={
+            window.resetsAt &&
+            t('account.usage.resets', { time: formatDateTime(window.resetsAt, locale) })
+          }
+          className={
+            window.utilization >= 100
+              ? 'bg-destructive'
+              : window.utilization >= USAGE_WARNING_PERCENT
+                ? 'bg-warning'
+                : undefined
+          }
+        />
+      ))}
+    </div>
+  );
+}
+
 /** Verbundenes Konto: Herkunft, letzte erfolgreiche Anfrage, prüfen, ersetzen, trennen. */
 function ConnectedAccount({ account }: { account: AccountStatus }) {
   const { t, locale } = useI18n();
@@ -371,6 +412,7 @@ function ConnectedAccount({ account }: { account: AccountStatus }) {
         )}
       </div>
       <ErrorNote error={error} />
+      <UsageWindows />
     </div>
   );
 }

@@ -58,6 +58,17 @@ export interface AccountStatus {
 }
 
 /**
+ * Ein Zeitfenster des Abo-Kontingents: `five_hour`, `seven_day` oder ein Modell mit eigenem
+ * Wochenfenster (`model`, dann mit `label`). `utilization` in Prozent.
+ */
+export interface UsageWindow {
+  kind: 'five_hour' | 'seven_day' | 'model';
+  label: string | null;
+  utilization: number;
+  resetsAt: string | null;
+}
+
+/**
  * Anfragen, die keine Objekte verändern: Gedächtnis und Skills lesen und pflegen, Läufe steuern.
  * Jede Methode hat ein Schema für ihre Parameter; die Ergebnistypen stehen in `RpcResults`.
  */
@@ -94,6 +105,8 @@ export const rpcMethods = {
   'account.login.pending': z.object({}),
   'account.check': z.object({}),
   'account.disconnect': z.object({}),
+  /** Die Kontingente des Abos; `null`, wenn Claude sie gerade nicht nennt. */
+  'account.usage': z.object({}),
   /** Alle Konten; jede angemeldete Person darf weitere anlegen und entfernen. */
   'people.list': z.object({}),
   'people.create': z.object({ username: Username, password: z.string().min(1).max(200) }),
@@ -176,6 +189,7 @@ export interface RpcResults {
   'account.login.pending': { url: string | null };
   'account.check': AccountStatus;
   'account.disconnect': AccountStatus;
+  'account.usage': UsageWindow[] | null;
   'people.list': Person[];
   'people.create': Person;
   'people.remove': null;

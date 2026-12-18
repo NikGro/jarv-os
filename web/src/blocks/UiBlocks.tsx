@@ -12,6 +12,7 @@ import {
   TriangleAlert,
   type LucideIcon,
 } from 'lucide-react';
+import { Meter } from '@/components/meter';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -84,28 +85,7 @@ function Leaf({ block }: { block: UiLeaf }) {
         </dl>
       );
     case 'progress':
-      return (
-        <div className="grid gap-1.5">
-          <div className="flex items-baseline justify-between gap-3 text-sm">
-            <span className="font-medium">{block.label}</span>
-            <span className="text-muted-foreground tabular-nums">{Math.round(block.value)} %</span>
-          </div>
-          <div
-            className="h-2 overflow-hidden rounded-full bg-muted"
-            role="progressbar"
-            aria-label={block.label}
-            aria-valuenow={Math.round(block.value)}
-            aria-valuemin={0}
-            aria-valuemax={100}
-          >
-            <div
-              className="h-full rounded-full bg-primary"
-              style={{ width: `${String(block.value)}%` }}
-            />
-          </div>
-          {block.hint && <p className="text-xs text-muted-foreground">{block.hint}</p>}
-        </div>
-      );
+      return <Meter label={block.label} value={block.value} hint={block.hint} />;
     case 'list':
       return (
         <ul className={cn(panel, 'divide-y')}>

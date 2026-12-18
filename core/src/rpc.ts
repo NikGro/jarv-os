@@ -1,4 +1,4 @@
-import { rpcMethods, type RpcMethod, type RpcResults } from '@jarvos/schema';
+import { rpcMethods, type RpcMethod, type RpcResults, type UsageWindow } from '@jarvos/schema';
 import { encodeInvite } from '@jarvos/tunnel';
 import type { z } from 'zod';
 import type { Access } from './access.js';
@@ -33,6 +33,8 @@ export interface RpcContext {
   tools: readonly { name: string }[];
   chat: ChatService;
   account: ClaudeAccount;
+  /** Liest die Kontingente des Abos; `null`, wenn sie nicht zu bekommen sind. */
+  usage: () => Promise<UsageWindow[] | null>;
   login: ClaudeLogin;
   access: Access;
   remote: RemoteLink;
@@ -65,6 +67,7 @@ function createHandlers({
   tools,
   chat,
   account,
+  usage,
   login,
   access,
   remote,
@@ -141,6 +144,7 @@ function createHandlers({
     'account.login.pending': () => ({ url: login.pending() }),
     'account.check': () => account.check(),
     'account.disconnect': () => account.disconnect(),
+    'account.usage': () => usage(),
     'people.list': (_, { accountId }) => access.people(accountId),
     'people.create': ({ username, password }, { accountId }) =>
       access.createAccount(username, password, accountId),
