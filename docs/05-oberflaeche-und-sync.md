@@ -74,6 +74,7 @@ Aufgaben sind der **gemeinsame Plan**, keine eigene Ansicht in der Navigation. M
 
 - **Im Verlauf:** Aufgaben, die der Agent in einer Antwort anlegt oder ändert, erscheinen darunter als Karten: abhaken, aufklappen, Bezeichnung und Inhalt in voller Länge lesen und bearbeiten, löschen.
 - **Im Kopf des Chats:** Ein Listen-Symbol zählt die offenen Aufgaben. Es öffnet den Plan als **Vollbildseite**: oben „Offen“ in der Reihenfolge, in der die Punkte dazukamen, darunter „Zuletzt erledigt“. Jeder Punkt klappt auf wie im Verlauf.
+- **Erledigtes räumt sich weg:** Eine abgehakte Aufgabe bleibt nach ihrer letzten Änderung noch etwa eine Stunde stehen, dann nimmt der Core sie aus dem Plan (`core/src/tasks.ts`). Das Event-Log behält ihre Geschichte.
 - Der Herzschlag schaut auf dieselben offenen Aufgaben und weckt den Agenten, solange es welche gibt und sich etwas geändert hat.
 
 ## Generative UI in Web und Apps

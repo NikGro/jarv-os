@@ -26,6 +26,7 @@ import { createRpcHandler } from './rpc.js';
 import { createCoreServer, ensureCreature } from './server.js';
 import { Speech } from './speech.js';
 import { Store } from './store.js';
+import { TaskSweeper } from './tasks.js';
 import { claimUnowned } from './visibility.js';
 import { Vault } from './vault.js';
 import { Watchers } from './watchers.js';
@@ -135,6 +136,8 @@ const settlePeople = (): void => {
 settlePeople();
 access.changes.subscribe(settlePeople);
 proactive.start();
+const sweeper = new TaskSweeper(store);
+sweeper.start();
 const watchers = new Watchers({
   store,
   open: workspace ? (start, on) => workspace.watch(start, on) : null,
@@ -188,6 +191,7 @@ server.listen(config.port, config.host, () => {
 
 const shutdown = (): void => {
   proactive.stop();
+  sweeper.stop();
   watchers.stop();
   jobs.close();
   context.vault.close();
