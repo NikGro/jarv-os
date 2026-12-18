@@ -50,6 +50,11 @@ export interface AccountStatus {
   source: 'stored' | 'env' | null;
   /** Zeitpunkt der letzten erfolgreichen Anfrage. */
   lastOkAt: string | null;
+  /**
+   * Ist das Kontingent des Abos erschöpft, bis wann (ISO; `until` ist `null`, wenn Claude es
+   * nicht sagt). Sonst `null`.
+   */
+  limit: { until: string | null } | null;
 }
 
 /**

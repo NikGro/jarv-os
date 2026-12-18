@@ -21,6 +21,8 @@ export type VerifyToken = (token: string) => Promise<Verdict>;
 export interface Credentials {
   token(): string | undefined;
   report(ok: boolean): void;
+  /** Meldet, dass das Kontingent erschöpft ist (bis `until`), oder mit `false`, dass es wieder geht. */
+  limit(until: string | null | false): void;
 }
 
 /**
@@ -33,11 +35,13 @@ export class ClaudeAccount implements Credentials {
   readonly #file: string;
   #state: 'unchecked' | 'working' | 'rejected' = 'unchecked';
   #lastOkAt: string | null = null;
+  #limit: AccountStatus['limit'] = null;
 
   constructor(
     dir: string,
     private readonly verify: VerifyToken,
     private readonly env: NodeJS.ProcessEnv = process.env,
+    private readonly now: () => Date = () => new Date(),
   ) {
     mkdirSync(dir, { recursive: true, mode: 0o700 });
     this.#file = join(dir, 'claude-token');
@@ -65,12 +69,31 @@ export class ClaudeAccount implements Credentials {
       state: source ? this.#state : 'missing',
       source,
       lastOkAt: this.#lastOkAt,
+      limit: this.#currentLimit(),
     };
   }
 
   report(ok: boolean): void {
-    if (ok) this.#lastOkAt = new Date().toISOString();
+    if (ok) {
+      this.#lastOkAt = this.now().toISOString();
+      this.limit(false);
+    }
     this.#setState(ok ? 'working' : 'rejected');
+  }
+
+  limit(until: string | null | false): void {
+    const next = until === false ? null : { until };
+    const same = next === null ? this.#limit === null : this.#limit?.until === next.until;
+    if (same) return;
+    this.#limit = next;
+    this.changes.emit();
+  }
+
+  /** Ein Limit mit bekannter Rücksetzzeit gilt nur bis dahin. */
+  #currentLimit(): AccountStatus['limit'] {
+    const until = this.#limit?.until;
+    if (until && Date.parse(until) <= this.now().getTime()) this.#limit = null;
+    return this.#limit;
   }
 
   /** Prüft das Token und speichert es nur, wenn Claude es annimmt. */

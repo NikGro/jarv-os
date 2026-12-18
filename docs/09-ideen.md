@@ -7,7 +7,6 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. Neue 
 ### Chat und Projekte
 
 - **Projekte statt Unterchats:** Unterchats heißen „Projekte“ und dienen dem Arbeiten an einem Thema. Der Hauptchat heißt dann einfach „Chat“. Projekte kennen den Kontext des Hauptchats; der Hauptagent sieht in die Projekte hinein (offene Punkte, letzte Aktivität) und schlägt von sich aus vor, ein lange liegengebliebenes Projekt wieder aufzunehmen.
-- **Token-Limit:** Ist das Kontingent des Abos erschöpft, sagt der Chat das deutlich und zeigt ein Banner, wann es wieder weitergeht.
 - **UI-Bausteine ausbauen:** Der Agent bekommt möglichst die ganze Komponentenbibliothek der Oberfläche als Bausteine (Kacheln, Überschriften, Raster, Tabellen, Abzeichen …) und nutzt sie von sich aus für Übersicht. Die Bausteine sind von sich aus responsiv; der Agent kennt den Rahmen (Chatbreite, Gerät) und die Regeln dafür.
 
 ### Agent und Umgebung

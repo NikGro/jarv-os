@@ -65,6 +65,25 @@ function claudeEnv(token: string, configDir: string): NodeJS.ProcessEnv {
   return env;
 }
 
+/** Unix-Sekunden als ISO-Zeit; ohne Angabe `null`. */
+const isoFromSeconds = (seconds: number | undefined): string | null =>
+  seconds === undefined ? null : new Date(seconds * 1000).toISOString();
+
+/**
+ * Was eine Nachricht des SDK über das Kontingent des Abos sagt: erschöpft bis wann, wieder
+ * frei (`false`) oder nichts (`undefined`).
+ */
+export function limitOf(message: SDKMessage): string | null | false | undefined {
+  if (message.type === 'rate_limit_event') {
+    const { status, resetsAt } = message.rate_limit_info;
+    return status === 'rejected' ? isoFromSeconds(resetsAt) : false;
+  }
+  if (message.type === 'system' && message.subtype === 'api_retry' && message.usage_limit) {
+    return isoFromSeconds(message.usage_limit.resets_at);
+  }
+  return undefined;
+}
+
 /** Übersetzt eine Nachricht des SDK in das, was Jarv-OS braucht. Alles andere wird ignoriert. */
 export function mapSdkMessage(message: SDKMessage): AgentOutput | null {
   switch (message.type) {
@@ -102,6 +121,9 @@ export function mapSdkMessage(message: SDKMessage): AgentOutput | null {
     case 'assistant':
       if (message.error && authErrors.has(message.error)) {
         return { type: 'error', reason: 'not_connected', detail: message.error };
+      }
+      if (message.error === 'rate_limit') {
+        return { type: 'error', reason: 'limited', detail: message.error };
       }
       return null;
     case 'system':
@@ -252,6 +274,8 @@ export class ClaudeProvider implements AgentProvider {
 
     try {
       for await (const message of messages) {
+        const limit = limitOf(message);
+        if (limit !== undefined) credentials.limit(limit);
         const output = mapSdkMessage(message);
         if (!output) continue;
         if (output.type === 'done') credentials.report(true);

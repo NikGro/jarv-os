@@ -435,7 +435,8 @@ export const ConversationData = z.object({
 });
 
 /** Warum eine Antwort des Agenten fehlgeschlagen ist. Die Oberfläche übersetzt den Code. */
-export const MessageError = z.enum(['not_connected', 'failed']);
+/** `limited`: Das Kontingent des Claude-Abos ist erschöpft. */
+export const MessageError = z.enum(['not_connected', 'limited', 'failed']);
 export type MessageError = z.infer<typeof MessageError>;
 
 /** Höchstzahl an Auswahlknöpfen unter einer Antwort. */

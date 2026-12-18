@@ -13,6 +13,7 @@ import {
   useSyncExternalStore,
 } from 'react';
 import { ConnectForm, needsConnection, useAccount } from '@/account';
+import { LimitBanner } from '@/chat/LimitBanner';
 import { Composer } from '@/chat/Composer';
 import { ConversationList } from '@/chat/ConversationList';
 import { MessageView } from '@/chat/MessageView';
@@ -301,6 +302,7 @@ export function Chat({ creatureName, param }: { creatureName: string; param: str
             {t('chat.jump')}
           </Button>
         )}
+        <LimitBanner />
         <ErrorNote error={error} className="px-2" />
         <Composer
           placeholder={t('chat.placeholder', { name: creatureName })}

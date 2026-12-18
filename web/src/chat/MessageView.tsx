@@ -39,6 +39,7 @@ import { TaskItem } from '@/widgets/TaskItem';
 
 const errorKeys = {
   not_connected: 'chat.error.not_connected',
+  limited: 'chat.error.limited',
   failed: 'chat.error.failed',
 } as const satisfies Record<MessageError, MessageKey>;
 
