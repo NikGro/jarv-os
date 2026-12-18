@@ -1,6 +1,6 @@
 import { objectsOfKind } from '@jarvos/sdk';
 import { defaultCreatureColor } from '@jarvos/theme';
-import { Component, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Component, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useJarvState } from '@/jarv';
 import { useThemePreference } from '@/theme';
 import { Creature2D } from '@/creature/Creature2D';
@@ -108,7 +108,15 @@ function Creature3D({
   const flat = useFlatLook();
   const { mode } = useThemePreference();
 
-  useEffect(() => {
+  // Aussehen zuerst, damit schon das erste Bild stimmt (Effekte laufen in dieser Reihenfolge).
+  useLayoutEffect(() => {
+    stage?.setLook(JSON.parse(look) as RigLook);
+    stage?.setColor(color);
+    stage?.setDark(mode === 'dark');
+  }, [stage, look, color, mode]);
+
+  // Vor dem ersten Bild anmelden, damit eine neue Leinwand nicht kurz leer bleibt.
+  useLayoutEffect(() => {
     const element = canvas.current;
     if (!stage || !element) return;
     stage.add({ canvas: element, mood, still, follow, cue });
@@ -123,15 +131,6 @@ function Creature3D({
     const element = canvas.current;
     if (stage && element) stage.update({ canvas: element, mood, still, follow, cue });
   }, [stage, mood, still, follow, cue]);
-
-  useEffect(() => {
-    stage?.setLook(JSON.parse(look) as RigLook);
-    stage?.setColor(color);
-  }, [stage, look, color]);
-
-  useEffect(() => {
-    stage?.setDark(mode === 'dark');
-  }, [stage, mode]);
 
   if (!stage)
     return (

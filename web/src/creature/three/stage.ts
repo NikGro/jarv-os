@@ -108,16 +108,30 @@ class Stage {
     });
   }
 
+  /**
+   * Meldet eine Leinwand an und zeichnet sie gleich, wenn sie zu sehen ist. Aus einem
+   * Layout-Effekt aufgerufen steht das Wesen so schon im ersten Bild, statt kurz zu fehlen,
+   * bis der Beobachter die Sichtbarkeit meldet.
+   */
   add(view: CreatureView): void {
     const now = performance.now();
-    this.#entries.set(view.canvas, {
+    const rect = view.canvas.getBoundingClientRect();
+    const entry: Entry = {
       view,
       pose: createPoseState(view.mood, now),
-      visible: false,
+      visible:
+        rect.width > 0 &&
+        rect.bottom > 0 &&
+        rect.right > 0 &&
+        rect.top < window.innerHeight &&
+        rect.left < window.innerWidth,
       dirty: true,
       last: now,
-    });
+    };
+    this.#entries.set(view.canvas, entry);
     this.#observer.observe(view.canvas);
+    if (entry.visible && !document.hidden) this.#draw(entry, now);
+    this.#schedule();
   }
 
   update(view: CreatureView): void {
