@@ -320,7 +320,5 @@ export function updatePose(
   rig.question.scale.setScalar(0.55 * Math.max(values.question, 0.001));
   rig.question.material.rotation = motion ? Math.sin(t * 2.4) * 0.15 : 0;
 
-  const lift = hop + move.lift * moveWeight;
-  rig.shadow.scale.set(1.15 - lift * 0.6, 0.9 - lift * 0.5, 1);
   for (const { uniforms } of rig.fur) uniforms.uTime.value = motion ? t : 0;
 }

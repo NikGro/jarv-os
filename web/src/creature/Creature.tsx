@@ -2,7 +2,6 @@ import { objectsOfKind } from '@jarvos/sdk';
 import { defaultCreatureColor } from '@jarvos/theme';
 import { Component, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useJarvState } from '@/jarv';
-import { useThemePreference } from '@/theme';
 import { Creature2D } from '@/creature/Creature2D';
 import type { GestureCue } from '@/creature/gesture';
 import type { Mood } from '@/creature/mood';
@@ -106,14 +105,12 @@ function Creature3D({
   const canvas = useRef<HTMLCanvasElement>(null);
   const follow = size >= FOLLOW_SIZE;
   const flat = useFlatLook();
-  const { mode } = useThemePreference();
 
   // Aussehen zuerst, damit schon das erste Bild stimmt (Effekte laufen in dieser Reihenfolge).
   useLayoutEffect(() => {
     stage?.setLook(JSON.parse(look) as RigLook);
     stage?.setColor(color);
-    stage?.setDark(mode === 'dark');
-  }, [stage, look, color, mode]);
+  }, [stage, look, color]);
 
   // Vor dem ersten Bild anmelden, damit eine neue Leinwand nicht kurz leer bleibt.
   useLayoutEffect(() => {

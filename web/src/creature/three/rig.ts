@@ -1,9 +1,7 @@
 import {
-  CircleGeometry,
   Color,
   Group,
   Mesh,
-  MeshBasicMaterial,
   MeshPhysicalMaterial,
   MeshStandardMaterial,
   SphereGeometry,
@@ -23,7 +21,7 @@ import {
   disposeTree,
   furMeshes,
 } from '@/creature/three/parts';
-import { bulbTexture, letterTexture, shadowTexture, starTexture } from '@/creature/three/sprites';
+import { bulbTexture, letterTexture, starTexture } from '@/creature/three/sprites';
 import { FACE_FUR, placeFacing, Surface, textures } from '@/creature/three/surface';
 
 /** Alle beweglichen Teile des Wesens. */
@@ -46,13 +44,10 @@ export interface Rig {
   bulb: Sprite;
   question: Sprite;
   sweat: Object3D;
-  shadow: Mesh;
   /** Wo Glühbirne, Denkblasen und Zz über dem Kopf schweben. */
   peak: number;
   fur: Fur[];
   setColor(hex: string): void;
-  /** Boden unter dem Wesen: Schatten bei Tag, heller Schimmer bei Nacht. */
-  setGround(dark: boolean): void;
   setShells(count: number): void;
   dispose(): void;
 }
@@ -216,19 +211,6 @@ export function createRig(look: RigLook = defaultLook): Rig {
   const sweatSpot = surface.onFace(face.spread + 0.24, face.y + 0.22, 0.05);
   body.add(placeFacing(sweat, sweatSpot.position, sweatSpot.normal));
 
-  const ground = new MeshBasicMaterial({
-    map: shadowTexture(),
-    color: '#000000',
-    opacity: 0.55,
-    transparent: true,
-    depthWrite: false,
-  });
-  const shadow = new Mesh(new CircleGeometry(1, 48), ground);
-  shadow.rotation.x = -Math.PI / 2;
-  shadow.position.y = surface.bottom - surface.furLength - 0.04;
-  shadow.scale.setScalar(reach);
-  root.add(shadow);
-
   const fur = [bodyFur];
 
   return {
@@ -247,7 +229,6 @@ export function createRig(look: RigLook = defaultLook): Rig {
     bulb,
     question,
     sweat,
-    shadow,
     peak,
     fur,
     setColor(hex) {
@@ -268,11 +249,6 @@ export function createRig(look: RigLook = defaultLook): Rig {
       dark.color.set(light ? '#f1ece4' : eyeColor);
       ink.color.set(light ? '#f1ece4' : '#160f0c');
       trim.color.setHSL(opposite, 0.55, 0.55);
-    },
-    setGround(dark) {
-      // Im Dunkelmodus steht das Wesen auf einem hellen Schimmer statt auf einem Schatten
-      ground.color.set(dark ? '#ffffff' : '#000000');
-      ground.opacity = dark ? 0.16 : 0.55;
     },
     setShells(count) {
       for (const { shellGeometry, uniforms } of fur) {

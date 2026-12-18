@@ -25,11 +25,9 @@ function bareRig(): Rig {
     bulb: sprite(),
     question: sprite(),
     sweat: new Object3D(),
-    shadow: new Mesh(),
     peak: 1,
     fur: [],
     setColor: () => undefined,
-    setGround: () => undefined,
     setShells: () => undefined,
     dispose: () => undefined,
   };

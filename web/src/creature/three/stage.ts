@@ -63,7 +63,6 @@ class Stage {
   #frame = 0;
   #pointer: { x: number; y: number } | null = null;
   #color = '';
-  #dark = false;
   #lastFrame = 0;
 
   constructor() {
@@ -164,7 +163,6 @@ class Stage {
     this.#rig.dispose();
     this.#rig = rig;
     if (this.#color) this.#rig.setColor(this.#color);
-    this.#rig.setGround(this.#dark);
     this.#scene.add(this.#rig.root);
     for (const entry of this.#entries.values()) entry.dirty = true;
     this.#schedule();
@@ -174,14 +172,6 @@ class Stage {
     if (color === this.#color) return;
     this.#color = color;
     this.#rig.setColor(color);
-    for (const entry of this.#entries.values()) entry.dirty = true;
-    this.#schedule();
-  }
-
-  setDark(dark: boolean): void {
-    if (dark === this.#dark) return;
-    this.#dark = dark;
-    this.#rig.setGround(dark);
     for (const entry of this.#entries.values()) entry.dirty = true;
     this.#schedule();
   }

@@ -29,15 +29,6 @@
   stop-color: color-mix(in oklch, var(--fur) 72%, black);
 }
 
-.creature .shadow {
-  fill: rgb(0 0 0 / 0.14);
-}
-
-/* Nachts steht das Wesen auf einem hellen Schimmer */
-[data-mode='dark'] .creature .shadow {
-  fill: rgb(255 255 255 / 0.1);
-}
-
 .creature-pose,
 .creature-body {
   transform-origin: 50% 100%;

@@ -87,7 +87,7 @@ export function Creature2D({
   const detailed = size >= DETAIL_SIZE;
   const ref = useLookAtPointer(detailed);
   const a11y = label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true };
-  const { face, bottom } = silhouette(look.shape);
+  const { face } = silhouette(look.shape);
   const spread = (face.spread + (eyeSpread[look.eyes] ?? 0)) * UNIT;
   const eyeY = CY - face.y * UNIT;
   const [rx, ry] = eyeSizes[look.eyes];
@@ -118,8 +118,6 @@ export function Creature2D({
           </filter>
         )}
       </defs>
-
-      <ellipse className="shadow" cx="50" cy={CY - bottom * UNIT + 3} rx="24" ry="3.5" />
 
       <g className="creature-pose">
         <g className="creature-body">
