@@ -170,6 +170,7 @@ export class SyncWatcher {
       job,
       failed ? 'failed' : 'done',
       notes.length > 0 ? notes.join('\n') : 'All on the intended ways.',
+      { quiet: notes.length === 0 },
     );
   }
 

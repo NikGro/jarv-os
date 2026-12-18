@@ -1,5 +1,6 @@
 import type { JarvObject, ObjectMap } from '@jarvos/schema';
 import { objectsOfKind } from '@jarvos/sdk';
+import { Activity, Bot, RefreshCw, Sparkles, SquareTerminal, type LucideIcon } from 'lucide-react';
 
 export type Job = JarvObject<'job'>;
 
@@ -15,3 +16,12 @@ function byState(a: Job, b: Job): number {
 export function allJobs(objects: ObjectMap): Job[] {
   return objectsOfKind(objects, 'job').sort(byState);
 }
+
+/** Das Bild je Art eines Jobs oder Wächters. */
+export const JOB_ICONS: Record<string, LucideIcon | undefined> = {
+  agent: Bot,
+  process: SquareTerminal,
+  learning: Sparkles,
+  sync: RefreshCw,
+  heartbeat: Activity,
+};

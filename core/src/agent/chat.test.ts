@@ -125,7 +125,7 @@ function setup(script: (input: AgentRunInput) => Step[], flushIntervalMs = 0) {
 
 describe('ChatService', () => {
   it('beantwortet Ereignisse im Gespräch und kennzeichnet sie für den Agenten', async () => {
-    const { emit, messages, provider, journal, store, conversationId, eventReplies } = setup(() => [
+    const { emit, messages, provider, store, conversationId, eventReplies } = setup(() => [
       { type: 'text', delta: 'Guten Morgen!' },
       { type: 'done', sessionId: 's' },
     ]);
@@ -138,7 +138,6 @@ describe('ChatService', () => {
       { role: 'event', text: 'Fasse den Tag zusammen.' },
       { role: 'agent', text: 'Guten Morgen!', status: 'done' },
     ]);
-    expect(journal.recent('anna', 1)[0]).toMatchObject({ source: 'schedule', request: 'Briefing' });
     // Ereignisse benennen das Gespräch nicht.
     expect(store.get(conversationId)?.data).toMatchObject({ title: '' });
     const reply = Object.values(store.objects).find(
@@ -172,14 +171,13 @@ describe('ChatService', () => {
   });
 
   it('lässt Ereignis und Antwort verschwinden, wenn es nichts zu melden gibt', async () => {
-    const { emit, messages, journal, eventReplies } = setup(() => [
+    const { emit, messages, eventReplies } = setup(() => [
       { type: 'text', delta: 'NOTHING_' },
       { type: 'text', delta: 'TO_REPORT' },
       { type: 'done', sessionId: 's' },
     ]);
     await emit('Schau nach offener Arbeit.');
     expect(messages()).toEqual([]);
-    expect(journal.recent('anna', 5)).toEqual([]);
     expect(eventReplies).toEqual([]);
   });
 
@@ -221,23 +219,18 @@ describe('ChatService', () => {
     expect(knowledge.read('character')).toBe('Siezt alle.');
   });
 
-  it('schreibt abgeschlossene Läufe ins Journal und zeigt sie im nächsten Prompt', async () => {
-    const { send, journal, provider } = setup(() => [
-      { type: 'text', delta: 'Erledigt.' },
-      { type: 'done', sessionId: 's' },
-    ]);
-    await send('Leg eine Aufgabe für die Steuer an');
-    expect(journal.recent('anna', 5)).toMatchObject([
-      { channel: 'web', request: 'Leg eine Aufgabe für die Steuer an', response: 'Erledigt.' },
-    ]);
+  it('zeigt die jüngsten Journal-Einträge des ganzen Haushalts im Prompt', async () => {
+    const { send, journal, provider } = setup(() => [{ type: 'done', sessionId: 's' }]);
+    journal.add({
+      kind: 'conversation',
+      conversationId: null,
+      subject: 'Steuer',
+      summary: 'Ben wollte eine Aufgabe für die Steuer.',
+    });
     await send('Danke');
-    expect(provider.runs[1]?.systemPrompt).toContain('Leg eine Aufgabe für die Steuer an');
-  });
-
-  it('schreibt fehlgeschlagene Läufe nicht ins Journal', async () => {
-    const { send, journal } = setup(() => [{ type: 'error', reason: 'failed', detail: 'x' }]);
-    await send('Hallo?');
-    expect(journal.recent('anna', 5)).toEqual([]);
+    expect(provider.runs[0]?.systemPrompt).toContain(
+      'conversation "Steuer": Ben wollte eine Aufgabe für die Steuer.',
+    );
   });
 
   it('meldet fehlenden Zugang als eigenen Fehler', async () => {
@@ -405,7 +398,7 @@ describe('ChatService', () => {
   });
 
   it('stoppt einen Lauf auf Wunsch und behält den bisherigen Text', async () => {
-    const { store, chat, conversationId, messages, journal } = setup(() => [
+    const { store, chat, conversationId, messages } = setup(() => [
       { type: 'text', delta: 'Ich fange an' },
       WAIT_FOR_ABORT,
     ]);
@@ -421,7 +414,6 @@ describe('ChatService', () => {
     chat.stop(conversationId);
     await chat.idle();
     expect(messages()[1]).toMatchObject({ text: 'Ich fange an', status: 'stopped', error: null });
-    expect(journal.recent('anna', 5)).toEqual([]);
   });
 
   it('zeigt auch den letzten Text, wenn das Modell danach eine Pause macht', async () => {

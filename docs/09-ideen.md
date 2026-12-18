@@ -8,11 +8,7 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. Neue 
 
 - **Entscheidungsliste im Gedächtnis** (unter „Journal“ ein Punkt „Entscheidungen“): getroffene Entscheidungen wie Freigaben gefährlicher Befehle, „bei solchen Mails nicht melden“ oder „den Outlook-Konnektor will ich hier nicht“. Durchsuchbar, nach Kategorie geordnet, einzeln zu ändern und zu löschen. Wächter lesen nur die Einträge ihrer Kategorie bei jedem Lauf, statt dafür den Hauptagenten zu wecken; der Hauptagent schlägt einen Eintrag vor, wenn man so etwas sagt. *Wartet auf Rückmeldung zur Einschätzung, bevor es umgesetzt wird.*
 
-### Agent und Umgebung
-
-- **Journal:** bleibt gemeinsam für alle Personen (eine Trennung würde auch beim Gelernten neue Regeln verlangen). Statt jeder Chatnachricht steht dort eher eine Zusammenfassung; Wächterläufe und Herzschläge kommen kurz zusammengefasst dazu, ebenso, was fertige Helfer und Prozesse getan haben (unter „Wächter“ verschwinden sie, sobald sie fertig sind).
-
-### Einstellungen
+### Wächter und Proaktivität
 
 - **Drei Wächter, klar getrennt nach dem, was sie anschauen:** Der *Lern-Wächter* schaut auf das Gesagte und legt Gelerntes ab. Der *Synchronitäts-Wächter* schaut auf das Getane und hält Oberfläche und Jarv-OS-Wege in Einklang. Der *Ereignis-Wächter* schaut auf das Hereinkommende: Konnektor-Meldungen, Webhooks und den Herzschlag, der damit in ihm aufgeht. Der Umzug eines alten Agenten ist ein einmaliger Hintergrundjob, kein Wächter.
 - **Ereignis-Wächter meldet Relevantes:** Seine Anweisung ist fest, niemand kann sie umschreiben, und es gibt keine Regeln, die ihn umbauen. Er hat nur eine Aufgabe: Was relevant sein könnte, meldet er dem Hauptagenten als kurze Nachricht. Der Hauptagent entscheidet dann mit seinem Wissen über die Person (etwa „solche Mails jucken mich nicht“), ob er sich meldet, etwas tut oder nichts. Ausprobieren, ob das so reicht; falls der Hauptagent zu oft geweckt wird, kommt als nächste Stufe eine Sammelmeldung dazu (sofort melden oder gebündelt, etwa morgens und abends).

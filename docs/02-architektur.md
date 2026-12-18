@@ -219,4 +219,4 @@ Ein unabhängiger **Synchronitäts-Wächter** beobachtet im Hintergrund, ob Aufg
 3. **Tool-Aufrufe** → Berechtigungsprüfung → nativ / MCP / Arbeitsplatz (über Supervisor)
 4. **Ergebnisse** ändern Objekte im Store → Event-Log → **alle** Clients bekommen Patches
 5. **Antwort** geht in den Kanal, aus dem die Frage kam: in Web/App mit Widgets und Inline-Elementen, in Telegram als Text, im Sprachmodus gesprochen
-6. **Nachbereitung** durch das System: Journal-Eintrag, Lern-Wächter
+6. **Nachbereitung** durch das System: Lern-Wächter mit Zusammenfassung fürs Journal

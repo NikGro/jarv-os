@@ -3,137 +3,105 @@ import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { Journal, JOURNAL_EXCERPT, plainText } from './journal.js';
+import { Journal, JOURNAL_SUMMARY_LIMIT, plainText } from './journal.js';
 
 function createJournal(path = ':memory:'): Journal {
   let minute = 0;
   return new Journal(path, () => new Date(Date.UTC(2026, 11, 16, 9, minute++)));
 }
 
+function conversation(summary: string, detail = '', conversationId: string | null = null) {
+  return { kind: 'conversation' as const, conversationId, subject: '', summary, detail };
+}
+
 describe('Journal', () => {
-  it('liefert die jüngsten Einträge in zeitlicher Reihenfolge', () => {
+  it('liefert die jüngsten Einträge in zeitlicher Reihenfolge, für alle gemeinsam', () => {
     const journal = createJournal();
-    for (const request of ['eins', 'zwei', 'drei']) {
-      journal.add({ channel: 'web', conversationId: null, person: null, request, response: 'ok' });
-    }
-    expect(journal.recent(null, 2).map((e) => e.request)).toEqual(['zwei', 'drei']);
-    expect(journal.recent(null, 1)[0]?.at).toBe('2026-12-16T09:02:00.000Z');
+    for (const summary of ['eins', 'zwei', 'drei']) journal.add(conversation(summary));
+    expect(journal.recent(2).map((e) => e.summary)).toEqual(['zwei', 'drei']);
+    expect(journal.recent(1)[0]?.at).toBe('2026-12-16T09:02:00.000Z');
+    expect(journal.list({ limit: 10, before: 3 }).map((e) => e.summary)).toEqual(['zwei', 'eins']);
   });
 
-  it('zeigt jeder Person ihre Einträge und die aus Gesprächen für alle', () => {
+  it('hält Helfer, Prozesse und Wächter mit ihrem Ausgang fest', () => {
     const journal = createJournal();
     journal.add({
-      channel: 'web',
-      conversationId: null,
-      person: 'anna',
-      request: 'Annas Frage',
-      response: 'ok',
-    });
-    journal.add({
-      channel: 'web',
-      conversationId: null,
-      person: 'ben',
-      request: 'Bens Frage',
-      response: 'ok',
-    });
-    journal.add({
-      channel: 'web',
-      conversationId: null,
-      person: null,
-      request: 'Für alle',
-      response: 'ok',
-    });
-    expect(journal.recent('anna', 10).map((e) => e.request)).toEqual(['Annas Frage', 'Für alle']);
-    expect(journal.recent(null, 10).map((e) => e.request)).toEqual(['Für alle']);
-    expect(journal.search('ben', 'Frage').map((e) => e.request)).toEqual(['Bens Frage']);
-  });
-
-  it('kürzt lange Texte und fasst Leerraum zusammen', () => {
-    const journal = createJournal();
-    const entry = journal.add({
-      channel: 'web',
-      conversationId: null,
-      person: null,
-      request: 'a\n\n  b',
-      response: 'x'.repeat(1000),
-    });
-    expect(entry.request).toBe('a b');
-    expect(entry.response).toHaveLength(JOURNAL_EXCERPT);
-    expect(entry.response.endsWith('…')).toBe(true);
-  });
-
-  it('findet Einträge per Volltextsuche, auch mit Sonderzeichen in der Suche', () => {
-    const journal = createJournal();
-    journal.add({
-      channel: 'web',
+      kind: 'process',
+      state: 'failed',
       conversationId: 'c1',
-      person: null,
-      request: 'Kinderfahrrad recherchieren',
-      response: 'Drei Modelle gefunden',
+      subject: 'Build',
+      summary: 'Exit code 1.',
+      detail: 'npm run build',
     });
-    journal.add({
-      channel: 'web',
-      conversationId: null,
-      person: null,
-      request: 'Wetter morgen?',
-      response: 'Sonnig',
+    expect(journal.recent(1)[0]).toMatchObject({
+      kind: 'process',
+      state: 'failed',
+      channel: null,
+      conversationId: 'c1',
+      subject: 'Build',
+      summary: 'Exit code 1.',
+      excerpt: '',
     });
-    expect(journal.search(null, 'Modelle Kinderfahrrad').map((e) => e.request)).toEqual([
-      'Kinderfahrrad recherchieren',
+    expect(journal.search('npm')[0]?.excerpt).toBe('npm run build');
+  });
+
+  it('weiß, wann ein Gespräch zuletzt zusammengefasst wurde', () => {
+    const journal = createJournal();
+    journal.add(conversation('Erst', '', 'c1'));
+    journal.add({ kind: 'sync', conversationId: 'c1', subject: '', summary: 'Hinweis' });
+    expect(journal.summarizedAt('c1')).toBe('2026-12-16T09:00:00.000Z');
+    expect(journal.summarizedAt('c2')).toBeNull();
+  });
+
+  it('sucht sicher: Sonderzeichen sind Text, leere Suchen finden nichts', () => {
+    const journal = createJournal();
+    journal.add(conversation('Kinderfahrrad gesucht', 'Drei Modelle unter 150 €'));
+    journal.add(conversation('Wetter', 'Morgen wird es sonnig'));
+    expect(journal.search('Modelle Kinderfahrrad').map((e) => e.summary)).toEqual([
+      'Kinderfahrrad gesucht',
     ]);
-    expect(journal.search(null, '"sonnig" OR (')).toEqual([]);
-    expect(journal.search(null, 'sonnig')).toHaveLength(1);
-    expect(journal.search(null, '   ')).toEqual([]);
+    expect(journal.search('"sonnig" OR (')).toEqual([]);
+    expect(journal.search('sonnig')).toHaveLength(1);
+    expect(journal.search('   ')).toEqual([]);
   });
 
   it('durchsucht den vollen Text und liefert Ausschnitte um die Fundstelle', () => {
     const journal = createJournal();
     const long = `${'Vorrede '.repeat(200)}Die Seriennummer der Waschmaschine ist WM-4711. ${'Nachrede '.repeat(200)}`;
-    const entry = journal.add({
-      channel: 'web',
-      conversationId: 'c1',
-      person: null,
-      request: 'Notier dir das',
-      response: long,
-    });
-    expect(entry.response).toHaveLength(JOURNAL_EXCERPT);
-    const [hit] = journal.search(null, 'Seriennummer');
+    journal.add(conversation('Seriennummer notiert', long, 'c1'));
+    const [hit] = journal.search('Waschmaschine');
     expect(hit?.conversationId).toBe('c1');
-    expect(hit?.response).toContain('Seriennummer der Waschmaschine');
-    expect(hit?.response.length).toBeLessThan(long.length / 4);
+    expect(hit?.summary).toBe('Seriennummer notiert');
+    expect(hit?.excerpt).toContain('Seriennummer der Waschmaschine');
+    expect(hit?.excerpt.length).toBeLessThan(long.length / 4);
   });
 
-  it('übernimmt ein Journal aus der Zeit vor den Konten', () => {
+  it('kürzt Zusammenfassungen und zeigt sie ohne Markdown', () => {
+    const journal = createJournal();
+    const entry = journal.add(conversation('Das Paket liegt **beim Nachbarn**, siehe [Karte](x).'));
+    expect(entry.summary).toBe('Das Paket liegt beim Nachbarn, siehe Karte.');
+    expect(journal.add(conversation('a'.repeat(2000))).summary).toHaveLength(JOURNAL_SUMMARY_LIMIT);
+  });
+
+  it('übernimmt ein älteres Journal mit Anfrage und Antwort je Lauf', () => {
     const path = join(mkdtempSync(join(tmpdir(), 'jarvos-')), 'jarvos.db');
     const old = new DatabaseSync(path);
     old.exec(
-      'CREATE VIRTUAL TABLE journal USING fts5(at UNINDEXED, channel UNINDEXED, request, response)',
+      'CREATE VIRTUAL TABLE journal USING fts5(at UNINDEXED, channel UNINDEXED, person UNINDEXED, conversation UNINDEXED, request, response, source UNINDEXED)',
     );
-    old.prepare('INSERT INTO journal VALUES (?, ?, ?, ?)').run('2026-01-01', 'web', 'Alt', 'ok');
+    old
+      .prepare('INSERT INTO journal VALUES (?, ?, ?, ?, ?, ?, ?)')
+      .run('2026-01-01T08:00:00.000Z', 'web', 'anna', 'c1', 'Alte Frage', 'Alte Antwort', '');
     old.close();
     const journal = createJournal(path);
-    expect(journal.search('anna', 'Alt')).toMatchObject([{ request: 'Alt', conversationId: null }]);
+    expect(journal.recent(5)).toMatchObject([
+      { kind: 'conversation', channel: 'web', conversationId: 'c1', summary: 'Alte Frage' },
+    ]);
+    expect(journal.search('Antwort')).toHaveLength(1);
     journal.close();
   });
 
-  it('merkt sich, welches Ereignis geweckt hat, und zeigt Auszüge ohne Markdown', () => {
-    const journal = createJournal();
-    journal.add({
-      channel: 'web',
-      conversationId: null,
-      person: null,
-      source: 'process',
-      request: 'Build',
-      response: 'Das Paket liegt **beim Nachbarn**, siehe [Karte](https://example.com).',
-    });
-    expect(journal.recent(null, 1)[0]).toMatchObject({
-      source: 'process',
-      request: 'Build',
-      response: 'Das Paket liegt beim Nachbarn, siehe Karte.',
-    });
-    expect(plainText('# Titel\n> Zitat mit `code`')).toBe('Titel\nZitat mit code');
-    expect(plainText('Stand:\n```ui\n{"type":"progress","label":"Backup","value":60}\n```')).toBe(
-      'Stand:\nBackup: 60 %',
-    );
+  it('macht aus Markdown lesbaren Text', () => {
+    expect(plainText('# Titel\n> Zitat mit `Code`')).toBe('Titel\nZitat mit Code');
   });
 });

@@ -39,7 +39,7 @@ Jeder Knoten lässt sich aufklappen (Tool-Aufrufe, Screenshots, Verbrauch), anha
 ```
 Ereignis → Kontext bauen → Modell → [Tool-Aufrufe → Berechtigung → Ausführen]* → Antwort (kanalgerecht)
                                                 ↘ Subagent starten (eigener Loop, eigenes Kontingent)
-→ Nachbereitung durch das System: Journal · Lern-Wächter (asynchron)
+→ Nachbereitung durch das System: Lern-Wächter mit Journal-Zusammenfassung (asynchron)
    parallel: Synchronitäts-Wächter beobachtet die Tool-Aufrufe
 ```
 
@@ -47,7 +47,7 @@ Ereignis → Kontext bauen → Modell → [Tool-Aufrufe → Berechtigung → Aus
 
 - **Werkzeuge:** Der Agent bekommt die Jarv-OS-Werkzeuge als MCP-Server im selben Prozess. Jedes Werkzeug ändert Objekte nur über Aktionen, also steht jede Änderung im Event-Log und erscheint sofort auf allen Geräten. Vorhanden sind: Objekte lesen; Aufgaben anlegen und ändern (mit Notizen und Zuständigkeit); Zeitpläne anlegen und ändern; Aufgaben und Zeitpläne löschen; Beobachter anlegen und ändern; Projekte vorschlagen (`suggest_project`); Nutzer-Datei und Charakter schreiben; Punkte des Hatchings abhaken (`check_hatching_topic`); Name, Geburtstag und Wohnort der Person im Profil speichern (`update_profile`; den Wohnort sucht der Core einmal über Nominatim von OpenStreetMap); Journal durchsuchen; Skills lesen (samt Zusatzdateien), schreiben und löschen. Dazu kommen die Werkzeuge des Arbeitsplatzes (Befehle, Dateien). Befehle laufen erst nach der [Freigabe](06-sicherheit-und-vertrauen.md#freigabe-von-befehlen), die der eingestellte Modus verlangt. Jedes Werkzeug sieht nur die Objekte der Person, mit der der Agent gerade spricht, und was es anlegt, gehört ihr.
 - **Widgets aus Werkzeugen:** Jeder Lauf hat einen Kontext. Werkzeuge, die ein Objekt anlegen oder ändern, hängen es an die Antwort, und die Web-GUI zeigt es dort als lebendes Widget. Mit `show_objects` zeigt der Agent bestehende Objekte, mit `offer_choices` bietet er bis zu sechs Antwortmöglichkeiten als Knöpfe an. Mit `gesture` lässt er das Wesen an Wendepunkten reagieren (Idee, Nicken, Kopfschütteln, Stirnrunzeln, siehe [Kapitel 5](05-oberflaeche-und-sync.md#stand-in-der-web-gui)).
-- **Gesprächssteuerung:** Pro Gespräch läuft immer nur eine Antwort. Sie lässt sich stoppen (der Lauf wird abgebrochen, die Antwort bleibt als „gestoppt“ stehen) und wiederholen. Wird ein Gespräch gelöscht, endet ein laufender Lauf, und seine Nachrichten werden mitgelöscht. Ins Journal kommt nur, was vollständig beantwortet wurde.
+- **Gesprächssteuerung:** Pro Gespräch läuft immer nur eine Antwort. Sie lässt sich stoppen (der Lauf wird abgebrochen, die Antwort bleibt als „gestoppt“ stehen) und wiederholen. Wird ein Gespräch gelöscht, endet ein laufender Lauf, und seine Nachrichten werden mitgelöscht. Ins Journal kommt das Gespräch zusammengefasst, sobald es still wird (siehe [Journal](#wissen-drei-feste-säulen-darunter-freiheit)).
 - **Eingebaute Werkzeuge von Claude Code** (Shell, Dateien, Web) sind abgeschaltet, bis die abgeschotteten Arbeitsplätze da sind. Der Agent soll nie direkt auf dem Host arbeiten.
 - **Kennt Jarv-OS:** Der System-Prompt enthält eine kurze, gepflegte Übersicht aller Bereiche (Chat und Plan, Auslöser, Skills & Tools, Arbeitsplatz, Gedächtnis, Einstellungen, empfohlener und erweiterter Modus), damit der Agent sie von sich aus anbietet und auf die richtige Stelle in der Oberfläche verweist (`JARV_OS_GUIDE` in `core/src/agent/prompt.ts`, bei neuen Bereichen mitpflegen). Bei Auslösern wählt er nach dem Anlass statt nach der Uhr: Webhook, wenn das andere System eine Adresse aufrufen kann, Beobachter für Ereignisströme und Logs, Zeitpläne für Termine und Zeiten, einen Zeitplan mit Filter-Skript nur, wo nichts von selbst meldet, und Filter-Skript und Verzögerung als Bausteine an jedem Auslöser; eigene Cron-Jobs und Abfrageschleifen baut er nicht.
 - **Sprache intern:** System-Prompt und Werkzeugbeschreibungen sind englisch und gelten für alle Sprachen. Der Agent antwortet in der Sprache des Nutzers.
@@ -79,7 +79,7 @@ flowchart TB
 |---------|--------|----------|--------------|-----------|
 | **🫀 Charakter** | Persönlichkeit, Ton, Werte, Grenzen; gilt für alle Personen | „Ich bin Nova, trocken-humorvoll, sieze, fasse mich kurz.“ | Nutzer, Agent auf Wunsch | immer · **max. 2.000 Zeichen** |
 | **👤 Nutzer** | Je Person das Wichtigste über den Menschen **und seine Welt**: Fakten, Präferenzen, Routinen, Menschen, Orte, generelle Freigaben | „Vegetarier“, „Rezepte für zwei Personen“, „Steuerberaterin: Frau Kaya“, „crontab ist für ihn okay“ | Agent (mit sichtbarem „Gelernt“-Hinweis), Nutzer | immer · **max. 3.000 Zeichen** |
-| **📓 Journal** | Chronik je Person: was wann passiert ist, über alle Kanäle | „16.12., Telegram: Kinderfahrrad-Recherche, Nutzer wählte #2“ | nur das System | jüngste Einträge als „Lagebild“, Rest per Suche |
+| **📓 Journal** | Gemeinsame Chronik des Haushalts: was wann passiert ist, über alle Kanäle | „16.12., Telegram: Anna suchte ein Kinderfahrrad und nahm das zweite.“ | nur das System | jüngste Einträge als „Lagebild“, Rest per Suche |
 | **🏠 Zuhause** | Alles andere, frei strukturiert, als Dateien im Arbeitsplatz | `notizen/home-assistant.md`, `recherchen/fahrrad-2026/`, `projekte/umzug/` | Agent (frei), Nutzer | nur auf Abruf, über die Werkzeuge des Arbeitsplatzes |
 
 **Warum so?**
@@ -95,7 +95,7 @@ flowchart TB
 Jede Person hat ein **eigenes Konto** (siehe [Zugang zur Oberfläche](06-sicherheit-und-vertrauen.md#zugang-zur-oberfläche)) und damit eine **eigene Nutzer-Datei** (`nutzer/<konto>.md`) mit eigenem Zeichenlimit. Jedes Gespräch gehört einer Person; wer spricht, ergibt sich daraus. In den Prompt kommen:
 
 - **Profil** der Person: Name, Geburtstag und Wohnort, so weit angegeben (alles freiwillig, in den Einstellungen unter „Über dich“),
-- **ihre Nutzer-Datei** und **ihre Journal-Einträge** samt denen aus Gesprächen für alle,
+- **ihre Nutzer-Datei** und die jüngsten Einträge des gemeinsamen **Journals**,
 - die Liste aller Personen mit Konto, damit der Agent weiß, wer zum Haushalt gehört.
 
 Der **Charakter ist gemeinsam**: Sagt eine Person „sieze bitte“, gilt das für alle. Dafür hat der Agent ein eigenes Werkzeug (`write_character`), getrennt von `write_user_memory`. Skills und das Zuhause sind gemeinsam.
@@ -112,7 +112,7 @@ Der Prompt sagt dem Agenten außerdem, **wo** er spricht: im **Chat** (dem feste
 <zuhause im arbeitsplatz>/   # frei; der Agent organisiert selbst
 ```
 
-Das **Journal** liegt in der Datenbank, mit Volltextsuche (FTS5). Nach jedem abgeschlossenen Lauf schreibt das System einen Eintrag mit Zeit, Kanal, Person, Gespräch, Anfrage und Antwort (je bis 20.000 Zeichen). Liste und Lagebild zeigen Anfrage und Antwort gekürzt auf 300 Zeichen; die **Volltextsuche** geht über den ganzen Text und liefert Ausschnitte rund um die Fundstellen, beste Treffer zuerst (wie die Sitzungssuche bei Hermes). Der Agent sucht mit `search_journal`, wenn der Nutzer sich auf etwas bezieht, das nicht im Kontext steht; in der Oberfläche führt ein Treffer zurück ins Gespräch, solange es noch existiert. Jede Person sieht und durchsucht nur ihre Einträge und die aus Gesprächen für alle.
+Das **Journal** liegt in der Datenbank, mit Volltextsuche (FTS5), und ist **gemeinsam für den Haushalt**: Eine Trennung je Person würde auch für Gelerntes eigene Regeln verlangen. Statt jeder Nachricht steht dort je Gespräch eine **Zusammenfassung**: Wird ein Gespräch still, schreibt sie der Lern-Wächter im selben Lauf, in dem er nach Gelerntem schaut, in ein bis zwei Sätzen (ohne Modell steht die erste Anfrage da). Dahinter liegt für die Suche der Wortlaut der Nachrichten seit der letzten Zusammenfassung (bis 20.000 Zeichen). Dazu kommen kurze Einträge, wenn Helfer und Prozesse enden, und Durchgänge der Wächter, die etwas bewirkt haben: was der Lern-Wächter abgelegt hat, Hinweise oder Fehler des Synchronitäts-Wächters, jedes Wecken durch den Herzschlag. Ruhige Durchgänge ohne Ergebnis bleiben draußen. Das Lagebild im Prompt sind die letzten zehn Einträge; die **Volltextsuche** geht über Zusammenfassung und Wortlaut und liefert Ausschnitte rund um die Fundstellen, beste Treffer zuerst (wie die Sitzungssuche bei Hermes). Der Agent sucht mit `search_journal`, wenn der Nutzer sich auf etwas bezieht, das nicht im Kontext steht; in der Oberfläche führt ein Eintrag zurück ins Gespräch, solange es noch existiert. Ein älteres Journal mit Anfrage und Antwort je Lauf übernimmt der Core beim Start.
 
 Alles ist **menschenlesbar und versioniert**. In der GUI („🧠 Gedächtnis“) sind Charakter, Nutzer und Journal eigene Seiten; die Skills stehen unter „Skills & Tools“, die Dateien des Zuhauses unter „Arbeitsplatz“. Ein früheres Notizbuch zieht beim Start einmalig nach `~/notizbuch/` im Zuhause.
 

@@ -56,8 +56,10 @@ const workspace =
     ? undefined
     : new Workspace(config.workspaceUrl, ensureWorkspaceKey(config.workspaceKeyFile));
 const approvals = new Approvals({ store, timeZone: () => proactive.timeZone() });
+const journal = new Journal(database);
 const jobs = new Jobs({
   store,
+  journal,
   open: workspace ? (start, on) => workspace.watch(start, on) : null,
 });
 const context = {
@@ -66,7 +68,7 @@ const context = {
   jobs,
   vault: new Vault({ dir: join(config.dataDir, 'geheim'), store }),
   knowledge: new Knowledge(dir('wissen')),
-  journal: new Journal(database),
+  journal,
   skills: new Skills(dir('wissen/skills')),
 };
 const speech = new Speech({

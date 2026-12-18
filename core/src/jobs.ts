@@ -5,6 +5,7 @@ import {
   type ObjectData,
   type WatcherKind,
 } from '@jarvos/schema';
+import type { Journal } from './journal.js';
 import type { Store } from './store.js';
 import type { OpenWatch } from './watchers.js';
 
@@ -34,6 +35,8 @@ export interface JobsOptions {
   store: Store;
   /** Startet einen Befehl im Arbeitsplatz; ohne Arbeitsplatz `null`. */
   open: OpenWatch | null;
+  /** Hält fest, was beendete Jobs getan haben. */
+  journal?: Journal;
   now?: () => Date;
 }
 
@@ -42,20 +45,22 @@ export interface JobsOptions {
  * endet er, endet auch, was von ihm noch läuft. Hintergrundprozesse startet der Core selbst
  * im Arbeitsplatz. Sie halten ihre letzten Zeilen fest und wecken den Agenten, wenn sie
  * fertig sind. Was vor einem Neustart lief, gilt als gestoppt; Beendetes verschwindet nach
- * einem Tag.
+ * einem Tag und steht dann nur noch im Journal.
  */
 export class Jobs {
   readonly #store: Store;
   readonly #open: OpenWatch | null;
+  readonly #journal: Journal | undefined;
   readonly #now: () => Date;
   readonly #processes = new Map<string, Process>();
   /** Kennung eines Subagenten beim Anbieter → Job. */
   readonly #agents = new Map<string, string>();
   readonly #unsubscribe: () => void;
 
-  constructor({ store, open, now = () => new Date() }: JobsOptions) {
+  constructor({ store, open, journal, now = () => new Date() }: JobsOptions) {
     this.#store = store;
     this.#open = open;
+    this.#journal = journal;
     this.#now = now;
     for (const job of this.#jobs()) {
       if (job.data.state === 'running') this.#end(job.id, 'stopped');
@@ -113,8 +118,14 @@ export class Jobs {
     });
   }
 
-  watcherEnded(id: string, state: Exclude<JobState, 'running'>, output: string): void {
-    this.#end(id, state, output);
+  /** Mit `quiet` kommt ein Durchgang, der nichts bewirkt hat, nicht ins Journal. */
+  watcherEnded(
+    id: string,
+    state: Exclude<JobState, 'running'>,
+    output: string,
+    { quiet = false }: { quiet?: boolean } = {},
+  ): void {
+    this.#end(id, state, output, quiet && state === 'done');
   }
 
   /** Startet einen Befehl im Hintergrund. Endet er, weckt er den Agenten im Gespräch. */
@@ -209,11 +220,26 @@ export class Jobs {
     return this.#store.dispatch({ type: 'object.create', kind: 'job', data }, 'system').id;
   }
 
-  #end(id: string, state: Exclude<JobState, 'running'>, output?: string): void {
+  #end(id: string, state: Exclude<JobState, 'running'>, output?: string, quiet = false): void {
     this.#update(id, {
       state,
       endedAt: this.#now().toISOString(),
       ...(output ? { output: output.slice(-JOB_OUTPUT_LIMIT) } : {}),
+    });
+    const job = this.#store.get(id) as Job | undefined;
+    if (!job || quiet) return;
+    const { conversationId, type, watcher, title, detail } = job.data;
+    const kind = type === 'watcher' ? watcher : type;
+    if (!kind) return;
+    const conversation = this.#store.get(conversationId) as JarvObject<'conversation'> | undefined;
+    this.#journal?.add({
+      kind,
+      state,
+      channel: conversation?.data.channel ?? null,
+      conversationId,
+      subject: type === 'watcher' ? '' : title,
+      summary: job.data.output,
+      detail,
     });
   }
 

@@ -95,9 +95,8 @@ function createHandlers({
       knowledge.write(pillar, content, accountId);
       return null;
     },
-    'journal.list': ({ before, limit }, { accountId }) =>
-      journal.list(accountId, { before, limit }),
-    'journal.search': ({ query }, { accountId }) => journal.search(accountId, query, 50),
+    'journal.list': ({ before, limit }) => journal.list({ before, limit }),
+    'journal.search': ({ query }) => journal.search(query, 50),
     'skills.list': () => skills.list(),
     'skills.read': ({ name }) => skills.read(name),
     'skills.write': ({ name, description, body }) => {

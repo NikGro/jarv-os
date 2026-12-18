@@ -1,5 +1,6 @@
 import type { JarvObject, WatchStart } from '@jarvos/schema';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Journal } from './journal.js';
 import { Jobs, KEEP_ENDED_MS, OUTPUT_INTERVAL_MS, TAIL_LINES } from './jobs.js';
 import { Store } from './store.js';
 import type { WatchHandlers } from './watchers.js';
@@ -153,5 +154,33 @@ describe('Neustart', () => {
     );
     expect(left.map((o) => [o.data.title, o.data.state])).toEqual([['Läuft', 'stopped']]);
     restarted.close();
+  });
+});
+
+describe('Journal', () => {
+  it('hält fest, was beendete Jobs getan haben; stille Wächter-Durchgänge nicht', () => {
+    const journal = new Journal(':memory:');
+    const noted = new Jobs({ store, open, journal });
+    const { id } = noted.startProcess(conversationId, 'Build', 'make all');
+    runs.at(-1)?.on.exit(2, '');
+    noted.watcherEnded(noted.watcherStarted(conversationId, 'sync', 'ls'), 'done', 'Alles gut.', {
+      quiet: true,
+    });
+    noted.watcherEnded(noted.watcherStarted(conversationId, 'sync', 'crontab'), 'failed', '', {
+      quiet: true,
+    });
+    expect(job(id).data.state).toBe('failed');
+    expect(journal.recent(5)).toMatchObject([
+      {
+        kind: 'process',
+        state: 'failed',
+        channel: 'web',
+        conversationId,
+        subject: 'Build',
+        summary: 'Exit code 2.',
+      },
+      { kind: 'sync', state: 'failed', subject: '' },
+    ]);
+    noted.close();
   });
 });

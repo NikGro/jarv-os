@@ -1,5 +1,6 @@
 import type { JarvObject, Learned } from '@jarvos/schema';
 import type { Jobs } from '../jobs.js';
+import { excerpt, type Journal } from '../journal.js';
 import type { Knowledge } from '../knowledge.js';
 import type { Skills } from '../skills.js';
 import type { Store } from '../store.js';
@@ -26,6 +27,8 @@ export interface LearnerOptions {
   store: Store;
   knowledge: Knowledge;
   skills: Skills;
+  /** Hierhin schreibt er die Zusammenfassung des Gesprächs. */
+  journal: Journal;
   provider: AgentProvider;
   /** Jeder Durchgang erscheint als Job, z. B. im Arbeitsplatz. */
   jobs: Jobs;
@@ -47,10 +50,11 @@ function systemPrompt(knowledge: Knowledge, skills: Skills, person: string | nul
   const memory = person ? knowledge.read('user', person) : '';
   const { limit } = knowledge.usage('user', person);
   return [
-    'You are the learning watcher of Jarv-OS. You review a finished exchange between the agent and a person and store what is worth keeping, so the agent knows it next time. Nobody reads your text output.',
+    'You are the learning watcher of Jarv-OS. You review a finished exchange between the agent and a person and store what is worth keeping, so the agent knows it next time.',
     `- Lasting facts about the person (preferences, routines, people, places, devices, how they like things done): rewrite their User memory with write_user_memory. Keep every existing fact, merge the new ones in and stay under ${String(limit)} characters.`,
     '- A procedure that worked and will come up again, or a pitfall the agent ran into: create or improve a skill with write_skill. Read an existing skill with read_skill before improving it. Skills are shared by the household; nothing personal goes into them.',
-    '- Small talk, one-off questions and anything already stored: leave it. Most exchanges teach nothing; then do nothing.',
+    '- Small talk, one-off questions and anything already stored: leave it. Most exchanges teach nothing; then store nothing.',
+    '- Finally, write one or two plain sentences for the household journal: what was asked or what happened, and what came of it. Use the language of the exchange, no markdown, no preamble. This summary is your only text output.',
     person
       ? `## User memory (current)\n${memory || '(empty)'}`
       : 'This conversation belongs to nobody in particular: there is no user memory, only skills.',
@@ -62,6 +66,8 @@ function systemPrompt(knowledge: Knowledge, skills: Skills, person: string | nul
  * Der Lern-Wächter: Ist ein Gespräch nach einer Antwort eine Weile still, liest ein schnelles
  * Modell die neuen Nachrichten und legt ab, was bleiben soll, im Nutzer-Gedächtnis der Person
  * oder als Skill. Was er abgelegt hat, steht an der letzten Antwort und erscheint dort im Chat.
+ * Im selben Lauf fasst er das Gespräch fürs Journal zusammen; der volle Wortlaut kommt dort
+ * zur Suche dazu.
  */
 export class Learner {
   readonly #options: Required<LearnerOptions>;
@@ -85,18 +91,21 @@ export class Learner {
     this.#timers.set(conversationId, timer);
   }
 
-  /** Liest die noch ungelesenen Nachrichten eines Gesprächs und legt Gelerntes ab. */
+  /**
+   * Liest die noch ungelesenen Nachrichten eines Gesprächs, legt Gelerntes ab und schreibt
+   * die Zusammenfassung ins Journal.
+   */
   async review(conversationId: string): Promise<void> {
-    const { store, knowledge, skills, provider, tools, jobs } = this.#options;
+    const { store, knowledge, skills, journal, provider, tools, jobs } = this.#options;
     const conversation = store.get(conversationId) as JarvObject<'conversation'> | undefined;
     if (conversation?.kind !== 'conversation' || this.#closed.signal.aborted) return;
-    const since = this.#reviewed.get(conversationId) ?? '';
-    const messages = Object.values(store.objects)
+    const since = this.#reviewed.get(conversationId) ?? journal.summarizedAt(conversationId) ?? '';
+    const unread = Object.values(store.objects)
       .filter((o): o is Message => o.kind === 'message')
       .filter((m) => m.data.conversationId === conversationId && m.data.status === 'done')
       .filter((m) => m.createdAt > since)
-      .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
-      .slice(-LEARN_MESSAGES);
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+    const messages = unread.slice(-LEARN_MESSAGES);
     const reply = messages.findLast((m) => m.data.role === 'agent');
     const last = messages.at(-1);
     if (!reply || !last) return;
@@ -135,6 +144,7 @@ export class Learner {
     };
 
     let failed = false;
+    let summary = '';
     try {
       for await (const output of provider.run({
         prompt: `The exchange to review:\n\n${messages.map(line).join('\n\n')}`,
@@ -146,6 +156,7 @@ export class Learner {
         model: 'fast',
         standalone: true,
       })) {
+        if (output.type === 'text') summary += output.delta;
         if (output.type === 'error') {
           console.error(`Lern-Wächter fehlgeschlagen (${output.reason}): ${output.detail}`);
           failed = true;
@@ -162,7 +173,20 @@ export class Learner {
       learned.length > 0
         ? learned.map((l) => (l.kind === 'user' ? 'User memory' : `Skill: ${l.name}`)).join('\n')
         : 'Nothing new to keep.',
+      { quiet: learned.length === 0 },
     );
+    // Ohne Modell steht wenigstens die erste Anfrage da.
+    const opener = unread.find((m) => m.data.role !== 'agent');
+    journal.add({
+      kind: 'conversation',
+      channel: conversation.data.channel,
+      conversationId,
+      subject: conversation.data.kind === 'main' ? '' : conversation.data.title,
+      summary:
+        (!failed && summary.trim()) ||
+        excerpt(opener?.data.event?.title || opener?.data.text || reply.data.text),
+      detail: unread.map(line).join('\n\n'),
+    });
 
     if (learned.length > 0 && store.get(reply.id)) {
       store.dispatch(

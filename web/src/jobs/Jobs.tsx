@@ -1,13 +1,4 @@
-import {
-  Activity,
-  Bot,
-  ChevronRight,
-  LoaderCircle,
-  RefreshCw,
-  Sparkles,
-  SquareTerminal,
-  type LucideIcon,
-} from 'lucide-react';
+import { Bot, ChevronRight, LoaderCircle } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { ErrorNote } from '@/components/error-note';
 import { Badge } from '@/components/ui/badge';
@@ -16,19 +7,11 @@ import { formatTime } from '@/format';
 import { useI18n } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { useAction } from '@/useAction';
-import type { Job } from './jobs';
-
-const icons: Record<string, LucideIcon | undefined> = {
-  agent: Bot,
-  process: SquareTerminal,
-  learning: Sparkles,
-  sync: RefreshCw,
-  heartbeat: Activity,
-};
+import { JOB_ICONS, type Job } from './jobs';
 
 /** Das Bild eines Jobs in seinem Kästchen: nach Wächter oder nach Art, hervorgehoben solange er läuft. */
 export function JobIcon({ kind, running }: { kind: string; running: boolean }) {
-  const Icon = icons[kind] ?? Bot;
+  const Icon = JOB_ICONS[kind] ?? Bot;
   return (
     <span
       className={cn(

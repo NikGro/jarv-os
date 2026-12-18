@@ -14,10 +14,13 @@ import { LEARN_DELAY_MS, Learner } from './learner.js';
 import type { AgentOutput, AgentProvider, AgentRunInput } from './provider.js';
 import { createTools } from './tools.js';
 
-/** Ein Anbieter, der die Werkzeuge des Wächters nach Vorgabe aufruft. */
+/** Ein Anbieter, der die Werkzeuge des Wächters nach Vorgabe aufruft und zusammenfasst. */
 class LearningProvider implements AgentProvider {
   readonly runs: AgentRunInput[] = [];
-  constructor(private readonly calls: [string, Record<string, unknown>][]) {}
+  constructor(
+    private readonly calls: [string, Record<string, unknown>][],
+    private readonly summary: string,
+  ) {}
 
   async *run(input: AgentRunInput): AsyncIterable<AgentOutput> {
     this.runs.push(input);
@@ -25,11 +28,12 @@ class LearningProvider implements AgentProvider {
       const tool = input.tools.find((t) => t.name === name);
       if (tool) await tool.run(args, input.context);
     }
+    if (this.summary) yield { type: 'text', delta: this.summary };
     yield { type: 'done', sessionId: 'einmalig' };
   }
 }
 
-function setup(calls: [string, Record<string, unknown>][] = []) {
+function setup(calls: [string, Record<string, unknown>][] = [], summary = '') {
   const dir = join(mkdtempSync(join(tmpdir(), 'jarvos-')), 'wissen');
   const store = new Store(':memory:');
   ensureSettings(store);
@@ -40,13 +44,11 @@ function setup(calls: [string, Record<string, unknown>][] = []) {
     skills: new Skills(join(dir, 'skills')),
     approvals: new Approvals({ store, timeZone: () => 'Europe/Berlin' }),
   };
-  const provider = new LearningProvider(calls);
-  const learner = new Learner({
-    ...context,
-    provider,
-    jobs: new Jobs({ store, open: null }),
-    tools: createTools(context),
-  });
+  const provider = new LearningProvider(calls, summary);
+  const jobs = new Jobs({ store, open: null, journal: context.journal });
+  const createLearner = () =>
+    new Learner({ ...context, provider, jobs, tools: createTools(context) });
+  const learner = createLearner();
   const conversationId = store.dispatch(
     { type: 'object.create', kind: 'conversation', data: { kind: 'main', owner: 'anna' } },
     'system',
@@ -57,7 +59,7 @@ function setup(calls: [string, Record<string, unknown>][] = []) {
       role,
     ).id;
   const message = (id: string) => store.get(id) as JarvObject<'message'>;
-  return { ...context, provider, learner, conversationId, say, message };
+  return { ...context, provider, learner, createLearner, conversationId, say, message };
 }
 
 afterEach(() => {
@@ -121,6 +123,42 @@ describe('Learner', () => {
     await learner.review(conversationId);
     expect(provider.runs).toHaveLength(2);
     expect(provider.runs[1]?.prompt).not.toContain('Hallo');
+  });
+
+  it('fasst das Gespräch fürs Journal zusammen, mit dem Wortlaut für die Suche', async () => {
+    const { learner, createLearner, conversationId, say, journal, provider } = setup(
+      [['write_user_memory', { content: 'Hat einen Hund namens Bello.' }]],
+      'Anna hat von ihrem Hund Bello erzählt.',
+    );
+    say('user', 'Mein Hund heißt Bello.');
+    say('agent', 'Schöner Name!');
+    await learner.review(conversationId);
+
+    expect(journal.recent(5)).toMatchObject([
+      { kind: 'learning', state: 'done', summary: 'User memory' },
+      {
+        kind: 'conversation',
+        channel: 'web',
+        conversationId,
+        subject: '',
+        summary: 'Anna hat von ihrem Hund Bello erzählt.',
+      },
+    ]);
+    expect(journal.search('Schöner Name')[0]?.kind).toBe('conversation');
+    // Nach einem Neustart liest der Wächter nur, was seit der letzten Zusammenfassung kam.
+    await createLearner().review(conversationId);
+    expect(provider.runs).toHaveLength(1);
+  });
+
+  it('schreibt ohne Modell wenigstens die Anfrage ins Journal', async () => {
+    const { learner, conversationId, say, journal } = setup();
+    say('user', 'Wie wird das Wetter?');
+    say('agent', 'Sonnig.');
+    await learner.review(conversationId);
+    // Ohne Gelerntes kein eigener Eintrag für den Wächter.
+    expect(journal.recent(5)).toMatchObject([
+      { kind: 'conversation', summary: 'Wie wird das Wetter?' },
+    ]);
   });
 
   it('wartet nach der letzten Antwort, bis das Gespräch still ist', async () => {

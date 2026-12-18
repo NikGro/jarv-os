@@ -418,9 +418,9 @@ export function createTools({
     defineTool({
       name: 'search_journal',
       description:
-        'Full-text search over everything said in past conversations across all channels (the journal). Returns the best matches as excerpts around the hit, with date and conversation id. Use it whenever the user refers to something earlier that is not in your context, before you say you do not know.',
+        'Full-text search over the journal: the summaries and full wording of past conversations of everyone in the household, plus what helpers, processes and watchers did. Returns the best matches with their summary, an excerpt around the hit, date and conversation id. Use it whenever the user refers to something earlier that is not in your context, before you say you do not know.',
       input: { query: z.string().min(1).describe('Words that must all appear') },
-      run: ({ query }, context) => JSON.stringify(journal.search(context.person, query)),
+      run: ({ query }) => JSON.stringify(journal.search(query)),
     }),
     defineTool({
       name: 'read_skill',

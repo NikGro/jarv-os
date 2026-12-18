@@ -5,7 +5,14 @@ import { WORKSPACE_TEXT_LIMIT } from './workspace.js';
 import type { SpeechStatus } from './speech.js';
 import type { PairingInvite, RemoteStatus } from './remote.js';
 import { VaultInput, type VaultEntry } from './vault.js';
-import { ApprovalScope, Channel, ObjectId, type EventSource } from './objects.js';
+import {
+  ApprovalScope,
+  Channel,
+  ObjectId,
+  type JobState,
+  type JobType,
+  type WatcherKind,
+} from './objects.js';
 import {
   SKILL_BODY_LIMIT,
   SkillDescription,
@@ -19,22 +26,28 @@ import {
 export const Pillar = z.enum(['character', 'user']);
 export type Pillar = z.infer<typeof Pillar>;
 
-/** Ein Eintrag im Journal, der Chronik über alle Kanäle. */
+/**
+ * Wovon ein Journal-Eintrag erzählt: einem Gespräch (zusammengefasst, sobald es still wird)
+ * oder dem Durchgang eines Helfers, Prozesses oder Wächters.
+ */
+export type JournalKind = 'conversation' | Exclude<JobType, 'watcher'> | WatcherKind;
+
+/** Ein Eintrag im Journal, der gemeinsamen Chronik des Haushalts. */
 export interface JournalEntry {
   id: number;
   at: string;
-  channel: Channel;
+  kind: JournalKind;
+  /** Wie ein Helfer, Prozess oder Wächter geendet hat; bei Gesprächen `null`. */
+  state: JobState | null;
+  channel: Channel | null;
   /** Das Gespräch, aus dem der Eintrag stammt; `null` bei alten Einträgen. */
   conversationId: string | null;
-  /** Welches Ereignis den Agenten geweckt hat; `null`, wenn der Nutzer geschrieben hat. */
-  source: EventSource | null;
-  /**
-   * Worum der Nutzer gebeten hat oder der Titel des Ereignisses, gekürzt; bei Suchtreffern
-   * der passende Ausschnitt.
-   */
-  request: string;
-  /** Was der Agent geantwortet hat, gekürzt; bei Suchtreffern der passende Ausschnitt. */
-  response: string;
+  /** Titel des Gesprächs (leer beim Chat) oder des Helfers und Prozesses. */
+  subject: string;
+  /** Die kurze Zusammenfassung oder das Ergebnis. */
+  summary: string;
+  /** Nur bei Suchtreffern: der Ausschnitt rund um die Fundstelle; sonst leer. */
+  excerpt: string;
 }
 
 /**

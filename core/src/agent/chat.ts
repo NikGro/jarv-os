@@ -86,7 +86,7 @@ type ReplyChanges = Partial<Pick<ObjectData<'message'>, 'status' | 'error'>>;
  * Werkzeuge, angehängter Objekte und Auswahlknöpfe. Dazu kommt, woran der Agent gerade ist
  * (nachdenken, arbeiten, schreiben) und welche Gesten das Wesen dabei zeigt.
  * Pro Gespräch läuft immer nur ein Lauf; weitere Nachrichten warten in einer Schlange.
- * Jeder abgeschlossene Lauf landet als Eintrag im Journal und wird gemeldet (`onReply`).
+ * Jeder abgeschlossene Lauf wird gemeldet (`onReply`); ins Journal kommt das Gespräch zusammengefasst, sobald es still wird (siehe `Learner`).
  */
 export class ChatService {
   readonly #options: Required<ChatServiceOptions>;
@@ -387,14 +387,6 @@ export class ChatService {
                   conversationId,
                 });
               }
-              journal.add({
-                channel: conversation.data.channel,
-                person: owner,
-                conversationId,
-                source: message.data.event?.source ?? null,
-                request: message.data.event ? message.data.event.title : message.data.text,
-                response: reply.text,
-              });
               this.#options.onReply(conversationId);
             }
             if (store.get(conversationId)) {
