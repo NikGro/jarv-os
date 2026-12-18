@@ -169,22 +169,45 @@ export const Repeat = z.discriminatedUnion('type', [
 ]);
 export type Repeat = z.infer<typeof Repeat>;
 
-/** Höchstlänge des Vorab-Skripts eines Zeitplans. */
-export const SCHEDULE_SCRIPT_LIMIT = 4000;
+/** Höchstlänge des Filter-Skripts eines Auslösers. */
+export const TRIGGER_SCRIPT_LIMIT = 4000;
+/** So viel vom Inhalt eines Webhooks, Beobachters oder Filter-Skripts bekommt der Agent zu sehen. */
+export const PAYLOAD_LIMIT = 4000;
+/** Längste Verzögerung eines Auslösers: ein Tag. */
+export const TRIGGER_DELAY_LIMIT = 24 * 60;
+
+/**
+ * Die Bausteine, die jeder Auslöser (Zeitplan, Webhook, Beobachter) zwischen Ereignis und
+ * Agent schalten kann:
+ * - `script`: ein Filter-Skript im Arbeitsplatz. Es bekommt den Inhalt des Ereignisses in
+ *   `$JARVOS_PAYLOAD`. Gibt es nichts aus, endet der Durchgang still; sonst ersetzt seine
+ *   Ausgabe den Inhalt.
+ * - `delayMinutes`: so lange wartet der Auslöser danach, bevor er den Agenten weckt.
+ *   Die wartende Weckung steht in `pending` und übersteht einen Neustart.
+ */
+const triggerSteps = {
+  script: z.string().trim().min(1).max(TRIGGER_SCRIPT_LIMIT).nullable().default(null),
+  /** Warum das Filter-Skript zuletzt fehlschlug; `null`, wenn es durchlief. */
+  scriptError: z.string().max(1000).nullable().default(null),
+  delayMinutes: z.number().int().min(0).max(TRIGGER_DELAY_LIMIT).default(0),
+  pending: z
+    .object({
+      at: z.iso.datetime({ offset: true }),
+      payload: z.string().max(PAYLOAD_LIMIT).nullable(),
+    })
+    .nullable()
+    .default(null),
+};
 
 /**
  * Ein Zeitplan: Zur geplanten Zeit bekommt der Agent den Auftrag im Hauptgespräch.
  * `nextRunAt` berechnet der Core; ein einmaliger Zeitplan schaltet sich danach ab.
- * Mit einem Vorab-Skript läuft zuerst das Skript im Arbeitsplatz; nur wenn es etwas
- * ausgibt, weckt der Zeitplan den Agenten, und die Ausgabe kommt als Daten dazu.
  */
 export const ScheduleData = z.object({
   title: z.string().trim().min(1).max(200),
   instruction: z.string().trim().min(1).max(4000),
   repeat: Repeat,
-  script: z.string().trim().min(1).max(SCHEDULE_SCRIPT_LIMIT).nullable().default(null),
-  /** Warum das Vorab-Skript zuletzt fehlschlug; `null`, wenn es durchlief. */
-  error: z.string().max(1000).nullable().default(null),
+  ...triggerSteps,
   enabled: z.boolean().default(true),
   nextRunAt: z.iso.datetime({ offset: true }).nullable().default(null),
   lastRunAt: z.iso.datetime({ offset: true }).nullable().default(null),
@@ -204,6 +227,7 @@ export const WebhookData = z.object({
     .min(16)
     .max(200)
     .default(() => createId()),
+  ...triggerSteps,
   enabled: z.boolean().default(true),
   lastCalledAt: z.iso.datetime({ offset: true }).nullable().default(null),
   /** Die Person, in deren Hauptchat der Webhook weckt. */
@@ -232,6 +256,7 @@ export const WatcherData = z.object({
   /** Erweiterter regulärer Ausdruck wie bei `grep -E`. */
   pattern: z.string().min(1).max(WATCHER_PATTERN_LIMIT),
   ignoreCase: z.boolean().default(false),
+  ...triggerSteps,
   enabled: z.boolean().default(true),
   state: WatcherState.default('starting'),
   error: z.string().max(1000).nullable().default(null),

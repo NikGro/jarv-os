@@ -3,11 +3,12 @@ import {
   HatchingTopic,
   MAX_CHOICES,
   Repeat,
-  SCHEDULE_SCRIPT_LIMIT,
   SKILL_BODY_LIMIT,
   SkillDescription,
   SkillName,
   TaskMode,
+  TRIGGER_DELAY_LIMIT,
+  TRIGGER_SCRIPT_LIMIT,
   WATCHER_COMMAND_LIMIT,
   WATCHER_PATTERN_LIMIT,
   type JarvObject,
@@ -28,6 +29,25 @@ import { defineTool, type AgentTool, type RunContext } from './provider.js';
 const TASK_MODE = TaskMode.optional().describe(
   'Who works on it: "together" (you and the person in the chat, the default), "background" (a helper or process of yours is on it) or "waiting" (it waits for the person, e.g. to finish a sign-in). Keep it current.',
 );
+
+/** Die Bausteine, die jeder Auslöser zwischen Ereignis und Agent schalten kann. */
+const TRIGGER_STEPS = {
+  script: z
+    .string()
+    .max(TRIGGER_SCRIPT_LIMIT)
+    .nullable()
+    .optional()
+    .describe(
+      'Optional filter: a bash script run in your home whenever the trigger fires. It gets the event content (webhook body, matching lines) in $JARVOS_PAYLOAD. Empty output ends the run without waking you; otherwise its output becomes the content you receive. Test it with run_command first. null removes it.',
+    ),
+  delay_minutes: z
+    .number()
+    .int()
+    .min(0)
+    .max(TRIGGER_DELAY_LIMIT)
+    .optional()
+    .describe('Minutes to wait after the trigger (and its script) before you are woken'),
+};
 
 /** Alles, worauf die Werkzeuge zugreifen. */
 export interface ToolContext {
@@ -62,6 +82,30 @@ export function createTools({
       throw new Error(`No ${kinds.join(' or ')} with id ${id}`);
     }
     return object;
+  };
+  /**
+   * Übersetzt die Bausteine eines Auslösers in Objektfelder. Ein neues Filter-Skript braucht
+   * vorher die Freigabe; `refused` ist dann die Erklärung für das Modell.
+   */
+  const triggerSteps = async (
+    {
+      script,
+      delay_minutes: delayMinutes,
+    }: { script?: string | null | undefined; delay_minutes?: number | undefined },
+    context: RunContext,
+  ): Promise<{
+    refused: string | null;
+    steps: { script?: string | null; delayMinutes?: number };
+  }> => {
+    const trimmed = script === undefined ? undefined : script?.trim() || null;
+    const refused = trimmed ? await approve(approvals, trimmed, context) : null;
+    return {
+      refused,
+      steps: {
+        ...(trimmed !== undefined && { script: trimmed }),
+        ...(delayMinutes !== undefined && { delayMinutes }),
+      },
+    };
   };
 
   return [
@@ -153,27 +197,22 @@ export function createTools({
     defineTool({
       name: 'create_schedule',
       description:
-        'Schedule yourself: at the given time the instruction arrives as an event in the main conversation and you act on it with the context at hand. Use it for reminders, briefings, recurring checks and every follow-up you promise. Times are in the user\'s time zone; "once" takes an ISO date-time with offset. With a script, the schedule first runs the script in your workspace and only wakes you when it prints something; its output arrives with the instruction. Use that for cheap checks (a price, a status page, new files) so you are only woken when there is news. Test the script with run_command first.',
+        'Schedule yourself: at the given time the instruction arrives as an event in your chat and you act on it with the context at hand. Use it for reminders, briefings, recurring checks and every follow-up you promise. Times are in the user\'s time zone; "once" takes an ISO date-time with offset. With a script, the schedule only wakes you when the script prints something (a price, a status page, new files), so you are only woken when there is news.',
       input: {
         title: z.string().describe('Short name shown under Triggers, e.g. "Morning briefing"'),
         instruction: z.string().describe('What you should do when it runs, written for yourself'),
         repeat: Repeat.describe(
           '{type:"once",at} | {type:"daily",time:"HH:MM",days:[0-6, 0=Sunday]} | {type:"interval",minutes}',
         ),
-        script: z
-          .string()
-          .max(SCHEDULE_SCRIPT_LIMIT)
-          .optional()
-          .describe('Optional bash script run in your home first; empty output means no wake-up'),
+        ...TRIGGER_STEPS,
       },
-      run: async (data, context) => {
-        const script = data.script?.trim() || null;
-        const refused = script && (await approve(approvals, script, context));
+      run: async ({ script, delay_minutes, ...data }, context) => {
+        const { refused, steps } = await triggerSteps({ script, delay_minutes }, context);
         if (refused) return refused;
         const id = dispatch({
           type: 'object.create',
           kind: 'schedule',
-          data: { ...data, script, owner: context.person },
+          data: { ...data, ...steps, owner: context.person },
         });
         return `Created schedule ${id}`;
       },
@@ -186,41 +225,35 @@ export function createTools({
         title: z.string().optional(),
         instruction: z.string().optional(),
         repeat: Repeat.optional(),
-        script: z
-          .string()
-          .max(SCHEDULE_SCRIPT_LIMIT)
-          .nullable()
-          .optional()
-          .describe('New script, or null to remove it'),
+        ...TRIGGER_STEPS,
         enabled: z.boolean().optional(),
       },
-      run: async ({ id, script, ...changes }, context) => {
+      run: async ({ id, script, delay_minutes, ...changes }, context) => {
         find(id, ['schedule'], context);
-        const refused = script?.trim() && (await approve(approvals, script, context));
+        const { refused, steps } = await triggerSteps({ script, delay_minutes }, context);
         if (refused) return refused;
-        dispatch({
-          type: 'object.update',
-          id,
-          changes: script === undefined ? changes : { ...changes, script: script?.trim() || null },
-        });
+        dispatch({ type: 'object.update', id, changes: { ...changes, ...steps } });
         return 'Schedule updated';
       },
     }),
     defineTool({
       name: 'create_webhook',
       description:
-        'Get woken up when something happens in another system that can call a URL, e.g. a Home Assistant automation ("night mode ended", "washing machine done"), a CI pipeline or a form. The other system sends a POST with an optional body; the body arrives with the instruction as an event in the main conversation. Prefer this over polling whenever the other side can push.',
+        'Get woken up when something happens in another system that can call a URL, e.g. a Home Assistant automation ("night mode ended", "washing machine done"), a CI pipeline or a form. The other system sends a POST with an optional body; the body arrives with the instruction as an event in your chat. Prefer this over polling whenever the other side can push. Combine it with a delay, e.g. "night mode ended → wait 20 minutes → morning briefing".',
       input: {
         title: z.string().describe('Short name shown under Triggers, e.g. "Night mode ended"'),
         instruction: z
           .string()
           .describe('What you should do when it is called, written for yourself'),
+        ...TRIGGER_STEPS,
       },
-      run: (data, context) => {
+      run: async ({ script, delay_minutes, ...data }, context) => {
+        const { refused, steps } = await triggerSteps({ script, delay_minutes }, context);
+        if (refused) return refused;
         const id = dispatch({
           type: 'object.create',
           kind: 'webhook',
-          data: { ...data, owner: context.person },
+          data: { ...data, ...steps, owner: context.person },
         });
         const webhook = find(id, ['webhook'], context) as JarvObject<'webhook'>;
         return `Created webhook ${id}. The other system calls POST /hooks/${id}?key=${webhook.data.key} on the Jarv-OS address. The user can copy the full URL under Triggers; tell them where to put it.`;
@@ -233,18 +266,21 @@ export function createTools({
         id: z.string(),
         title: z.string().optional(),
         instruction: z.string().optional(),
+        ...TRIGGER_STEPS,
         enabled: z.boolean().optional(),
       },
-      run: ({ id, ...changes }, context) => {
+      run: async ({ id, script, delay_minutes, ...changes }, context) => {
         find(id, ['webhook'], context);
-        dispatch({ type: 'object.update', id, changes });
+        const { refused, steps } = await triggerSteps({ script, delay_minutes }, context);
+        if (refused) return refused;
+        dispatch({ type: 'object.update', id, changes: { ...changes, ...steps } });
         return 'Webhook updated';
       },
     }),
     defineTool({
       name: 'create_watcher',
       description:
-        'Watch a long-running command in your workspace and get woken up when its output matches a filter, e.g. `docker events --filter event=die` or `tail -F /var/log/app.log` with the filter `error|fatal`. The command runs in a login shell in your home and is restarted if it ends; stdout and stderr go through `grep -E` with the pattern. Matching lines arrive as an event in the main conversation (batched, at most once per minute) together with the instruction. Test the command with run_command first, and keep the pattern specific so you are not woken up for noise.',
+        'Watch a long-running command in your workspace and get woken up when its output matches a filter, e.g. `docker events --filter event=die` or `tail -F /var/log/app.log` with the filter `error|fatal`. The command runs in a login shell in your home and is restarted if it ends; stdout and stderr go through `grep -E` with the pattern. Matching lines arrive as an event in your chat (batched, at most once per minute) together with the instruction. Test the command with run_command first, and keep the pattern specific so you are not woken up for noise.',
       input: {
         title: z.string().describe('Short name shown under Triggers, e.g. "Crashed containers"'),
         instruction: z
@@ -257,14 +293,20 @@ export function createTools({
           .max(WATCHER_PATTERN_LIMIT)
           .describe('Extended regular expression as for grep -E'),
         ignore_case: z.boolean().optional(),
+        ...TRIGGER_STEPS,
       },
-      run: async ({ ignore_case: ignoreCase = false, ...data }, context) => {
+      run: async ({ ignore_case: ignoreCase = false, script, delay_minutes, ...data }, context) => {
         const refused = await approve(approvals, data.command, context);
         if (refused) return refused;
+        const { refused: scriptRefused, steps } = await triggerSteps(
+          { script, delay_minutes },
+          context,
+        );
+        if (scriptRefused) return scriptRefused;
         const id = dispatch({
           type: 'object.create',
           kind: 'watcher',
-          data: { ...data, ignoreCase, owner: context.person },
+          data: { ...data, ...steps, ignoreCase, owner: context.person },
         });
         return `Created watcher ${id}. Check its state with read_objects in a moment.`;
       },
@@ -279,16 +321,26 @@ export function createTools({
         command: z.string().min(1).max(WATCHER_COMMAND_LIMIT).optional(),
         pattern: z.string().min(1).max(WATCHER_PATTERN_LIMIT).optional(),
         ignore_case: z.boolean().optional(),
+        ...TRIGGER_STEPS,
         enabled: z.boolean().optional(),
       },
-      run: async ({ id, ignore_case: ignoreCase, ...changes }, context) => {
+      run: async ({ id, ignore_case: ignoreCase, script, delay_minutes, ...changes }, context) => {
         find(id, ['watcher'], context);
         const refused = changes.command && (await approve(approvals, changes.command, context));
         if (refused) return refused;
+        const { refused: scriptRefused, steps } = await triggerSteps(
+          { script, delay_minutes },
+          context,
+        );
+        if (scriptRefused) return scriptRefused;
         dispatch({
           type: 'object.update',
           id,
-          changes: ignoreCase === undefined ? changes : { ...changes, ignoreCase },
+          changes: {
+            ...changes,
+            ...steps,
+            ...(ignoreCase !== undefined && { ignoreCase }),
+          },
         });
         return 'Watcher updated';
       },

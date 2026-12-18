@@ -98,15 +98,22 @@ export class Workspace {
   }
 
   /**
-   * Führt einen Befehl aus. Er erscheint im Verlauf, schon während er läuft. `secrets` kommen
-   * als Umgebungsvariablen dazu; ihre Werte sind in der Ausgabe durch ihren Namen ersetzt.
+   * Führt einen Befehl aus. Er erscheint im Verlauf, schon während er läuft. `env` und
+   * `secrets` kommen als Umgebungsvariablen dazu; die Werte der `secrets` sind in der Ausgabe
+   * durch ihren Namen ersetzt.
    */
   async exec(
     command: string,
     {
+      env = {},
       secrets = {},
       ...options
-    }: { cwd?: string; timeoutMs?: number; secrets?: Record<string, string> } = {},
+    }: {
+      cwd?: string;
+      timeoutMs?: number;
+      env?: Record<string, string>;
+      secrets?: Record<string, string>;
+    } = {},
   ): Promise<CommandResult> {
     const record: CommandRecord = {
       id: randomUUID(),
@@ -121,7 +128,7 @@ export class Workspace {
     try {
       const raw = await this.#call<CommandResult>(
         '/exec',
-        { command, ...options, env: secrets },
+        { command, ...options, env: { ...env, ...secrets } },
         (options.timeoutMs ?? 120_000) + 10_000,
       );
       const result = {

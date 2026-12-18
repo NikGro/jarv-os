@@ -1,7 +1,7 @@
 import { DEFAULT_HEARTBEAT_INTERVAL, type CommandResult, type JarvObject } from '@jarvos/schema';
 import { afterEach, describe, expect, it } from 'vitest';
 import { Jobs } from './jobs.js';
-import { Proactive } from './proactive.js';
+import { Proactive, type ProactiveOptions } from './proactive.js';
 import { ensureSettings } from './settings.js';
 import { Store } from './store.js';
 
@@ -17,8 +17,10 @@ afterEach(() => {
 /** Ein Arbeitsplatz, der für jedes Skript das nächste vorbereitete Ergebnis liefert. */
 function scripts(...results: Partial<CommandResult>[]) {
   const ran: string[] = [];
-  const run = (script: string) => {
+  const payloads: string[] = [];
+  const run = (script: string, _timeoutMs: number, env: Record<string, string>) => {
     ran.push(script);
+    payloads.push(env.JARVOS_PAYLOAD ?? '');
     return Promise.resolve({
       exitCode: 0,
       stdout: '',
@@ -29,13 +31,13 @@ function scripts(...results: Partial<CommandResult>[]) {
       ...results.shift(),
     });
   };
-  return { ran, run };
+  return { ran, payloads, run };
 }
 
 function setup(
   start = '2026-12-16T09:00:00Z',
   ready = true,
-  runScript: ((script: string) => Promise<CommandResult>) | null = null,
+  runScript: ProactiveOptions['runScript'] = null,
 ) {
   let now = new Date(start);
   const store = new Store(':memory:', () => now);
@@ -125,7 +127,7 @@ describe('Proaktivität', () => {
     expect(events()).toHaveLength(1);
   });
 
-  it('weckt mit Vorab-Skript nur, wenn das Skript etwas ausgibt, und merkt sich Fehler', async () => {
+  it('weckt mit Filter-Skript nur, wenn das Skript etwas ausgibt, und merkt sich Fehler', async () => {
     const workspace = scripts(
       { stdout: '' },
       { stdout: 'Paket ist da\n' },
@@ -163,10 +165,10 @@ describe('Proaktivität', () => {
 
     await run();
     expect(events()).toHaveLength(1);
-    expect(schedule().data.error).toBe('Exit-Code 2: curl: not found');
+    expect(schedule().data.scriptError).toBe('Exit-Code 2: curl: not found');
   });
 
-  it('meldet ein Vorab-Skript ohne Arbeitsplatz als Fehler', async () => {
+  it('meldet ein Filter-Skript ohne Arbeitsplatz als Fehler', async () => {
     const { store, proactive, advance, events } = setup();
     proactive.start();
     const id = store.dispatch(
@@ -187,7 +189,7 @@ describe('Proaktivität', () => {
     proactive.tick();
     await flush();
     expect(events()).toHaveLength(0);
-    expect((store.get(id) as JarvObject<'schedule'>).data.error).toBe(
+    expect((store.get(id) as JarvObject<'schedule'>).data.scriptError).toBe(
       'Kein Arbeitsplatz eingerichtet.',
     );
   });
@@ -335,6 +337,66 @@ describe('Proaktivität', () => {
     store.dispatch({ type: 'object.update', id, changes: { enabled: false } }, 'user');
     advance(60_000);
     expect(proactive.webhook(id, key, '')).toBe('disabled');
+  });
+});
+
+describe('Bausteine eines Auslösers', () => {
+  it('filtern einen Webhook mit dem Inhalt als Umgebungsvariable', async () => {
+    const workspace = scripts({ stdout: '' }, { stdout: 'Status: zugestellt\n' });
+    const { store, proactive, advance, events } = setup(undefined, true, workspace.run);
+    const id = store.dispatch(
+      {
+        type: 'object.create',
+        kind: 'webhook',
+        data: { title: 'Paket', instruction: 'Sag Bescheid.', script: 'jq .status' },
+      },
+      'agent',
+    ).id;
+    const { key } = (store.get(id) as JarvObject<'webhook'>).data;
+
+    expect(proactive.webhook(id, key, '{"status":"unterwegs"}')).toBe('ok');
+    await flush();
+    expect(events()).toHaveLength(0);
+
+    advance(60_000);
+    proactive.webhook(id, key, '{"status":"zugestellt"}');
+    await flush();
+    expect(workspace.payloads).toEqual(['{"status":"unterwegs"}', '{"status":"zugestellt"}']);
+    expect(events()[0]?.data.event?.payload).toBe('Status: zugestellt');
+  });
+
+  it('warten die Verzögerung ab, auch über einen Neustart, und verfallen ausgeschaltet', () => {
+    const { store, proactive, advance, events } = setup();
+    const id = store.dispatch(
+      {
+        type: 'object.create',
+        kind: 'webhook',
+        data: { title: 'Nachtmodus aus', instruction: 'Briefing.', delayMinutes: 20 },
+      },
+      'agent',
+    ).id;
+    const { key } = (store.get(id) as JarvObject<'webhook'>).data;
+    const pending = () => (store.get(id) as JarvObject<'webhook'>).data.pending;
+
+    proactive.webhook(id, key, 'aus');
+    expect(events()).toHaveLength(0);
+    expect(pending()?.payload).toBe('aus');
+
+    advance(19 * 60_000);
+    proactive.tick();
+    expect(events()).toHaveLength(0);
+    advance(60_000);
+    proactive.tick();
+    expect(events()[0]?.data.event).toMatchObject({ source: 'webhook', payload: 'aus' });
+    expect(pending()).toBeNull();
+
+    advance(60_000);
+    proactive.webhook(id, key, '');
+    store.dispatch({ type: 'object.update', id, changes: { enabled: false } }, 'user');
+    advance(20 * 60_000);
+    proactive.tick();
+    expect(events()).toHaveLength(1);
+    expect(pending()).toBeNull();
   });
 });
 

@@ -135,7 +135,7 @@ const UI_BLOCKS_GUIDE = [
 const JARV_OS_GUIDE = [
   'You know Jarv-OS inside out and offer its features on your own when they help:',
   '- Chat: one chat per person plus projects for working on bigger topics. The plan (tasks) sits next to it; every open task shows who works on it.',
-  '- Triggers: schedules (a time or interval, optionally with a script that only wakes you when it prints something), webhooks (another system calls a URL), watchers (a long-running command filtered by a pattern, e.g. a log or an event stream) and the heartbeat, which brings back open tasks.',
+  '- Triggers: schedules (a time or interval), webhooks (another system calls a URL), watchers (a long-running command filtered by a pattern, e.g. a log or an event stream) and the heartbeat, which brings back open tasks. Every trigger can add a filter script (skips the run or rewrites the content) and a delay, e.g. "night mode ended → wait 20 minutes → briefing".',
   '- Skills & Tools: your skills and all your tools. Workspace: your Linux home with Files, a live Terminal of your commands and Subagents (your helpers and processes, separate from the system watchers); in advanced mode the user edits files and opens a shell.',
   "- Memory: your Character, each person's User memory and the journal. Settings: profile, your creature's look, the vault for passwords, people and access, pairing apps, notifications, speech, time zone; approvals for commands in advanced mode.",
   '- Recommended mode keeps technical settings on their recommendation; advanced mode opens everything. Point people to the right place in the interface instead of explaining around it.',

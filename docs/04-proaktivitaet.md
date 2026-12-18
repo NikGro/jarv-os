@@ -33,14 +33,13 @@ Einmalig oder wiederkehrend („Werktags 7:00 Morgenbriefing“, „In 2 Stunden
 - **Zeitzone:** Uhrzeiten gelten in der Zeitzone von Jarv-OS. Die übernimmt die Web-GUI beim ersten Öffnen aus dem Browser; ändern lässt sie sich in den Einstellungen. Die Sommerzeit wird beachtet.
 - **Nächster Lauf:** Den berechnet der Core und speichert ihn am Zeitplan, damit alle Geräte ihn zeigen. Ein einmaliger Zeitplan schaltet sich nach dem Lauf ab. Abstände zählen ab der Erstellung, damit ein Neustart sie nicht verschiebt.
 - **Verpasst:** War der Core aus, wird ein Lauf nachgeholt, wenn er höchstens eine Stunde her ist. Ältere werden übersprungen, damit nach einem langen Ausfall nicht alles auf einmal kommt.
-- **Vorab-Skript:** Ein Zeitplan kann zuerst ein Skript im Arbeitsplatz ausführen (höchstens zwei Minuten), ohne Modell. Gibt es etwas aus, weckt der Zeitplan den Agenten mit dem Auftrag, und die Ausgabe kommt als nicht vertrauenswürdige Daten dazu. Bleibt es still, gibt es nichts zu tun, und der Agent schläft weiter. So prüft „alle 30 Minuten: ist das Paket da?“ billig selbst und weckt nur bei Neuigkeiten. Schlägt das Skript fehl, steht der Grund am Zeitplan unter „Auslöser“. Der Agent legt Skripte selbst an (`create_schedule` mit `script`) und testet sie vorher mit `run_command`.
+- **Bausteine:** Wie jeder Auslöser kann ein Zeitplan ein Filter-Skript und eine Verzögerung haben (siehe [Bausteine](#bausteine-filter-skript-und-verzögerung)). So prüft „alle 30 Minuten: ist das Paket da?“ billig selbst und weckt nur bei Neuigkeiten.
 
 ### Ereignis-Auslöser
 
 - **Webhooks** mit eigener Adresse und Geheimschlüssel (**umgesetzt**), angelegt unter „Auslöser“ oder vom Agenten selbst (`create_webhook`, `update_webhook`), der dann sagt, wo die Adresse hingehört: `POST /hooks/<id>`, der Schlüssel als `Authorization: Bearer`, Kopfzeile `X-Jarvos-Key` oder `?key=`. Unbekannte Webhooks und falsche Schlüssel sehen gleich aus (404); pausierte antworten mit 409, Aufrufe im Abstand unter 10 Sekunden mit 429. Mitgeschickter Inhalt (bis 4000 Zeichen) kommt als nicht vertrauenswürdige Daten zum Auftrag, nie als Anweisung.
 - **Konnektoren**, die Ereignisse liefern: E-Mail (IMAP), Home Assistant, Kalender, RSS
 - **Filter ohne Modell** vor dem Wecken (Absender, `grep` auf den Betreff, Grenzwerte)
-- **Skript-Auslöser:** Ein kleines Prüfskript weckt den Agenten nur bei einem Treffer.
 
 ### Beobachter: Befehl plus Filter
 
@@ -51,6 +50,15 @@ Ein **Beobachter** (**umgesetzt**) hält einen lang laufenden Befehl im Arbeitsp
 - **Neustart:** Endet der Befehl, zeigt der Beobachter den Exit-Code und die letzten Zeilen der Ausgabe als Grund und startet ihn neu, erst nach 30 Sekunden, dann mit wachsendem Abstand bis 15 Minuten. Ändert man Befehl oder Filter, startet er sofort neu.
 - **Sicher filtern:** Gefiltert wird mit `grep` im Arbeitsplatz. Dessen Ausdrücke kommen ohne Rückverfolgung aus; ein ungünstiger Filter kann also weder den Core noch den Arbeitsplatz lahmlegen. Ein ungültiger Filter beendet den Beobachter mit der Meldung von `grep`.
 - **Grenze:** Der Befehl läuft mit den Rechten des Arbeitsplatzes. Die Docker-Container des Geräts sieht er dort nicht; das Beobachten von Container-Logs („welcher Dienst ist abgestürzt?“) kommt mit dem Supervisor des OS.
+
+### Bausteine: Filter-Skript und Verzögerung
+
+Die Auslöser bleiben nach ihrem Anlass getrennt (Zeitplan, Webhook, Beobachter, später Konnektoren). Jeder lässt sich mit denselben Bausteinen erweitern, die ohne Modell und ohne Tokens laufen (**umgesetzt**):
+
+1. **Filter-Skript:** Schlägt der Auslöser an, läuft zuerst ein Skript im Arbeitsplatz (höchstens zwei Minuten). Es bekommt den Inhalt des Ereignisses in `$JARVOS_PAYLOAD`: den Body des Webhooks oder die passenden Zeilen des Beobachters; bei Zeitplänen ist er leer. Gibt das Skript nichts aus, endet der Durchgang still. Sonst ersetzt seine Ausgabe den Inhalt und kommt als nicht vertrauenswürdige Daten zum Auftrag. Schlägt es fehl, steht der Grund am Auslöser, und der Agent schläft weiter.
+2. **Verzögerung:** Danach wartet der Auslöser auf Wunsch bis zu einem Tag, bevor er den Agenten weckt. Die wartende Weckung steht am Auslöser (`pending`) und übersteht einen Neustart; schaltet man den Auslöser in der Zwischenzeit aus, verfällt sie.
+
+Beispiel: Webhook „Nachtmodus endet“ → 20 Minuten warten → Morgenbriefing. Unter „Auslöser“ beschreibt jede Zeile ihre Kombination in einem Satz („Bei jedem Aufruf, wenn das Skript etwas ausgibt, meldet sich Jarv nach 20 Minuten.“), darunter steht der Zustand, bei einer wartenden Weckung ihre Uhrzeit. Der Agent setzt die Bausteine selbst (`script` und `delay_minutes` an allen `create_…`- und `update_…`-Werkzeugen der Auslöser); Skripte prüft vorher die [Freigabe](06-sicherheit-und-vertrauen.md#freigabe-von-befehlen), und er testet sie mit `run_command`.
 
 ```yaml
 name: Rechnungen ablegen

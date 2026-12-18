@@ -1,6 +1,7 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import {
   effectiveSettings,
+  PAYLOAD_LIMIT,
   type CommandResult,
   type EventSource,
   type JarvObject,
@@ -18,12 +19,12 @@ const TICK_MS = 20_000;
 const CATCH_UP_MS = 60 * 60_000;
 /** Mindestabstand zwischen zwei Aufrufen desselben Webhooks. */
 const WEBHOOK_COOLDOWN_MS = 10_000;
-/** So viel vom Inhalt eines Webhooks, Beobachters oder Vorab-Skripts bekommt der Agent zu sehen. */
-export const PAYLOAD_LIMIT = 4000;
-/** Wie lange das Vorab-Skript eines Zeitplans laufen darf. */
+/** Wie lange das Filter-Skript eines Auslösers laufen darf. */
 const SCRIPT_TIMEOUT_MS = 120_000;
 
 type Schedule = JarvObject<'schedule'>;
+type TriggerKind = 'schedule' | 'webhook' | 'watcher';
+type Trigger = JarvObject<TriggerKind>;
 
 export type WebhookResult = 'ok' | 'not_found' | 'disabled' | 'too_soon';
 
@@ -38,14 +39,20 @@ export interface ProactiveOptions {
    * jemandem) heißt die erste Person. Ohne Konto gibt es keinen und das Ereignis entfällt.
    */
   mainConversation: (owner: string | null) => string | null;
-  /** Führt das Vorab-Skript eines Zeitplans im Arbeitsplatz aus; `null` ohne Arbeitsplatz. */
-  runScript: ((script: string, timeoutMs: number) => Promise<CommandResult>) | null;
+  /**
+   * Führt das Filter-Skript eines Auslösers im Arbeitsplatz aus, mit `env` als zusätzlichen
+   * Umgebungsvariablen; `null` ohne Arbeitsplatz.
+   */
+  runScript:
+    | ((script: string, timeoutMs: number, env: Record<string, string>) => Promise<CommandResult>)
+    | null;
   now?: () => Date;
 }
 
 /**
- * Proaktivität: Herzschlag, Zeitpläne, Webhooks und Beobachter wecken den Agenten im Hauptchat der
- * Person, der sie gehören. Dafür legt der Core dort eine Ereignis-Nachricht an; der
+ * Proaktivität: Herzschlag, Zeitpläne, Webhooks und Beobachter wecken den Agenten im Chat der
+ * Person, der sie gehören. Zwischen Ereignis und Agent können bei jedem Auslöser ein
+ * Filter-Skript und eine Verzögerung liegen (siehe `#fire`). Dafür legt der Core dort eine Ereignis-Nachricht an; der
  * Chat-Dienst beantwortet sie wie eine Nachricht der Person, mit dem aktuellen Kontext.
  */
 export class Proactive {
@@ -109,9 +116,15 @@ export class Proactive {
     return zone && isTimeZone(zone) ? zone : systemTimeZone();
   }
 
-  /** Führt fällige Zeitpläne aus und schlägt, wenn es Zeit ist. */
+  /** Führt fällige Zeitpläne und verzögerte Weckungen aus und schlägt, wenn es Zeit ist. */
   tick(): void {
     const now = this.#now();
+    for (const trigger of this.#triggers()) {
+      const { pending, enabled } = trigger.data;
+      if (!pending || Date.parse(pending.at) > now.getTime()) continue;
+      this.#update(trigger.id, { pending: null });
+      if (enabled) this.#wake(trigger, pending.payload);
+    }
     for (const schedule of this.#schedules()) {
       const { enabled, nextRunAt } = schedule.data;
       if (!enabled || !nextRunAt || Date.parse(nextRunAt) > now.getTime()) continue;
@@ -133,16 +146,8 @@ export class Proactive {
     if (now.getTime() - (this.#lastWebhook.get(id) ?? 0) < WEBHOOK_COOLDOWN_MS) return 'too_soon';
     this.#lastWebhook.set(id, now.getTime());
 
-    const body = payload.trim().slice(0, PAYLOAD_LIMIT);
-    this.#emit(
-      hook.data.owner,
-      'webhook',
-      hook.data.title,
-      hook.data.instruction,
-      id,
-      body || null,
-    );
     this.#update(id, { lastCalledAt: now.toISOString() });
+    void this.#fire(id, payload.trim().slice(0, PAYLOAD_LIMIT) || null);
     return 'ok';
   }
 
@@ -152,19 +157,16 @@ export class Proactive {
     if (watcher?.kind !== 'watcher' || !watcher.data.enabled || lines.length === 0) return;
     const more = skipped > 0 ? `\n… ${String(skipped)} more matching lines` : '';
     const payload = (lines.join('\n').slice(0, PAYLOAD_LIMIT) + more).trim();
-    this.#emit(
-      watcher.data.owner,
-      'watcher',
-      watcher.data.title,
-      watcher.data.instruction,
-      id,
-      payload,
-    );
     this.#update(id, { lastMatchAt: this.#now().toISOString() });
+    void this.#fire(id, payload);
   }
 
   #schedules(): Schedule[] {
     return Object.values(this.#store.objects).filter((o): o is Schedule => o.kind === 'schedule');
+  }
+
+  #triggers(): Trigger[] {
+    return Object.values(this.#store.objects).filter((o): o is Trigger => isTrigger(o));
   }
 
   #planAll(): void {
@@ -191,9 +193,8 @@ export class Proactive {
   }
 
   #run(schedule: Schedule, now: Date): void {
-    const { title, instruction, repeat, owner, script } = schedule.data;
-    if (script) void this.#runWithScript(schedule.id, script);
-    else this.#emit(owner, 'schedule', title, instruction, schedule.id);
+    const { repeat } = schedule.data;
+    void this.#fire(schedule.id, null);
     const next = nextRun(repeat, now, this.timeZone(), now);
     const changes: Partial<ObjectData<'schedule'>> = {
       lastRunAt: now.toISOString(),
@@ -208,32 +209,60 @@ export class Proactive {
   }
 
   /**
-   * Ein Zeitplan mit Vorab-Skript: Gibt das Skript etwas aus, weckt es den Agenten mit der
-   * Ausgabe als Daten. Bleibt es still, gibt es nichts zu tun. Schlägt es fehl, steht der
-   * Grund am Zeitplan.
+   * Ein Auslöser hat angeschlagen. Erst läuft sein Filter-Skript, wenn er eines hat: Bleibt
+   * es still, endet der Durchgang; gibt es etwas aus, wird die Ausgabe zum Inhalt; schlägt
+   * es fehl, steht der Grund am Auslöser. Dann wartet er die Verzögerung ab (als `pending`,
+   * das `tick` später einlöst) oder weckt den Agenten sofort.
    */
-  async #runWithScript(id: string, script: string): Promise<void> {
-    let error: string | null = null;
-    let output = '';
-    if (!this.#runScript) {
-      error = 'Kein Arbeitsplatz eingerichtet.';
-    } else {
-      try {
-        const result = await this.#runScript(script, SCRIPT_TIMEOUT_MS);
-        if (result.timedOut) error = `Nach ${String(SCRIPT_TIMEOUT_MS / 1000)} s abgebrochen.`;
-        else if (result.exitCode !== 0)
-          error = `Exit-Code ${String(result.exitCode)}: ${result.stderr.trim()}`;
-        else output = result.stdout.trim();
-      } catch (cause) {
-        error = cause instanceof Error ? cause.message : String(cause);
-      }
+  async #fire(id: string, payload: string | null): Promise<void> {
+    const script = (this.#store.get(id) as Trigger | undefined)?.data.script;
+    let content = payload;
+    if (script) {
+      const { output, error } = await this.#filter(script, payload);
+      const trigger = this.#store.get(id) as Trigger | undefined;
+      if (!trigger || !isTrigger(trigger)) return;
+      if (trigger.data.scriptError !== error) this.#update(id, { scriptError: error });
+      if (!output) return;
+      content = output.slice(0, PAYLOAD_LIMIT);
     }
-    const schedule = this.#store.get(id) as Schedule | undefined;
-    if (schedule?.kind !== 'schedule') return;
-    if (schedule.data.error !== error) this.#update(id, { error: error?.slice(0, 1000) ?? null });
-    if (!output) return;
-    const { owner, title, instruction } = schedule.data;
-    this.#emit(owner, 'schedule', title, instruction, id, output.slice(0, PAYLOAD_LIMIT));
+    const trigger = this.#store.get(id) as Trigger | undefined;
+    if (!trigger || !isTrigger(trigger)) return;
+    const { delayMinutes } = trigger.data;
+    if (delayMinutes > 0) {
+      const at = new Date(this.#now().getTime() + delayMinutes * 60_000).toISOString();
+      this.#update(id, { pending: { at, payload: content } });
+      return;
+    }
+    this.#wake(trigger, content);
+  }
+
+  /** Führt ein Filter-Skript mit dem Inhalt in `$JARVOS_PAYLOAD` aus. */
+  async #filter(
+    script: string,
+    payload: string | null,
+  ): Promise<{ output: string; error: string | null }> {
+    if (!this.#runScript) return { output: '', error: 'Kein Arbeitsplatz eingerichtet.' };
+    try {
+      const result = await this.#runScript(script, SCRIPT_TIMEOUT_MS, {
+        JARVOS_PAYLOAD: payload ?? '',
+      });
+      if (result.timedOut) {
+        return { output: '', error: `Nach ${String(SCRIPT_TIMEOUT_MS / 1000)} s abgebrochen.` };
+      }
+      if (result.exitCode !== 0) {
+        const reason = `Exit-Code ${String(result.exitCode)}: ${result.stderr.trim()}`;
+        return { output: '', error: reason.slice(0, 1000) };
+      }
+      return { output: result.stdout.trim(), error: null };
+    } catch (cause) {
+      const reason = cause instanceof Error ? cause.message : String(cause);
+      return { output: '', error: reason.slice(0, 1000) };
+    }
+  }
+
+  #wake(trigger: Trigger, payload: string | null): void {
+    const { owner, title, instruction } = trigger.data;
+    this.#emit(owner, trigger.kind, title, instruction, trigger.id, payload);
   }
 
   /**
@@ -343,6 +372,10 @@ export class Proactive {
   #update(id: string, changes: Record<string, unknown>): void {
     if (this.#store.get(id)) this.#store.dispatch({ type: 'object.update', id, changes }, 'system');
   }
+}
+
+function isTrigger(object: JarvObject): object is Trigger {
+  return object.kind === 'schedule' || object.kind === 'webhook' || object.kind === 'watcher';
 }
 
 /** Der erste Takt im Abstand `minutes` ab `start`, der nach `now` liegt. */

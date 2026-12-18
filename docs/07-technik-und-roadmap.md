@@ -82,7 +82,7 @@ Stand: ✅ erledigt · ⬜ offen
 - ✅ Seite „Gedächtnis“ in der Web-GUI: Charakter, Nutzer, Journal
 - ✅ Skills & Tools: Skills im offenen Agent-Skills-Format, die der Agent selbst schreibt, verbessert und vor passenden Aufgaben liest; Seite mit Suche, Vorschau und Editor (erweiterter Modus) sowie allen Werkzeugen nach Gruppen
 - ✅ Claude-Konto in der Web-GUI verbinden: per Knopf (Core führt `claude setup-token` im Hintergrund aus, Person fügt nur den Code von Claude ein) oder mit eigenem Token; sofort prüfen, sicher speichern, Zustand live
-- ✅ Proaktivität: Herzschlag alle 30 Minuten, im erweiterten Modus wählbar (Vorprüfung ohne Modell), Zeitpläne (einmal, täglich, im Abstand), Webhooks und Beobachter (lang laufender Befehl im Arbeitsplatz mit `grep`-Filter, auch vom Agenten angelegt) als Objekte, Antworten im Chat der Person mit Ereigniskarte, Herzschlag je Person und auch nachts, stilles „Nichts zu melden“, Zeitzone; Ansicht „Auslöser“
+- ✅ Proaktivität: Herzschlag alle 30 Minuten, im erweiterten Modus wählbar (Vorprüfung ohne Modell), Zeitpläne (einmal, täglich, im Abstand), Webhooks und Beobachter (lang laufender Befehl im Arbeitsplatz mit `grep`-Filter, auch vom Agenten angelegt) als Objekte, jeder mit Filter-Skript und Verzögerung als Bausteinen ohne Modell, Antworten im Chat der Person mit Ereigniskarte, Herzschlag je Person und auch nachts, stilles „Nichts zu melden“, Zeitzone; Ansicht „Auslöser“
 - ✅ Anmeldung mit Konten (Benutzername und Passwort) und Rollen (Administrator, Person): erstes Konto beim ersten Öffnen, weitere unter „Personen“ oder per Einladungslink; eigenes Konto löschen, Werkseinstellungen; Sitzungen pro Gerät (Cookie im Browser, Token für Apps), Geräte abmelden, Passwort ändern
 - ✅ Bildschirm am Gerät (`#/geraet`): QR-Code mit selbst geprüfter Adresse, Einladung für ein Administratorkonto, nur vom Gerät selbst abrufbar
 - ✅ Profil je Person (Name, Geburtstag, Wohnort mit OpenStreetMap-Karte); Gespräche, Aufgaben, Zeitpläne, Webhooks, Journal und Nutzerwissen je Person, Charakter für alle
@@ -110,7 +110,7 @@ Stand: ✅ erledigt · ⬜ offen
 - Eval-Suite v1 (Widgets, Wahl der nativen Wege, Respekt vor Nutzervorgaben, Zusagen, Lernen, Sicherheit)
 - Chromium im Zuhause + Live-Ansicht + Übernahme
 - Subagenten-Ansicht ausbauen: Baum der Helfer, Tool-Aufrufe live, Verbrauch, Pausieren; Auslöser-Läufe im Verlauf
-- Proaktivität: E-Mail-Auslöser mit Filter, Skript-Zeitpläne ohne Modell, Kontingent-Steuerung
+- Proaktivität: E-Mail-Auslöser mit Filter, Kontingent-Steuerung
 - Offene Arbeit mit unabhängigem Prüfer; Hook gegen leere Ankündigungen
 - Einklappbare Gedanken im Web-Chat
 - Wächter: Lern-Wächter ausbauen (Dateien im Zuhause, Charakter-Vorschläge, Lernen mit Rückfrage), Synchronitäts-Wächter mit Werkzeugen außerhalb des Arbeitsplatzes (Browser, Tresor)
@@ -138,7 +138,7 @@ Stand: ✅ erledigt · ⬜ offen
 *Ziel: Das Handy ist die Hauptfernbedienung.*
 
 - Android-App; in den Apps Widgets im Chat, Mitteilungen mit Aktionen, Homescreen-Widgets, Live Activities, Share-Extension, Sprache
-- Weitere Ereignis-Auslöser: Konnektoren (Home Assistant, Kalender, RSS), Skript-, Webseiten- und Datei-Auslöser
+- Weitere Ereignis-Auslöser: Konnektoren (Home Assistant, Kalender, RSS), Webseiten- und Datei-Auslöser
 - Katalog auf dem Projekt-Server (Skills teilen, Integrationen, MCP-Server, Widget-Packs)
 - MCP-Apps-Unterstützung für Dritt-UI
 
