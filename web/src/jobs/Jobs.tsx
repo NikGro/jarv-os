@@ -1,5 +1,14 @@
-import { Bot, ChevronRight, Layers, LoaderCircle, SquareTerminal } from 'lucide-react';
-import { useState } from 'react';
+import {
+  Bot,
+  ChevronRight,
+  Compass,
+  Layers,
+  LoaderCircle,
+  Sparkles,
+  SquareTerminal,
+  type LucideIcon,
+} from 'lucide-react';
+import { useState, type ReactNode } from 'react';
 import { ErrorNote } from '@/components/error-note';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -11,13 +20,24 @@ import { cn } from '@/lib/utils';
 import { useAction } from '@/useAction';
 import { jobsOf, type Job } from './jobs';
 
-/** Ein Helfer oder Prozess: Kopf mit Zustand, aufgeklappt Auftrag und Ausgabe. */
-function JobItem({ job }: { job: Job }) {
+const icons: Record<string, LucideIcon> = {
+  agent: Bot,
+  process: SquareTerminal,
+  learning: Sparkles,
+  ways: Compass,
+};
+
+/**
+ * Ein Helfer, Prozess oder Wächter: Kopf mit Zustand, aufgeklappt Auftrag und Ausgabe.
+ * `context` steht unter dem Titel, etwa das Gespräch, zu dem er gehört.
+ */
+export function JobItem({ job, context }: { job: Job; context?: ReactNode }) {
   const { t, locale } = useI18n();
   const { attempt, client, error } = useAction();
-  const { type, title, detail, state, output } = job.data;
+  const { type, watcher, detail, state, output } = job.data;
   const running = state === 'running';
-  const Icon = type === 'agent' ? Bot : SquareTerminal;
+  const Icon = icons[watcher ?? type] ?? Bot;
+  const title = watcher ? t(`jobs.watcher.${watcher}`) : job.data.title;
   return (
     <li className="rounded-2xl border bg-card">
       <details className="group/job" open={running}>
@@ -32,8 +52,9 @@ function JobItem({ job }: { job: Job }) {
           </span>
           <span className="grid min-w-0 flex-1">
             <span className="truncate text-sm font-medium">{title}</span>
-            <span className="text-xs text-muted-foreground">
+            <span className="truncate text-xs text-muted-foreground">
               {t(`jobs.type.${type}`)} · {formatTime(job.createdAt, locale)}
+              {context}
             </span>
           </span>
           <Badge

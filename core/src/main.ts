@@ -6,6 +6,7 @@ import { Access } from './access.js';
 import { ClaudeAccount } from './account.js';
 import { ClaudeLogin } from './claude-login.js';
 import { ClaudeProvider, verifyClaudeToken } from './agent/claude.js';
+import { Guide } from './agent/guide.js';
 import { Learner } from './agent/learner.js';
 import { createProfileTools } from './agent/profile-tools.js';
 import { createTools } from './agent/tools.js';
@@ -96,12 +97,15 @@ const tools = [
 ];
 const provider = new ClaudeProvider({ ...claude, credentials: account });
 const learner = new Learner({ ...context, provider, tools });
+const guide = new Guide({ store, provider, jobs });
 const chat = new ChatService({
   ...context,
   timeZone: () => proactive.timeZone(),
   onReply: (conversationId) => {
     learner.schedule(conversationId);
+    void guide.review(conversationId);
   },
+  notes: (conversationId) => guide.takeNotes(conversationId),
   onEventReply: ({ event, messageId }) => {
     // Das Hatching läuft vor den Augen der Person; dafür braucht es keine Mitteilung.
     if (event.source === 'hatching') return;
@@ -109,7 +113,7 @@ const chat = new ChatService({
   },
   people: () => access.people(),
   provider,
-  tools,
+  tools: guide.watch(tools),
 });
 /**
  * Hält die Konten und ihre Daten beisammen: Was aus der Zeit vor den Konten stammt, gehört
@@ -182,6 +186,7 @@ const shutdown = (): void => {
   watchers.stop();
   jobs.close();
   learner.close();
+  guide.close();
   remote.close();
   chat.close();
   login.cancel();

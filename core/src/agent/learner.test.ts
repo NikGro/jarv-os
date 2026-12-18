@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import type { JarvObject } from '@jarvos/schema';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Approvals } from '../approvals.js';
+import { Jobs } from '../jobs.js';
 import { Journal } from '../journal.js';
 import { Knowledge } from '../knowledge.js';
 import { Skills } from '../skills.js';
@@ -40,7 +41,12 @@ function setup(calls: [string, Record<string, unknown>][] = []) {
     approvals: new Approvals({ store, timeZone: () => 'Europe/Berlin' }),
   };
   const provider = new LearningProvider(calls);
-  const learner = new Learner({ ...context, provider, tools: createTools(context) });
+  const learner = new Learner({
+    ...context,
+    provider,
+    jobs: new Jobs({ store, open: null }),
+    tools: createTools(context),
+  });
   const conversationId = store.dispatch(
     { type: 'object.create', kind: 'conversation', data: { kind: 'main', owner: 'anna' } },
     'system',
@@ -60,7 +66,7 @@ afterEach(() => {
 
 describe('Learner', () => {
   it('legt Gelerntes ab und vermerkt es an der letzten Antwort', async () => {
-    const { learner, conversationId, say, message, knowledge, skills, provider } = setup([
+    const { learner, conversationId, say, message, knowledge, skills, provider, store } = setup([
       ['write_user_memory', { content: 'Fährt mit dem Rad zur Arbeit.' }],
       [
         'write_skill',
@@ -90,6 +96,14 @@ describe('Learner', () => {
       'write_user_memory',
     ]);
     expect(run?.prompt).toContain('User: Ich fahr übrigens immer mit dem Rad.');
+    // Der Durchgang steht als Job im Arbeitsplatz.
+    const job = Object.values(store.objects).find((o) => o.kind === 'job');
+    expect(job?.data).toMatchObject({
+      type: 'watcher',
+      watcher: 'learning',
+      state: 'done',
+      output: 'User memory\nSkill: report-meter-reading',
+    });
   });
 
   it('liest jede Nachricht nur einmal und lässt Antworten ohne Gelerntes unberührt', async () => {

@@ -167,7 +167,7 @@
   "triggers.cancel": "Cancel",
   "triggers.delete": "Delete",
   "workspace.title": "Workspace",
-  "workspace.hint": "{name} has a Linux computer of its own with a shell and a home. Here you see its files, and in the terminal what it runs, live.",
+  "workspace.hint": "{name} has a Linux computer of its own with a shell and a home. Here you see its files, what it runs in the terminal, live, and what runs on the side.",
   "workspace.tab.files": "Files",
   "workspace.tab.terminal": "Terminal",
   "workspace.tab.shell": "Shell",
@@ -580,5 +580,13 @@
   "jobs.state.stopped": "Stopped",
   "jobs.detail.agent": "Task",
   "jobs.detail.process": "Command",
-  "jobs.stop": "Stop"
+  "jobs.stop": "Stop",
+  "workspace.tab.background": "Subagents",
+  "workspace.background.hint": "Helpers that take subtasks off {name}, background processes and the watchers: the learning watcher stores what was learned after a conversation, the ways watcher makes sure everything stays visible in the interface. Finished work stays listed for a day.",
+  "workspace.background.empty.title": "Nothing is running on the side",
+  "workspace.background.empty.text": "Helpers and processes of {name} and the watchers show up here as soon as they work.",
+  "jobs.type.watcher": "Watcher",
+  "jobs.watcher.learning": "Learning watcher",
+  "jobs.watcher.ways": "Ways watcher",
+  "jobs.detail.watcher": "Checked"
 }

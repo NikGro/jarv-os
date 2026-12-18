@@ -288,9 +288,16 @@ export const ApprovalData = z.object({
 /** Wie viel Ausgabe ein Hintergrundjob behält: die letzten Zeilen oder das Ergebnis. */
 export const JOB_OUTPUT_LIMIT = 4000;
 
-/** `agent`: ein Subagent, der einen Teil eines Laufs übernimmt; `process`: ein Befehl im Arbeitsplatz. */
-export const JobType = z.enum(['agent', 'process']);
+/**
+ * `agent`: ein Subagent, der einen Teil eines Laufs übernimmt; `process`: ein Befehl im
+ * Arbeitsplatz; `watcher`: ein Wächter, der nach einer Antwort auf das Gespräch schaut.
+ */
+export const JobType = z.enum(['agent', 'process', 'watcher']);
 export type JobType = z.infer<typeof JobType>;
+
+/** Die Wächter: `learning` legt Gelerntes ab, `ways` achtet auf die vorgesehenen Jarv-OS-Wege. */
+export const WatcherKind = z.enum(['learning', 'ways']);
+export type WatcherKind = z.infer<typeof WatcherKind>;
 
 /** Ob ein Hintergrundjob noch läuft oder wie er geendet hat. */
 export const JobState = z.enum(['running', 'done', 'failed', 'stopped']);
@@ -305,7 +312,9 @@ export const JobData = z.object({
   conversationId: ObjectId,
   type: JobType,
   title: z.string().trim().min(1).max(200),
-  /** Der Auftrag eines Subagenten oder der Befehl eines Prozesses. */
+  /** Welcher Wächter, nur bei `watcher`. */
+  watcher: WatcherKind.nullable().default(null),
+  /** Der Auftrag eines Subagenten, der Befehl eines Prozesses oder was ein Wächter prüft. */
   detail: z.string().max(4000),
   state: JobState.default('running'),
   /** Woran ein Subagent gerade ist oder die letzten Zeilen eines Prozesses; am Ende das Ergebnis. */

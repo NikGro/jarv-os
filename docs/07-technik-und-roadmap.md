@@ -97,6 +97,8 @@ Stand: ✅ erledigt · ⬜ offen
 - ✅ Hintergrundarbeit: Helfer (Subagenten mit Sonnet 5.5) und Hintergrundprozesse im Arbeitsplatz, sichtbar unter „Im Hintergrund“ im Chat-Kopf
 - ✅ UI-Bausteine im Chat: Callout, Kennzahlen, Fortschritt, Liste, Schritte, Plaketten, Link-Karten, Balken, Akkordeon, Bild, Karte und Reiter als `ui`-Codeblock mitten in der Antwort, mit Textfassung für andere Kanäle
 - ✅ Lern-Wächter, erste Stufe: nach einer Gesprächspause legt Haiku 5.5 Neues über die Person und wiederkehrende Abläufe als Skill ab; „Dazugelernt“ unter der Antwort
+- ✅ Wege-Wächter, erste Stufe: prüft nach jeder Antwort die Befehle und Dateien im Arbeitsplatz gegen die Jarv-OS-Wege und gibt dem Agenten Hinweise für den nächsten Lauf
+- ✅ Arbeitsplatz-Reiter „Subagenten“: Helfer, Prozesse und Wächter über alle Gespräche
 - ✅ iOS-App (React Native/Expo) über SideStore: Koppeln per QR-Code, zuhause direkt und unterwegs durch den Tunnel, Chat, Aufgaben, Mitteilungen über den Hintergrundabruf; die CI baut die `.ipa` und veröffentlicht jede neue App-Version mit SideStore-Quelle als Release
 - ⬜ Weitere Widgets im Chat (Tabelle, Kacheln, Freigabe, Callout) als eigener Katalog in `@jarvos/widgets`
 
@@ -109,7 +111,7 @@ Stand: ✅ erledigt · ⬜ offen
 - Proaktivität: E-Mail-Auslöser mit Filter, Skript-Zeitpläne ohne Modell, Kontingent-Steuerung
 - Offene Arbeit mit unabhängigem Prüfer; Hook gegen leere Ankündigungen
 - Einklappbare Gedanken im Web-Chat
-- Wächter: Lern-Wächter ausbauen (Dateien im Zuhause, Charakter-Vorschläge, Lernen mit Rückfrage), Wege-Wächter im Hintergrund
+- Wächter: Lern-Wächter ausbauen (Dateien im Zuhause, Charakter-Vorschläge, Lernen mit Rückfrage), Wege-Wächter mit Werkzeugen außerhalb des Arbeitsplatzes (Browser, Tresor)
 - Zeichenlimits für Charakter und Nutzer
 - Skills & Tools: Lernschleife, Skills aus dem Katalog installieren, eigene MCP-Server verwalten
 - Telegram-Kanal (eigene Gespräche, gemeinsames Gedächtnis, Sprachnachrichten)

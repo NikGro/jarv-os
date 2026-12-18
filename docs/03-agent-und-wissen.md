@@ -176,7 +176,7 @@ flowchart LR
 - Er schreibt Nutzer-Einträge, Dateien im Zuhause und Skills selbst und meldet es kurz („📘 Skill *Zählerstand melden* angelegt“). Die Einträge sind in der GUI sichtbar und rückgängig zu machen. Wer vorher gefragt werden will, schaltet „Lernen mit Rückfrage“ ein.
 - Änderungen am **Charakter** sind immer nur Vorschläge.
 
-**Umgesetzt (erste Stufe):** Ist ein Gespräch nach einer fertigen Antwort zwei Minuten still, liest der Lern-Wächter die neuen Nachrichten (höchstens zwölf, jede nur einmal) mit Haiku 5.5 in einem eigenen Lauf ohne Sitzung und Helfer. Er sieht das Nutzer-Gedächtnis der Person und die Liste der Skills und hat genau drei Werkzeuge: `write_user_memory`, `read_skill` und `write_skill`. Was er abgelegt hat, steht an der letzten Antwort (`learned`) und erscheint darunter als „Dazugelernt“ mit Links zu „Über dich“ im Gedächtnis und zum Skill, wo man es nachsieht und ändert. Dateien im Zuhause, Charakter-Vorschläge und „Lernen mit Rückfrage“ folgen.
+**Umgesetzt (erste Stufe):** Ist ein Gespräch nach einer fertigen Antwort zwei Minuten still, liest der Lern-Wächter die neuen Nachrichten (höchstens zwölf, jede nur einmal) mit Haiku 5.5 in einem eigenen Lauf ohne Sitzung und Helfer. Er sieht das Nutzer-Gedächtnis der Person und die Liste der Skills und hat genau drei Werkzeuge: `write_user_memory`, `read_skill` und `write_skill`. Was er abgelegt hat, steht an der letzten Antwort (`learned`) und erscheint darunter als „Dazugelernt“ mit Links zu „Über dich“ im Gedächtnis und zum Skill, wo man es nachsieht und ändert. Jeder Durchgang steht außerdem als Job im Arbeitsplatz unter „Subagenten“. Dateien im Zuhause, Charakter-Vorschläge und „Lernen mit Rückfrage“ folgen.
 
 **Regeln für Skills:**
 
@@ -213,7 +213,9 @@ Er liest die Tool-Aufrufe und Befehle des Hauptagenten und seiner Subagenten mit
 - **Den Nutzer kurz darauf hinweisen**, wenn der Nutzer den Umweg verlangt hat und die Folge vielleicht nicht kennt
 - **Verwerfen**, wenn der Nutzer dafür schon ein generelles Okay gegeben hat. Solche Okays stehen unter *Nutzer* („crontab ist für ihn okay“), und der Wege-Wächter sieht sie und meldet diese Fälle gar nicht erst.
 
-Der Wege-Wächter blockiert nie etwas, er gibt nur Hinweise. Seine Hinweise stehen im Journal, so dass man im Hintergrund-Fenster sehen kann, wo und warum abgewichen wurde.
+Der Wege-Wächter blockiert nie etwas, er gibt nur Hinweise.
+
+**Umgesetzt (erste Stufe):** Der Wege-Wächter liest die Aufrufe von `run_command`, `start_background_process` und `write_file` mit, auch die der Helfer. Nach jeder fertigen Antwort, in der es solche Aufrufe gab, prüft er sie mit Haiku 5.5 in einem eigenen Lauf ohne Sitzung gegen die vorgesehenen Wege: Zeitpläne statt crontab, Beobachter statt Abfrageschleifen, Hintergrundprozesse statt `nohup`, Aufgaben statt Notizdateien, Nutzer-Gedächtnis und Skills statt Lern-Dateien, Dateien für die Person im Zuhause statt in `/tmp`, keine Passwörter in Dateien. Er sieht dazu die letzte Nachricht der Person, damit ausdrücklich Gewünschtes keine Abweichung ist. Hinweise (`note_deviation`) bekommt der Hauptagent beim nächsten Lauf im selben Gespräch als gekennzeichneten Zusatz. Jeder Durchgang beider Wächter steht als Job im Arbeitsplatz unter „Subagenten“; der Wege-Wächter prüft dort sichtbar, was er gesehen und bemerkt hat.
 
 ## Kontext-Management
 

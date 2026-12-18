@@ -1,4 +1,5 @@
 import type { JarvObject, Learned } from '@jarvos/schema';
+import type { Jobs } from '../jobs.js';
 import type { Knowledge } from '../knowledge.js';
 import type { Skills } from '../skills.js';
 import type { Store } from '../store.js';
@@ -26,6 +27,8 @@ export interface LearnerOptions {
   knowledge: Knowledge;
   skills: Skills;
   provider: AgentProvider;
+  /** Jeder Durchgang erscheint als Job, z. B. im Arbeitsplatz. */
+  jobs: Jobs;
   /** Alle Werkzeuge des Agenten; der Wächter nimmt sich daraus die fürs Lernen. */
   tools: readonly AgentTool[];
   delayMs?: number;
@@ -84,7 +87,7 @@ export class Learner {
 
   /** Liest die noch ungelesenen Nachrichten eines Gesprächs und legt Gelerntes ab. */
   async review(conversationId: string): Promise<void> {
-    const { store, knowledge, skills, provider, tools } = this.#options;
+    const { store, knowledge, skills, provider, tools, jobs } = this.#options;
     const conversation = store.get(conversationId) as JarvObject<'conversation'> | undefined;
     if (conversation?.kind !== 'conversation' || this.#closed.signal.aborted) return;
     const since = this.#reviewed.get(conversationId) ?? '';
@@ -98,6 +101,11 @@ export class Learner {
     const last = messages.at(-1);
     if (!reply || !last) return;
     this.#reviewed.set(conversationId, last.createdAt);
+    const job = jobs.watcherStarted(
+      conversationId,
+      'learning',
+      `${String(messages.length)} new messages in "${conversation.data.title}"`,
+    );
 
     const learned: Learned[] = [];
     const watched = tools.flatMap((tool) => {
@@ -126,6 +134,7 @@ export class Learner {
       gesture: () => undefined,
     };
 
+    let failed = false;
     try {
       for await (const output of provider.run({
         prompt: `The exchange to review:\n\n${messages.map(line).join('\n\n')}`,
@@ -139,12 +148,21 @@ export class Learner {
       })) {
         if (output.type === 'error') {
           console.error(`Lern-Wächter fehlgeschlagen (${output.reason}): ${output.detail}`);
+          failed = true;
           break;
         }
       }
     } catch (error) {
       console.error('Lern-Wächter abgebrochen', error);
+      failed = true;
     }
+    jobs.watcherEnded(
+      job,
+      failed ? 'failed' : 'done',
+      learned.length > 0
+        ? learned.map((l) => (l.kind === 'user' ? 'User memory' : `Skill: ${l.name}`)).join('\n')
+        : 'Nothing new to keep.',
+    );
 
     if (learned.length > 0 && store.get(reply.id)) {
       store.dispatch(

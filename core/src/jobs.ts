@@ -1,4 +1,10 @@
-import { JOB_OUTPUT_LIMIT, type JarvObject, type JobState, type ObjectData } from '@jarvos/schema';
+import {
+  JOB_OUTPUT_LIMIT,
+  type JarvObject,
+  type JobState,
+  type ObjectData,
+  type WatcherKind,
+} from '@jarvos/schema';
 import type { Store } from './store.js';
 import type { OpenWatch } from './watchers.js';
 
@@ -88,6 +94,22 @@ export class Jobs {
     }
   }
 
+  /** Ein Wächter beginnt, auf ein Gespräch zu schauen; `watcherEnded` meldet das Ergebnis. */
+  watcherStarted(conversationId: string, watcher: WatcherKind, detail: string): string {
+    this.#prune();
+    return this.#create({
+      conversationId,
+      type: 'watcher',
+      watcher,
+      title: watcher === 'learning' ? 'Learning watcher' : 'Ways watcher',
+      detail: detail.slice(0, 4000),
+    });
+  }
+
+  watcherEnded(id: string, state: Exclude<JobState, 'running'>, output: string): void {
+    this.#end(id, state, output);
+  }
+
   /** Startet einen Befehl im Hintergrund. Endet er, weckt er den Agenten im Gespräch. */
   startProcess(conversationId: string, title: string, command: string): Job {
     if (!this.#open) throw new Error('Kein Arbeitsplatz eingerichtet.');
@@ -173,7 +195,10 @@ export class Jobs {
     }
   }
 
-  #create(data: Pick<ObjectData<'job'>, 'conversationId' | 'type' | 'title' | 'detail'>): string {
+  #create(
+    data: Pick<ObjectData<'job'>, 'conversationId' | 'type' | 'title' | 'detail'> &
+      Partial<Pick<ObjectData<'job'>, 'watcher'>>,
+  ): string {
     return this.#store.dispatch({ type: 'object.create', kind: 'job', data }, 'system').id;
   }
 
