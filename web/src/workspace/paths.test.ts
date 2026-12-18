@@ -5,6 +5,7 @@ describe('Arbeitsplatz in der Oberfläche', () => {
   it('liest Reiter, Ordner und Datei aus dem Unterpfad', () => {
     expect(parseWorkspaceParam(null)).toEqual({ tab: 'files', folder: '', file: null });
     expect(parseWorkspaceParam('terminal')).toEqual({ tab: 'terminal', folder: '', file: null });
+    expect(parseWorkspaceParam('shell')).toEqual({ tab: 'shell', folder: '', file: null });
     expect(parseWorkspaceParam('files/a/b')).toEqual({ tab: 'files', folder: 'a/b', file: null });
     expect(parseWorkspaceParam('file/a/b.txt')).toEqual({
       tab: 'files',

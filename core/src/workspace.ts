@@ -1,10 +1,13 @@
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import {
+  COMMAND_HISTORY_LIMIT,
+  COMMAND_HISTORY_OUTPUT,
   TERMINAL_PATH,
   WATCH_PATH,
   WatchOutput,
+  type CommandRecord,
   type CommandResult,
   type WatchStart,
   type WorkspaceEntry,
@@ -45,7 +48,10 @@ export function ensureWorkspaceKey(file: string): string {
 export class Workspace {
   /** Meldet Änderungen an Dateien, damit offene Dateiansichten neu laden. */
   readonly changes = new Emitter();
+  /** Meldet, wenn ein Befehl beginnt oder endet. */
+  readonly commands = new Emitter();
   #home: string | null = null;
+  readonly #history: CommandRecord[] = [];
 
   constructor(
     private readonly url: string,
@@ -82,14 +88,49 @@ export class Workspace {
     return result.result as T;
   }
 
+  /** Führt einen Befehl aus. Er erscheint im Verlauf, schon während er läuft. */
   async exec(command: string, options: { cwd?: string; timeoutMs?: number } = {}) {
-    const result = await this.#call<CommandResult>(
-      '/exec',
-      { command, ...options },
-      (options.timeoutMs ?? 120_000) + 10_000,
-    );
-    this.changes.emit();
-    return result;
+    const record: CommandRecord = {
+      id: randomUUID(),
+      command,
+      cwd: options.cwd ?? null,
+      startedAt: new Date().toISOString(),
+      result: null,
+    };
+    this.#history.push(record);
+    this.#history.splice(0, this.#history.length - COMMAND_HISTORY_LIMIT);
+    this.commands.emit();
+    try {
+      const result = await this.#call<CommandResult>(
+        '/exec',
+        { command, ...options },
+        (options.timeoutMs ?? 120_000) + 10_000,
+      );
+      record.result = {
+        ...result,
+        stdout: result.stdout.slice(-COMMAND_HISTORY_OUTPUT),
+        stderr: result.stderr.slice(-COMMAND_HISTORY_OUTPUT),
+      };
+      this.changes.emit();
+      return result;
+    } catch (error) {
+      record.result = {
+        exitCode: null,
+        stdout: '',
+        stderr: error instanceof Error ? error.message : String(error),
+        timedOut: false,
+        truncated: false,
+        durationMs: Date.now() - Date.parse(record.startedAt),
+      };
+      throw error;
+    } finally {
+      this.commands.emit();
+    }
+  }
+
+  /** Die letzten Befehle, ältester zuerst. */
+  history(): CommandRecord[] {
+    return [...this.#history];
   }
 
   list(path = ''): Promise<WorkspaceEntry[]> {

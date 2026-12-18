@@ -169,7 +169,7 @@ const server = createCoreServer(store, access, {
     account: account.changes,
     access: access.changes,
     remote: remote.changes,
-    ...(workspace && { workspace: workspace.changes }),
+    ...(workspace && { workspace: workspace.changes, commands: workspace.commands }),
   },
 });
 server.listen(config.port, config.host, () => {

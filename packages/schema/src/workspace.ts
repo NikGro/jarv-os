@@ -28,6 +28,21 @@ export interface CommandResult {
   durationMs: number;
 }
 
+/** So viele Befehle des Agenten zeigt der Verlauf im Terminal höchstens. */
+export const COMMAND_HISTORY_LIMIT = 50;
+/** So viele Zeichen je Ausgabe hält der Verlauf, die letzten. */
+export const COMMAND_HISTORY_OUTPUT = 4000;
+
+/** Ein Befehl, den der Agent im Arbeitsplatz ausgeführt hat, für den Verlauf im Terminal. */
+export interface CommandRecord {
+  id: string;
+  command: string;
+  cwd: string | null;
+  startedAt: string;
+  /** `null`, solange er läuft. */
+  result: CommandResult | null;
+}
+
 /**
  * Zustand des Arbeitsplatzes: `missing` ohne eingerichteten Arbeitsplatz (z. B. in der
  * Entwicklung), `offline`, wenn der Container nicht antwortet.

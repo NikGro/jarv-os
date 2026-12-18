@@ -53,6 +53,20 @@ describe('Arbeitsplatz', () => {
     expect(ensureWorkspaceKey(file)).toBe(key);
   });
 
+  it('führt Befehle im Verlauf, schon während sie laufen', async () => {
+    const { workspace } = await startWorkspace();
+    let events = 0;
+    workspace.commands.subscribe(() => {
+      events += 1;
+      if (events === 1) expect(workspace.history()[0]?.result).toBeNull();
+    });
+    await workspace.exec('echo hallo');
+    expect(events).toBe(2);
+    expect(workspace.history()).toMatchObject([
+      { command: 'echo hallo', cwd: null, result: { exitCode: 0, stdout: 'hallo\n' } },
+    ]);
+  });
+
   it('meldet einen nicht erreichbaren Arbeitsplatz', async () => {
     const workspace = new Workspace('http://127.0.0.1:9', 'x');
     expect((await workspace.status()).state).toBe('offline');

@@ -95,7 +95,7 @@ Der Tresor speichert Passwörter, Keys und Logins verschlüsselt im Supervisor. 
 - Core und Arbeitsplätze haben **keinen** Zugriff auf Incus- oder Podman-Sockets. Werkbänke erzeugt nur der Supervisor über die typisierte API.
 - **Netzwerk:** Jeder Container hat eigene Egress-Regeln. Arbeitsplätze dürfen standardmäßig ins Internet (das muss ein Agent können), aber nicht ins Heimnetz, außer zu freigegebenen Zielen (z. B. HA nur über die Integration). Das ist wichtig gegen „Agent scannt das LAN“.
 - **Ressourcen-Limits** (CPU, RAM, Disk) pro Arbeitsplatz, damit der Core immer reaktionsfähig bleibt
-- **Heute im Compose-Betrieb:** Der Arbeitsplatz ist ein eigener Container ohne Root-Rechte, ohne veröffentlichten Port und ohne Zugriff auf die Daten des Cores. Er nimmt nur Anfragen mit dem gemeinsamen Schlüssel an. Das Terminal in der Web-GUI läuft über den Core und verlangt eine gültige Sitzung; wird sie abgemeldet, endet auch das Terminal.
+- **Heute im Compose-Betrieb:** Der Arbeitsplatz ist ein eigener Container ohne Root-Rechte, ohne veröffentlichten Port und ohne Zugriff auf die Daten des Cores. Er nimmt nur Anfragen mit dem gemeinsamen Schlüssel an. Die eigene Shell in der Web-GUI (erweiterter Modus) läuft über den Core und verlangt eine gültige Sitzung; wird sie abgemeldet, endet auch das Terminal.
 
 ## Umkehrbarkeit
 

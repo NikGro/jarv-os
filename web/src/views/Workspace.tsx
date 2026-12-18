@@ -1,5 +1,6 @@
 import { SquareTerminal } from 'lucide-react';
 import { lazy, Suspense } from 'react';
+import { useAdvancedMode } from '@/advanced';
 import { Page, PageHeader } from '@/components/page';
 import { Section } from '@/components/section';
 import { TabLinks } from '@/components/tab-links';
@@ -7,16 +8,23 @@ import { Button } from '@/components/ui/button';
 import { useI18n } from '@/i18n';
 import { useRemote } from '@/jarv';
 import { routeHref } from '@/router';
+import { CommandLog } from '@/workspace/CommandLog';
 import { FileView, FolderView } from '@/workspace/Files';
 import { parseWorkspaceParam } from '@/workspace/paths';
 
-// xterm.js lädt erst, wenn jemand das Terminal öffnet.
+// xterm.js lädt erst, wenn jemand die Shell öffnet.
 const Terminal = lazy(() => import('@/workspace/Terminal'));
 
-/** Der Arbeitsplatz des Agenten: seine Dateien und ein Terminal. */
+/**
+ * Der Arbeitsplatz des Agenten: seine Dateien und im Terminal, was er gerade ausführt.
+ * Im erweiterten Modus bearbeitet man Dateien selbst und hat eine eigene Shell.
+ */
 export function Workspace({ param, creatureName }: { param: string | null; creatureName: string }) {
   const { t } = useI18n();
-  const { tab, folder, file } = parseWorkspaceParam(param);
+  const [advanced] = useAdvancedMode();
+  const parsed = parseWorkspaceParam(param);
+  const { folder, file } = parsed;
+  const tab = parsed.tab === 'shell' && !advanced ? 'terminal' : parsed.tab;
   const status = useRemote('workspace.status', {}, null);
   const state = status.data?.state;
 
@@ -52,9 +60,20 @@ export function Workspace({ param, creatureName }: { param: string | null; creat
                 label: t('workspace.tab.terminal'),
                 active: tab === 'terminal',
               },
+              ...(advanced
+                ? [
+                    {
+                      href: routeHref('workspace', 'shell'),
+                      label: t('workspace.tab.shell'),
+                      active: tab === 'shell',
+                    },
+                  ]
+                : []),
             ]}
           />
           {tab === 'terminal' ? (
+            <CommandLog creatureName={creatureName} />
+          ) : tab === 'shell' ? (
             <Suspense fallback={<p className="text-muted-foreground">{t('common.loading')}</p>}>
               <Terminal />
             </Suspense>

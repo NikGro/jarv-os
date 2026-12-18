@@ -169,6 +169,7 @@ function createHandlers({
     },
     'speech.status': () => speech?.status() ?? { recognition: 'missing', synthesis: 'missing' },
     'workspace.status': () => workspace?.status() ?? { state: 'missing', home: null },
+    'workspace.history': () => workspace?.history() ?? [],
     'workspace.list': ({ path }) => requireWorkspace().list(path),
     'workspace.read': ({ path }) => requireWorkspace().read(path),
     'workspace.write': async ({ path, content }) => {

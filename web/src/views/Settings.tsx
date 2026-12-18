@@ -18,6 +18,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { AccountSettings } from '@/account';
+import { useAdvancedMode } from '@/advanced';
 import { ApprovalSettings } from '@/approvals/ApprovalSettings';
 import { AccessSettings } from '@/auth';
 import { PeopleSettings } from '@/profile/PeopleSettings';
@@ -28,6 +29,7 @@ import { Segmented } from '@/components/segmented';
 import { SettingRow } from '@/components/setting-row';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { Switch } from '@/components/ui/switch';
 import { Creature } from '@/creature/Creature';
 import { CreatureLookEditor, CreatureNameRow } from '@/creature/CreatureBuilder';
 import { useMood } from '@/creature/useMood';
@@ -87,6 +89,23 @@ export function AppearanceSettings() {
             label: localeNames[value],
           }))}
           onChange={setLocale}
+        />
+      </SettingRow>
+    </Section>
+  );
+}
+
+/** Erweiterter Modus dieses Geräts (siehe `useAdvancedMode`). */
+function AdvancedSettings() {
+  const { t } = useI18n();
+  const [advanced, setAdvanced] = useAdvancedMode();
+  return (
+    <Section>
+      <SettingRow label={t('settings.advanced.title')} hint={t('settings.advanced.hint')}>
+        <Switch
+          checked={advanced}
+          aria-label={t('settings.advanced.title')}
+          onCheckedChange={setAdvanced}
         />
       </SettingRow>
     </Section>
@@ -189,7 +208,12 @@ export function Settings({
         </header>
         {active === 'profile' && <ProfileSettings />}
         {active === 'creature' && creature && <CreatureSettings creature={creature} />}
-        {active === 'appearance' && <AppearanceSettings />}
+        {active === 'appearance' && (
+          <>
+            <AppearanceSettings />
+            <AdvancedSettings />
+          </>
+        )}
         {active === 'claude' && <AccountSettings />}
         {active === 'approvals' && (
           <ApprovalSettings creatureName={creature?.data.name ?? t('app.name')} />
