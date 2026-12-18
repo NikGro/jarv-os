@@ -15,7 +15,6 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. Neue 
 
 ### Oberfläche und Wesen
 
-- **Wo das Wesen sitzt:** umstellbar zwischen oben über dem Chat (wie bisher) und neben dem Eingabefeld.
 
 ### Agent und Umgebung
 

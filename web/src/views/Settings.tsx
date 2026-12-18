@@ -41,6 +41,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { useCreaturePlace } from '@/creature/place';
 import { Creature } from '@/creature/Creature';
 import { CreatureLookEditor, CreatureNameRow } from '@/creature/CreatureBuilder';
 import { useMood } from '@/creature/useMood';
@@ -49,6 +50,7 @@ import { cn } from '@/lib/utils';
 import { ModelSettings } from '@/models/ModelSettings';
 import { NotificationSettings } from '@/notifications/NotificationSettings';
 import { PairingSettings } from '@/pairing/PairingSettings';
+import { CREATURE_PLACES, saveCreaturePlace } from '@/preferences';
 import { routeHref } from '@/router';
 import { useAdvancedMode, useSettings } from '@/settings';
 import { SpeechSettings } from '@/speech/SpeechSettings';
@@ -83,6 +85,7 @@ function CreatureSettings({ creature }: { creature: JarvObject<'creature'> }) {
 export function AppearanceSettings() {
   const { t, locale, setLocale } = useI18n();
   const { preference, setPreference } = useThemePreference();
+  const place = useCreaturePlace();
   return (
     <Section>
       <SettingRow label={t('settings.appearance.title')}>
@@ -105,6 +108,20 @@ export function AppearanceSettings() {
             label: localeNames[value],
           }))}
           onChange={setLocale}
+        />
+      </SettingRow>
+      <SettingRow
+        label={t('settings.creature_place.title')}
+        hint={t('settings.creature_place.hint')}
+      >
+        <Segmented
+          label={t('settings.creature_place.title')}
+          value={place}
+          options={CREATURE_PLACES.map((value) => ({
+            value,
+            label: t(`settings.creature_place.${value}`),
+          }))}
+          onChange={saveCreaturePlace}
         />
       </SettingRow>
     </Section>
