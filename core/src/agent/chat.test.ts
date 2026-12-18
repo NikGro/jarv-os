@@ -138,7 +138,7 @@ describe('ChatService', () => {
       { role: 'event', text: 'Fasse den Tag zusammen.' },
       { role: 'agent', text: 'Guten Morgen!', status: 'done' },
     ]);
-    expect(journal.recent('anna', 1)[0]?.request).toBe('[schedule] Briefing');
+    expect(journal.recent('anna', 1)[0]).toMatchObject({ source: 'schedule', request: 'Briefing' });
     // Ereignisse benennen das Gespräch nicht.
     expect(store.get(conversationId)?.data).toMatchObject({ title: '' });
     const reply = Object.values(store.objects).find(

@@ -402,7 +402,6 @@
   "settings.notifications.blocked.insecure": "Mitteilungen erlaubt der Browser nur über HTTPS oder auf localhost.",
   "settings.notifications.blocked.unsupported": "Dieser Browser kann keine Mitteilungen zeigen.",
   "settings.notifications.blocked.denied": "Der Browser hat Mitteilungen für diese Seite blockiert. Erlaube sie in den Website-Einstellungen.",
-  "settings.pairing.title": "Apps koppeln",
   "settings.pairing.hint": "Scanne den QR-Code mit der Jarv-OS-App. Er enthält den Schlüssel dieses Geräts und einen Code, der zehn Minuten und nur einmal gilt; ein Passwort braucht die App dann nicht.",
   "settings.pairing.state.off": "Kein Projekt-Server eingerichtet: Die App erreicht Jarv-OS nur im Heimnetz.",
   "settings.pairing.state.connecting": "Verbinde mit dem Projekt-Server {relay} …",

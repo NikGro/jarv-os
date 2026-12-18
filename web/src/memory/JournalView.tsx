@@ -41,7 +41,11 @@ function Entry({ entry }: { entry: JournalEntry }) {
           <Badge variant="secondary" className="mt-0.5 text-muted-foreground">
             {entry.channel}
           </Badge>
-          <span className="min-w-0 break-words">{entry.request}</span>
+          <span className="min-w-0 break-words">
+            {entry.source
+              ? [t(`chat.event.${entry.source}`), entry.request].filter(Boolean).join(': ')
+              : entry.request}
+          </span>
         </p>
         <button
           type="button"

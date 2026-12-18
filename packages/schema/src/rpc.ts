@@ -4,7 +4,7 @@ import type { WorkspaceEntry, WorkspaceFile, WorkspaceStatus } from './workspace
 import { WORKSPACE_TEXT_LIMIT } from './workspace.js';
 import type { SpeechStatus } from './speech.js';
 import type { PairingInvite, RemoteStatus } from './remote.js';
-import { ApprovalScope, Channel, ObjectId } from './objects.js';
+import { ApprovalScope, Channel, ObjectId, type EventSource } from './objects.js';
 import {
   SKILL_BODY_LIMIT,
   SkillDescription,
@@ -25,7 +25,12 @@ export interface JournalEntry {
   channel: Channel;
   /** Das Gespräch, aus dem der Eintrag stammt; `null` bei alten Einträgen. */
   conversationId: string | null;
-  /** Worum der Nutzer gebeten hat, gekürzt; bei Suchtreffern der passende Ausschnitt. */
+  /** Welches Ereignis den Agenten geweckt hat; `null`, wenn der Nutzer geschrieben hat. */
+  source: EventSource | null;
+  /**
+   * Worum der Nutzer gebeten hat oder der Titel des Ereignisses, gekürzt; bei Suchtreffern
+   * der passende Ausschnitt.
+   */
   request: string;
   /** Was der Agent geantwortet hat, gekürzt; bei Suchtreffern der passende Ausschnitt. */
   response: string;

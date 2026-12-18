@@ -3,7 +3,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { Journal, JOURNAL_EXCERPT } from './journal.js';
+import { Journal, JOURNAL_EXCERPT, plainText } from './journal.js';
 
 function createJournal(path = ':memory:'): Journal {
   let minute = 0;
@@ -114,5 +114,23 @@ describe('Journal', () => {
     const journal = createJournal(path);
     expect(journal.search('anna', 'Alt')).toMatchObject([{ request: 'Alt', conversationId: null }]);
     journal.close();
+  });
+
+  it('merkt sich, welches Ereignis geweckt hat, und zeigt Auszüge ohne Markdown', () => {
+    const journal = createJournal();
+    journal.add({
+      channel: 'web',
+      conversationId: null,
+      person: null,
+      source: 'process',
+      request: 'Build',
+      response: 'Das Paket liegt **beim Nachbarn**, siehe [Karte](https://example.com).',
+    });
+    expect(journal.recent(null, 1)[0]).toMatchObject({
+      source: 'process',
+      request: 'Build',
+      response: 'Das Paket liegt beim Nachbarn, siehe Karte.',
+    });
+    expect(plainText('# Titel\n> Zitat mit `code`')).toBe('Titel\nZitat mit code');
   });
 });

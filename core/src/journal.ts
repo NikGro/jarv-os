@@ -1,10 +1,12 @@
 import { DatabaseSync } from 'node:sqlite';
-import type { Channel, JournalEntry } from '@jarvos/schema';
+import type { Channel, EventSource, JournalEntry } from '@jarvos/schema';
 import { Emitter } from './emitter.js';
 
-export type NewJournalEntry = Omit<JournalEntry, 'id' | 'at'> & {
+export type NewJournalEntry = Omit<JournalEntry, 'id' | 'at' | 'source'> & {
   /** Das Konto, dessen Gespräch es war; `null` bei Gesprächen für alle. */
   person: string | null;
+  /** Das Ereignis, das den Agenten geweckt hat; ohne: Der Nutzer hat geschrieben. */
+  source?: EventSource | null;
 };
 
 /** Wessen Einträge gelesen werden: die einer Person und die für alle, sonst nur die für alle. */
@@ -17,7 +19,15 @@ export const JOURNAL_TEXT_LIMIT = 20_000;
 /** Ungefähre Länge eines Suchtreffer-Ausschnitts in Wörtern. */
 const SNIPPET_WORDS = 40;
 
-const COLUMNS = ['at', 'channel', 'person', 'conversation', 'request', 'response'] as const;
+const COLUMNS = [
+  'at',
+  'channel',
+  'person',
+  'conversation',
+  'request',
+  'response',
+  'source',
+] as const;
 
 const SCHEMA = `
   CREATE VIRTUAL TABLE IF NOT EXISTS journal USING fts5(
@@ -26,7 +36,8 @@ const SCHEMA = `
     person UNINDEXED,
     conversation UNINDEXED,
     request,
-    response
+    response,
+    source UNINDEXED
   );
 `;
 
@@ -37,23 +48,33 @@ interface JournalRow {
   conversation: string;
   request: string;
   response: string;
+  source: string;
 }
 
-/** Ein Eintrag für Liste und Lagebild: Anfrage und Antwort gekürzt. */
-function toEntry(row: JournalRow): JournalEntry {
-  const { rowid, at, channel, conversation, request, response } = row;
+/** Ein Eintrag; `shorten` macht aus Anfrage und Antwort lesbare Auszüge. */
+function toEntry(row: JournalRow, shorten: (text: string) => string = excerpt): JournalEntry {
+  const { rowid, at, channel, conversation, request, response, source } = row;
   return {
     id: rowid,
     at,
     channel,
     conversationId: conversation || null,
-    request: excerpt(request),
-    response: excerpt(response),
+    source: (source || null) as EventSource | null,
+    request: shorten(request),
+    response: shorten(response),
   };
 }
 
+/** Macht aus Markdown lesbaren Text für Auszüge: Hervorhebungen, Code und Links ohne Zeichen. */
+export function plainText(text: string): string {
+  return text
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/(\*\*|__|`+)/g, '')
+    .replace(/^\s{0,3}(#{1,6}|>)\s*/gm, '');
+}
+
 export function excerpt(text: string, length = JOURNAL_EXCERPT): string {
-  const clean = text.replace(/\s+/g, ' ').trim();
+  const clean = plainText(text).replace(/\s+/g, ' ').trim();
   return clean.length > length ? `${clean.slice(0, length - 1)}…` : clean;
 }
 
@@ -90,14 +111,23 @@ export class Journal {
       at: this.#now().toISOString(),
       channel: entry.channel,
       conversation: entry.conversationId ?? '',
+      source: entry.source ?? '',
       request: entry.request.trim().slice(0, JOURNAL_TEXT_LIMIT),
       response: entry.response.trim().slice(0, JOURNAL_TEXT_LIMIT),
     };
     const { lastInsertRowid } = this.#db
       .prepare(
-        'INSERT INTO journal (at, channel, person, conversation, request, response) VALUES (?, ?, ?, ?, ?, ?)',
+        'INSERT INTO journal (at, channel, person, conversation, request, response, source) VALUES (?, ?, ?, ?, ?, ?, ?)',
       )
-      .run(row.at, row.channel, entry.person ?? '', row.conversation, row.request, row.response);
+      .run(
+        row.at,
+        row.channel,
+        entry.person ?? '',
+        row.conversation,
+        row.request,
+        row.response,
+        row.source,
+      );
     this.changes.emit();
     return toEntry({ rowid: Number(lastInsertRowid), ...row });
   }
@@ -117,7 +147,7 @@ export class Journal {
         "SELECT rowid, * FROM journal WHERE rowid < ? AND person IN (?, '') ORDER BY rowid DESC LIMIT ?",
       )
       .all(before ?? Number.MAX_SAFE_INTEGER, reader ?? '', limit) as unknown as JournalRow[];
-    return rows.map(toEntry);
+    return rows.map((row) => toEntry(row));
   }
 
   /**
@@ -131,23 +161,17 @@ export class Journal {
       `snippet(journal, ${String(column)}, '', '', '…', ${String(SNIPPET_WORDS)})`;
     const rows = this.#db
       .prepare(
-        `SELECT rowid, at, channel, conversation, ${snippet(4)} AS request, ${snippet(5)} AS response
+        `SELECT rowid, at, channel, conversation, source, ${snippet(4)} AS request, ${snippet(5)} AS response
          FROM journal WHERE journal MATCH ? AND person IN (?, '') ORDER BY rank LIMIT ?`,
       )
       .all(match, reader ?? '', limit) as unknown as JournalRow[];
-    return rows.map((row) => ({
-      id: row.rowid,
-      at: row.at,
-      channel: row.channel,
-      conversationId: row.conversation || null,
-      request: row.request,
-      response: row.response,
-    }));
+    return rows.map((row) => toEntry(row, plainText));
   }
 
   /**
    * Bringt ein älteres Journal auf die aktuellen Spalten. Fehlende Spalten bleiben leer:
-   * ohne `person` gilt ein Eintrag für alle, ohne `conversation` gehört er zu keinem Gespräch.
+   * ohne `person` gilt ein Eintrag für alle, ohne `conversation` gehört er zu keinem Gespräch,
+   * ohne `source` hat ihn der Nutzer angestoßen.
    */
   #migrate(): void {
     const present = new Set(

@@ -254,7 +254,7 @@ export function CreatureLookEditor({ creature }: { creature: JarvObject<'creatur
       </Section>
 
       <Card>
-        <Tabs defaultValue="shape" className="gap-4">
+        <Tabs defaultValue="shape">
           <TabsList
             aria-label={t('settings.creature.title')}
             className="max-w-full overflow-x-auto"

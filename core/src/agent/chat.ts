@@ -374,9 +374,8 @@ export class ChatService {
                 channel: conversation.data.channel,
                 person: owner,
                 conversationId,
-                request: message.data.event
-                  ? `[${message.data.event.source}] ${message.data.event.title || message.data.text}`
-                  : message.data.text,
+                source: message.data.event?.source ?? null,
+                request: message.data.event ? message.data.event.title : message.data.text,
                 response: reply.text,
               });
             }

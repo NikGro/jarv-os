@@ -204,7 +204,7 @@ export function Chat({ creatureName, param }: { creatureName: string; param: str
 
       <div
         ref={scroller}
-        className="min-h-0 flex-1 overflow-y-auto mask-t-from-[2.5rem] [scrollbar-gutter:stable]"
+        className="min-h-0 flex-1 overflow-y-auto [mask-image:linear-gradient(to_bottom,transparent,black_1.5rem)] [scrollbar-gutter:stable]"
         onScroll={(e) => {
           const el = e.currentTarget;
           const bottom = el.scrollHeight - el.scrollTop - el.clientHeight < BOTTOM_THRESHOLD;
@@ -216,7 +216,7 @@ export function Chat({ creatureName, param }: { creatureName: string; param: str
           if (bottom !== atBottom) setAtBottom(bottom);
         }}
       >
-        <div ref={content} className="mx-auto w-full max-w-3xl px-4 pt-10 pb-6 md:px-6">
+        <div ref={content} className="mx-auto w-full max-w-3xl px-4 pt-6 pb-6 md:px-6">
           {messages.length === 0 ? (
             <div className="grid justify-items-center gap-3 pt-6 text-center">
               <h2 className="text-2xl font-semibold tracking-tight">

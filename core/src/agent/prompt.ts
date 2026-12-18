@@ -35,8 +35,9 @@ function section(title: string, body: string): string {
   return `## ${title}\n${body.trim() || '(empty)'}`;
 }
 
-function journalLine({ at, channel, request, response }: JournalEntry): string {
-  return `- ${at.slice(0, 16).replace('T', ' ')} (${channel}) user: "${request}" → you: "${response}"`;
+function journalLine({ at, channel, source, request, response }: JournalEntry): string {
+  const from = source ? `${source} event "${request}"` : `user: "${request}"`;
+  return `- ${at.slice(0, 16).replace('T', ' ')} (${channel}) ${from} → you: "${response}"`;
 }
 
 /** Was die Person über sich angegeben hat, eine Angabe je Zeile. */

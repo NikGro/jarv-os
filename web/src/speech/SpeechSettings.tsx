@@ -69,7 +69,7 @@ export function SpeechSettings() {
           <p className="text-sm text-muted-foreground">{t('speech.blocked.insecure')}</p>
         )}
       </Section>
-      <Section title={t('settings.speech.auto_read')}>
+      <Section>
         <SettingRow
           label={t('settings.speech.auto_read')}
           hint={t('settings.speech.auto_read_hint')}

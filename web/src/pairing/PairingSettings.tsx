@@ -63,7 +63,7 @@ export function PairingSettings() {
   const relay = status.data?.relay ?? null;
 
   return (
-    <Section title={t('settings.pairing.title')} description={t('settings.pairing.hint')}>
+    <Section description={t('settings.pairing.hint')}>
       {state && (
         <StatusDot
           tone={

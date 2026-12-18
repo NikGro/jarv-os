@@ -392,23 +392,54 @@ function Failure({ text }: { text: string }) {
   );
 }
 
-/** Zeile eines Auslösers; ausgeschaltete treten zurück. */
-function Row({ enabled, children }: { enabled: boolean; children: React.ReactNode }) {
+/**
+ * Zeile eines Auslösers: oben Titel, Schalter und Löschen, darunter die Angaben in voller
+ * Breite. Ausgeschaltete treten zurück.
+ */
+function Row({
+  id,
+  title,
+  enabled,
+  children,
+}: {
+  id: string;
+  title: string;
+  enabled: boolean;
+  children: React.ReactNode;
+}) {
+  const { t } = useI18n();
+  const { run, error } = useAction();
   return (
     <li
       className={cn(
-        'grid grid-cols-[1fr_auto] items-start gap-3 border-t pt-3 first:border-t-0 first:pt-0',
+        'grid gap-1 border-t pt-3 first:border-t-0 first:pt-0',
         !enabled && 'opacity-60',
       )}
     >
+      <div className="flex items-center gap-3">
+        <strong className="min-w-0 flex-1 font-medium break-words">{title}</strong>
+        <Switch
+          checked={enabled}
+          aria-label={t('triggers.enabled')}
+          onCheckedChange={(checked) => {
+            void run({ type: 'object.update', id, changes: { enabled: checked } });
+          }}
+        />
+        <ConfirmButton
+          label={t('triggers.delete')}
+          onConfirm={() => {
+            void run({ type: 'object.delete', id });
+          }}
+        />
+      </div>
       {children}
+      <ErrorNote error={error} />
     </li>
   );
 }
 
 function ScheduleRow({ schedule }: { schedule: Schedule }) {
   const { t, locale } = useI18n();
-  const { run, error } = useAction();
   const {
     title,
     instruction,
@@ -425,85 +456,46 @@ function ScheduleRow({ schedule }: { schedule: Schedule }) {
       ? t('triggers.ran', { time: formatDateTime(lastRunAt, locale) })
       : t('triggers.paused').toLocaleLowerCase(locale);
   return (
-    <Row enabled={enabled}>
-      <div className="grid min-w-0 gap-1">
-        <strong className="font-medium">{title}</strong>
-        <span className="flex items-start gap-1.5 text-sm">
-          <Clock className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden="true" />
-          <span>
-            {describeRepeat(repeat, locale, t)}
-            {status && <span className="text-muted-foreground">, {status}</span>}
-          </span>
+    <Row id={schedule.id} title={title} enabled={enabled}>
+      <span className="flex items-start gap-1.5 text-sm">
+        <Clock className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden="true" />
+        <span>
+          {describeRepeat(repeat, locale, t)}
+          {status && <span className="text-muted-foreground">, {status}</span>}
         </span>
-        {script && (
-          <code className="line-clamp-3 rounded-lg bg-muted px-2.5 py-1.5 font-mono text-xs break-all whitespace-pre-wrap">
-            {script}
-          </code>
-        )}
-        {enabled && failure && <Failure text={failure} />}
-        <p className="line-clamp-2 text-sm text-muted-foreground">{instruction}</p>
-        <ErrorNote error={error} />
-      </div>
-      <div className="flex items-center gap-1">
-        <Switch
-          checked={enabled}
-          aria-label={t('triggers.enabled')}
-          onCheckedChange={(checked) => {
-            void run({ type: 'object.update', id: schedule.id, changes: { enabled: checked } });
-          }}
-        />
-        <ConfirmButton
-          label={t('triggers.delete')}
-          onConfirm={() => {
-            void run({ type: 'object.delete', id: schedule.id });
-          }}
-        />
-      </div>
+      </span>
+      {script && (
+        <code className="line-clamp-3 rounded-lg bg-muted px-2.5 py-1.5 font-mono text-xs break-all whitespace-pre-wrap">
+          {script}
+        </code>
+      )}
+      {enabled && failure && <Failure text={failure} />}
+      <p className="line-clamp-2 text-sm text-muted-foreground">{instruction}</p>
     </Row>
   );
 }
 
 function WebhookRow({ webhook }: { webhook: Webhook }) {
   const { t, locale } = useI18n();
-  const { run, error } = useAction();
   const { title, instruction, key, enabled, lastCalledAt } = webhook.data;
   const url = `${location.origin}/hooks/${webhook.id}?key=${key}`;
   return (
-    <Row enabled={enabled}>
-      <div className="grid min-w-0 gap-1">
-        <strong className="font-medium">{title}</strong>
-        <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
-          <Link className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
-          <span>
-            {lastCalledAt
-              ? t('triggers.webhook.last', { time: formatDateTime(lastCalledAt, locale) })
-              : t('triggers.webhook.never')}
-          </span>
+    <Row id={webhook.id} title={title} enabled={enabled}>
+      <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
+        <Link className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
+        <span>
+          {lastCalledAt
+            ? t('triggers.webhook.last', { time: formatDateTime(lastCalledAt, locale) })
+            : t('triggers.webhook.never')}
         </span>
-        <p className="line-clamp-2 text-sm text-muted-foreground">{instruction}</p>
-        <div className="flex min-w-0 items-center gap-1 rounded-lg bg-muted py-0.5 pr-0.5 pl-2.5">
-          <code
-            className="min-w-0 flex-1 truncate font-mono text-xs"
-            title={t('triggers.webhook.url')}
-          >{`POST ${url}`}</code>
-          <CopyButton text={url} label={t('common.copy')} />
-        </div>
-        <ErrorNote error={error} />
-      </div>
-      <div className="flex items-center gap-1">
-        <Switch
-          checked={enabled}
-          aria-label={t('triggers.enabled')}
-          onCheckedChange={(checked) => {
-            void run({ type: 'object.update', id: webhook.id, changes: { enabled: checked } });
-          }}
-        />
-        <ConfirmButton
-          label={t('triggers.delete')}
-          onConfirm={() => {
-            void run({ type: 'object.delete', id: webhook.id });
-          }}
-        />
+      </span>
+      <p className="line-clamp-2 text-sm text-muted-foreground">{instruction}</p>
+      <div className="flex min-w-0 items-center gap-1 rounded-lg bg-muted py-0.5 pr-0.5 pl-2.5">
+        <code
+          className="min-w-0 flex-1 truncate font-mono text-xs"
+          title={t('triggers.webhook.url')}
+        >{`POST ${url}`}</code>
+        <CopyButton text={url} label={t('common.copy')} />
       </div>
     </Row>
   );
@@ -511,55 +503,35 @@ function WebhookRow({ webhook }: { webhook: Webhook }) {
 
 function WatcherRow({ watcher }: { watcher: Watcher }) {
   const { t, locale } = useI18n();
-  const { run, error } = useAction();
   const { title, instruction, command, pattern, ignoreCase, enabled, state, lastMatchAt } =
     watcher.data;
   const failed = enabled && state === 'failed';
   return (
-    <Row enabled={enabled}>
-      <div className="grid min-w-0 gap-1">
-        <strong className="font-medium">{title}</strong>
-        <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
-          <Eye className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
-          <span>
-            {enabled ? t(`triggers.watcher.state.${state}`) : t('triggers.paused')}
-            {', '}
-            {lastMatchAt
-              ? t('triggers.watcher.last', { time: formatDateTime(lastMatchAt, locale) })
-              : t('triggers.watcher.never')}
-          </span>
+    <Row id={watcher.id} title={title} enabled={enabled}>
+      <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
+        <Eye className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
+        <span>
+          {enabled ? t(`triggers.watcher.state.${state}`) : t('triggers.paused')}
+          {', '}
+          {lastMatchAt
+            ? t('triggers.watcher.last', { time: formatDateTime(lastMatchAt, locale) })
+            : t('triggers.watcher.never')}
         </span>
-        <code className="grid gap-0.5 rounded-lg bg-muted px-2.5 py-1.5 font-mono text-xs break-all">
-          <span>
-            <span className="text-muted-foreground select-none">$ </span>
-            {command}
+      </span>
+      <code className="grid gap-0.5 rounded-lg bg-muted px-2.5 py-1.5 font-mono text-xs break-all">
+        <span>
+          <span className="text-muted-foreground select-none">$ </span>
+          {command}
+        </span>
+        <span>
+          <span className="text-muted-foreground select-none">
+            {ignoreCase ? '| grep -Ei ' : '| grep -E '}
           </span>
-          <span>
-            <span className="text-muted-foreground select-none">
-              {ignoreCase ? '| grep -Ei ' : '| grep -E '}
-            </span>
-            {pattern}
-          </span>
-        </code>
-        {failed && watcher.data.error && <Failure text={watcher.data.error} />}
-        <p className="line-clamp-2 text-sm text-muted-foreground">{instruction}</p>
-        <ErrorNote error={error} />
-      </div>
-      <div className="flex items-center gap-1">
-        <Switch
-          checked={enabled}
-          aria-label={t('triggers.enabled')}
-          onCheckedChange={(checked) => {
-            void run({ type: 'object.update', id: watcher.id, changes: { enabled: checked } });
-          }}
-        />
-        <ConfirmButton
-          label={t('triggers.delete')}
-          onConfirm={() => {
-            void run({ type: 'object.delete', id: watcher.id });
-          }}
-        />
-      </div>
+          {pattern}
+        </span>
+      </code>
+      {failed && watcher.data.error && <Failure text={watcher.data.error} />}
+      <p className="line-clamp-2 text-sm text-muted-foreground">{instruction}</p>
     </Row>
   );
 }
