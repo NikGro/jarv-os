@@ -1,8 +1,8 @@
 import { SPEECH_SAMPLE_RATE, SPEECH_TRANSCRIBE_PATH, type SpeechEngine } from '@jarvos/schema';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { browserRecognition, joinResults, type BrowserRecognition } from './recognition.js';
-import { record, type Recording } from './recorder.js';
-import { speechLocale } from './text.js';
+import { browserRecognition, joinResults, type BrowserRecognition } from '@/speech/recognition';
+import { record, type Recording } from '@/speech/recorder';
+import { speechLocale } from '@/speech/text';
 
 export type DictationState = 'idle' | 'listening' | 'transcribing';
 

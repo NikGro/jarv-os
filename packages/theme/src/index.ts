@@ -88,6 +88,8 @@ export interface Theme {
   surface: string;
   /** Kräftigere Fläche für Eingaben, Menüs und Seitenleiste. */
   surfaceRaised: string;
+  /** Deckende Fläche für schwebende Menüs und Dialoge. */
+  popover: string;
   surfaceBorder: string;
   text: string;
   textMuted: string;
@@ -120,6 +122,7 @@ export function createTheme(creatureColor: string, mode: ThemeMode): Theme {
     backgroundGlow: withAlpha({ ...source, l: 0.55 }, mode === 'dark' ? 0.07 : 0.05),
     surface: mode === 'dark' ? 'rgb(255 255 255 / 0.05)' : 'rgb(255 255 255 / 0.7)',
     surfaceRaised: mode === 'dark' ? 'rgb(255 255 255 / 0.08)' : 'rgb(255 255 255 / 0.95)',
+    popover: mode === 'dark' ? '#1c1916' : '#ffffff',
     surfaceBorder: mode === 'dark' ? 'rgb(255 255 255 / 0.1)' : 'rgb(0 0 0 / 0.08)',
     text,
     textMuted,
@@ -127,13 +130,38 @@ export function createTheme(creatureColor: string, mode: ThemeMode): Theme {
   };
 }
 
-/** Wandelt ein Theme in CSS-Variablen um (`accentSoft` → `--accent-soft`). */
+/**
+ * Wandelt ein Theme in die CSS-Variablen von shadcn/ui um. Dort ist `primary` die
+ * Hauptfarbe (bei uns der Akzent des Wesens) und `accent` die zarte Fläche für
+ * Hover und Auswahl.
+ */
 export function themeToCssVariables(theme: Theme): Record<string, string> {
-  return Object.fromEntries(
-    Object.entries(theme)
-      .filter(([key]) => key !== 'mode')
-      .map(([key, value]) => [`--${key.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase())}`, value]),
-  );
+  return {
+    '--background': theme.background,
+    '--foreground': theme.text,
+    '--card': theme.surface,
+    '--card-foreground': theme.text,
+    '--popover': theme.popover,
+    '--popover-foreground': theme.text,
+    '--primary': theme.accent,
+    '--primary-foreground': theme.onAccent,
+    '--primary-hover': theme.accentHover,
+    '--secondary': theme.surfaceRaised,
+    '--secondary-foreground': theme.text,
+    '--muted': theme.surface,
+    '--muted-foreground': theme.textMuted,
+    '--accent': theme.accentSoft,
+    '--accent-foreground': theme.text,
+    '--destructive': theme.danger,
+    '--success': theme.success,
+    '--warning': theme.warning,
+    '--border': theme.surfaceBorder,
+    '--input': theme.surfaceBorder,
+    '--ring': theme.accent,
+    '--creature': theme.creature,
+    '--glow': theme.glow,
+    '--background-glow': theme.backgroundGlow,
+  };
 }
 
 /** Ermittelt den tatsächlichen Modus aus der Einstellung. */

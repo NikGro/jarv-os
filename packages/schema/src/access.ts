@@ -22,8 +22,56 @@ export type SessionKind = z.infer<typeof SessionKind>;
 
 const Password = z.string().min(1).max(200);
 
+/** Benutzername: klein geschrieben, ohne Leerzeichen, eindeutig auf dem Gerät. */
+export const Username = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .regex(
+    /^[a-z0-9][a-z0-9._-]{1,31}$/,
+    'Der Benutzername braucht 2 bis 32 Zeichen: Buchstaben a–z, Ziffern, Punkt, Binde- oder Unterstrich.',
+  );
+export type Username = z.infer<typeof Username>;
+
+/** Ein Ort auf der Karte, z. B. die Wohnadresse. */
+export const Place = z.object({
+  /** Die Adresse, wie sie angezeigt wird. */
+  label: z.string().trim().min(1).max(300),
+  lat: z.number().min(-90).max(90),
+  lon: z.number().min(-180).max(180),
+});
+export type Place = z.infer<typeof Place>;
+
+/** Was eine Person über sich angibt. Alles ist freiwillig. */
+export const Profile = z.object({
+  firstName: z.string().trim().max(80).default(''),
+  lastName: z.string().trim().max(80).default(''),
+  /** Geburtstag als `YYYY-MM-DD`. */
+  birthday: z.iso.date().nullable().default(null),
+  home: Place.nullable().default(null),
+});
+export type Profile = z.output<typeof Profile>;
+
+/** Eine Person mit Konto, wie sie die Einstellungen zeigen. Alle Konten sind gleichberechtigt. */
+export interface Person {
+  id: string;
+  username: string;
+  profile: Profile;
+  createdAt: string;
+  /** Ob die Person das Onboarding abgeschlossen hat. */
+  onboarded: boolean;
+  /** Das Konto, über das gerade gefragt wird. */
+  current: boolean;
+}
+
+/** Anzeigename einer Person: Vorname, sonst Benutzername. */
+export function displayName({ username, profile }: Pick<Person, 'username' | 'profile'>): string {
+  return profile.firstName || username;
+}
+
 /** Anfrage an `/auth/setup` und `/auth/login`. */
 export const LoginRequest = z.object({
+  username: Username,
   password: Password,
   kind: SessionKind.default('browser'),
   /** Gerätename für die Liste der Sitzungen; ohne leitet der Core ihn aus dem Browser ab. */
@@ -40,7 +88,7 @@ export type PairRequest = z.input<typeof PairRequest>;
 
 /** Antwort von `/auth/status`. */
 export interface AuthStatus {
-  /** Ob schon ein Passwort festgelegt wurde. */
+  /** Ob es schon ein Konto gibt. Vorher ist nur die Einrichtung möglich. */
   configured: boolean;
   /** Ob diese Anfrage zu einer gültigen Sitzung gehört. */
   authenticated: boolean;

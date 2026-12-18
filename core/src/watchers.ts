@@ -1,0 +1,208 @@
+import type { JarvObject, ObjectData, WatchStart } from '@jarvos/schema';
+import type { Store } from './store.js';
+
+/** Was ein laufender Beobachter meldet. */
+export interface WatchHandlers {
+  line: (text: string) => void;
+  exit: (code: number | null, error: string) => void;
+}
+
+/** Startet einen Beobachter (im Arbeitsplatz) und gibt zurück, wie man ihn beendet. */
+export type OpenWatch = (start: WatchStart, on: WatchHandlers) => () => void;
+
+/** So lange sammelt der Core Treffer, bevor er den Agenten weckt. */
+export const BATCH_MS = 5_000;
+/** Mindestabstand zwischen zwei Weckrufen desselben Beobachters. */
+export const COOLDOWN_MS = 60_000;
+/** So viele Zeilen bekommt der Agent je Weckruf höchstens; der Rest wird nur gezählt. */
+export const MAX_LINES = 50;
+/** Wartezeit bis zum Neustart eines beendeten Befehls; verdoppelt sich bis zum Höchstwert. */
+export const RETRY_MS = 30_000;
+const RETRY_MAX_MS = 15 * 60_000;
+/** Lief ein Befehl so lange, beginnt die Wartezeit nach seinem Ende wieder von vorn. */
+const STABLE_MS = 5 * 60_000;
+
+type Watcher = JarvObject<'watcher'>;
+
+interface Run {
+  key: string;
+  stop: () => void;
+  startedAt: number;
+  lines: string[];
+  skipped: number;
+  flush: ReturnType<typeof setTimeout> | undefined;
+}
+
+export interface WatchersOptions {
+  store: Store;
+  /** Ohne Arbeitsplatz `null`: Beobachter melden dann, dass sie nicht laufen können. */
+  open: OpenWatch | null;
+  /** Weckt den Agenten mit den gesammelten Zeilen. */
+  wake: (id: string, lines: string[], skipped: number) => void;
+  now?: () => number;
+}
+
+/**
+ * Hält für jeden eingeschalteten Beobachter seinen Befehl am Laufen. Treffer sammelt er
+ * kurz und weckt den Agenten höchstens einmal pro Minute damit. Endet ein Befehl,
+ * startet er ihn mit wachsendem Abstand neu und zeigt den Grund am Beobachter.
+ */
+export class Watchers {
+  readonly #store: Store;
+  readonly #open: OpenWatch | null;
+  readonly #wake: WatchersOptions['wake'];
+  readonly #now: () => number;
+  readonly #runs = new Map<string, Run>();
+  /** Beendete Befehle, die auf ihren Neustart warten, mit Befehl und Filter von damals. */
+  readonly #waiting = new Map<string, { key: string; timer: ReturnType<typeof setTimeout> }>();
+  /** Die zuletzt gewartete Zeit je Beobachter, für den wachsenden Abstand. */
+  readonly #backoff = new Map<string, number>();
+  readonly #lastWake = new Map<string, number>();
+  #unsubscribe: (() => void) | undefined;
+
+  constructor({ store, open, wake, now = Date.now }: WatchersOptions) {
+    this.#store = store;
+    this.#open = open;
+    this.#wake = wake;
+    this.#now = now;
+  }
+
+  start(): void {
+    this.sync();
+    this.#unsubscribe = this.#store.subscribe(({ event }) => {
+      if (event.type !== 'object.deleted' && event.object.kind !== 'watcher') return;
+      // Erst nach dem laufenden Event, damit die Clients die Änderungen in Reihenfolge sehen.
+      queueMicrotask(() => {
+        this.sync();
+      });
+    });
+  }
+
+  stop(): void {
+    this.#unsubscribe?.();
+    for (const id of [...this.#runs.keys()]) this.#halt(id);
+    for (const id of [...this.#waiting.keys()]) this.#forget(id);
+  }
+
+  /** Bringt die laufenden Befehle mit den Beobachtern in Einklang. */
+  sync(): void {
+    const watchers = new Map(
+      Object.values(this.#store.objects)
+        .filter((o): o is Watcher => o.kind === 'watcher')
+        .filter((w) => w.data.enabled)
+        .map((w) => [w.id, w]),
+    );
+    for (const [id, run] of [...this.#runs]) {
+      const watcher = watchers.get(id);
+      if (!watcher || run.key !== keyOf(watcher)) this.#halt(id);
+    }
+    for (const [id, waiting] of [...this.#waiting]) {
+      // Ausgeschaltet oder geändert: nicht auf den alten Neustart warten.
+      const watcher = watchers.get(id);
+      if (!watcher || waiting.key !== keyOf(watcher)) this.#forget(id);
+    }
+    for (const watcher of watchers.values()) {
+      if (!this.#runs.has(watcher.id) && !this.#waiting.has(watcher.id)) this.#launch(watcher);
+    }
+  }
+
+  #launch(watcher: Watcher): void {
+    const { id } = watcher;
+    if (!this.#open) {
+      this.#update(id, { state: 'failed', error: 'Kein Arbeitsplatz eingerichtet.' });
+      return;
+    }
+    const { command, pattern, ignoreCase } = watcher.data;
+    const run: Run = {
+      key: keyOf(watcher),
+      stop: () => undefined,
+      startedAt: this.#now(),
+      lines: [],
+      skipped: 0,
+      flush: undefined,
+    };
+    this.#runs.set(id, run);
+    run.stop = this.#open(
+      { command, pattern, ignoreCase },
+      {
+        line: (text) => {
+          if (this.#runs.get(id) === run) this.#collect(id, run, text);
+        },
+        exit: (code, error) => {
+          if (this.#runs.get(id) === run) this.#ended(id, run, code, error);
+        },
+      },
+    );
+    if (this.#runs.get(id) === run) this.#update(id, { state: 'running', error: null });
+  }
+
+  #collect(id: string, run: Run, text: string): void {
+    if (run.lines.length < MAX_LINES) run.lines.push(text);
+    else run.skipped += 1;
+    if (run.flush) return;
+    const ready = (this.#lastWake.get(id) ?? -Infinity) + COOLDOWN_MS;
+    const delay = Math.max(BATCH_MS, ready - this.#now());
+    run.flush = setTimeout(() => {
+      this.#flush(id, run);
+    }, delay);
+  }
+
+  #flush(id: string, run: Run): void {
+    clearTimeout(run.flush);
+    run.flush = undefined;
+    if (run.lines.length === 0) return;
+    const { lines, skipped } = run;
+    run.lines = [];
+    run.skipped = 0;
+    this.#lastWake.set(id, this.#now());
+    this.#wake(id, lines, skipped);
+  }
+
+  #ended(id: string, run: Run, code: number | null, error: string): void {
+    // Was bis zum Ende passte, kommt noch an.
+    this.#flush(id, run);
+    this.#runs.delete(id);
+    const stable = this.#now() - run.startedAt >= STABLE_MS;
+    const previous = this.#backoff.get(id);
+    const delay =
+      stable || previous === undefined ? RETRY_MS : Math.min(previous * 2, RETRY_MAX_MS);
+    this.#backoff.set(id, delay);
+    const timer = setTimeout(() => {
+      this.#waiting.delete(id);
+      this.sync();
+    }, delay);
+    this.#waiting.set(id, { key: run.key, timer });
+    const reason =
+      error ||
+      (code === null ? 'Der Befehl wurde beendet.' : `Der Befehl endete mit Code ${String(code)}.`);
+    this.#update(id, { state: 'failed', error: reason.slice(0, 1000) });
+  }
+
+  #halt(id: string): void {
+    const run = this.#runs.get(id);
+    if (!run) return;
+    this.#runs.delete(id);
+    clearTimeout(run.flush);
+    run.stop();
+  }
+
+  #forget(id: string): void {
+    clearTimeout(this.#waiting.get(id)?.timer);
+    this.#waiting.delete(id);
+    this.#backoff.delete(id);
+  }
+
+  /** Schreibt Zustand und Fehler, aber nur, wenn sich etwas ändert. */
+  #update(id: string, changes: Partial<ObjectData<'watcher'>>): void {
+    const current = this.#store.get(id) as Watcher | undefined;
+    if (current?.kind !== 'watcher') return;
+    const changed = Object.entries(changes).some(
+      ([key, value]) => current.data[key as keyof ObjectData<'watcher'>] !== value,
+    );
+    if (changed) this.#store.dispatch({ type: 'object.update', id, changes }, 'system');
+  }
+}
+
+function keyOf({ data: { command, pattern, ignoreCase } }: Watcher): string {
+  return JSON.stringify([command, pattern, ignoreCase]);
+}

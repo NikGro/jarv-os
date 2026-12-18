@@ -34,7 +34,7 @@ Home Assistant hat für die Hausautomatisierung gezeigt, wie die Lösung aussieh
 Diese Prinzipien sind Entscheidungsregeln. Wenn zwei Lösungen konkurrieren, gewinnt die, die besser zu ihnen passt.
 
 ### P1 · Grafik zuerst, Chat gleichberechtigt
-Jedes Konzept (Aufgabe, Liste, Trigger, Skill, Subagent, offene Arbeit, Verbindung) ist ein **Objekt mit eigener Oberfläche**. Der Chat ist *ein* Weg, diese Objekte zu erzeugen und zu verändern, aber nicht der einzige. Was im Chat entsteht, ist sofort auch in der GUI sichtbar, und umgekehrt.
+Jedes Konzept (Aufgabe, Trigger, Skill, Subagent, offene Arbeit, Verbindung) ist ein **Objekt mit eigener Oberfläche**. Der Chat ist *ein* Weg, diese Objekte zu erzeugen und zu verändern, aber nicht der einzige. Was im Chat entsteht, ist sofort auch in der GUI sichtbar, und umgekehrt.
 
 ### P2 · Eine Wahrheit, viele Ansichten
 Es gibt genau einen Zustand im Backend. Web-GUI, Apps und der Agent selbst sind nur **Projektionen** darauf. Frontend und Backend können nicht auseinanderlaufen, weil das Frontend keinen eigenen Zustand besitzt, sondern nur abonniert. **Gespräche** dagegen gehören dem Kanal: Der Agent antwortet dort, wo er gefragt wird, mit demselben Gedächtnis und Stand der Dinge, wie ein echter Assistent (Details in [Kapitel 5](05-oberflaeche-und-sync.md)).
@@ -43,7 +43,7 @@ Es gibt genau einen Zustand im Backend. Web-GUI, Apps und der Agent selbst sind 
 In Web-GUI und Apps sind Antworten **reich an kleinen UI-Elementen**: Chips, Karten, Listen, Knöpfe. In Telegram & Co. schreibt der Agent so, wie man dort eben schreibt. Sprache ist überall ein vollwertiger Weg hinein und hinaus.
 
 ### P3 · Jarv-OS-Werkzeuge zuerst, ohne Zwang
-Der Agent nutzt **von sich aus** die Werkzeuge von Jarv-OS (Automationen, Browser, Tresor, Listen …). Will der Nutzer es anders, macht er es anders, ohne Sperren und ohne Belehrung (siehe [Kapitel 2](02-architektur.md#jarv-os-werkzeuge-zuerst)).
+Der Agent nutzt **von sich aus** die Werkzeuge von Jarv-OS (Auslöser, Browser, Tresor, Aufgaben …). Will der Nutzer es anders, macht er es anders, ohne Sperren und ohne Belehrung (siehe [Kapitel 2](02-architektur.md#jarv-os-werkzeuge-zuerst)).
 
 ### P4 · Ein Agent, eine Identität
 Es gibt genau einen Hauptagenten mit Namen (vom Nutzer vergeben), Charakter und Gedächtnis. Subagenten sind seine **Hände**, keine eigenen Persönlichkeiten. Wechselt der Agent den Arbeitsplatz, bleibt er derselbe.
@@ -55,7 +55,7 @@ Jede Einstellung, die ein Nutzer anfassen *muss*, gilt als Bug. Sinnvolle Defaul
 Zum Start gibt es nur **Claude** (über das Abo des Nutzers), und Jarv-OS wählt je nach Aufgabe zwischen **Opus 5.5, Sonnet 5.5 und Haiku 5.5**. Eine Modellwahl für Nutzer gibt es nicht. Prompts, Tool-Beschreibungen, Widgets und Evals werden auf genau diese Modelle abgestimmt. Lieber eine exzellente Erfahrung als hundert mittelmäßige Kombinationen.
 
 ### P7 · Proaktiv und dranbleibend
-Ein fester **Herzschlag**, **Zeitpläne** und **Ereignis-Auslöser** antworten im **Hauptgespräch**, mit aktuellem Kontext. **Offene Arbeit** bleibt im Blick, bis ein unabhängiger Prüfer sie als erledigt bestätigt, und leere Ankündigungen („ich mach mich dran“) werden vom System abgefangen. Ruhezeiten gelten für Benachrichtigungen (siehe [Kapitel 4](04-proaktivitaet.md)).
+Ein fester **Herzschlag**, **Zeitpläne** und **Ereignis-Auslöser** antworten im **Hauptchat**, mit aktuellem Kontext. **Offene Arbeit** bleibt im Blick, bis ein unabhängiger Prüfer sie als erledigt bestätigt, und leere Ankündigungen („ich mach mich dran“) werden vom System abgefangen.
 
 ### P8 · Durchschaubar und umkehrbar
 Alles, was der Agent tut, steht im Journal. Riskante Aktionen brauchen Zustimmung. Arbeitsplätze haben Snapshots. Gelerntes kann man ansehen, bearbeiten und verwerfen.
@@ -80,6 +80,6 @@ Der Agent lebt auf demselben Gerät, aber in eigenen System-Containern. Der Kern
 >
 > **13:05** Eine E-Mail vom Vermieter kommt rein. Ein E-Mail-Auslöser weckt den Agenten. Er legt eine Aufgabe „Zählerstand bis 20.12. melden“ an und schickt eine kurze Nachricht: *„Der Vermieter will den Zählerstand bis 20.12. Schick mir ein Foto vom Zähler, dann trag ich ihn ein.“*
 >
-> **18:30** Der Nutzer korrigiert: *„Bei Einkaufslisten bitte immer nach Supermarkt-Gang sortieren.“* Der Agent speichert das unter **Nutzer**, nicht als Skill, und zeigt es kurz als „Gelernt“-Chip an.
+> **18:30** Der Nutzer korrigiert: *„Bei Rezepten bitte immer die Mengen für zwei Personen angeben.“* Der Agent speichert das unter **Nutzer**, nicht als Skill, und zeigt es kurz als „Gelernt“-Chip an.
 >
-> **22:00** Ruhezeit. Das Wesen schläft. Der Herzschlag läuft weiter: Die offene Arbeit „Fahrrad kaufen“ wartet noch auf eine Antwort des Verkäufers. Der Agent schickt keine Pushs. Nach der dritten Kleinanzeigen-Suche hat der **Lern-Wächter** daraus einen Skill „Gebrauchtkauf-Recherche“ gemacht, und am Morgen steht kurz dabei: „📘 Neuer Skill: Gebrauchtkauf-Recherche“.
+> **22:00** Das Handy ist im Schlafmodus, das Wesen schläft. Der Herzschlag läuft weiter: Die offene Arbeit „Fahrrad kaufen“ wartet noch auf eine Antwort des Verkäufers. Nach der dritten Kleinanzeigen-Suche hat der **Lern-Wächter** daraus einen Skill „Gebrauchtkauf-Recherche“ gemacht, und am Morgen steht kurz dabei: „📘 Neuer Skill: Gebrauchtkauf-Recherche“.

@@ -1,8 +1,8 @@
 import { memo, type ComponentProps } from 'react';
 import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { CopyButton } from './components.js';
-import { useI18n } from './i18n.js';
+import { CopyButton } from '@/components/copy-button';
+import { useI18n } from '@/i18n';
 
 function textOf(children: unknown): string {
   if (typeof children === 'string') return children;
@@ -16,9 +16,11 @@ function textOf(children: unknown): string {
 function CodeBlock({ children, ...props }: ComponentProps<'pre'>) {
   const { t } = useI18n();
   return (
-    <div className="code-block">
-      <CopyButton text={textOf(children).replace(/\n$/, '')} label={t('common.copy')} />
+    <div className="code-block group/code relative">
       <pre {...props}>{children}</pre>
+      <div className="absolute top-1.5 right-1.5 opacity-0 transition-opacity group-focus-within/code:opacity-100 group-hover/code:opacity-100">
+        <CopyButton text={textOf(children).replace(/\n$/, '')} label={t('common.copy')} />
+      </div>
     </div>
   );
 }

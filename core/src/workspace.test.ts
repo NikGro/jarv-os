@@ -8,7 +8,11 @@ import { afterEach, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
 import { TERMINAL_PATH, TOKEN_PROTOCOL_PREFIX, SYNC_PROTOCOL } from '@jarvos/schema';
 import { Access } from './access.js';
+import type { RunContext } from './agent/provider.js';
 import { createWorkspaceTools } from './agent/workspace-tools.js';
+import { Approvals } from './approvals.js';
+import { Jobs } from './jobs.js';
+import { ensureSettings } from './proactive.js';
 import { createCoreServer } from './server.js';
 import { Store } from './store.js';
 import { ensureWorkspaceKey, Workspace, WorkspaceError } from './workspace.js';
@@ -58,12 +62,31 @@ describe('Arbeitsplatz', () => {
   it('gibt dem Agenten Shell und Dateien', async () => {
     const { workspace } = await startWorkspace();
     expect((await workspace.status()).state).toBe('online');
-    const tools = Object.fromEntries(createWorkspaceTools(workspace).map((t) => [t.name, t]));
+    const store = new Store(':memory:');
+    ensureSettings(store);
+    const approvals = new Approvals({ store, timeZone: () => 'Europe/Berlin' });
+    const tools = Object.fromEntries(
+      createWorkspaceTools(workspace, approvals, new Jobs({ store, open: null })).map((t) => [
+        t.name,
+        t,
+      ]),
+    );
+    const context: RunContext = {
+      person: null,
+      conversationId: 'c1',
+      signal: new AbortController().signal,
+      attach: () => undefined,
+      offerChoices: () => undefined,
+      gesture: () => undefined,
+    };
     let changes = 0;
     workspace.changes.subscribe(() => changes++);
 
     const run = (name: string, input: Record<string, unknown>) =>
-      (tools[name]?.run as (input: unknown) => Promise<string>)(input);
+      (tools[name]?.run as (input: unknown, context: RunContext) => Promise<string>)(
+        input,
+        context,
+      );
     expect(await run('write_file', { path: 'notizen/a.txt', content: 'hallo' })).toBe(
       'Saved notizen/a.txt',
     );
@@ -82,7 +105,7 @@ describe('Arbeitsplatz', () => {
     const { workspace } = await startWorkspace();
     const dir = mkdtempSync(join(tmpdir(), 'jarvos-'));
     const access = new Access(join(dir, 'geheim'));
-    const token = await access.setup('richtig-geheim', { kind: 'app', name: 'Test' });
+    const token = await access.setup('anna', 'richtig-geheim', { kind: 'app', name: 'Test' });
     const store = new Store(':memory:');
     cleanups.push(() => {
       store.close();

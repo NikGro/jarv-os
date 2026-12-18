@@ -66,6 +66,45 @@ describe('mapSdkMessage', () => {
     expect(results()).toBeNull();
   });
 
+  it('meldet Start, Fortschritt und Ende von Subagenten', () => {
+    expect(
+      mapSdkMessage(
+        as({
+          type: 'system',
+          subtype: 'task_started',
+          task_id: 't1',
+          description: 'Recherche',
+          prompt: 'Suche …',
+        }),
+      ),
+    ).toEqual({ type: 'subagent_started', id: 't1', title: 'Recherche', prompt: 'Suche …' });
+    const progress = (fields: object) =>
+      mapSdkMessage(
+        as({ type: 'system', subtype: 'task_progress', task_id: 't1', description: '', ...fields }),
+      );
+    expect(progress({ last_tool_name: 'mcp__jarvos__search_journal' })).toEqual({
+      type: 'subagent_progress',
+      id: 't1',
+      text: 'search_journal',
+    });
+    expect(progress({ summary: 'Liest Notizen', last_tool_name: 'x' })).toMatchObject({
+      text: 'Liest Notizen',
+    });
+    expect(progress({})).toBeNull();
+    expect(
+      mapSdkMessage(
+        as({
+          type: 'system',
+          subtype: 'task_notification',
+          task_id: 't1',
+          status: 'completed',
+          summary: 'Gefunden.',
+          output_file: '',
+        }),
+      ),
+    ).toEqual({ type: 'subagent_ended', id: 't1', state: 'done', summary: 'Gefunden.' });
+  });
+
   it('erkennt fehlenden Zugang', () => {
     expect(mapSdkMessage(as({ type: 'assistant', error: 'authentication_failed' }))).toMatchObject({
       type: 'error',

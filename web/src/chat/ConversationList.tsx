@@ -1,86 +1,141 @@
-import { ConfirmButton, InlineEdit } from '../components.js';
-import { formatDay } from '../format.js';
-import { useI18n } from '../i18n.js';
-import { Icon } from '../icons.js';
-import { useJarvState } from '../jarv.js';
-import { navigate, routeHref } from '../router.js';
-import { useAction } from '../useAction.js';
 import { newConversationAction, summarizeConversations } from '@jarvos/sdk';
+import type { ConversationSummary } from '@jarvos/sdk';
+import { House, LoaderCircle, Plus } from 'lucide-react';
+import { ConfirmButton } from '@/components/confirm-button';
+import { ErrorNote } from '@/components/error-note';
+import { InlineEdit } from '@/components/inline-edit';
+import { Button } from '@/components/ui/button';
+import { formatDay } from '@/format';
+import { useI18n } from '@/i18n';
+import { useJarvState } from '@/jarv';
+import { cn } from '@/lib/utils';
+import { navigate, routeHref } from '@/router';
+import { useAction } from '@/useAction';
 
-/** Liste aller Gespräche mit „Neues Gespräch“, Umbenennen und Löschen. */
+/** Wann zuletzt etwas los war, oder ein Kreisel, solange der Agent antwortet. */
+function Activity({ summary }: { summary: ConversationSummary }) {
+  const { t, locale } = useI18n();
+  return (
+    <span className="shrink-0 text-[11px] font-normal text-muted-foreground">
+      {summary.busy ? (
+        <LoaderCircle className="size-3.5 animate-spin" aria-label={t('chat.busy')} />
+      ) : (
+        formatDay(summary.lastActivity, locale)
+      )}
+    </span>
+  );
+}
+
+/**
+ * Die Gespräche: oben fest der Hauptchat, darunter die Unterchats mit „Neuer Unterchat“,
+ * Umbenennen und Löschen.
+ */
 export function ConversationList({
   activeId,
+  creatureName,
   onNavigate,
 }: {
   activeId: string | null;
+  creatureName: string;
   onNavigate?: () => void;
 }) {
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   const { objects, status } = useJarvState();
   const { run, error } = useAction();
   const summaries = summarizeConversations(objects);
+  const main = summaries.find((s) => s.conversation.data.kind === 'main');
+  const subs = summaries.filter((s) => s !== main);
 
   const startNew = async () => {
-    const empty = summaries.find((s) => s.messageCount === 0);
+    const empty = subs.find((s) => s.messageCount === 0);
     const id = empty?.conversation.id ?? (await run(newConversationAction));
     if (id) navigate('chat', id);
     onNavigate?.();
   };
 
   return (
-    <div className="conversations">
-      <button
-        type="button"
-        className="new-chat"
-        disabled={status !== 'online'}
-        onClick={() => void startNew()}
+    <div className="flex min-h-0 flex-1 flex-col gap-2.5">
+      {main && (
+        <a
+          href={routeHref('chat', main.conversation.id)}
+          aria-current={main.conversation.id === activeId ? 'page' : undefined}
+          className="flex items-center gap-2 rounded-xl px-2.5 py-2 text-sm hover:bg-accent aria-[current=page]:bg-accent aria-[current=page]:font-semibold"
+          onClick={onNavigate}
+        >
+          <House className="size-4 shrink-0 text-primary" />
+          <span className="min-w-0 flex-1 truncate">{t('chat.main')}</span>
+          <Activity summary={main} />
+        </a>
+      )}
+      <div className="flex items-center justify-between gap-2 px-2.5">
+        <h2 className="text-xs font-medium text-muted-foreground">{t('chat.subchats')}</h2>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label={t('chat.new_sub')}
+          title={t('chat.new_sub')}
+          disabled={status !== 'online'}
+          onClick={() => void startNew()}
+        >
+          <Plus />
+        </Button>
+      </div>
+      <ErrorNote error={error} />
+      {subs.length === 0 && (
+        <p className="px-2.5 text-xs text-muted-foreground">
+          {t('chat.no_subchats', { name: creatureName })}
+        </p>
+      )}
+      <ul
+        aria-label={t('chat.subchats')}
+        className="grid min-h-0 grid-cols-[minmax(0,1fr)] gap-0.5 overflow-y-auto"
       >
-        <Icon name="plus" size={18} />
-        {t('chat.new')}
-      </button>
-      {error && <p className="error">{t('error.action', { message: error })}</p>}
-      <ul aria-label={t('chat.conversations')}>
-        {summaries.map(({ conversation, lastActivity, busy }) => (
-          <li
-            key={conversation.id}
-            className={conversation.id === activeId ? 'active' : ''}
-            aria-current={conversation.id === activeId ? 'page' : undefined}
-          >
-            {conversation.id === activeId ? (
-              <InlineEdit
-                value={conversation.data.title}
-                placeholder={t('chat.untitled')}
-                label={t('chat.rename')}
-                className="conversation-title"
-                onSave={(title) =>
-                  void run({ type: 'object.update', id: conversation.id, changes: { title } })
-                }
-              />
-            ) : (
-              <a
-                href={routeHref('chat', conversation.id)}
-                className="conversation-title"
-                onClick={onNavigate}
-              >
-                {conversation.data.title || t('chat.untitled')}
-              </a>
-            )}
-            <span className="conversation-meta">
-              {busy ? (
-                <span className="spinner" aria-label={t('chat.busy')} />
-              ) : (
-                formatDay(lastActivity, locale)
+        {subs.map((summary) => {
+          const { conversation } = summary;
+          const active = conversation.id === activeId;
+          return (
+            <li
+              key={conversation.id}
+              aria-current={active ? 'page' : undefined}
+              className={cn(
+                'group flex items-center gap-1.5 rounded-xl py-1 pr-1 pl-2.5 text-sm hover:bg-accent',
+                active && 'bg-accent font-semibold',
               )}
-            </span>
-            <ConfirmButton
-              label={t('chat.delete')}
-              onConfirm={() => {
-                void run({ type: 'object.delete', id: conversation.id });
-                if (conversation.id === activeId) navigate('chat');
-              }}
-            />
-          </li>
-        ))}
+            >
+              {active ? (
+                <InlineEdit
+                  value={conversation.data.title}
+                  placeholder={t('chat.untitled')}
+                  label={t('chat.rename')}
+                  className="flex-1"
+                  onSave={(title) =>
+                    void run({ type: 'object.update', id: conversation.id, changes: { title } })
+                  }
+                />
+              ) : (
+                <a
+                  href={routeHref('chat', conversation.id)}
+                  className="min-w-0 flex-1 truncate"
+                  onClick={onNavigate}
+                >
+                  {conversation.data.title || t('chat.untitled')}
+                </a>
+              )}
+              <Activity summary={summary} />
+              <ConfirmButton
+                label={t('chat.delete')}
+                className={cn(
+                  'opacity-0 group-hover:opacity-100 focus-visible:opacity-100',
+                  active && 'opacity-100',
+                )}
+                onConfirm={() => {
+                  void run({ type: 'object.delete', id: conversation.id });
+                  if (active) navigate('chat');
+                }}
+              />
+            </li>
+          );
+        })}
       </ul>
     </div>
   );

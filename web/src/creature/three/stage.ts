@@ -6,12 +6,12 @@ import {
   SRGBColorSpace,
   WebGLRenderer,
 } from 'three';
-import type { GestureCue } from '../gesture.js';
-import type { Mood } from '../mood.js';
-import { createPoseState, updatePose, type PoseState } from './animate.js';
-import { MAX_SHELLS } from './fur.js';
-import { defaultLook, type RigLook } from './look.js';
-import { createRig, type Rig } from './rig.js';
+import type { GestureCue } from '@/creature/gesture';
+import type { Mood } from '@/creature/mood';
+import { createPoseState, updatePose, type PoseState } from '@/creature/three/animate';
+import { MAX_SHELLS } from '@/creature/three/fur';
+import { defaultLook, type RigLook } from '@/creature/three/look';
+import { createRig, type Rig } from '@/creature/three/rig';
 
 /** Was eine Stelle in der Oberfläche vom Wesen zeigen will. */
 export interface CreatureView {
@@ -35,9 +35,13 @@ interface Entry {
 
 const FRAME_MS = 1000 / 30;
 
+/** Handys und Tablets: weniger Fell-Schichten, der Unterschied ist dort kaum zu sehen. */
+const TOUCH_SHELLS = 24;
+const touch = window.matchMedia('(pointer: coarse)').matches;
+
 /** Wie viele Fell-Schichten bei welcher Größe (CSS-Pixel). */
 function shellsFor(size: number): number {
-  if (size >= 96) return MAX_SHELLS;
+  if (size >= 96) return touch ? TOUCH_SHELLS : MAX_SHELLS;
   if (size >= 48) return 22;
   return 12;
 }
@@ -59,6 +63,7 @@ class Stage {
   #frame = 0;
   #pointer: { x: number; y: number } | null = null;
   #color = '';
+  #dark = false;
   #lastFrame = 0;
 
   constructor() {
@@ -145,6 +150,7 @@ class Stage {
     this.#rig.dispose();
     this.#rig = rig;
     if (this.#color) this.#rig.setColor(this.#color);
+    this.#rig.setGround(this.#dark);
     this.#scene.add(this.#rig.root);
     for (const entry of this.#entries.values()) entry.dirty = true;
     this.#schedule();
@@ -154,6 +160,14 @@ class Stage {
     if (color === this.#color) return;
     this.#color = color;
     this.#rig.setColor(color);
+    for (const entry of this.#entries.values()) entry.dirty = true;
+    this.#schedule();
+  }
+
+  setDark(dark: boolean): void {
+    if (dark === this.#dark) return;
+    this.#dark = dark;
+    this.#rig.setGround(dark);
     for (const entry of this.#entries.values()) entry.dirty = true;
     this.#schedule();
   }

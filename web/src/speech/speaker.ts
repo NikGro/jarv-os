@@ -1,5 +1,5 @@
 import { SPEECH_SYNTHESIZE_PATH, SPEECH_TEXT_LIMIT, type SpeechEngine } from '@jarvos/schema';
-import { speakableText, speechLocale } from './text.js';
+import { speakableText, speechLocale } from '@/speech/text';
 
 export interface SpeakerError {
   id: string;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseLocale, parseThemePreference } from './preferences.js';
+import { parseLocale, parseThemePreference } from '@/preferences';
 
 describe('parseThemePreference', () => {
   it('fällt bei unbekannten Werten auf „system“ zurück', () => {

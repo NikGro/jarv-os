@@ -1,10 +1,18 @@
 import { z } from 'zod';
-import type { SessionInfo } from './access.js';
+import { Profile, Username, type Person, type SessionInfo } from './access.js';
 import type { WorkspaceEntry, WorkspaceFile, WorkspaceStatus } from './workspace.js';
 import { WORKSPACE_TEXT_LIMIT } from './workspace.js';
 import type { SpeechStatus } from './speech.js';
 import type { PairingInvite, RemoteStatus } from './remote.js';
-import { Channel, ObjectId } from './objects.js';
+import { ApprovalScope, Channel, ObjectId } from './objects.js';
+import {
+  SKILL_BODY_LIMIT,
+  SkillDescription,
+  SkillName,
+  type Skill,
+  type SkillSummary,
+  type ToolInfo,
+} from './skills.js';
 
 /** Die festen Wissensbereiche, die in jedem Gespräch mitgeladen werden. */
 export const Pillar = z.enum(['character', 'user']);
@@ -15,21 +23,12 @@ export interface JournalEntry {
   id: number;
   at: string;
   channel: Channel;
-  /** Worum der Nutzer gebeten hat, gekürzt. */
+  /** Das Gespräch, aus dem der Eintrag stammt; `null` bei alten Einträgen. */
+  conversationId: string | null;
+  /** Worum der Nutzer gebeten hat, gekürzt; bei Suchtreffern der passende Ausschnitt. */
   request: string;
-  /** Was der Agent geantwortet hat, gekürzt. */
+  /** Was der Agent geantwortet hat, gekürzt; bei Suchtreffern der passende Ausschnitt. */
   response: string;
-}
-
-export interface NotebookEntry {
-  path: string;
-  type: 'file' | 'folder';
-}
-
-export interface NotebookMatch {
-  path: string;
-  line: number;
-  text: string;
 }
 
 /**
@@ -47,10 +46,8 @@ export interface AccountStatus {
   lastOkAt: string | null;
 }
 
-const NotebookPath = z.string().min(1).max(500);
-
 /**
- * Anfragen, die keine Objekte verändern: Gedächtnis lesen und pflegen, Läufe steuern.
+ * Anfragen, die keine Objekte verändern: Gedächtnis und Skills lesen und pflegen, Läufe steuern.
  * Jede Methode hat ein Schema für ihre Parameter; die Ergebnistypen stehen in `RpcResults`.
  */
 export const rpcMethods = {
@@ -62,18 +59,40 @@ export const rpcMethods = {
     limit: z.number().int().min(1).max(200).default(50),
   }),
   'journal.search': z.object({ query: z.string().max(500) }),
-  'notebook.list': z.object({}),
-  'notebook.read': z.object({ path: NotebookPath }),
-  'notebook.write': z.object({ path: NotebookPath, content: z.string().max(1_000_000) }),
-  'notebook.delete': z.object({ path: NotebookPath }),
-  'notebook.search': z.object({ query: z.string().max(500) }),
+  'skills.list': z.object({}),
+  'skills.read': z.object({ name: SkillName }),
+  /** Legt einen Skill an oder überschreibt seine `SKILL.md`; weitere Dateien bleiben. */
+  'skills.write': z.object({
+    name: SkillName,
+    description: SkillDescription,
+    body: z.string().max(SKILL_BODY_LIMIT),
+  }),
+  'skills.delete': z.object({ name: SkillName }),
+  /** Die Werkzeuge, die der Agent gerade hat. */
+  'tools.list': z.object({}),
   'chat.stop': z.object({ conversationId: ObjectId }),
   'chat.retry': z.object({ messageId: ObjectId }),
   'account.status': z.object({}),
   /** Prüft das Token mit einer kurzen Anfrage an Claude und speichert es nur, wenn es funktioniert. */
   'account.connect': z.object({ token: z.string().trim().min(1).max(1000) }),
+  /** Startet `claude setup-token` im Hintergrund und gibt den Anmelde-Link zurück. */
+  'account.login.start': z.object({}),
+  /** Gibt den Code aus dem Browser ein; das Token, das Claude daraufhin ausgibt, wird verbunden. */
+  'account.login.finish': z.object({ code: z.string().trim().min(1).max(1000) }),
+  /** Der Link einer offenen Anmeldung, damit sie nach einem Neuladen weitergeht. */
+  'account.login.pending': z.object({}),
   'account.check': z.object({}),
   'account.disconnect': z.object({}),
+  /** Alle Konten; jede angemeldete Person darf weitere anlegen und entfernen. */
+  'people.list': z.object({}),
+  'people.create': z.object({ username: Username, password: z.string().min(1).max(200) }),
+  /** Entfernt ein Konto mit seinen Gesprächen und dem Wissen über die Person. */
+  'people.remove': z.object({ id: z.string().min(1).max(100) }),
+  /** Speichert das eigene Profil. */
+  'profile.write': Profile,
+  'onboarding.finish': z.object({}),
+  /** Startet das erste Gespräch mit dem Agenten im Hauptchat, falls es noch keins gab. */
+  'onboarding.hatch': z.object({ language: z.string().min(2).max(35) }),
   'access.sessions': z.object({}),
   /** Meldet ein Gerät ab; seine offenen Verbindungen werden getrennt. */
   'access.revoke': z.object({ id: z.string().min(1).max(100) }),
@@ -82,8 +101,13 @@ export const rpcMethods = {
     current: z.string().min(1).max(200),
     next: z.string().min(1).max(200),
   }),
-  /** Markiert Benachrichtigungen als gelesen; ohne `ids` alle ungelesenen. */
-  'notifications.markRead': z.object({ ids: z.array(ObjectId).max(500).optional() }),
+  /** Stoppt einen Hintergrundprozess. */
+  'jobs.stop': z.object({ id: ObjectId }),
+  /** Beantwortet eine Rückfrage des Agenten vor einem Befehl. */
+  'approvals.decide': z.object({
+    id: ObjectId,
+    decision: z.union([ApprovalScope, z.literal('deny')]),
+  }),
   'speech.status': z.object({}),
   'remote.status': z.object({}),
   /** Erzeugt einen Kopplungs-Link für die App; `local` ist die Adresse im Heimnetz. */
@@ -107,21 +131,31 @@ export interface RpcResults {
   'memory.write': null;
   'journal.list': JournalEntry[];
   'journal.search': JournalEntry[];
-  'notebook.list': NotebookEntry[];
-  'notebook.read': string;
-  'notebook.write': null;
-  'notebook.delete': null;
-  'notebook.search': NotebookMatch[];
+  'approvals.decide': null;
+  'jobs.stop': null;
+  'skills.list': SkillSummary[];
+  'skills.read': Skill;
+  'skills.write': null;
+  'skills.delete': null;
+  'tools.list': ToolInfo[];
   'chat.stop': null;
   'chat.retry': null;
   'account.status': AccountStatus;
   'account.connect': AccountStatus;
+  'account.login.start': { url: string };
+  'account.login.finish': AccountStatus;
+  'account.login.pending': { url: string | null };
   'account.check': AccountStatus;
   'account.disconnect': AccountStatus;
+  'people.list': Person[];
+  'people.create': Person;
+  'people.remove': null;
+  'profile.write': Person;
+  'onboarding.finish': Person;
+  'onboarding.hatch': { conversationId: string; started: boolean };
   'access.sessions': SessionInfo[];
   'access.revoke': null;
   'access.changePassword': null;
-  'notifications.markRead': null;
   'speech.status': SpeechStatus;
   'remote.status': RemoteStatus;
   'remote.invite': PairingInvite;
@@ -139,7 +173,7 @@ export const RpcMethodSchema = z.enum(Object.keys(rpcMethods) as [RpcMethod, ...
 export const Topic = z.enum([
   'memory',
   'journal',
-  'notebook',
+  'skills',
   'account',
   'access',
   'workspace',

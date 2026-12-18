@@ -30,7 +30,7 @@ export async function clearPairing(): Promise<void> {
   await SecureStore.deleteItemAsync(ANNOUNCED, options);
 }
 
-/** Bis zu welchem Zeitpunkt Benachrichtigungen schon gemeldet oder gesehen wurden. */
+/** Bis zu welchem Zeitpunkt Nachrichten schon als Mitteilung gemeldet oder gesehen wurden. */
 export async function announcedUntil(): Promise<string> {
   return (await SecureStore.getItemAsync(ANNOUNCED, options)) ?? '';
 }

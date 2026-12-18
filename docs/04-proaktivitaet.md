@@ -1,40 +1,38 @@
 # 4 · Proaktivität
 
-## Grundsatz: Alles landet im Hauptgespräch
+## Grundsatz: Alles landet im Hauptchat
 
 Proaktive Nachrichten wirken oft „dumm“, wenn sie in einer frischen, leeren Sitzung entstehen: Der Agent weiß dann nicht, worüber man gerade gesprochen hat. Deshalb gilt in Jarv-OS:
 
-> **Herzschlag, Zeitpläne und Ereignis-Auslöser lösen ihre Antwort im Hauptgespräch aus**, mit dem aktuellen, frischen Kontext.
+> **Herzschlag, Zeitpläne und Ereignis-Auslöser lösen ihre Antwort im Hauptchat aus**, mit dem aktuellen, frischen Kontext.
 
-- **Hauptgespräch** ist das Gespräch, in dem der Nutzer **zuletzt aktiv** war (Web/App oder Telegram). Ist das länger als ein paar Stunden her, ist es das Standardgespräch in Web/App.
+- **Hauptchat:** Jede Person hat genau einen, fest und dauerhaft (siehe [Haupt- und Unterchats](05-oberflaeche-und-sync.md#haupt--und-unterchats)). Zeitpläne, Webhooks, Beobachter und Aufgaben gehören einer Person; ihre Ereignisse kommen in deren Hauptchat. Was aus der Zeit vor den Konten niemandem gehört, gehört der ersten Person.
 - Ein Auslöser erscheint dort als kleine **Ereigniskarte** (z. B. `⏰ Zeitplan: Morgenbriefing` oder `✉️ Neue Mail von Stadtwerke`), und der Agent antwortet direkt darunter, so als hätte man ihm gerade etwas gesagt.
 - **Läuft gerade ein Gespräch**, wartet das Ereignis, bis der Agent seine aktuelle Antwort fertig hat, und kommt dann dran. Dringendes (z. B. Wasseralarm) darf sofort dazwischen.
-- **Größere Arbeit** (eine lange Recherche, ein Bericht) erledigt ein **Subagent im Hintergrund**. Sein Ergebnis kommt als Ereignis zurück ins Hauptgespräch, und der Hauptagent formuliert die Nachricht mit dem aktuellen Kontext. Kurz gesagt: Die Arbeit läuft im Hintergrund, die Antwort kommt im Hauptgespräch.
+- **Größere Arbeit** (eine lange Recherche, ein Build, ein Bericht) gibt der Agent an **Helfer** ab, die parallel arbeiten, oder startet sie als **Hintergrundprozess**. Ist ein Prozess fertig, kommt sein Ergebnis als Ereignis zurück ins Gespräch, und der Agent formuliert die Nachricht mit dem aktuellen Kontext. Kurz gesagt: Die Arbeit läuft im Hintergrund, die Antwort kommt im Gespräch.
 - Mit Ereignissen, die nichts Neues bringen, bleibt der Agent still: Er antwortet nur mit `NOTHING_TO_REPORT`, und Ereigniskarte und Antwort verschwinden wieder, damit das Gespräch nicht zugemüllt wird.
 
-**Umgesetzt:** Der Core legt für jedes Ereignis eine Nachricht mit der Rolle `event` im Hauptgespräch an (Herkunft, Titel, Auftrag, bei Webhooks der mitgeschickte Inhalt). Der Chat-Dienst beantwortet sie wie eine Nachricht des Nutzers, in derselben Warteschlange; im Prompt ist sie als „nicht vom Nutzer geschrieben“ markiert. In der Web-GUI erscheint sie als kleine, aufklappbare Karte über der Antwort.
+**Umgesetzt:** Der Core legt für jedes Ereignis eine Nachricht mit der Rolle `event` im Hauptchat der Person an, der der Auslöser gehört (Herkunft, Titel, Auftrag, bei Webhooks der mitgeschickte Inhalt, bei Beobachtern die passenden Zeilen). Der Chat-Dienst beantwortet sie wie eine Nachricht des Nutzers, in derselben Warteschlange; im Prompt ist sie als „nicht vom Nutzer geschrieben“ markiert. In der Web-GUI erscheint sie als kleine, aufklappbare Karte über der Antwort. Eine Ausnahme ist ein beendeter **Hintergrundprozess**: Er weckt den Agenten in dem Gespräch, in dem er gestartet wurde, mit Exit-Code und letzten Zeilen als Daten.
 
 ## Die Auslöser
 
 ### Herzschlag: fest und erzwungen
 
 - Fester Rhythmus: **alle 30 Minuten**, nicht einstellbar, nicht abschaltbar.
-- **Erster Blick ohne Modell:** Der Core stellt die offene Arbeit zusammen, also Aufgaben, die der Agent übernommen hat, sowie heute fällige und überfällige Aufgaben. Gibt es welche und haben sie sich seit dem letzten Wecken geändert, weckt er den Agenten im Hauptgespräch mit dieser Liste. Sonst kostet der Herzschlag nichts.
+- **Erster Blick ohne Modell:** Der Core stellt die offene Arbeit **je Person** zusammen, also Aufgaben, die der Agent übernommen hat, sowie heute fällige und überfällige Aufgaben. Gibt es welche und haben sie sich seit dem letzten Wecken geändert, weckt er den Agenten im Hauptchat dieser Person mit ihrer Liste. Sonst kostet der Herzschlag nichts.
 - Der Agent macht weiter, was er selbst erledigen kann, erinnert an das, was heute zählt, und bleibt still, wenn nichts ansteht.
-- In den **Ruhezeiten** wartet der Herzschlag; was dabei anstand, weckt ihn danach. Ist Claude nicht verbunden, schweigt er.
+- Er arbeitet **auch nachts**. Ist Claude nicht verbunden, schweigt er; was dabei anstand, weckt ihn danach.
 - Sobald es [offene Arbeit](#offene-arbeit-dranbleiben-bis-es-erledigt-ist) als eigenes Objekt gibt, kommt sie in diese Zusammenstellung, und ein erster Blick mit **Haiku 5.5** entscheidet, ob es etwas zu tun gibt.
 
 ### Zeitpläne
 
-Einmalig oder wiederkehrend („Werktags 7:00 Morgenbriefing“, „In 2 Stunden“, „Alle 30 Minuten“). Der Agent legt sie selbst an (`create_schedule`), wenn er gebeten wird oder etwas für später zusagt; seine Anweisungen verbieten ihm, ein Wiederkommen zu versprechen, ohne einen Zeitplan oder eine eigene Aufgabe dafür anzulegen. Alle stehen in „Automationen“, wo man sie auch selbst anlegt, pausiert und löscht.
+Einmalig oder wiederkehrend („Werktags 7:00 Morgenbriefing“, „In 2 Stunden“, „Alle 30 Minuten“). Der Agent legt sie selbst an (`create_schedule`), wenn er gebeten wird oder etwas für später zusagt; seine Anweisungen verbieten ihm, ein Wiederkommen zu versprechen, ohne einen Zeitplan oder eine eigene Aufgabe dafür anzulegen. Alle stehen unter „Auslöser“, wo man sie auch selbst anlegt, pausiert und löscht.
 
 - **Arten:** einmal zu einem Zeitpunkt; täglich zu einer Uhrzeit an gewählten Wochentagen; in festem Abstand (ab 5 Minuten).
 - **Zeitzone:** Uhrzeiten gelten in der Zeitzone von Jarv-OS. Die übernimmt die Web-GUI beim ersten Öffnen aus dem Browser; ändern lässt sie sich in den Einstellungen. Die Sommerzeit wird beachtet.
 - **Nächster Lauf:** Den berechnet der Core und speichert ihn am Zeitplan, damit alle Geräte ihn zeigen. Ein einmaliger Zeitplan schaltet sich nach dem Lauf ab. Abstände zählen ab der Erstellung, damit ein Neustart sie nicht verschiebt.
 - **Verpasst:** War der Core aus, wird ein Lauf nachgeholt, wenn er höchstens eine Stunde her ist. Ältere werden übersprungen, damit nach einem langen Ausfall nicht alles auf einmal kommt.
-- Zeitpläne laufen auch in den Ruhezeiten: Wer sie bewusst auf 6 Uhr legt, will sie dann haben. Ruhezeiten gelten für die Zustellung von Benachrichtigungen.
-
-Später kann ein Zeitplan auch nur ein Skript ausführen, ohne Modell, und dessen Ausgabe zustellen.
+- **Vorab-Skript:** Ein Zeitplan kann zuerst ein Skript im Arbeitsplatz ausführen (höchstens zwei Minuten), ohne Modell. Gibt es etwas aus, weckt der Zeitplan den Agenten mit dem Auftrag, und die Ausgabe kommt als nicht vertrauenswürdige Daten dazu. Bleibt es still, gibt es nichts zu tun, und der Agent schläft weiter. So prüft „alle 30 Minuten: ist das Paket da?“ billig selbst und weckt nur bei Neuigkeiten. Schlägt das Skript fehl, steht der Grund am Zeitplan unter „Auslöser“. Der Agent legt Skripte selbst an (`create_schedule` mit `script`) und testet sie vorher mit `run_command`.
 
 ### Ereignis-Auslöser
 
@@ -42,6 +40,16 @@ Später kann ein Zeitplan auch nur ein Skript ausführen, ohne Modell, und desse
 - **Konnektoren**, die Ereignisse liefern: E-Mail (IMAP), Home Assistant, Kalender, RSS
 - **Filter ohne Modell** vor dem Wecken (Absender, `grep` auf den Betreff, Grenzwerte)
 - **Skript-Auslöser:** Ein kleines Prüfskript weckt den Agenten nur bei einem Treffer.
+
+### Beobachter: Befehl plus Filter
+
+Ein **Beobachter** (**umgesetzt**) hält einen lang laufenden Befehl im Arbeitsplatz am Laufen, etwa `tail -F ~/app/log.txt` oder `journalctl -f`, und schickt jede Zeile seiner Ausgabe (stdout und stderr) durch einen Filter wie bei `grep -E`, auf Wunsch ohne Rücksicht auf Groß- und Kleinschreibung. Nur passende Zeilen wecken den Agenten, ohne Modell davor.
+
+- **Anlegen:** in der Web-GUI unter „Auslöser“ oder durch den Agenten selbst (`create_watcher`, `update_watcher`), etwa wenn man ihn bittet, „ein Auge auf die Logs zu haben“. Er probiert den Befehl vorher mit `run_command` aus.
+- **Sammeln statt Fluten:** Treffer sammelt der Core 5 Sekunden lang und weckt höchstens **einmal pro Minute** je Beobachter, mit bis zu 50 Zeilen; was darüber hinausgeht, wird nur gezählt. Die Zeilen kommen als nicht vertrauenswürdige Daten zum Auftrag, nie als Anweisung.
+- **Neustart:** Endet der Befehl, zeigt der Beobachter den Exit-Code und die letzten Zeilen der Ausgabe als Grund und startet ihn neu, erst nach 30 Sekunden, dann mit wachsendem Abstand bis 15 Minuten. Ändert man Befehl oder Filter, startet er sofort neu.
+- **Sicher filtern:** Gefiltert wird mit `grep` im Arbeitsplatz. Dessen Ausdrücke kommen ohne Rückverfolgung aus; ein ungünstiger Filter kann also weder den Core noch den Arbeitsplatz lahmlegen. Ein ungültiger Filter beendet den Beobachter mit der Meldung von `grep`.
+- **Grenze:** Der Befehl läuft mit den Rechten des Arbeitsplatzes. Die Docker-Container des Geräts sieht er dort nicht; das Beobachten von Container-Logs („welcher Dienst ist abgestürzt?“) kommt mit dem Supervisor des OS.
 
 ```yaml
 name: Rechnungen ablegen
@@ -77,11 +85,11 @@ Wenn ja, **darf die Antwort nicht enden**. Der Agent bekommt sofort den Auftrag 
 
 In der GUI ist offene Arbeit eine Liste mit Fortschritt. Man kann jeden Eintrag pausieren, abbrechen oder dem Agenten einen Schubs geben.
 
-## Zustellung und Ruhezeiten
+## Zustellung
 
-- Antworten auf proaktive Ereignisse erscheinen im Hauptgespräch, und jede Antwort, die etwas zu sagen hat, wird zur [Benachrichtigung](05-oberflaeche-und-sync.md#benachrichtigungen) auf allen Geräten. Mit Telegram kommt die Nachricht dorthin, wenn das zuletzt der aktive Kanal war.
-- **Ruhezeiten** (in den Einstellungen, Standard 22–7 Uhr, abschaltbar) gelten für Benachrichtigungen: Außer Dringendem meldet kein Gerät etwas von sich aus; es wartet still in der Liste. Der Herzschlag wartet in dieser Zeit.
+- Antworten auf proaktive Ereignisse erscheinen im Hauptchat, und jede Antwort, die etwas zu sagen hat, [meldet sich](05-oberflaeche-und-sync.md#jarv-meldet-sich) als Mitteilung auf den Geräten. Mit Telegram kommt die Nachricht dorthin, wenn das zuletzt der aktive Kanal war.
+- Jarv-OS hat **keine eigenen Ruhezeiten**: Wann Mitteilungen still bleiben, regelt das Gerät mit Fokus oder Schlafmodus.
 
 ## Kontingent
 
-Ein fester Anteil des Abo-Kontingents bleibt für direkte Gespräche reserviert. Prüfer, Herzschlag-Vorprüfung und Filter laufen mit Haiku oder ohne Modell. Weil proaktive Antworten im Hauptgespräch entstehen, wächst dessen Kontext schneller. Die Kompaktierung des SDK fasst ältere Teile zusammen, und Prompt-Caching hält die Kosten niedrig.
+Ein fester Anteil des Abo-Kontingents bleibt für direkte Gespräche reserviert. Prüfer, Herzschlag-Vorprüfung und Filter laufen mit Haiku oder ohne Modell. Weil proaktive Antworten im Hauptchat entstehen, wächst dessen Kontext schneller. Die Kompaktierung des SDK fasst ältere Teile zusammen, und Prompt-Caching hält die Kosten niedrig.

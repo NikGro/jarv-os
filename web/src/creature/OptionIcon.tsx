@@ -6,7 +6,8 @@ import type {
   CreatureTexture,
 } from '@jarvos/schema';
 import { useId, type ReactNode } from 'react';
-import { path, silhouettePath } from './silhouette.js';
+import '@/creature/creature.css';
+import { path, silhouettePath } from '@/creature/silhouette';
 
 // Kleine Bilder für den Baukasten: ein grauer Kopf, darauf das Teil in Weiß.
 // Formen und Oberflächen erscheinen in der Farbe des Wesens.
@@ -117,6 +118,25 @@ const glassesIcons: Record<CreatureGlasses, ReactNode> = {
       {sides.map((s) => (
         <path key={s} d={star(C + s * 8.4, 32.5, 7, 5, 0.55)} />
       ))}
+    </g>
+  ),
+  aviator: (
+    <g>
+      {sides.map((s) => (
+        <path
+          key={s}
+          d={path`M${C + s * 8 - 6.6} 27 H${C + s * 8 + 6.6} Q${C + s * 8 + 6.4} 38.5 ${C + s * 8} 38.5 Q${C + s * 8 - 6.4} 38.5 ${C + s * 8 - 6.6} 27 Z`}
+        />
+      ))}
+      <path className="icon-line" d="M29.5 28.5 H34.5" />
+    </g>
+  ),
+  reading: (
+    <g className="icon-line">
+      {sides.map((s) => (
+        <rect key={s} x={C + s * 8 - 6.2} y={32} width={12.4} height={6.4} rx={3.2} />
+      ))}
+      <path d="M30 34 H34" />
     </g>
   ),
   monocle: (

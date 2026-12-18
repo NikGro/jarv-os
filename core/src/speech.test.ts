@@ -81,7 +81,7 @@ describe('Sprach-Pipeline', () => {
   it('bietet Diktat und Vorlesen nur angemeldeten Geräten an', async () => {
     const url = await fakeWyoming();
     const access = new Access(join(mkdtempSync(join(tmpdir(), 'jarvos-')), 'geheim'));
-    const token = await access.setup('richtig-geheim', { kind: 'app', name: 'Test' });
+    const token = await access.setup('anna', 'richtig-geheim', { kind: 'app', name: 'Test' });
     const store = new Store(':memory:');
     cleanups.push(() => {
       store.close();

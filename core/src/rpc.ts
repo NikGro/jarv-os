@@ -3,26 +3,36 @@ import { encodeInvite } from '@jarvos/tunnel';
 import type { z } from 'zod';
 import type { Access } from './access.js';
 import type { ClaudeAccount } from './account.js';
+import type { Approvals } from './approvals.js';
+import type { Jobs } from './jobs.js';
 import type { ChatService } from './agent/chat.js';
+import type { ClaudeLogin } from './claude-login.js';
+import { hatchingAgenda, startHatching } from './hatching.js';
 import type { Journal } from './journal.js';
 import { pillars, type Knowledge } from './knowledge.js';
-import type { Notebook } from './notebook.js';
-import type { Notifications } from './notifications.js';
 import type { RemoteLink } from './remote.js';
+import type { Skills } from './skills.js';
 import type { Speech } from './speech.js';
+import type { Store } from './store.js';
+import { isVisible, removeOwned } from './visibility.js';
 import type { Workspace } from './workspace.js';
 
 /** Fehler, die auf eine ungültige Anfrage zurückgehen und dem Client gezeigt werden dürfen. */
 export class RpcError extends Error {}
 
 export interface RpcContext {
+  store: Store;
   knowledge: Knowledge;
   journal: Journal;
-  notebook: Notebook;
+  skills: Skills;
+  approvals: Approvals;
+  jobs: Jobs;
+  /** Die Werkzeuge des Agenten. */
+  tools: readonly { name: string }[];
   chat: ChatService;
   account: ClaudeAccount;
+  login: ClaudeLogin;
   access: Access;
-  notifications: Notifications;
   remote: RemoteLink;
   /** Fehlt, wenn kein Arbeitsplatz eingerichtet ist. */
   workspace?: Workspace | undefined;
@@ -32,6 +42,7 @@ export interface RpcContext {
 /** Wer fragt: die Sitzung der Verbindung, über die die Anfrage kam. */
 export interface Caller {
   sessionId: string;
+  accountId: string;
 }
 
 type Handlers = {
@@ -42,75 +53,118 @@ type Handlers = {
 };
 
 function createHandlers({
+  store,
   knowledge,
   journal,
-  notebook,
+  skills,
+  approvals,
+  jobs,
+  tools,
   chat,
   account,
+  login,
   access,
-  notifications,
   remote,
   workspace,
   speech,
 }: RpcContext): Handlers {
+  const requireVisible = (id: string, accountId: string): void => {
+    const object = store.get(id);
+    if (!object || !isVisible(store, object, accountId)) throw new RpcError('Nicht gefunden.');
+  };
   const requireWorkspace = (): Workspace => {
     if (!workspace) throw new RpcError('Es ist kein Arbeitsplatz eingerichtet.');
     return workspace;
   };
   return {
-    'memory.read': ({ pillar }) => ({
-      content: knowledge.read(pillar),
+    // Den Charakter teilen sich alle; das Wissen über den Nutzer gehört der fragenden Person
+    'memory.read': ({ pillar }, { accountId }) => ({
+      content: knowledge.read(pillar, accountId),
       limit: pillars[pillar].limit,
     }),
-    'memory.write': ({ pillar, content }) => {
-      knowledge.write(pillar, content);
+    'memory.write': ({ pillar, content }, { accountId }) => {
+      knowledge.write(pillar, content, accountId);
       return null;
     },
-    'journal.list': ({ before, limit }) => journal.list({ before, limit }),
-    'journal.search': ({ query }) => journal.search(query, 50),
-    'notebook.list': () => notebook.list('', true),
-    'notebook.read': ({ path }) => notebook.read(path),
-    'notebook.write': ({ path, content }) => {
-      notebook.write(path, content);
+    'journal.list': ({ before, limit }, { accountId }) =>
+      journal.list(accountId, { before, limit }),
+    'journal.search': ({ query }, { accountId }) => journal.search(accountId, query, 50),
+    'skills.list': () => skills.list(),
+    'skills.read': ({ name }) => skills.read(name),
+    'skills.write': ({ name, description, body }) => {
+      skills.write(name, description, body);
       return null;
     },
-    'notebook.delete': ({ path }) => {
-      notebook.delete(path);
+    'skills.delete': ({ name }) => {
+      skills.delete(name);
       return null;
     },
-    'notebook.search': ({ query }) => notebook.search(query, 100),
-    'chat.stop': ({ conversationId }) => {
+    'tools.list': () => tools.map(({ name }) => ({ name })),
+    'approvals.decide': ({ id, decision }, { accountId }) => {
+      requireVisible(id, accountId);
+      approvals.decide(id, decision);
+      return null;
+    },
+    'jobs.stop': ({ id }, { accountId }) => {
+      requireVisible(id, accountId);
+      jobs.stop(id);
+      return null;
+    },
+    'chat.stop': ({ conversationId }, { accountId }) => {
+      requireVisible(conversationId, accountId);
       chat.stop(conversationId);
       return null;
     },
-    'chat.retry': ({ messageId }) => {
+    'chat.retry': ({ messageId }, { accountId }) => {
+      requireVisible(messageId, accountId);
       chat.retry(messageId);
       return null;
     },
     'account.status': () => account.status(),
     'account.connect': ({ token }) => account.connect(token),
+    'account.login.start': async () => ({ url: await login.start() }),
+    'account.login.finish': ({ code }) => login.finish(code),
+    'account.login.pending': () => ({ url: login.pending() }),
     'account.check': () => account.check(),
     'account.disconnect': () => account.disconnect(),
-    'access.sessions': (_, { sessionId }) => access.sessions(sessionId),
-    'access.revoke': ({ id }) => {
-      access.revoke(id);
+    'people.list': (_, { accountId }) => access.people(accountId),
+    'people.create': ({ username, password }, { accountId }) =>
+      access.createAccount(username, password, accountId),
+    'people.remove': ({ id }) => {
+      access.removeAccount(id);
+      knowledge.forget(id);
+      removeOwned(store, id);
       return null;
     },
-    'access.changePassword': async ({ current, next }, { sessionId }) => {
-      await access.changePassword(current, next, sessionId);
+    'profile.write': (profile, { accountId }) => access.updateProfile(accountId, profile),
+    'onboarding.finish': (_, { accountId }) => access.finishOnboarding(accountId),
+    'onboarding.hatch': ({ language }, { accountId }) => {
+      const { state } = account.status();
+      if (state === 'missing' || state === 'rejected') {
+        throw new RpcError('Claude ist noch nicht verbunden.');
+      }
+      const first = !access.people().some((p) => p.id !== accountId && p.onboarded);
+      return startHatching(store, chat.ensureMain(accountId), {
+        agenda: hatchingAgenda(first),
+        language,
+      });
+    },
+    'access.sessions': (_, { sessionId, accountId }) => access.sessions(accountId, sessionId),
+    'access.revoke': ({ id }, { accountId }) => {
+      access.revoke(id, accountId);
       return null;
     },
-    'notifications.markRead': ({ ids }) => {
-      notifications.markRead(ids);
+    'access.changePassword': async ({ current, next }, { sessionId, accountId }) => {
+      await access.changePassword(accountId, current, next, sessionId);
       return null;
     },
     'remote.status': () => remote.status(),
-    'remote.invite': ({ local }) => {
+    'remote.invite': ({ local }, { accountId }) => {
       const { relay } = remote.status();
       if (!local && !relay) {
         throw new RpcError('Ohne Projekt-Server lässt sich die App nur im Heimnetz koppeln.');
       }
-      const { code, expiresAt } = access.createPairingCode();
+      const { code, expiresAt } = access.createPairingCode(accountId);
       return { link: encodeInvite({ publicKey: remote.publicKey, code, local, relay }), expiresAt };
     },
     'speech.status': () => speech?.status() ?? { recognition: 'missing', synthesis: 'missing' },

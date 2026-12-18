@@ -1,12 +1,10 @@
 name: iOS-App
 
 # Baut die App unsigniert als .ipa; SideStore signiert sie beim Installieren mit
-# der Apple-ID des Nutzers. Ein Tag v* veröffentlicht .ipa und SideStore-Quelle.
-# Für Tags wertet GitHub die Pfadfilter nicht aus, sie bauen also immer.
+# der Apple-ID des Nutzers. Gibt es zur Version in apps/mobile/app.json noch kein
+# Release, legt der Lauf es an: Tag v<Version> mit .ipa und SideStore-Quelle.
 on:
   push:
-    branches: ['**']
-    tags: ['v*']
     paths:
       - apps/mobile/**
       - packages/**
@@ -52,16 +50,15 @@ jobs:
         with:
           name: Jarv-OS-ipa
           path: Jarv-OS.ipa
-      - name: Veröffentlichen
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Veröffentlichen, wenn die Version neu ist
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          python3 scripts/sidestore_source.py Jarv-OS.ipa "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME" > sidestore-source.json
-          # Wer das Tag mit einem Release auf GitHub anlegt, bekommt die Dateien dort angehängt.
-          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" Jarv-OS.ipa sidestore-source.json --clobber
-          else
-            gh release create "$GITHUB_REF_NAME" Jarv-OS.ipa sidestore-source.json \
-              --title "Jarv-OS $GITHUB_REF_NAME" --generate-notes
+          tag="v$(jq -r .expo.version apps/mobile/app.json)"
+          if gh release view "$tag" > /dev/null 2>&1; then
+            echo "Release $tag gibt es schon; für ein neues die Version in apps/mobile/app.json erhöhen."
+            exit 0
           fi
+          python3 scripts/sidestore_source.py Jarv-OS.ipa "$GITHUB_REPOSITORY" "$tag" > sidestore-source.json
+          gh release create "$tag" Jarv-OS.ipa sidestore-source.json \
+            --target "$GITHUB_SHA" --title "Jarv-OS $tag" --generate-notes

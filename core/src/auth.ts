@@ -136,12 +136,18 @@ async function signIn(
   first: boolean,
 ): Promise<void> {
   const parsed = LoginRequest.safeParse(await readJson(request));
-  if (!parsed.success) throw new AccessError('Ungültige Anfrage.');
-  const { password, kind, name } = parsed.data;
+  if (!parsed.success) {
+    throw new AccessError(
+      parsed.error.issues.some((issue) => issue.path[0] === 'username')
+        ? (parsed.error.issues[0]?.message ?? 'Ungültige Anfrage.')
+        : 'Ungültige Anfrage.',
+    );
+  }
+  const { username, password, kind, name } = parsed.data;
   const device: Device = { kind, name: name ?? deviceName(request.headers['user-agent']) };
   const token = first
-    ? await access.setup(password, device)
-    : await access.login(password, device, request.socket.remoteAddress ?? '');
+    ? await access.setup(username, password, device)
+    : await access.login(username, password, device, request.socket.remoteAddress ?? '');
   if (kind === 'app') {
     send(response, 200, { token } satisfies LoginResponse);
     return;
@@ -191,7 +197,7 @@ export function handleAuth(
         }
         case 'POST /logout': {
           const session = authenticate(access, request);
-          if (session) access.revoke(session.id);
+          if (session) access.revoke(session.id, session.accountId);
           send(response, 200, {}, { 'set-cookie': sessionCookie(request, '', 0) });
           return;
         }

@@ -1,10 +1,13 @@
+import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 
 const core = process.env.JARVOS_CORE_URL ?? 'http://localhost:8040';
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), tailwindcss()],
+  resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   build: {
     // Der Renderer von three.js ist allein schon so groß; er wird nachgeladen.
     chunkSizeWarningLimit: 700,
@@ -18,6 +21,8 @@ export default defineConfig({
             { name: 'three', test: /node_modules[\\/]three[\\/]/ },
             // xterm.js lädt erst mit dem ersten Terminal
             { name: 'xterm', test: /node_modules[\\/]@xterm[\\/]/ },
+            // Leaflet lädt erst mit der ersten Karte
+            { name: 'leaflet', test: /node_modules[\\/]leaflet[\\/]/ },
             { name: 'vendor', test: /node_modules[\\/]/ },
           ],
         },

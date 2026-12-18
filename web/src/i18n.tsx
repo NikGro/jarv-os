@@ -1,6 +1,6 @@
 import { createTranslator, type Locale, type Translate } from '@jarvos/i18n';
 import { createContext, use, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { loadLocale, saveLocale } from './preferences.js';
+import { loadLocale, saveLocale } from '@/preferences';
 
 interface I18n {
   locale: Locale;

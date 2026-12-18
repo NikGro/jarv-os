@@ -5,8 +5,11 @@ import type { JarvObject } from '@jarvos/schema';
 import { describe, expect, it } from 'vitest';
 import { Journal } from '../journal.js';
 import { Knowledge } from '../knowledge.js';
-import { Notebook } from '../notebook.js';
+import { Skills } from '../skills.js';
 import { ActionError, Store } from '../store.js';
+import { Approvals } from '../approvals.js';
+import { Jobs } from '../jobs.js';
+import { ensureSettings } from '../proactive.js';
 import { ChatService, TITLE_LENGTH, type EventReply } from './chat.js';
 import { SILENT_REPLY } from './prompt.js';
 import type { AgentOutput, AgentProvider, AgentRunInput } from './provider.js';
@@ -55,13 +58,17 @@ function until(store: Store, predicate: () => boolean): Promise<void> {
 
 function setup(script: (input: AgentRunInput) => Step[], flushIntervalMs = 0) {
   const dir = join(mkdtempSync(join(tmpdir(), 'jarvos-')), 'wissen');
+  const store = new Store(':memory:');
+  ensureSettings(store);
   const context = {
-    store: new Store(':memory:'),
+    store,
     knowledge: new Knowledge(dir),
     journal: new Journal(':memory:'),
-    notebook: new Notebook(join(dir, 'notizbuch')),
+    skills: new Skills(join(dir, 'skills')),
+    jobs: new Jobs({ store, open: null }),
+    approvals: new Approvals({ store, timeZone: () => 'Europe/Berlin' }),
   };
-  const { store, knowledge, journal } = context;
+  const { knowledge, journal } = context;
   const provider = new ScriptedProvider(script);
   const eventReplies: EventReply[] = [];
   const chat = new ChatService({
@@ -73,7 +80,7 @@ function setup(script: (input: AgentRunInput) => Step[], flushIntervalMs = 0) {
     tools: createTools(context),
     flushIntervalMs,
   });
-  const conversationId = chat.ensureConversation();
+  const conversationId = chat.ensureMain('anna');
   const send = async (text: string) => {
     store.dispatch(
       { type: 'object.create', kind: 'message', data: { conversationId, role: 'user', text } },
@@ -131,11 +138,14 @@ describe('ChatService', () => {
       { role: 'event', text: 'Fasse den Tag zusammen.' },
       { role: 'agent', text: 'Guten Morgen!', status: 'done' },
     ]);
-    expect(journal.recent(1)[0]?.request).toBe('[schedule] Briefing');
+    expect(journal.recent('anna', 1)[0]?.request).toBe('[schedule] Briefing');
     // Ereignisse benennen das Gespräch nicht.
     expect(store.get(conversationId)?.data).toMatchObject({ title: '' });
+    const reply = Object.values(store.objects).find(
+      (o) => o.kind === 'message' && (o as JarvObject<'message'>).data.role === 'agent',
+    );
     expect(eventReplies).toMatchObject([
-      { event: { source: 'schedule', title: 'Briefing' }, text: 'Guten Morgen!', conversationId },
+      { event: { source: 'schedule', title: 'Briefing' }, messageId: reply?.id, conversationId },
     ]);
   });
 
@@ -169,7 +179,7 @@ describe('ChatService', () => {
     ]);
     await emit('Schau nach offener Arbeit.');
     expect(messages()).toEqual([]);
-    expect(journal.recent(5)).toEqual([]);
+    expect(journal.recent('anna', 5)).toEqual([]);
     expect(eventReplies).toEqual([]);
   });
 
@@ -194,14 +204,22 @@ describe('ChatService', () => {
     const { send, store, knowledge } = setup((input) => {
       const createTask = input.tools.find((t) => t.name === 'create_task');
       const remember = input.tools.find((t) => t.name === 'write_user_memory');
+      const character = input.tools.find((t) => t.name === 'write_character');
       void createTask?.run({ title: 'Zählerstand melden', assignee: 'agent' }, input.context);
       void remember?.run({ content: 'Wohnt zur Miete.' }, input.context);
+      void character?.run({ content: 'Siezt alle.' }, input.context);
       return [{ type: 'done', sessionId: 's' }];
     });
     await send('Erinner mich an den Zählerstand');
     const task = Object.values(store.objects).find((o) => o.kind === 'task');
-    expect(task?.data).toMatchObject({ title: 'Zählerstand melden', assignee: 'agent' });
-    expect(knowledge.read('user')).toBe('Wohnt zur Miete.');
+    // Aufgabe und Gedächtnis gehören der Person, der das Gespräch gehört
+    expect(task?.data).toMatchObject({
+      title: 'Zählerstand melden',
+      assignee: 'agent',
+      owner: 'anna',
+    });
+    expect(knowledge.read('user', 'anna')).toBe('Wohnt zur Miete.');
+    expect(knowledge.read('character')).toBe('Siezt alle.');
   });
 
   it('schreibt abgeschlossene Läufe ins Journal und zeigt sie im nächsten Prompt', async () => {
@@ -209,18 +227,18 @@ describe('ChatService', () => {
       { type: 'text', delta: 'Erledigt.' },
       { type: 'done', sessionId: 's' },
     ]);
-    await send('Setz Milch auf die Einkaufsliste');
-    expect(journal.recent(5)).toMatchObject([
-      { channel: 'web', request: 'Setz Milch auf die Einkaufsliste', response: 'Erledigt.' },
+    await send('Leg eine Aufgabe für die Steuer an');
+    expect(journal.recent('anna', 5)).toMatchObject([
+      { channel: 'web', request: 'Leg eine Aufgabe für die Steuer an', response: 'Erledigt.' },
     ]);
     await send('Danke');
-    expect(provider.runs[1]?.systemPrompt).toContain('Setz Milch auf die Einkaufsliste');
+    expect(provider.runs[1]?.systemPrompt).toContain('Leg eine Aufgabe für die Steuer an');
   });
 
   it('schreibt fehlgeschlagene Läufe nicht ins Journal', async () => {
     const { send, journal } = setup(() => [{ type: 'error', reason: 'failed', detail: 'x' }]);
     await send('Hallo?');
-    expect(journal.recent(5)).toEqual([]);
+    expect(journal.recent('anna', 5)).toEqual([]);
   });
 
   it('meldet fehlenden Zugang als eigenen Fehler', async () => {
@@ -251,35 +269,91 @@ describe('ChatService', () => {
     ).toEqual(['Antwort auf eins', 'Antwort auf zwei']);
   });
 
-  it('benennt ein neues Gespräch nach der ersten Nachricht', async () => {
-    const { send, store, conversationId } = setup(() => [{ type: 'done', sessionId: 's' }]);
-    await send(
-      'Plane bitte meinen Umzug nach Hamburg im März mit allem, was dazugehört, und noch mehr',
-    );
-    const title = (store.get(conversationId)?.data as { title: string }).title;
+  it('benennt einen neuen Unterchat nach der ersten Nachricht, den Hauptchat nie', async () => {
+    const { store, conversationId, chat } = setup(() => [{ type: 'done', sessionId: 's' }]);
+    const sub = store.dispatch(
+      { type: 'object.create', kind: 'conversation', data: { owner: 'anna' } },
+      'user',
+    ).id;
+    const text =
+      'Plane bitte meinen Umzug nach Hamburg im März mit allem, was dazugehört, und noch mehr';
+    for (const id of [sub, conversationId]) {
+      store.dispatch(
+        {
+          type: 'object.create',
+          kind: 'message',
+          data: { conversationId: id, role: 'user', text },
+        },
+        'user',
+      );
+    }
+    await chat.idle();
+    const title = (store.get(sub)?.data as { title: string }).title;
     expect(title).toHaveLength(TITLE_LENGTH);
     expect(title.startsWith('Plane bitte meinen Umzug')).toBe(true);
-    await send('Danke');
-    expect(store.get(conversationId)?.data).toMatchObject({ title });
+    expect(store.get(conversationId)?.data).toMatchObject({ kind: 'main', title: '' });
+  });
+
+  it('schlägt Unterchats als Karte unter der Antwort vor', async () => {
+    const { send, store, messages } = setup((input) => {
+      const suggest = input.tools.find((t) => t.name === 'suggest_subchat');
+      void suggest?.run({ title: 'Umzug', brief: 'Umzug nach Hamburg im März.' }, input.context);
+      return [{ type: 'done', sessionId: 's' }];
+    });
+    await send('Ich ziehe im März um');
+    const sub = Object.values(store.objects).find(
+      (o): o is JarvObject<'conversation'> =>
+        o.kind === 'conversation' && (o as JarvObject<'conversation'>).data.kind === 'sub',
+    );
+    expect(sub?.data).toMatchObject({
+      title: 'Umzug',
+      brief: 'Umzug nach Hamburg im März.',
+      suggested: true,
+      owner: 'anna',
+    });
+    expect(messages().find((m) => m.role === 'agent')?.attachments).toEqual([sub?.id]);
+  });
+
+  it('macht das zuletzt benutzte Gespräch einer Person zu ihrem Hauptchat', async () => {
+    const { store, chat } = setup(() => [{ type: 'done', sessionId: 's' }]);
+    const [older, newer] = ['Alt', 'Neu'].map(
+      (title) =>
+        store.dispatch(
+          { type: 'object.create', kind: 'conversation', data: { title, owner: 'ben' } },
+          'user',
+        ).id,
+    );
+    store.dispatch(
+      {
+        type: 'object.create',
+        kind: 'message',
+        data: { conversationId: older ?? '', role: 'user', text: 'Hallo' },
+      },
+      'user',
+    );
+    await chat.idle();
+    expect(chat.ensureMain('ben')).toBe(older);
+    expect(store.get(newer ?? '')?.data).toMatchObject({ kind: 'sub' });
+    expect(chat.ensureMain('ben')).toBe(older);
   });
 
   it('zeigt benutzte Werkzeuge, angehängte Objekte und Auswahlknöpfe an der Antwort', async () => {
     const { send, messages, store } = setup((input) => {
-      const createList = input.tools.find((t) => t.name === 'create_list');
+      const createTask = input.tools.find((t) => t.name === 'create_task');
       const choices = input.tools.find((t) => t.name === 'offer_choices');
-      void createList?.run({ title: 'Einkauf', items: ['Milch'] }, input.context);
+      void createTask?.run({ title: 'Steuer machen' }, input.context);
       void choices?.run({ choices: ['Ja', 'Nein'] }, input.context);
       return [
-        { type: 'tool', name: 'create_list' },
-        { type: 'text', delta: 'Liste steht. Noch Brot?' },
+        { type: 'tool', name: 'create_task' },
+        { type: 'text', delta: 'Steht drin. Bis wann?' },
         { type: 'done', sessionId: 's' },
       ];
     });
-    await send('Einkaufsliste mit Milch');
-    const list = Object.values(store.objects).find((o) => o.kind === 'list');
+    await send('Erinner mich an die Steuer');
+    const task = Object.values(store.objects).find((o) => o.kind === 'task');
     expect(messages()[1]).toMatchObject({
-      tools: ['create_list'],
-      attachments: [list?.id],
+      tools: ['create_task'],
+      attachments: [task?.id],
       choices: ['Ja', 'Nein'],
       status: 'done',
     });
@@ -312,6 +386,25 @@ describe('ChatService', () => {
     });
   });
 
+  it('führt Buch über die Subagenten eines Laufs', async () => {
+    const { send, store } = setup(() => [
+      { type: 'subagent_started', id: 't1', title: 'Recherche', prompt: 'Suche …' },
+      { type: 'subagent_started', id: 't2', title: 'Rechnen', prompt: '' },
+      { type: 'subagent_progress', id: 't1', text: 'search_journal' },
+      { type: 'subagent_ended', id: 't1', state: 'done', summary: 'Gefunden.' },
+      { type: 'done', sessionId: 's' },
+    ]);
+    await send('Mach mal');
+    const jobs = Object.values(store.objects)
+      .filter((o): o is JarvObject<'job'> => o.kind === 'job')
+      .map((o) => [o.data.title, o.data.state, o.data.output]);
+    // Was mit dem Lauf nicht fertig wurde, ist gestoppt.
+    expect(jobs).toEqual([
+      ['Recherche', 'done', 'Gefunden.'],
+      ['Rechnen', 'stopped', ''],
+    ]);
+  });
+
   it('stoppt einen Lauf auf Wunsch und behält den bisherigen Text', async () => {
     const { store, chat, conversationId, messages, journal } = setup(() => [
       { type: 'text', delta: 'Ich fange an' },
@@ -329,7 +422,7 @@ describe('ChatService', () => {
     chat.stop(conversationId);
     await chat.idle();
     expect(messages()[1]).toMatchObject({ text: 'Ich fange an', status: 'stopped', error: null });
-    expect(journal.recent(5)).toEqual([]);
+    expect(journal.recent('anna', 5)).toEqual([]);
   });
 
   it('zeigt auch den letzten Text, wenn das Modell danach eine Pause macht', async () => {

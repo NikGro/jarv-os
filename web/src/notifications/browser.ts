@@ -1,7 +1,7 @@
-/** Browser-Benachrichtigungen gelten pro Gerät; die Wahl steht deshalb im Browser. */
+/** Mitteilungen im Browser gelten pro Gerät; die Wahl steht deshalb im Browser. */
 const KEY = 'jarvos.notifications.browser';
 
-/** Warum dieses Gerät keine Browser-Benachrichtigungen zeigen kann, oder `null`. */
+/** Warum dieses Gerät keine Mitteilungen zeigen kann, oder `null`. */
 export type BrowserBlocker = 'insecure' | 'unsupported' | 'denied';
 
 export function browserBlocker(): BrowserBlocker | null {
@@ -11,7 +11,7 @@ export function browserBlocker(): BrowserBlocker | null {
   return null;
 }
 
-/** Ob dieses Gerät Benachrichtigungen zeigen soll und darf. */
+/** Ob dieses Gerät Mitteilungen zeigen soll und darf. */
 export function browserNotificationsActive(): boolean {
   return (
     localStorage.getItem(KEY) === 'on' &&
@@ -20,11 +20,7 @@ export function browserNotificationsActive(): boolean {
   );
 }
 
-export function browserNotificationsWanted(): boolean {
-  return localStorage.getItem(KEY) === 'on';
-}
-
-/** Schaltet Browser-Benachrichtigungen ein (fragt dabei nach der Erlaubnis) oder aus. */
+/** Schaltet Mitteilungen im Browser ein (fragt dabei nach der Erlaubnis) oder aus. */
 export async function setBrowserNotifications(on: boolean): Promise<boolean> {
   if (!on) {
     localStorage.removeItem(KEY);

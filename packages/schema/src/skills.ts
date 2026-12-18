@@ -1,0 +1,34 @@
+import { z } from 'zod';
+
+/**
+ * Name eines Skills nach dem offenen Agent-Skills-Format: Kleinbuchstaben, Ziffern und
+ * einzelne Bindestriche, höchstens 64 Zeichen. Er ist zugleich der Ordnername.
+ */
+export const SkillName = z
+  .string()
+  .max(64)
+  .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'Kleinbuchstaben, Ziffern und Bindestriche');
+
+/** Wann der Skill passt; daran entscheidet der Agent, ob er ihn liest. */
+export const SkillDescription = z.string().trim().min(1).max(1024);
+
+/** Größe der Anleitung in `SKILL.md`. */
+export const SKILL_BODY_LIMIT = 100_000;
+
+/** Ein Skill in der Übersicht. */
+export interface SkillSummary {
+  name: string;
+  description: string;
+  updatedAt: string;
+}
+
+/** Ein Skill mit Anleitung und den übrigen Dateien seines Ordners (Skripte, Vorlagen …). */
+export interface Skill extends SkillSummary {
+  body: string;
+  files: string[];
+}
+
+/** Ein Werkzeug des Agenten, wie es die Oberfläche zeigt. */
+export interface ToolInfo {
+  name: string;
+}

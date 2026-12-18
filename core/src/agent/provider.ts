@@ -3,6 +3,12 @@ import type { z } from 'zod';
 
 /** Was ein Werkzeug während eines Laufs an der Antwort ergänzen kann. */
 export interface RunContext {
+  /** Das Konto der Person, mit der der Agent spricht; `null` in Gesprächen für alle. */
+  person: string | null;
+  /** Das Gespräch, in dem der Lauf antwortet. */
+  conversationId: string;
+  /** Endet, wenn der Lauf gestoppt wird. */
+  signal: AbortSignal;
   /** Zeigt ein Objekt als Live-Widget unter der Antwort. */
   attach(objectId: string): void;
   /** Bietet Antworten zum Antippen an. */
@@ -40,6 +46,10 @@ export type AgentOutput =
   | { type: 'tool'; name: string }
   /** Werkzeuge haben geantwortet; `ok` ist falsch, wenn eines fehlgeschlagen ist. */
   | { type: 'tool_result'; ok: boolean }
+  /** Ein Subagent übernimmt einen Teil der Arbeit, meldet, woran er ist, und endet. */
+  | { type: 'subagent_started'; id: string; title: string; prompt: string }
+  | { type: 'subagent_progress'; id: string; text: string }
+  | { type: 'subagent_ended'; id: string; state: 'done' | 'failed' | 'stopped'; summary: string }
   | { type: 'done'; sessionId: string }
   | { type: 'error'; reason: MessageError; detail: string };
 

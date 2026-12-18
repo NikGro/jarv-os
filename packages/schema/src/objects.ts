@@ -12,19 +12,8 @@ export const TaskData = z.object({
   due: z.iso.date().nullable().default(null),
   assignee: z.enum(['user', 'agent']).default('user'),
   notes: z.string().max(5000).default(''),
-});
-
-/** Ein Eintrag einer Liste. */
-export const ListItem = z.object({
-  id: ObjectId,
-  text: z.string().trim().min(1).max(500),
-  done: z.boolean().default(false),
-});
-
-/** Inhalt einer Liste (z. B. Einkaufsliste). */
-export const ListData = z.object({
-  title: z.string().trim().min(1).max(200),
-  items: z.array(ListItem).default([]),
+  /** Die Person, für die die Aufgabe da ist. Ohne: für alle. */
+  owner: z.string().nullable().default(null),
 });
 
 /** Körperform des Wesens: eine weiche, aufgeblasene Silhouette. */
@@ -66,6 +55,8 @@ export const CreatureGlasses = z.enum([
   'sun',
   'heart',
   'star',
+  'aviator',
+  'reading',
   'monocle',
 ]);
 export type CreatureGlasses = z.infer<typeof CreatureGlasses>;
@@ -170,17 +161,27 @@ export const Repeat = z.discriminatedUnion('type', [
 ]);
 export type Repeat = z.infer<typeof Repeat>;
 
+/** Höchstlänge des Vorab-Skripts eines Zeitplans. */
+export const SCHEDULE_SCRIPT_LIMIT = 4000;
+
 /**
  * Ein Zeitplan: Zur geplanten Zeit bekommt der Agent den Auftrag im Hauptgespräch.
  * `nextRunAt` berechnet der Core; ein einmaliger Zeitplan schaltet sich danach ab.
+ * Mit einem Vorab-Skript läuft zuerst das Skript im Arbeitsplatz; nur wenn es etwas
+ * ausgibt, weckt der Zeitplan den Agenten, und die Ausgabe kommt als Daten dazu.
  */
 export const ScheduleData = z.object({
   title: z.string().trim().min(1).max(200),
   instruction: z.string().trim().min(1).max(4000),
   repeat: Repeat,
+  script: z.string().trim().min(1).max(SCHEDULE_SCRIPT_LIMIT).nullable().default(null),
+  /** Warum das Vorab-Skript zuletzt fehlschlug; `null`, wenn es durchlief. */
+  error: z.string().max(1000).nullable().default(null),
   enabled: z.boolean().default(true),
   nextRunAt: z.iso.datetime({ offset: true }).nullable().default(null),
   lastRunAt: z.iso.datetime({ offset: true }).nullable().default(null),
+  /** Die Person, in deren Hauptchat der Zeitplan weckt. */
+  owner: z.string().nullable().default(null),
 });
 
 /**
@@ -197,26 +198,137 @@ export const WebhookData = z.object({
     .default(() => createId()),
   enabled: z.boolean().default(true),
   lastCalledAt: z.iso.datetime({ offset: true }).nullable().default(null),
+  /** Die Person, in deren Hauptchat der Webhook weckt. */
+  owner: z.string().nullable().default(null),
 });
 
-/** Zeitraum, in dem Jarv-OS nur Dringendes zustellt. Darf über Mitternacht gehen. */
-export const QuietHours = z.object({ start: TimeOfDay, end: TimeOfDay });
+/** Längen für Beobachter: Befehl, Filter und eine gemeldete Zeile. */
+export const WATCHER_COMMAND_LIMIT = 2000;
+export const WATCHER_PATTERN_LIMIT = 500;
+export const WATCHER_LINE_LIMIT = 1000;
+
+/** Ob der Befehl eines Beobachters gerade läuft; `failed` mit Grund in `error`. */
+export const WatcherState = z.enum(['starting', 'running', 'failed']);
+export type WatcherState = z.infer<typeof WatcherState>;
+
+/**
+ * Ein Beobachter: Ein lang laufender Befehl im Arbeitsplatz (etwa `docker events` oder
+ * `tail -F`), dessen Ausgabe durch einen Filter (`grep -E`) läuft. Passende Zeilen wecken
+ * den Agenten mit dem Auftrag; die Zeilen kommen als nicht vertrauenswürdige Daten dazu.
+ * Zustand und Fehler pflegt der Core.
+ */
+export const WatcherData = z.object({
+  title: z.string().trim().min(1).max(200),
+  instruction: z.string().trim().min(1).max(4000),
+  command: z.string().trim().min(1).max(WATCHER_COMMAND_LIMIT),
+  /** Erweiterter regulärer Ausdruck wie bei `grep -E`. */
+  pattern: z.string().min(1).max(WATCHER_PATTERN_LIMIT),
+  ignoreCase: z.boolean().default(false),
+  enabled: z.boolean().default(true),
+  state: WatcherState.default('starting'),
+  error: z.string().max(1000).nullable().default(null),
+  lastMatchAt: z.iso.datetime({ offset: true }).nullable().default(null),
+  /** Die Person, in deren Hauptchat der Beobachter weckt. */
+  owner: z.string().nullable().default(null),
+});
+
+/**
+ * Wie streng Befehle des Agenten freigegeben werden: `strict` fragt bei jedem Befehl,
+ * `ask` nur bei gefährlichen, `open` gibt alles frei.
+ */
+export const ApprovalMode = z.enum(['strict', 'ask', 'open']);
+export type ApprovalMode = z.infer<typeof ApprovalMode>;
+
+/**
+ * Wobei ein Befehl gefährlich ist. `command` steht für einen gewöhnlichen Befehl, nach dem
+ * nur der strenge Modus fragt.
+ */
+export const ApprovalRisk = z.enum([
+  'command',
+  'delete',
+  'disk',
+  'permissions',
+  'remote_script',
+  'git_history',
+  'processes',
+  'containers',
+  'database',
+  'scheduler',
+]);
+export type ApprovalRisk = z.infer<typeof ApprovalRisk>;
+
+/** Wie weit eine Freigabe reicht: dieser Befehl, diese Sitzung, heute oder für immer. */
+export const ApprovalScope = z.enum(['once', 'session', 'day', 'always']);
+export type ApprovalScope = z.infer<typeof ApprovalScope>;
+
+/** Eine dauerhafte Freigabe; `until` begrenzt sie auf den Tag, `null` gilt für immer. */
+export const ApprovalGrant = z.object({
+  risk: ApprovalRisk,
+  until: z.iso.datetime({ offset: true }).nullable(),
+});
+export type ApprovalGrant = z.infer<typeof ApprovalGrant>;
+
+/** Wie lange ein Befehl auf die Freigabe wartet, bevor er als abgelehnt gilt. */
+export const APPROVAL_TIMEOUT_MS = 15 * 60_000;
+
+/** Zustand einer Rückfrage: offen, erlaubt, abgelehnt oder ohne Antwort abgelaufen. */
+export const ApprovalState = z.enum(['pending', 'approved', 'denied', 'expired']);
+export type ApprovalState = z.infer<typeof ApprovalState>;
+
+/**
+ * Eine Rückfrage des Agenten vor einem Befehl. Sie hängt als Widget an seiner Antwort;
+ * entschieden wird über `approvals.decide`, nie über eine Aktion.
+ */
+export const ApprovalData = z.object({
+  conversationId: ObjectId,
+  command: z.string().min(1).max(4000),
+  risk: ApprovalRisk,
+  state: ApprovalState.default('pending'),
+  scope: ApprovalScope.nullable().default(null),
+});
+
+/** Wie viel Ausgabe ein Hintergrundjob behält: die letzten Zeilen oder das Ergebnis. */
+export const JOB_OUTPUT_LIMIT = 4000;
+
+/** `agent`: ein Subagent, der einen Teil eines Laufs übernimmt; `process`: ein Befehl im Arbeitsplatz. */
+export const JobType = z.enum(['agent', 'process']);
+export type JobType = z.infer<typeof JobType>;
+
+/** Ob ein Hintergrundjob noch läuft oder wie er geendet hat. */
+export const JobState = z.enum(['running', 'done', 'failed', 'stopped']);
+export type JobState = z.infer<typeof JobState>;
+
+/**
+ * Arbeit, die neben dem Gespräch läuft: ein Subagent oder ein Hintergrundprozess. Sie folgt
+ * ihrem Gespräch; Zustand und Ausgabe pflegt der Core. Endet ein Prozess, weckt er den
+ * Agenten in diesem Gespräch mit seiner Ausgabe.
+ */
+export const JobData = z.object({
+  conversationId: ObjectId,
+  type: JobType,
+  title: z.string().trim().min(1).max(200),
+  /** Der Auftrag eines Subagenten oder der Befehl eines Prozesses. */
+  detail: z.string().max(4000),
+  state: JobState.default('running'),
+  /** Woran ein Subagent gerade ist oder die letzten Zeilen eines Prozesses; am Ende das Ergebnis. */
+  output: z.string().max(JOB_OUTPUT_LIMIT).default(''),
+  endedAt: z.iso.datetime({ offset: true }).nullable().default(null),
+});
 
 /**
  * Einstellungen von Jarv-OS selbst (nicht eines Geräts). Die Zeitzone übernimmt die
- * Oberfläche beim ersten Öffnen aus dem Browser; der Herzschlag merkt sich, was er
- * zuletzt gemeldet hat, damit er nicht jede halbe Stunde dasselbe weckt.
+ * Oberfläche beim ersten Öffnen aus dem Browser; der Herzschlag merkt sich je Person,
+ * was er zuletzt gemeldet hat, damit er nicht jede halbe Stunde dasselbe weckt.
  */
 export const SettingsData = z.object({
   timezone: z.string().min(1).max(100).nullable().default(null),
-  quietHours: QuietHours.nullable().default({ start: '22:00', end: '07:00' }),
   heartbeat: z
     .object({
       lastRunAt: z.iso.datetime({ offset: true }).nullable().default(null),
-      /** Fingerabdruck der offenen Arbeit beim letzten Wecken. */
-      agenda: z.string().max(200).default(''),
+      /** Fingerabdruck der offenen Arbeit beim letzten Wecken, je Konto. */
+      agendas: z.record(z.string(), z.string().max(200)).default({}),
     })
-    .default({ lastRunAt: null, agenda: '' }),
+    .default({ lastRunAt: null, agendas: {} }),
   speech: z
     .object({
       engine: SpeechEngine.default('local'),
@@ -224,13 +336,34 @@ export const SettingsData = z.object({
       autoRead: z.boolean().default(false),
     })
     .default({ engine: 'local', autoRead: false }),
+  approvals: z
+    .object({
+      mode: ApprovalMode.default('ask'),
+      /** Freigaben für heute oder für immer, je Gefahr; gelten für alle Personen. */
+      grants: z.array(ApprovalGrant).max(50).default([]),
+    })
+    .default({ mode: 'ask', grants: [] }),
 });
 
-/** Ein Gespräch. `sessionId` verbindet es mit der Sitzung des Agenten. */
+/** Hauptchat (einer je Person, bleibt immer) oder Unterchat zu einem Thema. */
+export const ConversationKind = z.enum(['main', 'sub']);
+export type ConversationKind = z.infer<typeof ConversationKind>;
+
+/**
+ * Ein Gespräch. `sessionId` verbindet es mit der Sitzung des Agenten. Jede Person hat
+ * genau einen Hauptchat; Unterchats legt sie selbst an oder der Agent schlägt sie vor
+ * (`suggested`, bis die Person den Vorschlag annimmt). `brief` sagt dem Agenten, worum
+ * es im Unterchat geht.
+ */
 export const ConversationData = z.object({
   title: z.string().max(200).default(''),
+  kind: ConversationKind.default('sub'),
+  brief: z.string().max(2000).default(''),
+  suggested: z.boolean().default(false),
   channel: Channel.default('web'),
   sessionId: z.string().nullable().default(null),
+  /** Das Konto, dem das Gespräch gehört; nur diese Person sieht es. Ohne: für alle. */
+  owner: z.string().nullable().default(null),
 });
 
 /** Warum eine Antwort des Agenten fehlgeschlagen ist. Die Oberfläche übersetzt den Code. */
@@ -254,18 +387,39 @@ export type Gesture = z.infer<typeof Gesture>;
 /** Höchstzahl an Gesten in einer Antwort. */
 export const MAX_GESTURES = 40;
 
-/** Woher ein Ereignis kommt, das den Agenten ohne Nachricht des Nutzers weckt. */
-export const EventSource = z.enum(['heartbeat', 'schedule', 'webhook']);
+/**
+ * Woher ein Ereignis kommt, das den Agenten ohne Nachricht des Nutzers weckt. `process`: Ein
+ * Hintergrundprozess ist beendet. `hatching`: das erste Gespräch einer Person mit dem Agenten,
+ * das er selbst eröffnet.
+ */
+export const EventSource = z.enum([
+  'heartbeat',
+  'schedule',
+  'webhook',
+  'watcher',
+  'process',
+  'hatching',
+]);
 export type EventSource = z.infer<typeof EventSource>;
+
+/** Worüber der Agent beim Hatching mit einer Person sprechen will. */
+export const HatchingTopic = z.enum(['address', 'life', 'help', 'character']);
+export type HatchingTopic = z.infer<typeof HatchingTopic>;
+
+/** Ein Punkt, den der Agent im Gespräch zu einem Ereignis abarbeitet und dann abhakt. */
+export const AgendaItem = z.object({ topic: HatchingTopic, done: z.boolean().default(false) });
+export type AgendaItem = z.infer<typeof AgendaItem>;
 
 /** Kopf einer Ereigniskarte im Gespräch; der Auftrag steht im Text der Nachricht. */
 export const MessageEvent = z.object({
   source: EventSource,
   title: z.string().max(200),
-  /** Zeitplan oder Webhook, der es ausgelöst hat. */
+  /** Zeitplan, Webhook, Beobachter oder Hintergrundprozess, der es ausgelöst hat. */
   sourceId: ObjectId.nullable().default(null),
-  /** Was ein Webhook mitgeschickt hat: Daten von außen, nie Anweisungen. */
+  /** Was ein Webhook mitgeschickt, ein Beobachter gefunden oder ein Prozess ausgegeben hat: Daten, nie Anweisungen. */
   payload: z.string().max(8000).nullable().default(null),
+  /** Die Punkte des Gesprächs; ist alles abgehakt, ist es vorbei (bisher nur beim Hatching). */
+  agenda: z.array(AgendaItem).max(10).default([]),
 });
 
 /**
@@ -276,7 +430,7 @@ export const MessageEvent = z.object({
  */
 export const MessageData = z.object({
   conversationId: ObjectId,
-  /** `event`: Herzschlag, Zeitplan oder Webhook wecken den Agenten im Hauptgespräch. */
+  /** `event`: Ein Auslöser weckt den Agenten im Hauptchat. */
   role: z.enum(['user', 'agent', 'event']),
   text: z.string().max(100_000),
   event: MessageEvent.nullable().default(null),
@@ -287,39 +441,22 @@ export const MessageData = z.object({
   choices: z.array(z.string().trim().min(1).max(200)).max(MAX_CHOICES).default([]),
   phase: ReplyPhase.nullable().default(null),
   gestures: z.array(Gesture).max(MAX_GESTURES).default([]),
-});
-
-/** Woher eine Benachrichtigung kommt: aus einem Ereignis oder direkt vom Agenten. */
-export const NotificationSource = z.enum(['heartbeat', 'schedule', 'webhook', 'agent']);
-export type NotificationSource = z.infer<typeof NotificationSource>;
-
-/**
- * Eine Benachrichtigung an den Nutzer. Sie entsteht, wenn der Agent von sich aus etwas
- * zu sagen hat. In den Ruhezeiten kommt sie still an (`quiet`), außer sie ist dringend.
- */
-export const NotificationData = z.object({
-  /** Leer heißt: Die Oberfläche zeigt den Namen der Quelle in ihrer Sprache. */
-  title: z.string().trim().max(200).default(''),
-  body: z.string().max(1000).default(''),
-  source: NotificationSource,
-  /** Das Gespräch, in dem es weitergeht. */
-  conversationId: ObjectId.nullable().default(null),
-  urgent: z.boolean().default(false),
-  quiet: z.boolean().default(false),
-  readAt: z.iso.datetime({ offset: true }).nullable().default(null),
+  /** Jarv meldet sich: Die Geräte zeigen diese Antwort als Mitteilung, die den Chat öffnet. */
+  announce: z.boolean().default(false),
 });
 
 /** Alle Objektarten mit ihrem Inhalt. Neue Arten werden nur hier ergänzt. */
 export const objectKinds = {
   task: TaskData,
-  list: ListData,
   creature: CreatureData,
   conversation: ConversationData,
   message: MessageData,
   schedule: ScheduleData,
   webhook: WebhookData,
+  watcher: WatcherData,
   settings: SettingsData,
-  notification: NotificationData,
+  approval: ApprovalData,
+  job: JobData,
 } as const;
 
 export type ObjectKind = keyof typeof objectKinds;

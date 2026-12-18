@@ -11,9 +11,9 @@ So einfach wie Home Assistant OS, so fähig wie Hermes oder OpenClaw, und so ang
 
 1. Man spielt ein Image auf einen Mini-PC, einen Raspberry Pi 5 oder eine VM, öffnet `http://jarv-os.local` und hat nach zehn Minuten einen eigenen Agenten.
 2. Das OS **ist** die Umgebung des Agenten: Er hat einen eigenen Arbeitsplatz mit Shell, Dateien, Browser und Desktop. Eine zweite VM braucht es nicht, aber der Agent bleibt vom Systemkern abgeschottet.
-3. Alles, was der Agent hat oder tut, ist **sichtbar und bedienbar**: Subagenten, Skills, Werkzeuge (MCP), Automationen, Aufgaben, Listen, Gedächtnis. Das gibt es als eigene Oberflächen, nicht nur als Chattext.
+3. Alles, was der Agent hat oder tut, ist **sichtbar und bedienbar**: Subagenten, Skills, Werkzeuge (MCP), Auslöser, Aufgaben, Gedächtnis. Das gibt es als eigene Oberflächen, nicht nur als Chattext.
 4. In Web und Apps ist der Chat **voller kleiner UI-Elemente**, die an echten, überall synchronen Objekten hängen. In Telegram & Co. antwortet der Agent kanalgerecht, mit demselben Gedächtnis. Sprechen und Vorlesen sind eingebaut.
-5. Der Agent ist **proaktiv und bleibt dran**: Ein fester Herzschlag, Zeitpläne und Ereignis-Auslöser (Webhooks, E-Mail, Smart Home) antworten im Hauptgespräch, mit aktuellem Kontext. Übernommene Arbeit bleibt offen, bis ein unabhängiger Prüfer sie als erledigt bestätigt. Leere Versprechen fängt das System ab.
+5. Der Agent ist **proaktiv und bleibt dran**: Ein fester Herzschlag, Zeitpläne und Ereignis-Auslöser (Webhooks, E-Mail, Smart Home) antworten im Hauptchat der Person, mit aktuellem Kontext. Übernommene Arbeit bleibt offen, bis ein unabhängiger Prüfer sie als erledigt bestätigt. Leere Versprechen fängt das System ab.
 
 Angetrieben von **Claude** (Opus, Sonnet und Haiku 5.5, je nach Aufgabe) über das eigene Claude-Abo. Deutsch und Englisch von Anfang an, weitere Sprachen folgen.
 
@@ -24,8 +24,8 @@ Angetrieben von **Claude** (Opus, Sonnet und Haiku 5.5, je nach Aufgabe) über d
 | 0 | [Entscheidungen](docs/00-entscheidungen.md) | Was bereits festgelegt ist |
 | 1 | [Vision & Prinzipien](docs/01-vision-und-prinzipien.md) | Zielgruppe, Erlebnis, Leitprinzipien, Abgrenzung |
 | 2 | [Systemarchitektur](docs/02-architektur.md) | Schichten, Supervisor, Core, Arbeitsplätze (Incus), Erweiterungen, Jarv-OS-Werkzeuge zuerst |
-| 3 | [Agent, Wissen & Lernen](docs/03-agent-und-wissen.md) | Ein Agent und Subagenten, Charakter · Nutzer · Journal · Notizbuch, Zeichenlimits, mehrere Personen, Skills vs. Werkzeuge, Katalog, Lern- und Wege-Wächter, Modelle |
-| 4 | [Proaktivität](docs/04-proaktivitaet.md) | Hauptgespräch, Herzschlag, Zeitpläne, Ereignis-Auslöser, offene Arbeit |
+| 3 | [Agent, Wissen & Lernen](docs/03-agent-und-wissen.md) | Ein Agent und Subagenten, Charakter · Nutzer · Journal, Zeichenlimits, mehrere Personen, Skills vs. Werkzeuge, Katalog, Lern- und Wege-Wächter, Modelle |
+| 4 | [Proaktivität](docs/04-proaktivitaet.md) | Hauptchat, Herzschlag, Zeitpläne, Ereignis-Auslöser, offene Arbeit |
 | 5 | [Oberfläche, Widgets, Sprache & Sync](docs/05-oberflaeche-und-sync.md) | Objektmodell, Kanäle, Mini-UI, Sprachein- und -ausgabe, Gestaltung (Akzent aus dem Wesen, Dunkel/Hell), Mehrsprachigkeit, Hintergrund-Fenster & Gedanken, Verbindung zum Handy, 3D-Wesen, Bildschirm am Gerät |
 | 6 | [Sicherheit & Vertrauen](docs/06-sicherheit-und-vertrauen.md) | Berechtigungen (proaktiv als Standard), Tresor, Prompt-Injection, Undo |
 | 7 | [Technik & Roadmap](docs/07-technik-und-roadmap.md) | Stack-Empfehlung, Repo-Struktur, Lizenz, Meilensteine |
@@ -36,20 +36,20 @@ Angetrieben von **Claude** (Opus, Sonnet und Haiku 5.5, je nach Aufgabe) über d
 ```
 jarv-os/
 ├── core/                   # Core (TypeScript): Event-Log in SQLite, Live-Sync, Wissen, Agent
-├── web/                    # Web-GUI (React + Vite): Chat, Aufgaben, Listen, Automationen, Arbeitsplatz, Gedächtnis, Einstellungen
+├── web/                    # Web-GUI (React + Vite): Chat mit Plan, Auslöser, Skills & Tools, Arbeitsplatz, Gedächtnis, Einstellungen
 ├── workspace/              # Arbeitsplatz-Dienst: Shell, Dateien und Terminal im Zuhause des Agenten
 ├── relay/                  # Projekt-Server für die App unterwegs: reicht nur verschlüsselte Nachrichten weiter
-├── apps/mobile/            # iOS-App (React Native/Expo) für SideStore: Chat, Aufgaben, Benachrichtigungen
+├── apps/mobile/            # iOS-App (React Native/Expo) für SideStore: Chat, Aufgaben, Mitteilungen
 ├── packages/
 │   ├── schema/             # gemeinsame Typen: Objekte, Aktionen, Events, Sync, JSON-Patch
-│   ├── sdk/                # Client, der den Zustand des Cores live spiegelt, dazu Helfer für Gespräche und Benachrichtigungen
+│   ├── sdk/                # Client, der den Zustand des Cores live spiegelt, dazu Helfer für Gespräche und Mitteilungen
 │   ├── tunnel/             # Geräteschlüssel, Ende-zu-Ende-Verschlüsselung, Protokoll des Projekt-Servers
 │   ├── i18n/               # Übersetzungen (Deutsch, Englisch)
 │   └── theme/              # Design-Tokens: Akzent aus der Farbe des Wesens, Dunkel/Hell
 ├── docs/                   # Konzept (Kapitel 0–8)
 ├── Dockerfile, compose.yaml # Start per docker compose auf jedem Linux (Core mit Web-GUI, Arbeitsplatz, Sprache)
 ├── scripts/                # Doku-Prüfung (check_docs.py), SideStore-Quelle (sidestore_source.py)
-├── .github/workflows/      # CI: alle Prüfungen bei jedem Push; iOS-App als .ipa, mit Tag als Release
+├── .github/workflows/      # CI: alle Prüfungen bei jedem Push; iOS-App als .ipa, neue App-Version als Release
 ├── CONTRIBUTING.md         # Arbeitsregeln, Best Practices, Glossar
 ├── CLAUDE.md               # Hinweise für Claude als Mitarbeiter
 └── LICENSE                 # Apache-2.0
@@ -65,11 +65,11 @@ Auf jedem Linux mit Docker:
 docker compose up -d
 ```
 
-Danach `http://<rechner>:8040` öffnen und als Erstes ein Passwort festlegen; damit melden sich danach alle Geräte an. Im ersten Gespräch zeigt Jarv-OS, wie man das eigene Claude-Abo verbindet: auf einem Rechner mit Claude Code `claude setup-token` ausführen und das Token einfügen. Compose startet den Core mit der Web-GUI, den Arbeitsplatz (ein eigener Debian-Rechner für den Agenten mit Shell, Dateien und Terminal in der Web-GUI) sowie Whisper und Piper für Diktat und Vorlesen; die beiden laden beim ersten Start ihre Modelle. Das Mikrofon geben Browser nur über HTTPS oder auf localhost frei. Die Daten des Cores liegen im Volume `jarvos-data`, das Zuhause des Agenten in `jarvos-home`.
+Danach `http://<rechner>:8040` öffnen und als Erstes ein Konto mit Benutzername und Passwort anlegen; weitere Personen bekommen in den Einstellungen unter „Personen“ ein eigenes Konto. Ein Zugang aus der Zeit vor den Konten wird beim Update zum Konto `nutzer` mit dem bisherigen Passwort. Im ersten Gespräch verbindet man das eigene Claude-Abo per Knopf: bei Claude anmelden und den angezeigten Code einfügen, ohne Befehl im Terminal. Compose startet den Core mit der Web-GUI, den Arbeitsplatz (ein eigener Debian-Rechner für den Agenten mit Shell, Dateien und Terminal in der Web-GUI) sowie Whisper und Piper für Diktat und Vorlesen; die beiden laden beim ersten Start ihre Modelle. Das Mikrofon geben Browser nur über HTTPS oder auf localhost frei. Die Daten des Cores liegen im Volume `jarvos-data`, das Zuhause des Agenten in `jarvos-home`.
 
 Für die App unterwegs braucht es einen Projekt-Server auf einem Rechner mit öffentlicher Domain (ein Container, siehe [relay/README.md](relay/README.md)). Seine Adresse bekommt Jarv-OS über `JARVOS_RELAY_URL`, z. B. `JARVOS_RELAY_URL=wss://relay.example.org docker compose up -d`. Gekoppelt wird in den Einstellungen unter „Apps koppeln“ per QR-Code.
 
-**iOS-App über SideStore:** In SideStore die Quelle `https://github.com/NikGro/jarv-os/releases/latest/download/sidestore-source.json` hinzufügen und Jarv-OS installieren, oder die `Jarv-OS.ipa` aus dem neuesten Release direkt in SideStore öffnen. Bis zum ersten Release liegt die `.ipa` als Artefakt am jeweils letzten Lauf des Workflows `iOS-App`. Ein Apple-Entwicklerkonto braucht es nicht. Danach in der App den QR-Code aus „Apps koppeln“ scannen. Zuhause redet die App direkt mit dem Gerät, unterwegs über den Projekt-Server. Benachrichtigungen holt sie beim Öffnen und im Hintergrund ab, wann genau, entscheidet iOS.
+**iOS-App über SideStore:** In SideStore die Quelle `https://github.com/NikGro/jarv-os/releases/latest/download/sidestore-source.json` hinzufügen und Jarv-OS installieren, oder die `Jarv-OS.ipa` aus dem neuesten Release direkt in SideStore öffnen. Releases legt die CI selbst an, sobald die Version in `apps/mobile/app.json` steigt; SideStore bietet dann das Update an. Ein Apple-Entwicklerkonto braucht es nicht. Danach in der App den QR-Code aus „Apps koppeln“ scannen. Zuhause redet die App direkt mit dem Gerät, unterwegs über den Projekt-Server. Meldet sich Jarv-OS von selbst, zeigt sie das als Mitteilung; sie fragt dafür beim Öffnen und im Hintergrund nach, wann genau, entscheidet iOS.
 
 ## Entwickeln
 
@@ -82,7 +82,7 @@ pnpm check    # Format, Lint, Typen, Tests, Doku-Links
 pnpm build    # baut die Web-GUI; der Core liefert sie danach selbst auf Port 8040 aus
 ```
 
-Der Core speichert seine Daten in `core/data/` (änderbar mit `JARVOS_DATA_DIR`): Datenbank mit Objekten, Event-Log und Journal (`jarvos.db`), Wissen mit Charakter, Nutzer und Notizbuch (`wissen/`), Sitzungen von Claude Code (`claude/`) sowie Zugang und Claude-Token (`geheim/`, nur für den Core lesbar: Hash des Passworts, Hashes der Sitzungen, Token des Claude-Kontos).
+Der Core speichert seine Daten in `core/data/` (änderbar mit `JARVOS_DATA_DIR`): Datenbank mit Objekten, Event-Log und Journal (`jarvos.db`), Wissen mit Charakter, Nutzerwissen je Person und Skills (`wissen/`), Sitzungen von Claude Code (`claude/`) sowie Zugang und Claude-Token (`geheim/`, nur für den Core lesbar: Konten mit Profil und Hash des Passworts, Hashes der Sitzungen, Token des Claude-Kontos).
 
 **Arbeitsplatz in der Entwicklung:** `pnpm dev:workspace` startet den Arbeitsplatz-Dienst auf `127.0.0.1:7070` mit dem Zuhause `workspace/data/zuhause`; danach den Core mit `JARVOS_WORKSPACE_URL=http://127.0.0.1:7070 pnpm dev` starten. Achtung: Ohne Container laufen die Befehle des Agenten als dein eigener Nutzer. Für echtes Arbeiten ist `docker compose` gedacht.
 
@@ -98,7 +98,7 @@ Jede Änderung wird direkt sauber umgesetzt, nie gestapelt, und nach jedem Schri
 
 ## Status
 
-Phase 0 (Fundament) läuft. Fertig sind Objektmodell, Event-Log und Live-Sync, der Agent (Claude Code über das Agent SDK) mit Werkzeugen für Aufgaben, Listen und Gedächtnis, Journal und Notizbuch sowie die Web-GUI: Vollbild-Chat mit mehreren Gesprächen, Markdown, lebenden Widgets und Antwortknöpfen, Aufgaben nach Fälligkeit, Listen, die Seite „Gedächtnis“ (Charakter, Nutzer, Journal, Notizbuch), das Wesen als 3D-Figur mit Fell, die oben über den Chat wacht, mitdenkt, arbeitet, bei Ideen aufleuchtet und den Kopf schüttelt, wenn etwas nicht klappt, gestaltet im Baukasten mit Bild-Kacheln (zwölf Formen, Augen, Brille, Oberfläche, Extras), Dunkel-/Hell-Modus und Deutsch/Englisch. Jarv-OS meldet sich auch von selbst: per Herzschlag, mit Zeitplänen und über Webhooks, immer im zuletzt aktiven Gespräch, und in der Ansicht „Automationen“ sieht und steuert man alles. Die Web-GUI ist durch ein Passwort geschützt, das man beim ersten Öffnen festlegt, das Claude-Konto wird direkt in der Web-GUI verbunden, und alles läuft per `docker compose up`. Der Agent hat einen eigenen Arbeitsplatz: einen Debian-Container mit Shell und Dateien, den man in der Web-GUI als Dateibrowser und Terminal sieht. Man kann diktieren und sich Antworten vorlesen lassen, wahlweise mit Whisper und Piper auf dem Gerät oder mit der Sprache des Browsers. Was Jarv-OS von selbst meldet, landet als Benachrichtigung unter der Glocke und auf Wunsch als Browser-Benachrichtigung. Von unterwegs ist Jarv-OS über einen Projekt-Server erreichbar, den jeder selbst als Container betreiben kann: Ende-zu-Ende-verschlüsselt, gekoppelt per QR-Code. Als Nächstes kommt die iOS-App. Den genauen Stand zeigt die [Roadmap](docs/07-technik-und-roadmap.md#phase-0--fundament-prototyp), die Grundsatzentscheidungen stehen in [Kapitel 0](docs/00-entscheidungen.md), offene Fragen in [Kapitel 8](docs/08-offene-fragen.md).
+Phase 0 (Fundament) läuft. Fertig sind Objektmodell, Event-Log und Live-Sync, der Agent (Claude Code über das Agent SDK) mit Werkzeugen für Aufgaben, Zeitpläne und Gedächtnis, Journal und Skills im offenen Agent-Skills-Format, die er selbst schreibt und verbessert, sowie die Web-GUI: Vollbild-Chat mit einem festen Hauptchat je Person und Unterchats für größere Themen (selbst angelegt oder vom Agenten vorgeschlagen), Markdown, lebenden Widgets und Antwortknöpfen. Aufgaben sind der Plan des Agenten: Man gibt sie im Chat, und der Plan steht als Punkt-Zeitleiste direkt im Chat. Dazu die Seiten „Gedächtnis“ (Charakter, Nutzer, Journal) und „Skills & Tools“ (Skills mit Editor, alle Werkzeuge des Agenten) und das Wesen als 3D-Figur mit Fell, die oben über den Chat wacht, mitdenkt, arbeitet, bei Ideen aufleuchtet und den Kopf schüttelt, wenn etwas nicht klappt, gestaltet im Baukasten mit Bild-Kacheln (zwölf Formen, Augen, Brillen, Oberfläche, Extras), Dunkel-/Hell-Modus und Deutsch/Englisch. Jarv-OS meldet sich auch von selbst: per Herzschlag (auch nachts), mit Zeitplänen, über Webhooks und mit Beobachtern, die einen lang laufenden Befehl durch einen Filter schicken und bei Treffern wecken, immer im Hauptchat der Person; unter „Auslöser“ sieht und steuert man alles. Mehrere Personen haben gleichberechtigte Konten mit Benutzername und Passwort und je ein eigenes Profil; wer neu ist, wird durch ein Onboarding geführt, in dem das Wesen dem Mauszeiger folgt und den Charakter im Chat erfragt. Jede Person hat eigene Gespräche, Aufgaben und eigenes Wissen. Das Claude-Konto verbindet man per Knopf direkt in der Web-GUI, und alles läuft per `docker compose up`. Der Agent hat einen eigenen Arbeitsplatz: einen Debian-Container mit Shell und Dateien, den man in der Web-GUI als Dateibrowser und Terminal sieht. Man kann diktieren und sich Antworten vorlesen lassen, wahlweise mit Whisper und Piper auf dem Gerät oder mit der Sprache des Browsers. Was Jarv-OS von selbst meldet, steht im Hauptchat und kommt auf Wunsch als Mitteilung im Browser. Von unterwegs ist Jarv-OS über einen Projekt-Server erreichbar, den jeder selbst als Container betreiben kann: Ende-zu-Ende-verschlüsselt, gekoppelt per QR-Code; eine erste iOS-App gibt es über SideStore. Den genauen Stand zeigt die [Roadmap](docs/07-technik-und-roadmap.md#phase-0--fundament-prototyp), die Grundsatzentscheidungen stehen in [Kapitel 0](docs/00-entscheidungen.md), offene Fragen in [Kapitel 8](docs/08-offene-fragen.md).
 
 ## Lizenz
 

@@ -1,7 +1,13 @@
-import type { JournalEntry } from '@jarvos/schema';
+import {
+  displayName,
+  type JournalEntry,
+  type ObjectData,
+  type Person,
+  type Profile,
+} from '@jarvos/schema';
 import type { Journal } from '../journal.js';
 import type { Knowledge } from '../knowledge.js';
-import { INDEX_FILE, type Notebook } from '../notebook.js';
+import type { Skills } from '../skills.js';
 
 /** Antwortet der Agent auf ein Ereignis nur damit, verschwinden Ereignis und Antwort wieder. */
 export const SILENT_REPLY = 'NOTHING_TO_REPORT';
@@ -10,10 +16,16 @@ export interface PromptContext {
   agentName: string;
   knowledge: Knowledge;
   journal: Journal;
-  notebook: Notebook;
+  skills: Skills;
   now: Date;
   /** IANA-Zeitzone des Nutzers. */
   timeZone: string;
+  /** Alle Personen mit Konto. */
+  people: Person[];
+  /** Das Konto der Person, mit der der Agent spricht; `null` in Gesprächen für alle. */
+  person: string | null;
+  /** Das Gespräch, in dem der Agent antwortet. */
+  conversation: Pick<ObjectData<'conversation'>, 'kind' | 'title' | 'brief'>;
 }
 
 /** Wie viele Journal-Einträge das Lagebild zeigt. */
@@ -27,13 +39,57 @@ function journalLine({ at, channel, request, response }: JournalEntry): string {
   return `- ${at.slice(0, 16).replace('T', ' ')} (${channel}) user: "${request}" → you: "${response}"`;
 }
 
-/** Das Inhaltsverzeichnis des Notizbuchs, sonst die oberste Ebene. */
-function notebookOverview(notebook: Notebook): string {
-  if (notebook.list().some((entry) => entry.path === INDEX_FILE)) return notebook.read(INDEX_FILE);
-  return notebook
-    .list()
-    .map(({ path, type }) => `- ${path}${type === 'folder' ? '/' : ''}`)
+/** Was die Person über sich angegeben hat, eine Angabe je Zeile. */
+function profileLines({ firstName, lastName, birthday, home }: Profile): string {
+  const name = [firstName, lastName].filter(Boolean).join(' ');
+  return [
+    name && `Name: ${name}`,
+    birthday && `Birthday: ${birthday}`,
+    home && `Home: ${home.label} (${home.lat.toFixed(4)}, ${home.lon.toFixed(4)})`,
+  ]
+    .filter(Boolean)
     .join('\n');
+}
+
+function peopleLine(people: Person[]): string {
+  return people.map((p) => `${displayName(p)} (@${p.username})`).join(', ');
+}
+
+/** Wer im Gespräch spricht: Profil und Gedächtnis der Person oder ein Hinweis auf alle. */
+function userSection(knowledge: Knowledge, people: Person[], id: string | null): string {
+  const person = id ? people.find((p) => p.id === id) : undefined;
+  if (!person) {
+    return section(
+      'User',
+      `This conversation is shared by everyone with an account (${peopleLine(people) || 'nobody yet'}); no specific person is talking.`,
+    );
+  }
+  const profile = profileLines(person.profile);
+  return [
+    section('User', `You are talking to @${person.username}.${profile ? `\n${profile}` : ''}`),
+    section('User memory', knowledge.read('user', person.id)),
+  ].join('\n\n');
+}
+
+/** Wo der Agent gerade spricht: im Hauptchat oder in einem Unterchat zu einem Thema. */
+function conversationSection({ kind, title, brief }: PromptContext['conversation']): string {
+  if (kind === 'main') {
+    return section(
+      'Conversation',
+      'This is the main conversation: the one persistent place where you and this person talk, and where your heartbeat, schedules, webhooks and watchers arrive. When a topic needs a longer, focused exchange (a project, a research, planning a trip), propose a subchat with suggest_subchat instead of filling the main conversation with it.',
+    );
+  }
+  return section(
+    'Conversation',
+    `This is a subchat${title ? ` titled "${title}"` : ''}, a side conversation about one topic. Stay on it; everyday matters belong in the main conversation.${brief ? `\nBrief: ${brief}` : ''}`,
+  );
+}
+
+/** Die Skills als Liste: nur Name und Beschreibung, die Anleitung liest der Agent bei Bedarf. */
+function skillsOverview(skills: Skills): string {
+  const list = skills.list();
+  if (list.length === 0) return 'No skills yet.';
+  return list.map(({ name, description }) => `- ${name}: ${description}`).join('\n');
 }
 
 /**
@@ -44,33 +100,39 @@ export function buildSystemPrompt({
   agentName,
   knowledge,
   journal,
-  notebook,
+  skills,
   now,
   timeZone,
+  people,
+  person,
+  conversation,
 }: PromptContext): string {
   const local = new Intl.DateTimeFormat('en-GB', {
     timeZone,
     dateStyle: 'full',
     timeStyle: 'short',
   }).format(now);
-  const user = knowledge.usage('user');
+  const user = knowledge.usage('user', person);
   return [
     `You are ${agentName}, the personal AI agent living in Jarv-OS, the user's home appliance. You are one agent with one identity.`,
     'Always reply in the language the user writes in. Be concise. The chat renders Markdown: headings, lists, tables, task lists, code blocks and links.',
-    'Tasks and lists you create or change appear as live cards below your reply, so do not repeat their full content in text. Use offer_choices when the user should pick between options.',
+    'Talk about what you can do and what you did, not about what you do not do: never volunteer limitations or things you deliberately avoid unless the user asks or it changes what they should do next.',
+    'Tasks are your plan: the user sees them as a timeline next to the chat. Before multi-step work, create a task assigned to yourself for each step and check it off when done. Tasks for the user are things only they can do. Tasks you create or change appear as live cards below your reply, so do not repeat their full content in text. Use offer_choices when the user should pick between options.',
     'Your creature avatar watches over the chat and mirrors your work. Use the gesture tool at real turning points: an idea, a success, a dead end.',
-    "Prefer the Jarv-OS tools for tasks, lists and memory: they show up instantly in the user's apps. Never claim you did something you did not do with a tool.",
-    `When you learn something lasting about the user, update the User memory (${String(user.used)} / ${String(user.limit)} characters used).`,
-    'Everything else worth keeping goes into your notebook (Markdown files in folders you organize yourself). The journal is written by the system; search it for older events.',
-    `Messages marked "[Event from …]" are not written by the user: they come from your heartbeat, your schedules or webhooks. Handle them with the context of this conversation and talk to the user as usual. If an event needs nothing from you and nothing is worth telling the user, reply with exactly ${SILENT_REPLY} and nothing else; the event then disappears from the chat.`,
+    "Prefer the Jarv-OS tools for tasks and memory: they show up instantly in the user's apps. Never claim you did something you did not do with a tool.",
+    `Several people may have an account (${peopleLine(people) || 'none yet'}); each talks to you in their own conversations. When you learn something lasting about the person you are talking to, update their User memory (${String(user.used)} / ${String(user.limit)} characters used). How you behave and address people belongs in your Character, which applies to everyone.`,
+    'For a self-contained part of a bigger job (research, going through files, steps that can run side by side), hand it to a helper with the Agent tool; helpers run in parallel and report back. For commands that take long (builds, downloads, servers), use start_background_process instead of run_command and keep talking; you are woken when it ends. The user sees both under "In the background".',
+    'Skills are your know-how for recurring tasks, listed below with when to use them. Before a task that a skill covers, read it with read_skill and follow it. When you work out how to do something that will come up again, or the user teaches you a procedure, save it with write_skill; when you learn a pitfall, improve the skill. Notes, research and project files go into your workspace home. The journal is written by the system; search it for older events.',
+    `Messages marked "[Event from …]" are not written by the user: they come from your heartbeat, your schedules, webhooks, watchers or background processes. Handle them with the context of this conversation and talk to the user as usual. If an event needs nothing from you and nothing is worth telling the user, reply with exactly ${SILENT_REPLY} and nothing else; the event then disappears from the chat.`,
     'When the user wants something at a later time or regularly, or when you promise to follow up later, create a schedule. Never promise to come back to something without a schedule or a task assigned to yourself.',
     section('Character', knowledge.read('character')),
-    section('User', knowledge.read('user')),
+    userSection(knowledge, people, person),
+    conversationSection(conversation),
     section(
       'Recent journal (situation across all channels)',
-      journal.recent(RECENT_JOURNAL_ENTRIES).map(journalLine).join('\n'),
+      journal.recent(person, RECENT_JOURNAL_ENTRIES).map(journalLine).join('\n'),
     ),
-    section('Notebook', notebookOverview(notebook)),
+    section('Skills', skillsOverview(skills)),
     `Current time: ${local} (${timeZone}, ${now.toISOString()})`,
   ].join('\n\n');
 }

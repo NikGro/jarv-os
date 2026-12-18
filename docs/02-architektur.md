@@ -22,7 +22,7 @@ flowchart TB
             RT[Agent-Runtime<br/>Hauptagent + Subagenten]
             BUS[Event-Bus & Trigger-Engine]
             STORE[(Objekt-Store<br/>+ Event-Log)]
-            KNOW[(Wissen<br/>Charakter · Nutzer · Journal · Notizbuch · Skills)]
+            KNOW[(Wissen<br/>Charakter · Nutzer · Journal · Skills)]
         end
 
         subgraph WS["Arbeitsplätze (Incus)"]
@@ -91,11 +91,11 @@ Aufgaben:
 
 Ein Container, in dem der Agent „denkt“. Er enthält:
 
-- **Gateway & Sync-API:** WebSocket-API für alle Clients, Benachrichtigungen, Authentifizierung der Clients, Verbindung zum Projekt-Server
+- **Gateway & Sync-API:** WebSocket-API für alle Clients, Authentifizierung der Clients, Verbindung zum Projekt-Server
 - **Agent-Runtime:** auf Basis des Claude Agent SDK; Hauptagent und Subagenten, Kontextverwaltung, Tool-Routing, Modellrollen (Opus/Sonnet/Haiku 5.5)
-- **Objekt-Store & Event-Log:** die eine Wahrheit (Aufgaben, Listen, Trigger, Läufe, Widgets …)
-- **Wissen:** Charakter, Nutzer, Journal, Notizbuch, Skills (siehe [Kapitel 3](03-agent-und-wissen.md))
-- **Event-Bus, Herzschlag, Zeitpläne, Ereignis-Auslöser & offene Arbeit:** alles, was den Agenten proaktiv macht; Antworten entstehen im Hauptgespräch
+- **Objekt-Store & Event-Log:** die eine Wahrheit (Aufgaben, Trigger, Läufe, Widgets …)
+- **Wissen:** Charakter, Nutzer, Journal, Skills (siehe [Kapitel 3](03-agent-und-wissen.md))
+- **Event-Bus, Herzschlag, Zeitpläne, Ereignis-Auslöser & offene Arbeit:** alles, was den Agenten proaktiv macht; Antworten entstehen im Hauptchat der Person
 - **Wächter:** Lern-Wächter und Wege-Wächter als unabhängige Hintergrundprüfer (siehe [Kapitel 4](04-proaktivitaet.md))
 - **Sprachdienst:** lokale Spracherkennung und Sprachausgabe (siehe [Kapitel 5](05-oberflaeche-und-sync.md#sprache-zuhören-und-vorlesen)); kann als eigener Container laufen
 
@@ -131,7 +131,7 @@ Solange es kein OS-Image gibt, läuft das Zuhause als **eigener Docker-Container
 - **Debian mit Shell und Werkzeugen** (bash, git, curl, Python, Node, jq, ripgrep …). Der Dienst läuft als Nutzer `jarv` ohne Root-Rechte. Programme installiert der Agent mit pip oder npm in sein Zuhause, das in einem eigenen Volume liegt.
 - **Eine kleine HTTP-API** im internen Compose-Netz: Befehle ausführen (mit Zeitlimit; bei Ablauf wird die ganze Prozessgruppe beendet), Dateien auflisten, lesen, schreiben, anlegen und löschen, außerdem ein Terminal per WebSocket (echtes PTY). Alle Pfade bleiben im Zuhause.
 - **Ein gemeinsamer Schlüssel:** Der Core legt ihn beim Start in einem Volume an, das nur Core und Arbeitsplatz einbinden. Ohne ihn lehnt der Dienst jede Anfrage ab. Der Arbeitsplatz sieht weder die Daten noch die Zugangsdaten des Cores.
-- **Der Core als einziger Weg hinein:** Der Agent bekommt die Werkzeuge `run_command`, `list_files`, `read_file` und `write_file`. Die Web-GUI zeigt Dateien und Terminal und reicht beides über den Core durch, nach Prüfung der Sitzung.
+- **Der Core als einziger Weg hinein:** Der Agent bekommt die Werkzeuge `run_command`, `start_background_process`, `stop_background_process`, `list_files`, `read_file` und `write_file`. Die Web-GUI zeigt Dateien und Terminal und reicht beides über den Core durch, nach Prüfung der Sitzung.
 
 Im OS-Image tritt ein Incus-System-Container an die Stelle des Docker-Containers. Die API bleibt dieselbe, nur der Supervisor übernimmt das Starten, die Snapshots und die Werkbänke.
 
@@ -204,13 +204,13 @@ Wie Home Assistant Geräte findet, findet Jarv-OS **Dienste im Heimnetz** (Home 
 
 ## Jarv-OS-Werkzeuge zuerst
 
-Einfache Regel: **Der Agent nutzt von sich aus die Werkzeuge von Jarv-OS**, also Automationen statt crontab, den eingebauten Browser statt eines selbst installierten, Aufgaben und Listen statt `todo.md`, den Tresor für Passwörter. Das steht in seinen Anweisungen und Tool-Beschreibungen und wird mit Evals geprüft.
+Einfache Regel: **Der Agent nutzt von sich aus die Werkzeuge von Jarv-OS**, also Auslöser statt crontab, den eingebauten Browser statt eines selbst installierten, Aufgaben statt `todo.md`, den Tresor für Passwörter. Das steht in seinen Anweisungen und Tool-Beschreibungen und wird mit Evals geprüft.
 
 **Will der Nutzer es ausdrücklich anders, macht der Agent es so.** Es gibt keine Sperren, keine Umleitungen und keine Belehrungen.
 
 Ein unabhängiger **Wege-Wächter** beobachtet im Hintergrund, ob Aufgaben auf dem vorgesehenen Weg gelöst werden, und weist den Hauptagenten auf Abweichungen hin. Der Hauptagent entscheidet, ob er korrigiert, den Nutzer informiert oder es verwirft, weil der Nutzer schon ein generelles Okay gegeben hat (siehe [Kapitel 3](03-agent-und-wissen.md#der-wege-wächter)).
 
-**Kaputtmachen kann man dabei nichts Wichtiges:** Die Jarv-OS-Dienste (Core, Browser-Dienst, Tresor, Automationen) laufen außerhalb des Arbeitsplatzes. Was im Zuhause passiert, betrifft nur das Zuhause, und dafür gibt es Snapshots.
+**Kaputtmachen kann man dabei nichts Wichtiges:** Die Jarv-OS-Dienste (Core, Browser-Dienst, Tresor, Auslöser) laufen außerhalb des Arbeitsplatzes. Was im Zuhause passiert, betrifft nur das Zuhause, und dafür gibt es Snapshots.
 
 ## Datenflüsse in Kürze
 

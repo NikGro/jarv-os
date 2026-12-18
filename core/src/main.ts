@@ -4,21 +4,27 @@ import { SYNC_PATH } from '@jarvos/schema';
 import { ChatService } from './agent/chat.js';
 import { Access } from './access.js';
 import { ClaudeAccount } from './account.js';
+import { ClaudeLogin } from './claude-login.js';
 import { ClaudeProvider, verifyClaudeToken } from './agent/claude.js';
+import { createProfileTools } from './agent/profile-tools.js';
 import { createTools } from './agent/tools.js';
-import { createNotificationTools } from './agent/notification-tools.js';
 import { createWorkspaceTools } from './agent/workspace-tools.js';
 import { loadConfig } from './config.js';
+import { Jobs } from './jobs.js';
 import { Journal } from './journal.js';
 import { Knowledge } from './knowledge.js';
-import { Notebook } from './notebook.js';
-import { Notifications } from './notifications.js';
+import { moveNotebook } from './legacy-notebook.js';
+import { Skills } from './skills.js';
+import { announceReply } from './announce.js';
+import { Approvals } from './approvals.js';
 import { ensureSettings, Proactive } from './proactive.js';
 import { loadDeviceKey, RemoteLink } from './remote.js';
 import { createRpcHandler } from './rpc.js';
 import { createCoreServer, ensureCreature } from './server.js';
 import { Speech } from './speech.js';
 import { Store } from './store.js';
+import { claimUnowned } from './visibility.js';
+import { Watchers } from './watchers.js';
 import { ensureWorkspaceKey, Workspace } from './workspace.js';
 
 const config = loadConfig();
@@ -35,16 +41,23 @@ const store = new Store(database);
 ensureCreature(store);
 ensureSettings(store);
 
-const context = {
-  store,
-  knowledge: new Knowledge(dir('wissen')),
-  journal: new Journal(database),
-  notebook: new Notebook(dir('wissen/notizbuch')),
-};
 const workspace =
   config.workspaceUrl === undefined
     ? undefined
     : new Workspace(config.workspaceUrl, ensureWorkspaceKey(config.workspaceKeyFile));
+const approvals = new Approvals({ store, timeZone: () => proactive.timeZone() });
+const jobs = new Jobs({
+  store,
+  open: workspace ? (start, on) => workspace.watch(start, on) : null,
+});
+const context = {
+  store,
+  approvals,
+  jobs,
+  knowledge: new Knowledge(dir('wissen')),
+  journal: new Journal(database),
+  skills: new Skills(dir('wissen/skills')),
+};
 const speech = new Speech({
   recognitionUrl: config.speechRecognitionUrl,
   synthesisUrl: config.speechSynthesisUrl,
@@ -54,9 +67,15 @@ const access = new Access(join(config.dataDir, 'geheim'));
 const account = new ClaudeAccount(join(config.dataDir, 'geheim'), (token) =>
   verifyClaudeToken(token, claude),
 );
+const login = new ClaudeLogin(account);
 const proactive = new Proactive({
   store,
   ready: () => ['unchecked', 'working'].includes(account.status().state),
+  mainConversation: (owner): string | null => {
+    const person = owner ?? access.people()[0]?.id;
+    return person ? chat.ensureMain(person) : null;
+  },
+  runScript: workspace ? (script, timeoutMs) => workspace.exec(script, { timeoutMs }) : null,
 });
 const remote = new RemoteLink({
   relayUrl: config.relayUrl,
@@ -69,27 +88,57 @@ remote.changes.subscribe(() => {
   if (state === 'online')
     console.log(`Projekt-Server verbunden, Gerät ${deviceId} über ${String(relay)}`);
 });
-const notifications = new Notifications(store, () => proactive.timeZone());
+const tools = [
+  ...createTools(context),
+  ...createProfileTools(access),
+  ...(workspace ? createWorkspaceTools(workspace, approvals, jobs) : []),
+];
 const chat = new ChatService({
   ...context,
   timeZone: () => proactive.timeZone(),
-  onEventReply: ({ event, text, conversationId }) => {
-    notifications.notify({
-      title: event.title,
-      body: text,
-      source: event.source,
-      conversationId,
-    });
+  onEventReply: ({ event, messageId }) => {
+    // Das Hatching läuft vor den Augen der Person; dafür braucht es keine Mitteilung.
+    if (event.source === 'hatching') return;
+    announceReply(store, messageId);
   },
+  people: () => access.people(),
   provider: new ClaudeProvider({ ...claude, credentials: account }),
-  tools: [
-    ...createTools(context),
-    ...createNotificationTools(notifications),
-    ...(workspace ? createWorkspaceTools(workspace) : []),
-  ],
+  tools,
 });
-chat.ensureConversation();
+/**
+ * Hält die Konten und ihre Daten beisammen: Was aus der Zeit vor den Konten stammt, gehört
+ * der ersten Person, und jede Person hat ihren Hauptchat.
+ */
+const settlePeople = (): void => {
+  const people = access.people();
+  const first = people[0];
+  if (first) {
+    context.knowledge.adoptLegacy(first.id);
+    claimUnowned(store, first.id);
+  }
+  for (const person of people) chat.ensureMain(person.id);
+};
+settlePeople();
+access.changes.subscribe(settlePeople);
 proactive.start();
+const watchers = new Watchers({
+  store,
+  open: workspace ? (start, on) => workspace.watch(start, on) : null,
+  wake: (id, lines, skipped) => {
+    proactive.watched(id, lines, skipped);
+  },
+});
+watchers.start();
+if (workspace) {
+  moveNotebook(join(config.dataDir, 'wissen', 'notizbuch'), workspace).then(
+    (count) => {
+      if (count > 0) console.log(`Notizbuch mit ${String(count)} Dateien ins Zuhause übertragen`);
+    },
+    (error: unknown) => {
+      console.warn('Notizbuch nicht übertragen, nächster Versuch beim Start:', error);
+    },
+  );
+}
 
 const server = createCoreServer(store, access, {
   webDir: config.webDir,
@@ -97,10 +146,11 @@ const server = createCoreServer(store, access, {
   speech,
   rpc: createRpcHandler({
     ...context,
+    tools,
     chat,
     account,
+    login,
     access,
-    notifications,
     remote,
     workspace,
     speech,
@@ -109,7 +159,7 @@ const server = createCoreServer(store, access, {
   topics: {
     memory: context.knowledge.changes,
     journal: context.journal.changes,
-    notebook: context.notebook.changes,
+    skills: context.skills.changes,
     account: account.changes,
     access: access.changes,
     remote: remote.changes,
@@ -123,8 +173,11 @@ server.listen(config.port, config.host, () => {
 
 const shutdown = (): void => {
   proactive.stop();
+  watchers.stop();
+  jobs.close();
   remote.close();
   chat.close();
+  login.cancel();
   server.close(() => {
     context.journal.close();
     store.close();

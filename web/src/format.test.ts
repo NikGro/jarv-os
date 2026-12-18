@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { daysFromToday, formatDue, groupByDay, isoDate } from './format.js';
+import { daysFromToday, formatDue, groupByDay, isoDate } from '@/format';
 
 const today = new Date(2026, 11, 16, 15, 30);
 

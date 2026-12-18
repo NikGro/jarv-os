@@ -1,20 +1,29 @@
 import type { JarvObject } from '@jarvos/schema';
+import { CalendarDays, ChevronDown, NotebookText } from 'lucide-react';
 import { useId, useState } from 'react';
-import { ConfirmButton, ErrorNote, Segmented } from '../components.js';
-import { daysFromToday, formatDue } from '../format.js';
-import { useI18n } from '../i18n.js';
-import { Icon } from '../icons.js';
-import { useAction } from '../useAction.js';
+import { ConfirmButton } from '@/components/confirm-button';
+import { ErrorNote } from '@/components/error-note';
+import { Segmented } from '@/components/segmented';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { daysFromToday, formatDue } from '@/format';
+import { useI18n } from '@/i18n';
+import { cn } from '@/lib/utils';
+import { useAction } from '@/useAction';
 
 type Task = JarvObject<'task'>;
 type TaskChanges = Partial<Task['data']>;
 
 function dueTone(task: Task): string {
-  if (!task.data.due || task.data.done) return '';
+  if (!task.data.due || task.data.done) return 'text-muted-foreground';
   const days = daysFromToday(task.data.due);
-  if (days < 0) return ' overdue';
-  if (days === 0) return ' today';
-  return '';
+  if (days < 0) return 'bg-destructive/12 text-destructive';
+  if (days === 0) return 'bg-warning/15 text-warning';
+  return 'text-muted-foreground';
 }
 
 function TaskDetails({
@@ -36,10 +45,11 @@ function TaskDetails({
   const [notesDraft, setNotesDraft] = useState<string | null>(null);
 
   return (
-    <div className="task-details">
-      <label className="field">
-        <span>{t('tasks.field.title')}</span>
-        <input
+    <div className="grid gap-3 border-t px-4 pt-3 pb-4">
+      <div className="grid gap-1.5">
+        <Label htmlFor={`${id}-title`}>{t('tasks.field.title')}</Label>
+        <Input
+          id={`${id}-title`}
           value={titleDraft ?? task.data.title}
           onChange={(e) => {
             setTitleDraft(e.target.value);
@@ -50,34 +60,35 @@ function TaskDetails({
             setTitleDraft(null);
           }}
         />
-      </label>
-      <div className="field-row">
-        <label className="field" htmlFor={`${id}-due`}>
-          <span>{t('tasks.field.due')}</span>
-          <span className="date-field">
-            <input
+      </div>
+      <div className="flex flex-wrap gap-3">
+        <div className="grid gap-1.5">
+          <Label htmlFor={`${id}-due`}>{t('tasks.field.due')}</Label>
+          <div className="flex items-center gap-1">
+            <Input
               id={`${id}-due`}
               type="date"
+              className="w-auto"
               value={task.data.due ?? ''}
               onChange={(e) => {
                 update({ due: e.target.value || null });
               }}
             />
             {task.data.due && (
-              <button
-                type="button"
-                className="link-button"
+              <Button
+                variant="link"
+                size="sm"
                 onClick={() => {
                   update({ due: null });
                 }}
               >
                 {t('tasks.due.clear')}
-              </button>
+              </Button>
             )}
-          </span>
-        </label>
-        <div className="field">
-          <span>{t('tasks.field.assignee')}</span>
+          </div>
+        </div>
+        <div className="grid gap-1.5">
+          <Label>{t('tasks.field.assignee')}</Label>
           <Segmented
             label={t('tasks.field.assignee')}
             value={task.data.assignee}
@@ -91,9 +102,10 @@ function TaskDetails({
           />
         </div>
       </div>
-      <label className="field">
-        <span>{t('tasks.field.notes')}</span>
-        <textarea
+      <div className="grid gap-1.5">
+        <Label htmlFor={`${id}-notes`}>{t('tasks.field.notes')}</Label>
+        <Textarea
+          id={`${id}-notes`}
           value={notesDraft ?? task.data.notes}
           rows={3}
           placeholder={t('tasks.notes.placeholder')}
@@ -106,8 +118,8 @@ function TaskDetails({
             setNotesDraft(null);
           }}
         />
-      </label>
-      <div className="details-actions">
+      </div>
+      <div className="flex justify-end">
         <ConfirmButton label={t('tasks.delete')} showLabel onConfirm={remove} />
       </div>
     </div>
@@ -123,45 +135,54 @@ export function TaskItem({ task, creatureName }: { task: Task; creatureName: str
   const update = (changes: TaskChanges) => void run({ type: 'object.update', id, changes });
 
   return (
-    <li className={`task-item${data.done ? ' done' : ''}${open ? ' open' : ''}`}>
-      <div className="task-row">
-        <input
-          type="checkbox"
+    <li className={cn('rounded-2xl border bg-card transition-colors', open && 'bg-secondary')}>
+      <div className="flex items-center gap-3 py-1 pr-2 pl-4">
+        <Checkbox
           checked={data.done}
           aria-label={data.title}
-          onChange={() => {
+          onCheckedChange={() => {
             update({ done: !data.done });
           }}
         />
         <button
           type="button"
-          className="task-title"
+          className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 py-2 text-left outline-none"
           aria-expanded={open}
           onClick={() => {
             setOpen(!open);
           }}
         >
-          <span className="task-text">{data.title}</span>
-          <span className="task-meta">
-            {data.due && (
-              <span className={`chip${dueTone(task)}`}>
-                <Icon name="calendar" size={13} />
-                {formatDue(data.due, locale)}
-              </span>
-            )}
-            {data.assignee === 'agent' && (
-              <span className="chip accent">
-                {t('tasks.assignee.agent', { name: creatureName })}
-              </span>
-            )}
-            {data.notes && (
-              <span className="chip" title={t('tasks.field.notes')}>
-                <Icon name="file" size={13} />
-              </span>
-            )}
+          <span
+            className={cn('min-w-0 break-words', data.done && 'text-muted-foreground line-through')}
+          >
+            {data.title}
           </span>
+          {data.due && (
+            <Badge variant="secondary" className={dueTone(task)}>
+              <CalendarDays />
+              {formatDue(data.due, locale)}
+            </Badge>
+          )}
+          {data.assignee === 'agent' && (
+            <Badge variant="soft">{t('tasks.assignee.agent', { name: creatureName })}</Badge>
+          )}
+          {data.notes && (
+            <Badge
+              variant="secondary"
+              className="text-muted-foreground"
+              title={t('tasks.field.notes')}
+            >
+              <NotebookText />
+            </Badge>
+          )}
         </button>
-        <Icon name="chevron" size={16} className="task-chevron" />
+        <ChevronDown
+          className={cn(
+            'size-4 shrink-0 text-muted-foreground transition-transform',
+            open && 'rotate-180',
+          )}
+          aria-hidden="true"
+        />
       </div>
       {open && (
         <TaskDetails
@@ -171,7 +192,7 @@ export function TaskItem({ task, creatureName }: { task: Task; creatureName: str
           remove={() => void run({ type: 'object.delete', id })}
         />
       )}
-      <ErrorNote error={error} />
+      <ErrorNote error={error} className="px-4 pb-2" />
     </li>
   );
 }

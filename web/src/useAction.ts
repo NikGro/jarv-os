@@ -1,6 +1,6 @@
 import type { Action } from '@jarvos/schema';
 import { useCallback, useState } from 'react';
-import { useClient } from './jarv.js';
+import { useClient } from '@/jarv';
 
 /**
  * Schickt Aktionen und Anfragen an den Core und merkt sich den letzten Fehler für die Anzeige.

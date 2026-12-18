@@ -1,32 +1,43 @@
 import { useState } from 'react';
-import { Card, Switch } from '../components.js';
-import { useI18n } from '../i18n.js';
-import { browserBlocker, browserNotificationsActive, setBrowserNotifications } from './browser.js';
+import { Section } from '@/components/section';
+import { SettingRow } from '@/components/setting-row';
+import { Switch } from '@/components/ui/switch';
+import { useI18n } from '@/i18n';
+import {
+  browserBlocker,
+  browserNotificationsActive,
+  setBrowserNotifications,
+} from '@/notifications/browser';
 
-/** Ob dieses Gerät Benachrichtigungen des Browsers zeigt. */
-export function NotificationSettings() {
+/** Ob dieses Gerät Mitteilungen im Browser zeigt, wenn Jarv sich von selbst meldet. */
+export function NotificationSettings({ creatureName }: { creatureName: string }) {
   const { t } = useI18n();
   const [active, setActive] = useState(browserNotificationsActive);
   const [blocker, setBlocker] = useState(browserBlocker);
 
   return (
-    <Card>
-      <div className="quiet-head">
-        <h2>{t('settings.notifications.title')}</h2>
+    <Section>
+      <SettingRow
+        label={t('settings.notifications.browser')}
+        hint={t('settings.notifications.hint', { name: creatureName })}
+      >
         <Switch
           checked={active}
           disabled={blocker !== null && !active}
-          label={t('settings.notifications.browser')}
-          onChange={(on) => {
+          aria-label={t('settings.notifications.browser')}
+          onCheckedChange={(on) => {
             void setBrowserNotifications(on).then((result) => {
               setActive(result);
               setBlocker(browserBlocker());
             });
           }}
         />
-      </div>
-      <p className="muted small">{t('settings.notifications.hint')}</p>
-      {blocker && <p className="muted small">{t(`settings.notifications.blocked.${blocker}`)}</p>}
-    </Card>
+      </SettingRow>
+      {blocker && (
+        <p className="text-sm text-muted-foreground">
+          {t(`settings.notifications.blocked.${blocker}`)}
+        </p>
+      )}
+    </Section>
   );
 }

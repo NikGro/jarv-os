@@ -54,3 +54,24 @@ export const TerminalInput = z.discriminatedUnion('type', [
   }),
 ]);
 export type TerminalInput = z.infer<typeof TerminalInput>;
+
+/** Pfad, unter dem der Core im Arbeitsplatz einen Beobachter startet. */
+export const WATCH_PATH = '/watch';
+
+/**
+ * Erste Nachricht an `WATCH_PATH`: welcher Befehl durch welchen Filter läuft. Ohne Filter kommt
+ * jede Zeile an, so laufen auch Hintergrundprozesse.
+ */
+export const WatchStart = z.object({
+  command: z.string().min(1).max(2000),
+  pattern: z.string().max(500).default(''),
+  ignoreCase: z.boolean().default(false),
+});
+export type WatchStart = z.infer<typeof WatchStart>;
+
+/** Was der Arbeitsplatz von einem Beobachter meldet: passende Zeilen und das Ende. */
+export const WatchOutput = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('line'), text: z.string() }),
+  z.object({ type: z.literal('exit'), code: z.number().int().nullable(), error: z.string() }),
+]);
+export type WatchOutput = z.infer<typeof WatchOutput>;

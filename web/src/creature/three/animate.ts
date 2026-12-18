@@ -1,7 +1,7 @@
 import type { Gesture } from '@jarvos/schema';
-import { GESTURE_MS, type GestureCue } from '../gesture.js';
-import type { Mood } from '../mood.js';
-import type { Rig } from './rig.js';
+import { GESTURE_MS, type GestureCue } from '@/creature/gesture';
+import type { Mood } from '@/creature/mood';
+import type { Rig } from '@/creature/three/rig';
 
 /** Zustand einer Darstellung zwischen zwei Bildern. Jede Darstellung hat ihren eigenen. */
 export interface PoseState {
@@ -102,6 +102,16 @@ const gesturePoses: Record<Gesture, Partial<Record<PoseKey, number>>> = {
 };
 
 const GESTURE_S = GESTURE_MS / 1000;
+/** Dauer eines Durchgangs der Denkbläschen in Sekunden. */
+const THOUGHT_CYCLE_S = 2.4;
+
+/** Größe einer Denkblase im Lauf eines Durchgangs: wächst schnell, bleibt, verblasst. */
+function bubbleAt(cycles: number) {
+  const phase = cycles - Math.floor(cycles);
+  if (phase < 0.12) return phase / 0.12;
+  if (phase < 0.7) return 1;
+  return 1 - (phase - 0.7) / 0.3;
+}
 
 /** Zusätzliche Bewegung einer Geste, `s` Sekunden nach ihrem Beginn. */
 function gestureMotion(gesture: Gesture, s: number) {
@@ -158,14 +168,13 @@ export function updatePose(
   const t = now / 1000;
   const since = (now - state.moodSince) / 1000;
 
-  if (look && (mood === 'awake' || mood === 'waiting' || mood === 'listening')) {
-    target.yaw = look.x * 0.45;
-    target.pitch = -look.y * 0.3;
-  } else if (motion && mood === 'awake') {
+  // Wach folgt es dem Zeiger in jeder Stimmung; der Blick legt sich über Haltung und Gesten
+  const follow = look && mood !== 'sleeping' ? look : null;
+  if (!follow && motion && mood === 'awake') {
     // Ohne Zeiger schaut es sich gelegentlich um
     target.yaw = Math.sin(t * 0.37) * 0.22 + Math.sin(t * 0.13) * 0.1;
     target.pitch = Math.sin(t * 0.29) * 0.06;
-  } else if (motion && mood === 'working') {
+  } else if (!follow && motion && mood === 'working') {
     // Beim Arbeiten wandern Kopf und Augen konzentriert hin und her
     target.yaw = Math.sin(t * 0.9) * 0.08;
     target.gazeX = Math.sin(t * 0.9) * 0.04;
@@ -176,6 +185,13 @@ export function updatePose(
   const gestureTime = state.cue ? (now - state.cue.since) / 1000 : Infinity;
   const gesture = motion && state.cue && gestureTime < GESTURE_S ? state.cue.gesture : null;
   if (gesture) Object.assign(target, gesturePoses[gesture]);
+  if (follow) {
+    target.yaw += follow.x * 0.45;
+    target.pitch -= follow.y * 0.3;
+    // Die Augen gehen dem Kopf ein Stück voraus
+    target.gazeX += follow.x * 0.04;
+    target.gazeY -= follow.y * 0.03;
+  }
   const move = gesture ? gestureMotion(gesture, gestureTime) : { lift: 0, yaw: 0, pitch: 0 };
 
   const values = state.values;
@@ -239,9 +255,9 @@ export function updatePose(
   show(rig.focusBrows, values.focus);
   show(rig.sweat, values.sweat);
 
+  // Denkbläschen steigen nacheinander auf, vom kleinsten zum größten, und beginnen von vorn
   rig.thought.forEach((bubble, i) => {
-    const pulse = motion ? 1 + Math.sin(t * 4 - i * 0.8) * 0.15 : 1;
-    show(bubble, values.thought * pulse);
+    show(bubble, values.thought * (motion ? bubbleAt(t / THOUGHT_CYCLE_S - i * 0.25) : 1));
   });
   rig.zz.forEach((sprite, i) => {
     const phase = motion ? (t * 0.35 + i * 0.5) % 1 : 0.5;

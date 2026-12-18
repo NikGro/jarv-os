@@ -1,15 +1,24 @@
 import type { PairingInvite } from '@jarvos/schema';
 import { useEffect, useMemo, useState } from 'react';
-import { Card, CopyButton, ErrorNote } from '../components.js';
-import { formatTime } from '../format.js';
-import { useI18n } from '../i18n.js';
-import { useClient, useRemote } from '../jarv.js';
-import { isLoopback, qrPath } from './qr.js';
+import { Copy, QrCode as QrIcon } from 'lucide-react';
+import { ErrorNote } from '@/components/error-note';
+import { Section } from '@/components/section';
+import { StatusDot } from '@/components/status-dot';
+import { Button } from '@/components/ui/button';
+import { copyText } from '@/lib/clipboard';
+import { formatTime } from '@/format';
+import { useI18n } from '@/i18n';
+import { useClient, useRemote } from '@/jarv';
+import { isLoopback, qrPath } from '@/pairing/qr';
 
 function QrCode({ text, label }: { text: string; label: string }) {
   const { size, path } = useMemo(() => qrPath(text), [text]);
   return (
-    <svg className="qr-code" viewBox={`0 0 ${String(size)} ${String(size)}`} role="img">
+    <svg
+      className="size-48 shrink-0 rounded-xl border bg-white p-2"
+      viewBox={`0 0 ${String(size)} ${String(size)}`}
+      role="img"
+    >
       <title>{label}</title>
       <rect width={size} height={size} fill="#fff" />
       <path d={path} fill="#000" />
@@ -54,44 +63,54 @@ export function PairingSettings() {
   const relay = status.data?.relay ?? null;
 
   return (
-    <Card>
-      <h2>{t('settings.pairing.title')}</h2>
-      <p className="muted small">{t('settings.pairing.hint')}</p>
+    <Section title={t('settings.pairing.title')} description={t('settings.pairing.hint')}>
       {state && (
-        <p className={`status-line small ${state}`}>
-          <span className="dot" aria-hidden="true" />
+        <StatusDot
+          tone={
+            state === 'online'
+              ? 'good'
+              : state === 'connecting'
+                ? 'pending'
+                : state === 'offline'
+                  ? 'bad'
+                  : 'off'
+          }
+        >
           {t(`settings.pairing.state.${state}`, { relay: relay ?? '' })}
-        </p>
+        </StatusDot>
       )}
-      {!local && <p className="muted small">{t('settings.pairing.loopback')}</p>}
+      {!local && <p className="text-sm text-muted-foreground">{t('settings.pairing.loopback')}</p>}
       {invite ? (
-        <div className="pairing">
+        <div className="flex flex-wrap items-center gap-5">
           <QrCode text={invite.link} label={t('settings.pairing.qr')} />
-          <div>
+          <div className="grid min-w-0 flex-1 basis-56 gap-2">
             <p>{t('settings.pairing.scan')}</p>
-            <p className="muted small">
+            <p className="text-sm text-muted-foreground">
               {t('settings.pairing.expires', { time: formatTime(invite.expiresAt, locale) })}
             </p>
-            <div className="row">
-              <CopyButton text={invite.link} label={t('settings.pairing.copy')} />
-              <button
-                type="button"
-                className="button secondary"
+            <div className="flex flex-wrap gap-2">
+              <Button variant="secondary" onClick={() => void copyText(invite.link)}>
+                <Copy />
+                {t('settings.pairing.copy')}
+              </Button>
+              <Button
+                variant="ghost"
                 onClick={() => {
                   setInvite(null);
                 }}
               >
                 {t('settings.pairing.done')}
-              </button>
+              </Button>
             </div>
           </div>
         </div>
       ) : (
-        <button type="button" className="button primary" onClick={create}>
+        <Button className="justify-self-start" onClick={create}>
+          <QrIcon />
           {t('settings.pairing.create')}
-        </button>
+        </Button>
       )}
       <ErrorNote error={error ?? status.error} />
-    </Card>
+    </Section>
   );
 }

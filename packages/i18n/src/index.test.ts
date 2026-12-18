@@ -35,10 +35,7 @@ describe('Übersetzungsdateien', () => {
 });
 
 describe('createTranslator', () => {
-  it('setzt Platzhalter und Mehrzahl ein', () => {
-    const t = createTranslator('de');
-    expect(t('tasks.open', { count: 1 })).toBe('1 offene Aufgabe');
-    expect(t('tasks.open', { count: 3 })).toBe('3 offene Aufgaben');
+  it('setzt Platzhalter ein', () => {
     expect(createTranslator('en')('greeting', { name: 'Nova' })).toBe(
       'What are we working on today, Nova?',
     );

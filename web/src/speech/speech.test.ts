@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { concat, toPcm16 } from './pcm.js';
-import { joinResults } from './recognition.js';
-import { speakableText, speechLocale } from './text.js';
+import { concat, toPcm16 } from '@/speech/pcm';
+import { joinResults } from '@/speech/recognition';
+import { speakableText, speechLocale } from '@/speech/text';
 
 describe('Sprache', () => {
   it('macht aus Markdown einen Text zum Vorlesen', () => {

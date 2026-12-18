@@ -9,9 +9,9 @@
 | **Core & Erweiterungen** | Podman (rootless) + Quadlets (systemd) | Kein Daemon mit Root, sauber mit systemd integriert |
 | **Supervisor** | **Rust** | Klein, sicher, langlebig; harte Sicherheitsgrenze |
 | **Core** | **TypeScript** (Node.js) auf Basis des **Claude Agent SDK** | **Gemeinsame Typen mit dem Frontend**: Objekt- und Widget-Schemas (zod) werden einmal definiert und in Core, Web, Apps und Tool-Definitionen genutzt. Das ist der stärkste Hebel für „Frontend und Backend synchron“ |
-| **Datenhaltung** | SQLite (WAL, eingebautes `node:sqlite`) + `sqlite-vec` für Embeddings + Volltextsuche (FTS5); Markdown-Dateien für Charakter, Nutzer, Notizbuch und Skills | Appliance-tauglich, ein File, einfaches Backup |
-| **Sync-Protokoll** | WebSocket, JSON-Patch, Revisions; später optional CRDT (Yjs) für Listen/Text | Einfach anzufangen, erweiterbar |
-| **Web-GUI** | React + Vite; Design-Tokens in `@jarvos/theme`, Widgets als Paket `@jarvos/widgets` | Wiederverwendbar in PWA, Telegram Mini App, React Native (über geteilte Logik + plattformspezifische Renderer) |
+| **Datenhaltung** | SQLite (WAL, eingebautes `node:sqlite`) + `sqlite-vec` für Embeddings + Volltextsuche (FTS5); Markdown-Dateien für Charakter, Nutzer und Skills | Appliance-tauglich, ein File, einfaches Backup |
+| **Sync-Protokoll** | WebSocket, JSON-Patch, Revisions; später optional CRDT (Yjs) für Text | Einfach anzufangen, erweiterbar |
+| **Web-GUI** | React + Vite, Bausteine aus **shadcn/ui** (Radix + Tailwind CSS), Symbole von Lucide, Schrift Figtree, Karten mit Leaflet und OpenStreetMap; Farben aus `@jarvos/theme` als CSS-Variablen | Zugängliche, geprüfte Bausteine statt eigener; einheitliche Abstände und Höhen auf allen Seiten. Wiederverwendbar in PWA und Telegram Mini App |
 | **Apps** | Expo / React Native, mit nativen Modulen für Live Activities, Widgets, Share-Extension | Ein Team, zwei Plattformen, geteilte Widget-Logik |
 | **Avatar** | Prozedurales 3D-Wesen in **three.js** (WebGL), Fell per Shell-Texturing; in den Apps über `expo-gl`; 2D-Figur (SVG) ohne WebGL | Keine Modelldateien und keine 3D-Artists nötig, Farbe und Stimmungen direkt im Code; gleiches Aussehen überall; vorgerenderte Clips für Widgets & Co. |
 | **Browser im Arbeitsplatz** | Chromium + CDP; Steuerung über eigene Tools (Snapshot/Accessibility-Tree + Screenshot); Stream via WebRTC (z. B. Neko/KasmVNC-artig) oder noVNC | Nativ, beobachtbar, übernehmbar |
@@ -71,26 +71,31 @@ Stand: ✅ erledigt · ⬜ offen
 
 - ✅ Monorepo mit Format-, Lint-, Typ- und Testprüfung in der CI
 - ✅ Objektmodell + Event-Log (SQLite) + WebSocket-Sync mit JSON-Patches
-- ✅ Web-GUI: Aufgaben- und Listen-Ansicht, live synchron zwischen allen Clients
+- ✅ Web-GUI: Objekte live synchron zwischen allen Clients
 - ✅ Gestaltung: Akzentfarbe aus der Farbe des Wesens, Dunkel-/Hell-Modus umschaltbar
 - ✅ Das Wesen in der Web-GUI als 3D-Figur mit Fell: wacht oben über den Chat, neun Stimmungen nach dem Geschehen (nachdenken, arbeiten, schreiben …) und Gesten des Modells an Wendepunkten (2D-Figur ohne WebGL)
 - ✅ Aussehen des Wesens im Baukasten mit Bild-Kacheln: Farbe, zwölf Formen, Augen, Brille, Oberfläche, Extras; weiches Plüschwesen ohne Mund
 - ✅ Mehrsprachigkeit: alle Texte über Übersetzungsschlüssel, Deutsch und Englisch
-- ✅ Agent im Core: Claude Code im Hintergrund über das Claude Agent SDK, Modellrollen Opus/Sonnet/Haiku 5.5, Jarv-OS-Werkzeuge für Aufgaben, Listen und Gedächtnis
+- ✅ Agent im Core: Claude Code im Hintergrund über das Claude Agent SDK, Modellrollen Opus/Sonnet/Haiku 5.5, Jarv-OS-Werkzeuge für Aufgaben und Gedächtnis
 - ✅ Chat in der Web-GUI als Vollbild mit mehreren Gesprächen: Live-Streaming, Markdown, Stoppen und Wiederholen
 - ✅ Widgets im Chat: angelegte und geänderte Objekte erscheinen als bedienbare Karten, Antwortmöglichkeiten als Knöpfe, benutzte Werkzeuge als Hinweise
-- ✅ Seite „Gedächtnis“ in der Web-GUI: Charakter, Nutzer, Journal, Notizbuch
-- ✅ Claude-Konto in der Web-GUI verbinden: Token einfügen, sofort prüfen, sicher speichern, Zustand live
-- ✅ Proaktivität: Herzschlag alle 30 Minuten (Vorprüfung ohne Modell), Zeitpläne (einmal, täglich, im Abstand) und Webhooks als Objekte, Antworten im Hauptgespräch mit Ereigniskarte, stilles „Nichts zu melden“, Zeitzone und Ruhezeiten; Ansicht „Automationen“
-- ✅ Anmeldung: Passwort beim ersten Öffnen, Sitzungen pro Gerät (Cookie im Browser, Token für Apps), Geräte abmelden, Passwort ändern
+- ✅ Seite „Gedächtnis“ in der Web-GUI: Charakter, Nutzer, Journal
+- ✅ Skills & Tools: Skills im offenen Agent-Skills-Format, die der Agent selbst schreibt, verbessert und vor passenden Aufgaben liest; Seite mit Suche, Vorschau und Editor sowie allen Werkzeugen nach Gruppen
+- ✅ Claude-Konto in der Web-GUI verbinden: per Knopf (Core führt `claude setup-token` im Hintergrund aus, Person fügt nur den Code von Claude ein) oder mit eigenem Token; sofort prüfen, sicher speichern, Zustand live
+- ✅ Proaktivität: Herzschlag alle 30 Minuten (Vorprüfung ohne Modell), Zeitpläne (einmal, täglich, im Abstand), Webhooks und Beobachter (lang laufender Befehl im Arbeitsplatz mit `grep`-Filter, auch vom Agenten angelegt) als Objekte, Antworten im Hauptchat der Person mit Ereigniskarte, Herzschlag je Person und auch nachts, stilles „Nichts zu melden“, Zeitzone; Ansicht „Auslöser“
+- ✅ Anmeldung mit gleichberechtigten Konten (Benutzername und Passwort): erstes Konto beim ersten Öffnen, weitere unter „Personen“; Sitzungen pro Gerät (Cookie im Browser, Token für Apps), Geräte abmelden, Passwort ändern
+- ✅ Profil je Person (Name, Geburtstag, Wohnort mit OpenStreetMap-Karte); Gespräche, Aufgaben, Zeitpläne, Webhooks, Journal und Nutzerwissen je Person, Charakter für alle
+- ✅ Onboarding in der Web-GUI für jede neue Person: Profil, Claude verbinden, Wesen gestalten, Charakter im Chat erfragen, Zeit; das Wesen folgt dabei dem Mauszeiger
+- ✅ Fester Hauptchat je Person und Unterchats (selbst angelegt oder vom Agenten per Karte vorgeschlagen); Aufgaben als Plan des Agenten mit Punkt-Zeitleiste im Chat statt eigener Ansicht
 - ✅ Läuft per `docker compose up` auf jedem Linux: Core mit Web-GUI und Arbeitsplatz als zwei Container, Daten und Zuhause in Volumes
-- ✅ Charakter und Nutzer als Dateien mit Zeichenlimits
-- ✅ Journal (Volltextsuche) und Notizbuch (Markdown-Ordner), mit Werkzeugen für den Agenten und Lagebild im Prompt
-- ✅ Ein Arbeitsplatz mit Shell und Dateien: eigener Debian-Container ohne Root-Rechte, Werkzeuge `run_command`, `list_files`, `read_file`, `write_file`; Ansicht „Arbeitsplatz“ mit Dateibrowser, Editor und Terminal (xterm.js über den Core). Im OS-Image tritt Incus an die Stelle des Containers.
-- ✅ Benachrichtigungen als Objekte: bei proaktiven Antworten und über das Werkzeug `notify_user`, still in den Ruhezeiten; im Web Glocke mit Liste und Browser-Benachrichtigungen pro Gerät
+- ✅ Charakter und Nutzer (je Person) als Dateien mit Zeichenlimits
+- ✅ Journal (Volltextsuche) mit Werkzeug für den Agenten und Lagebild im Prompt
+- ✅ Ein Arbeitsplatz mit Shell und Dateien: eigener Debian-Container ohne Root-Rechte, Werkzeuge `run_command`, `list_files`, `read_file`, `write_file`, dazu Hintergrundprozesse; Ansicht „Arbeitsplatz“ mit Dateibrowser, Editor und Terminal (xterm.js über den Core). Im OS-Image tritt Incus an die Stelle des Containers.
+- ✅ Jarv meldet sich im Chat: proaktive Antworten mit Inhalt erscheinen als Mitteilung, die den Chat öffnet (Browser pro Gerät, App); stille Zeiten regelt das Gerät
 - ✅ Projekt-Server als Container (`relay/`): Gerät verbindet sich ausgehend und weist sich mit seinem Schlüssel aus, Apps erreichen es Ende-zu-Ende-verschlüsselt; Kopplung per QR-Code mit Einmal-Code in den Einstellungen
 - ✅ Diktat und Vorlesen im Web: Mikrofon im Chat, Vorlesen-Knopf an jeder Antwort, auf Wunsch automatisch; wählbar Whisper und Piper auf dem Gerät (Wyoming-Container im Compose-Betrieb) oder die Sprache des Browsers
-- ✅ iOS-App (React Native/Expo) über SideStore: Koppeln per QR-Code, zuhause direkt und unterwegs durch den Tunnel, Chat, Aufgaben, Benachrichtigungen als Mitteilungen über den Hintergrundabruf; die CI baut die `.ipa` und veröffentlicht mit jedem Tag die SideStore-Quelle
+- ✅ Hintergrundarbeit: Helfer (Subagenten mit Sonnet 5.5) und Hintergrundprozesse im Arbeitsplatz, sichtbar unter „Im Hintergrund“ im Chat-Kopf
+- ✅ iOS-App (React Native/Expo) über SideStore: Koppeln per QR-Code, zuhause direkt und unterwegs durch den Tunnel, Chat, Aufgaben, Mitteilungen über den Hintergrundabruf; die CI baut die `.ipa` und veröffentlicht jede neue App-Version mit SideStore-Quelle als Release
 - ⬜ Weitere Widgets im Chat (Tabelle, Kacheln, Freigabe, Callout) als eigener Katalog in `@jarvos/widgets`
 
 ### Phase 1 · Der Agent wird nützlich (MVP)
@@ -98,18 +103,18 @@ Stand: ✅ erledigt · ⬜ offen
 
 - Eval-Suite v1 (Widgets, Wahl der nativen Wege, Respekt vor Nutzervorgaben, Zusagen, Lernen, Sicherheit)
 - Chromium im Zuhause + Live-Ansicht + Übernahme
-- Subagenten + Hintergrund-Fenster (Liste, Details, Abbrechen)
+- Hintergrund-Fenster ausbauen: Baum der Helfer, Tool-Aufrufe live, Verbrauch, Pausieren; Auslöser-Läufe im Verlauf
 - Proaktivität: E-Mail-Auslöser mit Filter, Skript-Zeitpläne ohne Modell, Kontingent-Steuerung
 - Offene Arbeit mit unabhängigem Prüfer; Hook gegen leere Ankündigungen
 - Einklappbare Gedanken im Web-Chat
 - Wächter: Lern-Wächter nach jeder Aufgabe, Wege-Wächter im Hintergrund
 - Zeichenlimits für Charakter und Nutzer
-- Fähigkeiten-Bereich: Skills (Agent-Skills-Format) + Lernschleife, Werkzeuge (nativ + MCP)
+- Skills & Tools: Lernschleife, Skills aus dem Katalog installieren, eigene MCP-Server verwalten
 - Telegram-Kanal (eigene Gespräche, gemeinsames Gedächtnis, Sprachnachrichten)
 - Inline-Elemente (Chips) im Web-Chat
 - Gesprächsmodus (Sprache) im Web, Vorlesen schon während des Streamens
 - PWA + Web-Push
-- Das Wesen: Muster, Zweitfarbe, weitere Bausteine; Gestaltung im Onboarding
+- Das Wesen: Muster, Zweitfarbe, weitere Bausteine
 - Tresor mit maskiertem Eingabefeld (Web) und Link (Telegram)
 - Installation als **„Jarv-OS Supervised“** (Debian + Installer-Skript)
 
@@ -121,7 +126,7 @@ Stand: ✅ erledigt · ⬜ offen
 - A/B-Updates, Backups, Snapshots, Werkbänke
 - Tresor (optional nutzbar) + Proxy für das Claude-Token; Taint-Tracking
 - Discovery + Integrationen: **Home Assistant** (Tools, Events, Ortskunde, Widgets), E-Mail (IMAP/SMTP), CalDAV
-- Onboarding-Assistent komplett
+- Onboarding-Assistent komplett (Discovery, App-Kopplung, Stimme)
 
 ### Phase 3 · Überall dabei
 *Ziel: Das Handy ist die Hauptfernbedienung.*
@@ -167,7 +172,7 @@ Diese Entscheidungen sind später teuer zu ändern:
 | Zero-Tinkering | Onboarding bis erste nützliche Antwort < 10 min; 0 Dateien manuell editiert |
 | Synchronität | Änderung → sichtbar auf allen Clients < 300 ms (lokal) |
 | Jarv-OS-Werkzeuge | < 1 % Umwege ohne Nutzerwunsch; ausdrückliche Nutzervorgaben werden immer befolgt |
-| Proaktivität | keine Nicht-Notfälle in Ruhezeiten; Zusagen werden fristgerecht aufgegriffen; Gesprächsreserve des Kontingents nie unterschritten |
+| Proaktivität | Zusagen werden fristgerecht aufgegriffen; Gesprächsreserve des Kontingents nie unterschritten |
 | Lernen | Lern-Wächter legt nichts doppelt an; gelernte Skills ≥ 85 % Erfolgsquote; wenige Rückgängig-Aktionen durch den Nutzer |
 | Offene Arbeit | 0 leere Ankündigungen in den Evals; offene Arbeit wird spätestens beim nächsten Herzschlag wieder aufgegriffen |
 | Vertrauen | 100 % der 🟠-Aktionen mit Freigabe; 0 Abflüsse von Zugangsdaten in Injection-Evals |

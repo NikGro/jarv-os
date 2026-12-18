@@ -1,17 +1,23 @@
 import type { SpeechEngine } from '@jarvos/schema';
-import { Card, ErrorNote, Segmented, Switch } from '../components.js';
-import { useI18n } from '../i18n.js';
-import { useRemote } from '../jarv.js';
-import { useSettings } from '../settings.js';
-import { useAction } from '../useAction.js';
-import { browserRecognition } from './recognition.js';
+import { ErrorNote } from '@/components/error-note';
+import { Section } from '@/components/section';
+import { Segmented } from '@/components/segmented';
+import { SettingRow } from '@/components/setting-row';
+import { StatusDot } from '@/components/status-dot';
+import { Switch } from '@/components/ui/switch';
+import { useI18n } from '@/i18n';
+import { useRemote } from '@/jarv';
+import { useSettings } from '@/settings';
+import { useAction } from '@/useAction';
+import { browserRecognition } from '@/speech/recognition';
 
 function StatusLine({ label, state }: { label: string; state: 'online' | 'offline' | 'missing' }) {
   const { t } = useI18n();
   return (
-    <li className={`status-line ${state}`}>
-      <span className="dot" aria-hidden="true" />
-      {label}: {t(`speech.status.${state}`)}
+    <li>
+      <StatusDot tone={state === 'online' ? 'good' : state === 'offline' ? 'bad' : 'off'}>
+        {label}: {t(`speech.status.${state}`)}
+      </StatusDot>
     </li>
   );
 }
@@ -37,40 +43,47 @@ export function SpeechSettings() {
   const shown = engine === 'local' ? status.data : device;
 
   return (
-    <Card>
-      <h2>{t('settings.speech.title')}</h2>
-      <p className="muted small">{t('settings.speech.hint')}</p>
-      <Segmented<SpeechEngine>
-        label={t('settings.speech.engine')}
-        value={engine}
-        options={[
-          { value: 'local', label: t('settings.speech.engine.local') },
-          { value: 'device', label: t('settings.speech.engine.device') },
-        ]}
-        onChange={(value) => {
-          update({ engine: value });
-        }}
-      />
-      <p className="muted small">{t(`settings.speech.engine.${engine}.hint`)}</p>
-      {shown && (
-        <ul className="speech-statuses">
-          <StatusLine label={t('settings.speech.recognition')} state={shown.recognition} />
-          <StatusLine label={t('settings.speech.synthesis')} state={shown.synthesis} />
-        </ul>
-      )}
-      {!window.isSecureContext && <p className="muted small">{t('speech.blocked.insecure')}</p>}
-      <div className="quiet-head">
-        <h3>{t('settings.speech.auto_read')}</h3>
-        <Switch
-          checked={autoRead}
-          label={t('settings.speech.auto_read')}
-          onChange={(on) => {
-            update({ autoRead: on });
+    <>
+      <Section title={t('settings.speech.engine')} description={t('settings.speech.hint')}>
+        <Segmented<SpeechEngine>
+          label={t('settings.speech.engine')}
+          value={engine}
+          options={[
+            { value: 'local', label: t('settings.speech.engine.local') },
+            { value: 'device', label: t('settings.speech.engine.device') },
+          ]}
+          onChange={(value) => {
+            update({ engine: value });
           }}
         />
-      </div>
-      <p className="muted small">{t('settings.speech.auto_read_hint')}</p>
-      <ErrorNote error={error} />
-    </Card>
+        <p className="text-sm text-muted-foreground">
+          {t(`settings.speech.engine.${engine}.hint`)}
+        </p>
+        {shown && (
+          <ul className="grid gap-1">
+            <StatusLine label={t('settings.speech.recognition')} state={shown.recognition} />
+            <StatusLine label={t('settings.speech.synthesis')} state={shown.synthesis} />
+          </ul>
+        )}
+        {!window.isSecureContext && (
+          <p className="text-sm text-muted-foreground">{t('speech.blocked.insecure')}</p>
+        )}
+      </Section>
+      <Section title={t('settings.speech.auto_read')}>
+        <SettingRow
+          label={t('settings.speech.auto_read')}
+          hint={t('settings.speech.auto_read_hint')}
+        >
+          <Switch
+            checked={autoRead}
+            aria-label={t('settings.speech.auto_read')}
+            onCheckedChange={(on) => {
+              update({ autoRead: on });
+            }}
+          />
+        </SettingRow>
+        <ErrorNote error={error} />
+      </Section>
+    </>
   );
 }

@@ -1,29 +1,63 @@
 import type { WorkspaceEntry } from '@jarvos/schema';
-import { useState, type SubmitEvent } from 'react';
-import { ConfirmButton, ErrorNote, IconButton } from '../components.js';
-import { formatDateTime } from '../format.js';
-import { useI18n } from '../i18n.js';
-import { Icon } from '../icons.js';
-import { useRemote } from '../jarv.js';
-import { navigate, routeHref } from '../router.js';
-import { useAction } from '../useAction.js';
-import { formatSize, joinPath, parentOf } from './paths.js';
+import {
+  ArrowLeft,
+  CornerLeftUp,
+  File,
+  FilePlus,
+  Folder,
+  FolderPlus,
+  Pencil,
+  RotateCw,
+} from 'lucide-react';
+import { useState, type ReactNode, type SubmitEvent } from 'react';
+import { ConfirmButton } from '@/components/confirm-button';
+import { EmptyState } from '@/components/page';
+import { ErrorNote } from '@/components/error-note';
+import { IconButton } from '@/components/icon-button';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { formatDateTime } from '@/format';
+import { useI18n } from '@/i18n';
+import { useRemote } from '@/jarv';
+import { cn } from '@/lib/utils';
+import { navigate, routeHref } from '@/router';
+import { useAction } from '@/useAction';
+import { formatSize, joinPath, parentOf } from '@/workspace/paths';
 
 const folderHref = (path: string) => routeHref('workspace', path ? `files/${path}` : 'files');
 const fileHref = (path: string) => routeHref('workspace', `file/${path}`);
 
+/** Kopfzeile über Ordner und Datei: Ort links, Knöpfe rechts. */
+function FileHeader({ children }: { children: ReactNode }) {
+  return (
+    <header className="flex min-h-12 items-center gap-1 border-b px-3 py-1.5">{children}</header>
+  );
+}
+
 function Breadcrumbs({ path }: { path: string }) {
   const { t } = useI18n();
   const parts = path ? path.split('/') : [];
+  const link = 'rounded-md px-1 hover:bg-accent hover:text-foreground';
   return (
-    <nav className="breadcrumbs" aria-label={t('workspace.files.location')}>
-      <a href={folderHref('')}>~</a>
+    <nav
+      className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto font-mono text-sm whitespace-nowrap text-muted-foreground"
+      aria-label={t('workspace.files.location')}
+    >
+      <a href={folderHref('')} className={link}>
+        ~
+      </a>
       {parts.map((name, index) => {
         const target = parts.slice(0, index + 1).join('/');
         return (
-          <span key={target}>
+          <span key={target} className="flex items-center gap-0.5">
             <span aria-hidden="true">/</span>
-            <a href={folderHref(target)}>{name}</a>
+            <a
+              href={folderHref(target)}
+              className={cn(link, index === parts.length - 1 && 'text-foreground')}
+            >
+              {name}
+            </a>
           </span>
         );
       })}
@@ -60,50 +94,61 @@ function NewEntryForm({
 
   const label = t(type === 'file' ? 'workspace.files.new_file' : 'workspace.files.new_folder');
   return (
-    <form className="new-file" onSubmit={(e) => void submit(e)}>
-      <input
-        autoFocus
-        value={name}
-        placeholder={label}
-        aria-label={label}
-        onChange={(e) => {
-          setName(e.target.value);
-        }}
-        onKeyDown={(e) => {
-          if (e.key === 'Escape') onDone();
-        }}
-      />
-      <button type="submit" className="button primary" disabled={!name.trim()}>
-        {t('common.create')}
-      </button>
+    <form className="grid gap-1 border-b bg-secondary px-3 py-2.5" onSubmit={(e) => void submit(e)}>
+      <div className="flex gap-2">
+        <Input
+          autoFocus
+          value={name}
+          placeholder={label}
+          aria-label={label}
+          onChange={(e) => {
+            setName(e.target.value);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') onDone();
+          }}
+        />
+        <Button type="submit" disabled={!name.trim()}>
+          {t('common.create')}
+        </Button>
+      </div>
       <ErrorNote error={error} />
     </form>
   );
 }
 
+const rowLink =
+  'flex min-w-0 flex-1 items-center gap-3 rounded-lg px-2 py-2 outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50';
+
 function EntryRow({ entry }: { entry: WorkspaceEntry }) {
   const { t, locale } = useI18n();
   const { attempt, error, client } = useAction();
   const folder = entry.type === 'folder';
+  const EntryIcon = folder ? Folder : File;
   return (
-    <li className="workspace-entry">
-      <a href={folder ? folderHref(entry.path) : fileHref(entry.path)}>
-        <Icon name={folder ? 'folder' : 'file'} size={18} />
-        <span className="workspace-entry-name">{entry.name}</span>
-        <span className="muted workspace-entry-meta">
-          {folder ? '' : formatSize(entry.size, locale)}
-        </span>
-        <span className="muted workspace-entry-meta wide-only">
-          {formatDateTime(entry.modifiedAt, locale)}
-        </span>
-      </a>
-      <ConfirmButton
-        label={t(folder ? 'workspace.files.delete_folder' : 'workspace.files.delete_file')}
-        onConfirm={() =>
-          void attempt(() => client.request('workspace.delete', { path: entry.path }))
-        }
-      />
-      <ErrorNote error={error} />
+    <li className="group">
+      <div className="flex items-center gap-1">
+        <a href={folder ? folderHref(entry.path) : fileHref(entry.path)} className={rowLink}>
+          <EntryIcon
+            className={cn('size-4.5 shrink-0', folder ? 'text-primary' : 'text-muted-foreground')}
+          />
+          <span className="min-w-0 flex-1 truncate">{entry.name}</span>
+          <span className="text-xs text-muted-foreground tabular-nums">
+            {folder ? '' : formatSize(entry.size, locale)}
+          </span>
+          <span className="hidden w-36 text-right text-xs text-muted-foreground tabular-nums sm:block">
+            {formatDateTime(entry.modifiedAt, locale)}
+          </span>
+        </a>
+        <ConfirmButton
+          className="md:opacity-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100"
+          label={t(folder ? 'workspace.files.delete_folder' : 'workspace.files.delete_file')}
+          onConfirm={() =>
+            void attempt(() => client.request('workspace.delete', { path: entry.path }))
+          }
+        />
+      </div>
+      <ErrorNote error={error} className="px-2" />
     </li>
   );
 }
@@ -113,29 +158,32 @@ export function FolderView({ path }: { path: string }) {
   const { t } = useI18n();
   const entries = useRemote('workspace.list', { path }, 'workspace');
   const [creating, setCreating] = useState<'file' | 'folder' | null>(null);
+  const toggle = (type: 'file' | 'folder') => {
+    setCreating(creating === type ? null : type);
+  };
 
   return (
-    <section className="workspace-files">
-      <header className="file-header">
+    <Card className="gap-0 overflow-hidden p-0">
+      <FileHeader>
         <Breadcrumbs path={path} />
         <IconButton
-          icon="file"
+          icon={FilePlus}
           label={t('workspace.files.new_file')}
-          pressed={creating === 'file'}
+          aria-pressed={creating === 'file'}
           onClick={() => {
-            setCreating(creating === 'file' ? null : 'file');
+            toggle('file');
           }}
         />
         <IconButton
-          icon="folder"
+          icon={FolderPlus}
           label={t('workspace.files.new_folder')}
-          pressed={creating === 'folder'}
+          aria-pressed={creating === 'folder'}
           onClick={() => {
-            setCreating(creating === 'folder' ? null : 'folder');
+            toggle('folder');
           }}
         />
-        <IconButton icon="retry" label={t('workspace.files.reload')} onClick={entries.reload} />
-      </header>
+        <IconButton icon={RotateCw} label={t('workspace.files.reload')} onClick={entries.reload} />
+      </FileHeader>
       {creating && (
         <NewEntryForm
           key={creating}
@@ -146,28 +194,30 @@ export function FolderView({ path }: { path: string }) {
           }}
         />
       )}
-      {entries.error ? (
-        <p className="muted empty-state">{entries.error}</p>
-      ) : entries.data === undefined ? (
-        <p className="muted">{t('common.loading')}</p>
-      ) : entries.data.length === 0 ? (
-        <p className="muted empty-state">{t('workspace.files.empty')}</p>
-      ) : (
-        <ul className="workspace-entries">
-          {path && (
-            <li className="workspace-entry">
-              <a href={folderHref(parentOf(path))}>
-                <Icon name="back" size={18} />
-                <span className="workspace-entry-name">..</span>
-              </a>
-            </li>
-          )}
-          {entries.data.map((entry) => (
-            <EntryRow key={entry.path} entry={entry} />
-          ))}
-        </ul>
-      )}
-    </section>
+      <div className="p-2">
+        {entries.error ? (
+          <EmptyState>{entries.error}</EmptyState>
+        ) : entries.data === undefined ? (
+          <p className="p-2 text-muted-foreground">{t('common.loading')}</p>
+        ) : entries.data.length === 0 ? (
+          <EmptyState>{t('workspace.files.empty')}</EmptyState>
+        ) : (
+          <ul className="grid">
+            {path && (
+              <li>
+                <a href={folderHref(parentOf(path))} className={rowLink}>
+                  <CornerLeftUp className="size-4.5 text-muted-foreground" />
+                  <span>..</span>
+                </a>
+              </li>
+            )}
+            {entries.data.map((entry) => (
+              <EntryRow key={entry.path} entry={entry} />
+            ))}
+          </ul>
+        )}
+      </div>
+    </Card>
   );
 }
 
@@ -188,40 +238,37 @@ export function FileView({ path }: { path: string }) {
   };
 
   return (
-    <article className="file-view workspace-files">
-      <header className="file-header">
+    <Card className="gap-0 overflow-hidden p-0">
+      <FileHeader>
         <IconButton
-          icon="back"
+          icon={ArrowLeft}
           label={t('common.back')}
           onClick={() => {
             navigate('workspace', parentOf(path) ? `files/${parentOf(path)}` : 'files');
           }}
         />
-        <h2 title={path}>{path}</h2>
+        <h2 className="min-w-0 flex-1 truncate font-mono text-sm" title={path}>
+          {path}
+        </h2>
         {editing ? (
           <>
-            <button
-              type="button"
-              className="button secondary"
+            <Button
+              variant="ghost"
+              size="sm"
               onClick={() => {
                 setDraft(null);
               }}
             >
               {t('common.discard')}
-            </button>
-            <button
-              type="button"
-              className="button primary"
-              disabled={!dirty}
-              onClick={() => void save()}
-            >
+            </Button>
+            <Button size="sm" disabled={!dirty} onClick={() => void save()}>
               {t('common.save')}
-            </button>
+            </Button>
           </>
         ) : (
           <>
             <IconButton
-              icon="edit"
+              icon={Pencil}
               label={t('common.edit')}
               disabled={content === null}
               onClick={() => {
@@ -238,14 +285,14 @@ export function FileView({ path }: { path: string }) {
             />
           </>
         )}
-      </header>
+      </FileHeader>
       {file.error ? (
-        <p className="muted empty-state">{file.error}</p>
+        <EmptyState>{file.error}</EmptyState>
       ) : file.data === undefined ? (
-        <p className="muted">{t('common.loading')}</p>
+        <p className="p-4 text-muted-foreground">{t('common.loading')}</p>
       ) : editing ? (
         <textarea
-          className="file-editor"
+          className="min-h-[60dvh] w-full resize-y bg-transparent p-4 font-mono text-sm leading-relaxed outline-none"
           value={draft}
           aria-label={path}
           spellCheck={false}
@@ -260,15 +307,17 @@ export function FileView({ path }: { path: string }) {
           }}
         />
       ) : content === null ? (
-        <p className="muted empty-state">
+        <EmptyState>
           {t(file.data.binary ? 'workspace.files.binary' : 'workspace.files.too_large', {
             size: formatSize(file.data.size, locale),
           })}
-        </p>
+        </EmptyState>
       ) : (
-        <pre className="file-content">{content}</pre>
+        <pre className="max-h-[70dvh] overflow-auto p-4 font-mono text-sm leading-relaxed whitespace-pre-wrap">
+          {content}
+        </pre>
       )}
-      <ErrorNote error={error} />
-    </article>
+      <ErrorNote error={error} className="px-4 pb-3" />
+    </Card>
   );
 }

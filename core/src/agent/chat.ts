@@ -1,8 +1,15 @@
-import { MAX_GESTURES, type JarvObject, type ObjectData, type ReplyPhase } from '@jarvos/schema';
+import {
+  MAX_GESTURES,
+  type JarvObject,
+  type ObjectData,
+  type Person,
+  type ReplyPhase,
+} from '@jarvos/schema';
+import type { Jobs } from '../jobs.js';
 import type { Journal } from '../journal.js';
 import { excerpt } from '../journal.js';
 import type { Knowledge } from '../knowledge.js';
-import type { Notebook } from '../notebook.js';
+import type { Skills } from '../skills.js';
 import { ActionError, type Store } from '../store.js';
 import { buildSystemPrompt, SILENT_REPLY } from './prompt.js';
 import type { AgentProvider, AgentTool, RunContext } from './provider.js';
@@ -11,7 +18,9 @@ export interface ChatServiceOptions {
   store: Store;
   knowledge: Knowledge;
   journal: Journal;
-  notebook: Notebook;
+  skills: Skills;
+  /** Führt Buch über die Subagenten der Läufe. */
+  jobs: Jobs;
   provider: AgentProvider;
   tools: readonly AgentTool[];
   /** Wie oft eine wachsende Antwort höchstens gespeichert und verteilt wird. */
@@ -21,18 +30,28 @@ export interface ChatServiceOptions {
   timeZone?: () => string;
   /** Meldet eine fertige Antwort auf ein Ereignis, die nicht still blieb. */
   onEventReply?: (reply: EventReply) => void;
+  /** Alle Personen mit Konto, damit der Agent weiß, mit wem er spricht. */
+  people?: () => Person[];
 }
 
 export interface EventReply {
   event: NonNullable<ObjectData<'message'>['event']>;
-  text: string;
+  /** Die Antwort des Agenten. */
+  messageId: string;
   conversationId: string;
 }
 
 /** Wie lang ein automatisch vergebener Gesprächstitel höchstens wird. */
 export const TITLE_LENGTH = 60;
 
-const eventLabels = { heartbeat: 'Heartbeat', schedule: 'Schedule', webhook: 'Webhook' } as const;
+const eventLabels = {
+  heartbeat: 'Heartbeat',
+  schedule: 'Schedule',
+  webhook: 'Webhook',
+  watcher: 'Watcher',
+  process: 'Background process',
+  hatching: 'Onboarding',
+} as const;
 
 /** Was der Agent zu einer Nachricht zu lesen bekommt. Ereignisse tragen ihre Herkunft. */
 function promptFor(message: Message): string {
@@ -46,6 +65,7 @@ function promptFor(message: Message): string {
 }
 
 type Message = JarvObject<'message'>;
+type Conversation = JarvObject<'conversation'>;
 type ReplyChanges = Partial<Pick<ObjectData<'message'>, 'status' | 'error'>>;
 
 /**
@@ -69,6 +89,7 @@ export class ChatService {
       now: () => new Date(),
       timeZone: () => 'UTC',
       onEventReply: () => undefined,
+      people: () => [],
       ...options,
     };
     this.#unsubscribe = this.#options.store.subscribe(({ event }) => {
@@ -84,14 +105,33 @@ export class ChatService {
     });
   }
 
-  /** Das zuletzt angelegte Gespräch; beim ersten Start wird eines angelegt. */
-  ensureConversation(): string {
+  /**
+   * Der Hauptchat einer Person; fehlt er, wird ihr zuletzt benutztes Gespräch dazu
+   * (so bleibt der Verlauf aus der Zeit vor den Hauptchats erhalten) oder ein neuer angelegt.
+   */
+  ensureMain(person: string): string {
     const { store } = this.#options;
-    const existing = Object.values(store.objects)
-      .filter((o) => o.kind === 'conversation')
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
-    if (existing) return existing.id;
-    return store.dispatch({ type: 'object.create', kind: 'conversation', data: {} }, 'system').id;
+    const own = Object.values(store.objects).filter(
+      (o): o is Conversation =>
+        o.kind === 'conversation' && (o as Conversation).data.owner === person,
+    );
+    const main = own.find((c) => c.data.kind === 'main');
+    if (main) return main.id;
+    const latest = own
+      .filter((c) => !c.data.suggested)
+      .map((c) => ({ id: c.id, at: this.#messages(c.id).at(-1)?.createdAt ?? c.createdAt }))
+      .sort((a, b) => b.at.localeCompare(a.at))[0];
+    if (latest) {
+      store.dispatch(
+        { type: 'object.update', id: latest.id, changes: { kind: 'main', title: '' } },
+        'system',
+      );
+      return latest.id;
+    }
+    return store.dispatch(
+      { type: 'object.create', kind: 'conversation', data: { kind: 'main', owner: person } },
+      'system',
+    ).id;
   }
 
   /** Bricht den laufenden Lauf eines Gesprächs ab. Die Antwort bleibt als „gestoppt“ stehen. */
@@ -135,9 +175,14 @@ export class ChatService {
   /** Ein neues Gespräch heißt wie seine erste Nachricht, bis jemand es umbenennt. */
   #nameConversation(message: Message): void {
     const { store } = this.#options;
-    const conversation = store.get(message.data.conversationId) as
-      JarvObject<'conversation'> | undefined;
-    if (conversation?.kind !== 'conversation' || conversation.data.title) return;
+    const conversation = store.get(message.data.conversationId) as Conversation | undefined;
+    if (
+      conversation?.kind !== 'conversation' ||
+      conversation.data.kind === 'main' ||
+      conversation.data.title
+    ) {
+      return;
+    }
     store.dispatch(
       {
         type: 'object.update',
@@ -159,10 +204,21 @@ export class ChatService {
   }
 
   async #respond(message: Message): Promise<void> {
-    const { store, knowledge, journal, notebook, provider, tools, flushIntervalMs, now, timeZone } =
-      this.#options;
+    const {
+      store,
+      knowledge,
+      journal,
+      skills,
+      jobs,
+      provider,
+      tools,
+      flushIntervalMs,
+      now,
+      timeZone,
+      people,
+    } = this.#options;
     const { conversationId } = message.data;
-    const conversation = store.get(conversationId) as JarvObject<'conversation'> | undefined;
+    const conversation = store.get(conversationId) as Conversation | undefined;
     if (!conversation || this.#closed.signal.aborted) return;
 
     const abort = new AbortController();
@@ -208,7 +264,11 @@ export class ChatService {
       );
       lastFlush = Date.now();
     };
+    const { owner } = conversation.data;
     const context: RunContext = {
+      person: owner,
+      conversationId,
+      signal: abort.signal,
       attach: (id) => {
         if (!reply.attachments.includes(id)) reply.attachments.push(id);
         flush();
@@ -223,6 +283,8 @@ export class ChatService {
         flush();
       },
     };
+    /** Die Subagenten dieses Laufs; was am Ende noch läuft, ist gestoppt. */
+    const subagents = new Set<string>();
     const setPhase = (phase: ReplyPhase) => {
       if (reply.phase === phase) return;
       reply.phase = phase;
@@ -245,9 +307,12 @@ export class ChatService {
           agentName,
           knowledge,
           journal,
-          notebook,
+          skills,
           now: now(),
           timeZone: timeZone(),
+          people: people(),
+          person: owner,
+          conversation: conversation.data,
         }),
         sessionId: conversation.data.sessionId,
         tools,
@@ -280,6 +345,16 @@ export class ChatService {
             if (!output.ok) context.gesture('headshake');
             setPhase('thinking');
             break;
+          case 'subagent_started':
+            subagents.add(output.id);
+            jobs.agentStarted(conversationId, output.id, output.title, output.prompt);
+            break;
+          case 'subagent_progress':
+            jobs.agentProgress(output.id, output.text);
+            break;
+          case 'subagent_ended':
+            jobs.agentEnded(output.id, output.state, output.summary);
+            break;
           case 'done':
             if (message.data.role === 'event' && reply.text.trim() === SILENT_REPLY) {
               // Nichts Neues: Das Gespräch bleibt, wie es war.
@@ -291,12 +366,14 @@ export class ChatService {
               if (message.data.event) {
                 this.#options.onEventReply({
                   event: message.data.event,
-                  text: reply.text,
+                  messageId: replyId,
                   conversationId,
                 });
               }
               journal.add({
                 channel: conversation.data.channel,
+                person: owner,
+                conversationId,
                 request: message.data.event
                   ? `[${message.data.event.source}] ${message.data.event.title || message.data.text}`
                   : message.data.text,
@@ -327,6 +404,7 @@ export class ChatService {
       finish({ status: 'error', error: 'failed' });
     } finally {
       clearTimeout(pending);
+      jobs.runEnded(subagents);
       this.#closed.signal.removeEventListener('abort', onClose);
       if (this.#running.get(conversationId) === abort) this.#running.delete(conversationId);
     }

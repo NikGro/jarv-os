@@ -1,9 +1,9 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { useAccount } from '../account.js';
-import { useJarvState } from '../jarv.js';
-import { GestureQueue, type GestureCue } from './gesture.js';
-import { deriveMood, nextMoodChange, type Mood } from './mood.js';
-import { isTyping, subscribeTyping } from './typing.js';
+import { useAccount } from '@/account';
+import { useJarvState } from '@/jarv';
+import { GestureQueue, type GestureCue } from '@/creature/gesture';
+import { deriveMood, nextMoodChange, type Mood } from '@/creature/mood';
+import { isTyping, subscribeTyping } from '@/creature/typing';
 
 const activityEvents = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart'] as const;
 

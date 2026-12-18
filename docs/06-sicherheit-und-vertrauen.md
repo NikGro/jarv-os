@@ -10,7 +10,7 @@ Ein Agent mit Shell, Browser, E-Mail und Smart-Home-Zugriff ist mächtig und dam
 | **Fehlverhalten des Modells** | `rm -rf ~/Dokumente` aus Versehen | Snapshots, Werkbänke, Berechtigungsstufen |
 | **Abfluss von Zugangsdaten** | Eine manipulierte Webseite bringt den Agenten dazu, Passwörter zu versenden | Taint-Tracking + Freigaben; Claude-Token für den Agenten unerreichbar |
 | **Ausbruch aus dem Arbeitsplatz** | Exploit im Container | Unprivilegierte Incus-Container, seccomp/AppArmor, kein Incus-Socket, optional Werkbänke als VM |
-| **Fremde im Netz** | Jemand im WLAN öffnet die Web-GUI | Passwort aus dem Onboarding, Sitzungen pro Gerät, Bremse bei Fehlversuchen |
+| **Fremde im Netz** | Jemand im WLAN öffnet die Web-GUI | Konten mit Benutzername und Passwort, Sitzungen pro Gerät, Bremse bei Fehlversuchen |
 | **Fremde Absender** | Jemand schreibt dem Telegram-Bot | Kanal-Identitätsbindung, Quarantäne |
 | **Kompromittierte Erweiterung** | Bösartiger MCP-Server | Container-Isolation, Netz-Allowlist, Manifest-Berechtigungen, Katalog-Review |
 | **Kontingent leer** | Endlosschleife eines Auslösers | Reserve für Gespräche, Limits pro Auslöser, Schleifen-Erkennung, Hinweis in den Einstellungen |
@@ -21,7 +21,7 @@ Jedes Tool (nativ, Integration, MCP) hat eine **Risikoklasse** und eine **Standa
 
 | Stufe | Bedeutung | Typische Beispiele |
 |-------|-----------|-------------------|
-| 🟢 **Frei** | ohne Nachfrage | lesen, suchen, Listen bearbeiten, im Zuhause arbeiten, Browser bedienen, neue Netzwerkziele, gelernte Skripte ausführen |
+| 🟢 **Frei** | ohne Nachfrage | lesen, suchen, Aufgaben bearbeiten, im Zuhause arbeiten, Browser bedienen, neue Netzwerkziele, gelernte Skripte ausführen |
 | 🟡 **Ankündigen** | wird ausgeführt, aber sichtbar gemeldet; Undo-Fenster | Licht und Geräte schalten, Dateien überschreiben, Termine eintragen, Nachrichten an bekannte Kontakte, Formulare ohne Kosten |
 | 🟠 **Nachfragen** | Freigabe-Karte (Chat/Push/Telegram) | Geld ausgeben, Unumkehrbares (endgültig löschen, Verträge, Kündigungen), Nachrichten an neue Empfänger, Türschloss/Alarmanlage |
 | 🔴 **Verboten** | nie | Supervisor-Funktionen, Claude-Token, Löschen von Backups |
@@ -30,20 +30,36 @@ Jedes Tool (nativ, Integration, MCP) hat eine **Risikoklasse** und eine **Standa
 - **Freigaben sind Widgets** mit klarer Zusammenfassung (*was*, *womit*, *an wen*) und optional „Immer erlauben für …“ (wird zur Regel, in der GUI sichtbar und widerrufbar).
 - **Kontext erhöht die Stufe:** Ist der aktuelle Lauf durch nicht vertrauenswürdige Inhalte „befleckt“ (siehe unten), werden 🟡-Aktionen mit Außenwirkung zu 🟠.
 
+### Freigabe von Befehlen
+
+Befehle im Arbeitsplatz (`run_command`, Hintergrundprozesse) und Befehle, die später unbeaufsichtigt laufen (Beobachter, Vorab-Skripte von Zeitplänen), prüft der Core, bevor sie laufen oder abgelegt werden. Wie streng, stellt man unter **Einstellungen → Freigaben** für die ganze Instanz ein:
+
+| Modus | Verhalten |
+|-------|-----------|
+| **Jeder Befehl** | Der Agent fragt vor jedem Befehl. |
+| **Gefährliche** (Standard) | Er fragt nur vor Befehlen, die viel kaputt machen können: rekursiv löschen, direkt auf Datenträger schreiben, Rechte ändern oder `sudo`, Skripte aus dem Netz in die Shell leiten, Git-Verlauf überschreiben, Prozesse beenden oder herunterfahren, Container und Volumes entfernen, Tabellen löschen, `crontab -r`. Alles andere läuft sofort. |
+| **Alles frei** | Er fragt nie. Die Einstellung warnt deutlich, dass dann auch gefährliche Befehle sofort laufen. |
+
+- **Die Rückfrage** hängt als Karte an der laufenden Antwort: Was der Befehl ist, wobei er gefährlich ist, und die Knöpfe **Einmal erlauben**, **Für diese Sitzung**, **Für heute**, **Für immer** und **Ablehnen**. Bis zur Entscheidung wartet der Agent; nach 15 Minuten ohne Antwort, oder wenn die Antwort gestoppt wird, gilt der Befehl als abgelehnt, und der Agent erfährt das.
+- **Reichweite:** Freigaben gelten für die Gefahr, nicht für den genauen Befehl. **Sitzung** heißt: dieses Gespräch, bis eine Stunde lang kein Befehl mehr kam (oder Jarv-OS neu startet). **Heute** gilt bis Mitternacht in der Zeitzone von Jarv-OS. **Für immer** gilt, bis man es zurücknimmt. Freigaben für heute und für immer gelten für alle Personen und stehen unter „Freigaben“, wo man sie widerruft.
+- **Nur über die Knöpfe:** Rückfragen legt nur der Core an, und entschieden werden sie über eine eigene Anfrage (`approvals.decide`), nie über eine Aktion. Sie gehören zu ihrem Gespräch und verschwinden mit ihm.
+
 ## Zugang zur Oberfläche
 
-Web-GUI und Apps sind durch **ein Passwort** geschützt, das man beim ersten Öffnen festlegt. Vorher zeigt Jarv-OS nur die Einrichtung, danach nur die Anmeldung. Ohne gültige Sitzung gibt es keine Daten.
+Web-GUI und Apps sind durch **Konten mit Benutzername und Passwort** geschützt. Das erste Konto legt man beim ersten Öffnen an; vorher zeigt Jarv-OS nur die Einrichtung, danach nur die Anmeldung. Ohne gültige Sitzung gibt es keine Daten.
 
-- **Speicherung:** Vom Passwort liegt nur ein scrypt-Hash im Datenverzeichnis (`geheim/zugang.json`, nur für den Core lesbar). Von jeder Sitzung liegt nur ein SHA-256-Hash ihres zufälligen Tokens dort, nie das Token selbst. Ist die Datei beschädigt, startet der Core nicht, statt eine neue Einrichtung anzubieten.
+- **Gleichberechtigte Konten:** Es gibt keine Admins. Jede angemeldete Person kann unter „Personen“ weitere Konten anlegen und andere entfernen; das letzte Konto bleibt immer. Mit einem Konto verschwinden seine Sitzungen, Gespräche und das Wissen über die Person.
+- **Was wem gehört:** Gespräche, Aufgaben, Zeitpläne, Webhooks und Beobachter gehören der Person, die sie anlegt (oder für die der Agent sie im Gespräch anlegt); Nachrichten folgen ihrem Gespräch. Der Sync schickt jedem Gerät nur, was seiner Person gehört; Aktionen auf Fremdes lehnt der Core ab, und Besitzer und Art eines Objekts legt nur der Core fest. Was aus der Zeit vor den Konten stammt, übernimmt die erste Person. Das Journal und das Wissen über den Nutzer sind ebenfalls je Person getrennt. Das Wesen, der Charakter und die Skills sind gemeinsam. Wird ein Konto entfernt, verschwindet alles, was ihm gehört.
+- **Speicherung:** Von jedem Passwort liegt nur ein scrypt-Hash im Datenverzeichnis (`geheim/zugang.json`, nur für den Core lesbar), dazu Benutzername und Profil. Von jeder Sitzung liegt nur ein SHA-256-Hash ihres zufälligen Tokens dort, nie das Token selbst. Ist die Datei beschädigt, startet der Core nicht, statt eine neue Einrichtung anzubieten.
 - **Browser** bekommen ein Cookie (`HttpOnly`, `SameSite=Strict`, `Secure` über HTTPS). Der Core nimmt es nur an, wenn die Anfrage von der eigenen Oberfläche kommt (Prüfung der Herkunft), damit fremde Seiten es nicht benutzen können.
-- **Apps** melden sich mit demselben Passwort oder mit dem Einmal-Code aus dem QR-Code der Kopplung an (zehn Minuten gültig, nur einmal, nur der jeweils neueste) und bekommen ein Token, das sie selbst sicher aufbewahren. Sie schicken es als `Authorization: Bearer` oder beim Sync als WebSocket-Unterprotokoll.
+- **Apps** melden sich mit Benutzername und Passwort oder mit dem Einmal-Code aus dem QR-Code der Kopplung an (zehn Minuten gültig, nur einmal, nur der jeweils neueste, im Konto der Person, die ihn erzeugt hat) und bekommen ein Token, das sie selbst sicher aufbewahren. Sie schicken es als `Authorization: Bearer` oder beim Sync als WebSocket-Unterprotokoll.
 - **Der Sync** prüft die Sitzung beim Verbinden. Ohne gültige Sitzung schließt der Core die Verbindung mit dem Code 4401, und die Oberfläche wechselt zur Anmeldung. Wird ein Gerät abgemeldet, trennt der Core seine offenen Verbindungen sofort.
-- **Fehlversuche:** Nach fünf falschen Passwörtern von derselben Adresse muss jeder weitere Versuch warten, mit jedem Fehlversuch doppelt so lange (höchstens 15 Minuten).
-- **Verwaltung** in den Einstellungen unter „Zugang“: alle angemeldeten Geräte mit letzter Nutzung, einzelne abmelden, hier abmelden, Passwort ändern. Beim Ändern des Passworts werden alle anderen Geräte abgemeldet. Sitzungen, die 90 Tage nicht benutzt wurden, verfallen.
+- **Fehlversuche:** Ein unbekannter Benutzername dauert so lange wie ein falsches Passwort und bekommt dieselbe Antwort, damit sich Konten nicht erraten lassen. Nach fünf Fehlversuchen von derselben Adresse muss jeder weitere Versuch warten, mit jedem Fehlversuch doppelt so lange (höchstens 15 Minuten).
+- **Verwaltung** in den Einstellungen unter „Zugang“: die angemeldeten Geräte des eigenen Kontos mit letzter Nutzung, einzelne abmelden, hier abmelden, Passwort ändern. Beim Ändern des Passworts werden alle anderen Geräte dieses Kontos abgemeldet. Sitzungen, die 90 Tage nicht benutzt wurden, verfallen.
 - **Von unterwegs** läuft alles durch den Ende-zu-Ende-verschlüsselten Tunnel über den Projekt-Server; dort gelten dieselben Sitzungen. Der Server kennt weder Passwort noch Token und sieht keine Inhalte. Er lässt nur Geräte herein, die ihren Schlüssel beweisen, begrenzt Größe und Zahl der Verbindungen und trennt langsame Gegenstellen.
 - **Offen bleiben** nur die Dateien der Oberfläche selbst (sie enthalten keine Daten), `/health` und die Anmeldung.
 
-Bis zum ersten Öffnen kann jeder im Netz das Passwort festlegen. Deshalb gehört die Einrichtung direkt nach dem Start erledigt; der Bildschirm am Gerät führt per QR-Code dorthin.
+Bis zum ersten Öffnen kann jeder im Netz das erste Konto anlegen. Deshalb gehört die Einrichtung direkt nach dem Start erledigt; der Bildschirm am Gerät führt per QR-Code dorthin.
 
 ## Prompt-Injection: Taint-Tracking
 
@@ -84,14 +100,14 @@ Der Tresor speichert Passwörter, Keys und Logins verschlüsselt im Supervisor. 
 ## Umkehrbarkeit
 
 - **Snapshots** des Zuhauses: automatisch vor riskanten Operationen, stündlich/täglich rollierend; Wiederherstellung per GUI (ganz oder einzelne Dateien)
-- **Objekt-Historie:** Jede Änderung an Aufgaben, Listen, Triggern, Skills und Gedächtnis ist im Event-Log und kann zurückgedreht werden („Was hat der Agent heute geändert? → Rückgängig“)
+- **Objekt-Historie:** Jede Änderung an Aufgaben, Triggern, Skills und Gedächtnis ist im Event-Log und kann zurückgedreht werden („Was hat der Agent heute geändert? → Rückgängig“)
 - **Undo-Fenster** für 🟡-Aktionen (z. B. 10 s, bevor die E-Mail wirklich rausgeht, wenn sie freigegeben ist)
 
 ## Transparenz
 
 - **Journal:** lückenlos, menschenlesbar, mit Verweis auf Lauf, Auslöser, benutzte Skills und Kosten
 - **„Warum?“** an jeder Agentenaktion: zeigt Auslöser, Begründung (Kurzfassung) und genutzte Notizen
-- **Datenexport:** alles (Charakter, Nutzer, Journal, Notizbuch, Skills, Objekte, Dateien) als offenes Format exportierbar. Kein Lock-in.
+- **Datenexport:** alles (Charakter, Nutzer, Journal, Skills, Objekte, Dateien) als offenes Format exportierbar. Kein Lock-in.
 
 ## Datenschutz
 

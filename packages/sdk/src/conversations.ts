@@ -12,7 +12,10 @@ export interface ConversationSummary {
   busy: boolean;
 }
 
-/** Alle Gespräche, zuletzt aktive zuerst. */
+/**
+ * Die Gespräche zum Anzeigen: der Hauptchat zuerst, dann die Unterchats, zuletzt aktive
+ * zuerst. Vorschläge des Agenten erscheinen erst, wenn die Person sie annimmt.
+ */
 export function summarizeConversations(objects: ObjectMap): ConversationSummary[] {
   const stats = new Map<string, { last: string; count: number; busy: boolean }>();
   for (const message of objectsOfKind(objects, 'message')) {
@@ -23,6 +26,7 @@ export function summarizeConversations(objects: ObjectMap): ConversationSummary[
     stats.set(message.data.conversationId, entry);
   }
   return objectsOfKind(objects, 'conversation')
+    .filter((conversation) => !conversation.data.suggested)
     .map((conversation) => {
       const entry = stats.get(conversation.id);
       return {
@@ -32,11 +36,31 @@ export function summarizeConversations(objects: ObjectMap): ConversationSummary[
         busy: entry?.busy ?? false,
       };
     })
-    .sort((a, b) => b.lastActivity.localeCompare(a.lastActivity));
+    .sort(
+      (a, b) =>
+        Number(b.conversation.data.kind === 'main') - Number(a.conversation.data.kind === 'main') ||
+        b.lastActivity.localeCompare(a.lastActivity),
+    );
+}
+
+/** Der Hauptchat der angemeldeten Person; der Core legt ihn für jedes Konto an. */
+export function mainConversation(objects: ObjectMap): Conversation | undefined {
+  return objectsOfKind(objects, 'conversation').find((c) => c.data.kind === 'main');
 }
 
 export function messagesOf(objects: ObjectMap, conversationId: string): Message[] {
   return objectsOfKind(objects, 'message').filter((m) => m.data.conversationId === conversationId);
+}
+
+/** Das Hatching in einem Gespräch: das Ereignis, mit dem der Agent es eröffnet hat. */
+export function hatchingOf(objects: ObjectMap, conversationId: string): Message | undefined {
+  return messagesOf(objects, conversationId).find((m) => m.data.event?.source === 'hatching');
+}
+
+/** Ob alle Punkte eines Ereignisses abgehakt sind; ohne Punkte ist nichts abzuarbeiten. */
+export function agendaDone(message: Message): boolean {
+  const agenda = message.data.event?.agenda ?? [];
+  return agenda.length > 0 && agenda.every((item) => item.done);
 }
 
 export function sendAction(conversationId: string, text: string): Action {

@@ -1,10 +1,12 @@
+import { ArrowUp, LoaderCircle, Mic, Square } from 'lucide-react';
 import { useEffect, useRef, useState, type SubmitEvent } from 'react';
-import { ErrorNote } from '../components.js';
-import { useI18n } from '../i18n.js';
-import { setTyping } from '../creature/typing.js';
-import { Icon } from '../icons.js';
-import { useSettings } from '../settings.js';
-import { dictationBlocker, useDictation } from '../speech/useDictation.js';
+import { ErrorNote } from '@/components/error-note';
+import { Button } from '@/components/ui/button';
+import { setTyping } from '@/creature/typing';
+import { useI18n } from '@/i18n';
+import { cn } from '@/lib/utils';
+import { useSettings } from '@/settings';
+import { dictationBlocker, useDictation } from '@/speech/useDictation';
 
 /** Höchste Höhe des Eingabefelds, danach scrollt es. */
 const MAX_HEIGHT = 220;
@@ -92,15 +94,20 @@ export function Composer({
 
   const blocker = blocked ? dictationBlocker(engine) : null;
   const showStop = busy && !text.trim();
+  const dictateLabel = t(listening ? 'speech.dictate.stop' : 'speech.dictate');
   return (
     <>
-      <form className="composer" onSubmit={submit}>
+      <form
+        className="flex items-end gap-2 rounded-3xl border bg-secondary p-1.5 pl-4 shadow-lg shadow-black/10 transition-colors focus-within:border-primary"
+        onSubmit={submit}
+      >
         <textarea
           ref={area}
           rows={1}
           value={text}
           placeholder={placeholder}
           aria-label={placeholder}
+          className="max-h-[220px] flex-1 resize-none bg-transparent py-2.5 outline-none placeholder:text-muted-foreground"
           onChange={(e) => {
             setText(e.target.value);
           }}
@@ -111,33 +118,40 @@ export function Composer({
             }
           }}
         />
-        <button
+        <Button
           type="button"
-          className={`round-button mic ${dictation.state}`}
-          aria-label={t(listening ? 'speech.dictate.stop' : 'speech.dictate')}
+          variant="ghost"
+          size="icon"
+          className={cn(
+            'rounded-full text-muted-foreground',
+            listening && 'animate-pulse bg-primary/15 text-primary',
+          )}
+          aria-label={dictateLabel}
           aria-pressed={listening}
-          title={t(listening ? 'speech.dictate.stop' : 'speech.dictate')}
+          title={dictateLabel}
           disabled={dictation.state === 'transcribing'}
           onClick={toggleDictation}
         >
-          {dictation.state === 'transcribing' ? (
-            <span className="spinner" aria-hidden="true" />
-          ) : (
-            <Icon name="mic" />
-          )}
-        </button>
-        <button
+          {dictation.state === 'transcribing' ? <LoaderCircle className="animate-spin" /> : <Mic />}
+        </Button>
+        <Button
           type="submit"
-          className={`round-button ${showStop ? 'stop' : 'accent'}`}
+          size="icon"
+          variant={showStop ? 'secondary' : 'default'}
+          className="rounded-full"
           aria-label={showStop ? t('chat.stop') : t('chat.send')}
           title={showStop ? t('chat.stop') : t('chat.send')}
           disabled={showStop ? false : disabled || !text.trim()}
         >
-          <Icon name={showStop ? 'stop' : 'send'} />
-        </button>
+          {showStop ? <Square className="fill-current" /> : <ArrowUp />}
+        </Button>
       </form>
-      {blocker && <p className="muted composer-note">{t(`speech.blocked.${blocker}`)}</p>}
-      <ErrorNote error={dictation.error} />
+      {blocker && (
+        <p className="text-center text-[13px] text-muted-foreground">
+          {t(`speech.blocked.${blocker}`)}
+        </p>
+      )}
+      <ErrorNote error={dictation.error} className="text-center" />
     </>
   );
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isLoopback, qrPath } from './qr.js';
+import { isLoopback, qrPath } from '@/pairing/qr';
 
 describe('Koppeln', () => {
   it('zeichnet den QR-Code als Pfad mit Ruhezone', () => {

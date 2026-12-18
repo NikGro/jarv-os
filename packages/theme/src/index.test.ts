@@ -49,10 +49,12 @@ describe('createTheme', () => {
 });
 
 describe('themeToCssVariables', () => {
-  it('erzeugt kebab-case Variablen ohne den Modus', () => {
-    const vars = themeToCssVariables(createTheme(defaultCreatureColor, 'light'));
-    expect(vars['--accent-soft']).toBeDefined();
-    expect(vars['--mode']).toBeUndefined();
+  it('setzt den Akzent des Wesens als Hauptfarbe von shadcn/ui', () => {
+    const theme = createTheme(defaultCreatureColor, 'light');
+    const vars = themeToCssVariables(theme);
+    expect(vars['--primary']).toBe(theme.accent);
+    expect(vars['--accent']).toBe(theme.accentSoft);
+    expect(Object.values(vars).every((value) => value.length > 0)).toBe(true);
   });
 });
 

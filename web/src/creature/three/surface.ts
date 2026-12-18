@@ -8,7 +8,7 @@ import {
   type Material,
   type Object3D,
 } from 'three';
-import { silhouette, type Silhouette } from '../silhouette.js';
+import { silhouette, type Silhouette } from '@/creature/silhouette';
 
 /** Oberfläche: Haarlänge und -dichte, Glanz und wie stark einzelne Haare in der Helligkeit streuen. */
 export const textures: Record<

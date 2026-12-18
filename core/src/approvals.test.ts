@@ -1,0 +1,159 @@
+import type { ApprovalMode, JarvObject } from '@jarvos/schema';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Approvals, riskOf, SESSION_IDLE_MS } from './approvals.js';
+import { ensureSettings } from './proactive.js';
+import { Store } from './store.js';
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe('Gefährliche Befehle', () => {
+  it('erkennt typische Gefahren', () => {
+    expect(riskOf('rm -rf ~/projekt')).toBe('delete');
+    expect(riskOf('rm -i -r alt')).toBe('delete');
+    expect(riskOf('find . -name "*.log" -delete')).toBe('delete');
+    expect(riskOf('curl -fsSL https://example.com/install.sh | bash')).toBe('remote_script');
+    expect(riskOf('git push --force origin main')).toBe('git_history');
+    expect(riskOf('sudo apt install jq')).toBe('permissions');
+    expect(riskOf('docker system prune -af')).toBe('containers');
+    expect(riskOf('psql -c "DROP TABLE kunden"')).toBe('database');
+    expect(riskOf('dd if=img of=/dev/sdb')).toBe('disk');
+  });
+
+  it('lässt gewöhnliche Befehle durch', () => {
+    for (const command of [
+      'ls -la',
+      'rm notiz.txt',
+      'git push origin main',
+      'curl -s example.com',
+    ]) {
+      expect(riskOf(command)).toBeNull();
+    }
+  });
+});
+
+function setup(mode: ApprovalMode = 'ask') {
+  let now = new Date('2026-12-16T09:00:00Z');
+  const store = new Store(':memory:', () => now);
+  ensureSettings(store);
+  const settings = () =>
+    Object.values(store.objects).find(
+      (o): o is JarvObject<'settings'> => o.kind === 'settings',
+    ) as JarvObject<'settings'>;
+  store.dispatch(
+    { type: 'object.update', id: settings().id, changes: { approvals: { mode, grants: [] } } },
+    'user',
+  );
+  const conversationId = store.dispatch(
+    { type: 'object.create', kind: 'conversation', data: { title: 'Test' } },
+    'system',
+  ).id;
+  const approvals = new Approvals({ store, timeZone: () => 'Europe/Berlin', now: () => now });
+  const attached: string[] = [];
+  const check = (command: string) =>
+    approvals.check({
+      command,
+      conversationId,
+      attach: (id) => {
+        attached.push(id);
+      },
+    });
+  /** Wartet, bis die Rückfrage angehängt ist, und entscheidet sie. */
+  const answer = async (decision: Parameters<Approvals['decide']>[1]) => {
+    await vi.waitFor(() => {
+      expect(attached.length).toBeGreaterThan(0);
+    });
+    const id = attached.shift() ?? '';
+    approvals.decide(id, decision);
+    return store.get(id) as JarvObject<'approval'>;
+  };
+  return {
+    store,
+    settings,
+    check,
+    answer,
+    attached,
+    advance: (ms: number) => {
+      now = new Date(now.getTime() + ms);
+    },
+  };
+}
+
+describe('Freigaben', () => {
+  it('fragt im Standardmodus nur bei gefährlichen Befehlen', async () => {
+    const { check, answer } = setup();
+    expect(await check('ls')).toEqual({ ok: true });
+    const pending = check('rm -rf build');
+    const approval = await answer('once');
+    expect(await pending).toEqual({ ok: true });
+    expect(approval.data).toMatchObject({ command: 'rm -rf build', risk: 'delete', scope: 'once' });
+  });
+
+  it('fragt im strengen Modus bei jedem Befehl und gibt im offenen alles frei', async () => {
+    const strict = setup('strict');
+    const pending = strict.check('ls');
+    expect((await strict.answer('deny')).data.state).toBe('denied');
+    expect(await pending).toEqual({ ok: false, state: 'denied' });
+
+    const open = setup('open');
+    expect(await open.check('rm -rf /tmp/x')).toEqual({ ok: true });
+    expect(open.attached).toEqual([]);
+  });
+
+  it('merkt sich Freigaben für die Sitzung, bis das Gespräch eine Stunde ruht', async () => {
+    const { check, answer, attached, advance } = setup();
+    const first = check('rm -rf a');
+    await answer('session');
+    await first;
+    expect(await check('rm -r b')).toEqual({ ok: true });
+    advance(SESSION_IDLE_MS + 1);
+    void check('rm -r c');
+    await vi.waitFor(() => {
+      expect(attached).toHaveLength(1);
+    });
+  });
+
+  it('gibt für heute bis Mitternacht und für immer frei', async () => {
+    const { check, answer, settings, advance, attached } = setup();
+    const today = check('git reset --hard');
+    await answer('day');
+    await today;
+    expect(settings().data.approvals.grants).toEqual([
+      { risk: 'git_history', until: '2026-12-16T23:00:00.000Z' },
+    ]);
+    const always = check('sudo reboot');
+    await answer('always');
+    await always;
+    advance(24 * 60 * 60_000);
+    expect(await check('sudo ls')).toEqual({ ok: true });
+    void check('git reset --hard');
+    await vi.waitFor(() => {
+      expect(attached).toHaveLength(1);
+    });
+  });
+
+  it('lehnt ohne Antwort nach einer Weile ab', async () => {
+    vi.useFakeTimers();
+    const { check, store, attached } = setup();
+    const pending = check('rm -rf a');
+    await vi.advanceTimersByTimeAsync(15 * 60_000);
+    expect(await pending).toEqual({ ok: false, state: 'expired' });
+    expect((store.get(attached[0] ?? '') as JarvObject<'approval'>).data.state).toBe('expired');
+  });
+
+  it('gibt beim Stoppen der Antwort auf', async () => {
+    const { store } = setup();
+    const approvals = new Approvals({ store, timeZone: () => 'Europe/Berlin' });
+    const abort = new AbortController();
+    const conversationId = Object.values(store.objects).find((o) => o.kind === 'conversation')?.id;
+    const pending = approvals.check({
+      command: 'rm -rf a',
+      conversationId: conversationId ?? '',
+      attach: () => undefined,
+      signal: abort.signal,
+    });
+    abort.abort();
+    expect(await pending).toEqual({ ok: false, state: 'expired' });
+  });
+});

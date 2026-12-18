@@ -4,12 +4,18 @@ import {
   type LoginRequest,
   type SessionInfo,
 } from '@jarvos/schema';
-import { useEffect, useId, useState, type SubmitEvent } from 'react';
-import { Card, ConfirmButton, ErrorNote } from './components.js';
-import { Creature } from './creature/Creature.js';
-import { formatDateTime } from './format.js';
-import { useI18n } from './i18n.js';
-import { useClient, useRemote } from './jarv.js';
+import { useEffect, useState, type SubmitEvent } from 'react';
+import { LogOut, X } from 'lucide-react';
+import { ConfirmButton } from '@/components/confirm-button';
+import { ErrorNote } from '@/components/error-note';
+import { Field } from '@/components/field';
+import { Section } from '@/components/section';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Creature } from '@/creature/Creature';
+import { formatDateTime } from '@/format';
+import { useI18n } from '@/i18n';
+import { useClient, useRemote } from '@/jarv';
 
 /** Schickt eine Anfrage an `/auth/*` und wirft den Fehlertext des Cores. */
 async function authPost(path: 'setup' | 'login' | 'logout', body: object): Promise<void> {
@@ -25,7 +31,7 @@ async function authPost(path: 'setup' | 'login' | 'logout', body: object): Promi
 }
 
 /** Ein Passwortfeld mit Beschriftung. */
-function PasswordField({
+export function PasswordField({
   label,
   value,
   onChange,
@@ -40,39 +46,31 @@ function PasswordField({
   hint?: string;
   autoFocus?: boolean;
 }) {
-  const id = useId();
   return (
-    <div className="field">
-      <label htmlFor={id}>{label}</label>
-      <input
-        id={id}
+    <Field label={label} hint={hint}>
+      <Input
         type="password"
         value={value}
         autoComplete={autoComplete}
         autoFocus={autoFocus}
         required
-        aria-describedby={hint ? `${id}-hint` : undefined}
         onChange={(e) => {
           onChange(e.target.value);
         }}
       />
-      {hint && (
-        <span id={`${id}-hint`} className="muted small">
-          {hint}
-        </span>
-      )}
-    </div>
+    </Field>
   );
 }
 
 /**
- * Erster Start: Passwort festlegen. Danach: anmelden. Nach Erfolg setzt der Core das
+ * Erster Start: erstes Konto anlegen. Danach: mit Benutzername und Passwort anmelden. Nach Erfolg setzt der Core das
  * Sitzungs-Cookie, und der Client verbindet sich neu.
  */
 export function AuthScreen() {
   const { t } = useI18n();
   const jarv = useClient();
   const [status, setStatus] = useState<AuthStatus | null>(null);
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [repeat, setRepeat] = useState('');
   const [pending, setPending] = useState(false);
@@ -105,7 +103,7 @@ export function AuthScreen() {
     }
     setPending(true);
     setError(null);
-    authPost(setup ? 'setup' : 'login', { password } satisfies LoginRequest)
+    authPost(setup ? 'setup' : 'login', { username, password } satisfies LoginRequest)
       .then(() => {
         jarv.reconnect();
       })
@@ -116,32 +114,60 @@ export function AuthScreen() {
   };
 
   return (
-    <main className="auth-screen">
-      <form className="auth-card" onSubmit={submit}>
+    <main className="grid min-h-dvh place-items-center overflow-y-auto p-4">
+      <form
+        className="grid w-full max-w-sm justify-items-center gap-4 rounded-3xl border bg-card p-7 shadow-xl backdrop-blur-xl"
+        onSubmit={submit}
+      >
         <Creature size={120} mood={pending ? 'thinking' : 'awake'} />
         {status && (
           <>
-            <h1>{t(setup ? 'auth.setup.title' : 'auth.login.title')}</h1>
-            <p className="muted">{t(setup ? 'auth.setup.text' : 'auth.login.text')}</p>
-            <PasswordField
-              label={t('auth.password')}
-              value={password}
-              onChange={setPassword}
-              autoComplete={setup ? 'new-password' : 'current-password'}
-              autoFocus
-              {...(setup ? { hint: t('auth.password_hint', { min: PASSWORD_MIN_LENGTH }) } : {})}
-            />
-            {setup && (
+            <div className="grid gap-1 text-center">
+              <h1 className="text-2xl font-semibold tracking-tight">
+                {t(setup ? 'auth.setup.title' : 'auth.login.title')}
+              </h1>
+              <p className="text-muted-foreground">
+                {t(setup ? 'auth.setup.text' : 'auth.login.text')}
+              </p>
+            </div>
+            <div className="grid w-full gap-3">
+              <Field label={t('auth.username')}>
+                <Input
+                  value={username}
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  required
+                  autoFocus
+                  onChange={(e) => {
+                    setUsername(e.target.value);
+                  }}
+                />
+              </Field>
               <PasswordField
-                label={t('auth.password_repeat')}
-                value={repeat}
-                onChange={setRepeat}
-                autoComplete="new-password"
+                label={t('auth.password')}
+                value={password}
+                onChange={setPassword}
+                autoComplete={setup ? 'new-password' : 'current-password'}
+                {...(setup ? { hint: t('auth.password_hint', { min: PASSWORD_MIN_LENGTH }) } : {})}
               />
-            )}
-            <button type="submit" className="button primary" disabled={pending || !password}>
+              {setup && (
+                <PasswordField
+                  label={t('auth.password_repeat')}
+                  value={repeat}
+                  onChange={setRepeat}
+                  autoComplete="new-password"
+                />
+              )}
+            </div>
+            <Button
+              type="submit"
+              size="lg"
+              className="w-full"
+              disabled={pending || !username || !password}
+            >
               {pending ? t('auth.pending') : t(setup ? 'auth.setup.submit' : 'auth.login.submit')}
-            </button>
+            </Button>
           </>
         )}
         <ErrorNote error={error} />
@@ -155,22 +181,22 @@ function SessionRow({ session }: { session: SessionInfo }) {
   const jarv = useClient();
   const [error, setError] = useState<string | null>(null);
   return (
-    <li className="session">
-      <div>
-        <strong>{session.name}</strong>
-        <span className="muted small">
+    <li className="flex flex-wrap items-center gap-3 border-t pt-3 first:border-t-0 first:pt-0">
+      <div className="grid min-w-0 flex-1 gap-0.5">
+        <strong className="truncate font-medium">{session.name}</strong>
+        <span className="text-sm text-muted-foreground">
           {session.current
             ? t('access.current')
-            : `${t(`access.kind.${session.kind}`)} · ${t('access.last_used', {
+            : `${t(`access.kind.${session.kind}`)}, ${t('access.last_used', {
                 time: formatDateTime(session.lastUsedAt, locale),
               })}`}
         </span>
         <ErrorNote error={error} />
       </div>
       {session.current ? (
-        <button
-          type="button"
-          className="button secondary"
+        <Button
+          variant="secondary"
+          size="sm"
           onClick={() => {
             // Der Core trennt danach diese Verbindung, und die Anmeldung erscheint.
             authPost('logout', {}).catch((e: unknown) => {
@@ -178,11 +204,12 @@ function SessionRow({ session }: { session: SessionInfo }) {
             });
           }}
         >
+          <LogOut />
           {t('access.logout')}
-        </button>
+        </Button>
       ) : (
         <ConfirmButton
-          icon="close"
+          icon={X}
           showLabel
           label={t('access.revoke')}
           confirmLabel={t('access.confirm_revoke')}
@@ -227,8 +254,7 @@ function ChangePassword() {
   };
 
   return (
-    <form className="change-password" onSubmit={submit}>
-      <h3>{t('access.change')}</h3>
+    <form className="grid gap-3" onSubmit={submit}>
       <PasswordField
         label={t('access.current_password')}
         value={current}
@@ -242,12 +268,12 @@ function ChangePassword() {
         autoComplete="new-password"
         hint={`${t('auth.password_hint', { min: PASSWORD_MIN_LENGTH })} ${t('access.change_hint')}`}
       />
-      <div className="actions">
-        <button type="submit" className="button secondary" disabled={pending || !current || !next}>
+      <div className="flex items-center gap-3">
+        <Button type="submit" variant="secondary" disabled={pending || !current || !next}>
           {pending ? t('auth.pending') : t('access.change')}
-        </button>
+        </Button>
         {done && (
-          <span className="muted small" role="status">
+          <span className="text-sm text-success" role="status">
             {t('access.changed')}
           </span>
         )}
@@ -257,22 +283,23 @@ function ChangePassword() {
   );
 }
 
-/** Karte in den Einstellungen: angemeldete Geräte und Passwort. */
+/** Bereich in den Einstellungen: angemeldete Geräte und Passwort. */
 export function AccessSettings() {
   const { t } = useI18n();
   const { data: sessions, error } = useRemote('access.sessions', {}, 'access');
   return (
-    <Card className="access-settings">
-      <h2>{t('access.title')}</h2>
-      <p className="muted">{t('access.hint')}</p>
-      <h3>{t('access.sessions')}</h3>
-      <ErrorNote error={error} />
-      <ul className="sessions">
-        {sessions?.map((session) => (
-          <SessionRow key={session.id} session={session} />
-        ))}
-      </ul>
-      <ChangePassword />
-    </Card>
+    <>
+      <Section title={t('access.sessions')} description={t('access.hint')}>
+        <ErrorNote error={error} />
+        <ul className="grid gap-3">
+          {sessions?.map((session) => (
+            <SessionRow key={session.id} session={session} />
+          ))}
+        </ul>
+      </Section>
+      <Section title={t('access.change')}>
+        <ChangePassword />
+      </Section>
+    </>
   );
 }

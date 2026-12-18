@@ -1,4 +1,4 @@
-import { isUnread, notificationsOf } from '@jarvos/sdk';
+import { announcementsOf, objectsOfKind, previewText } from '@jarvos/sdk';
 import * as BackgroundTask from 'expo-background-task';
 import * as Notifications from 'expo-notifications';
 import * as TaskManager from 'expo-task-manager';
@@ -9,12 +9,12 @@ import { announcedUntil, loadPairing, markAnnounced } from './storage';
 
 /**
  * Ohne Apple-Pushes (die App kommt über SideStore) fragt die App selbst nach: iOS weckt
- * sie im Hintergrund, sie verbindet sich kurz, meldet neue Benachrichtigungen als
- * Mitteilung des Handys und trennt sich wieder.
+ * sie im Hintergrund, sie verbindet sich kurz, zeigt neue Nachrichten, mit denen Jarv
+ * sich von selbst meldet, als Mitteilung des Handys und trennt sich wieder.
  */
 const TASK = 'jarvos-notifications';
 
-/** Meldet ungelesene, nicht stille Benachrichtigungen, die seit dem letzten Mal neu sind. */
+/** Meldet die Nachrichten, mit denen Jarv sich seit dem letzten Mal gemeldet hat. */
 export async function announceNew(): Promise<void> {
   const pairing = await loadPairing();
   if (!pairing) return;
@@ -24,21 +24,21 @@ export async function announceNew(): Promise<void> {
   try {
     await whenOnline(client);
     const since = await announcedUntil();
-    const fresh = notificationsOf(client.state.objects)
-      .filter((n) => isUnread(n) && !n.data.quiet && isNewer(n.createdAt, since))
-      .reverse();
-    for (const n of fresh) {
+    const { objects } = client.state;
+    const name = objectsOfKind(objects, 'creature')[0]?.data.name ?? t('app.name');
+    const all = announcementsOf(objects);
+    for (const message of all.filter((m) => isNewer(m.updatedAt, since)).reverse()) {
       await Notifications.scheduleNotificationAsync({
         content: {
-          title: n.data.title || t(`notifications.source.${n.data.source}`),
-          body: n.data.body,
-          data: { notificationId: n.id, conversationId: n.data.conversationId },
+          title: name,
+          body: previewText(message.data.text),
+          data: { conversationId: message.data.conversationId },
         },
         trigger: null,
       });
     }
-    const newest = notificationsOf(client.state.objects)[0];
-    if (newest) await markAnnounced(newest.createdAt);
+    const newest = all[0];
+    if (newest) await markAnnounced(newest.updatedAt);
   } finally {
     client.close();
   }
