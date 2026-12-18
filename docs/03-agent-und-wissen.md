@@ -99,7 +99,7 @@ Jede Person hat ein **eigenes Konto** (siehe [Zugang zur Oberfläche](06-sicherh
 
 Der **Charakter ist gemeinsam**: Sagt eine Person „sieze bitte“, gilt das für alle. Dafür hat der Agent ein eigenes Werkzeug (`write_character`), getrennt von `write_user_memory`. Skills und das Zuhause sind gemeinsam.
 
-Der Prompt sagt dem Agenten außerdem, **wo** er spricht: im **Hauptchat** (dem festen Ort für alles, auch für Ereignisse; für größere Themen schlägt er dort mit `suggest_subchat` einen Unterchat vor) oder in einem **Unterchat** mit Titel und Auftrag, bei dessen Thema er bleibt. Aufgaben sind sein **Plan**: Vor Arbeit in mehreren Schritten legt er für jeden Schritt eine eigene Aufgabe an und hakt sie ab; Aufgaben für die Person sind, was nur sie tun kann.
+Der Prompt sagt dem Agenten außerdem, **wo** er spricht: im **Hauptchat** (dem festen Ort für alles, auch für Ereignisse; für größere Themen schlägt er dort mit `suggest_subchat` einen Unterchat vor) oder in einem **Unterchat** mit Titel und Auftrag, bei dessen Thema er bleibt. Aufgaben sind der **gemeinsame Plan** aus Bezeichnung und Inhalt: Vor Arbeit in mehreren Schritten legt er für jeden Schritt eine eigene Aufgabe an und hakt sie ab; offene Aufgaben kommen mit dem Herzschlag zu ihm zurück.
 
 ### Speicherort
 

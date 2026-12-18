@@ -224,7 +224,7 @@ describe('Proaktivität', () => {
     expect(settings().data.heartbeat.lastRunAt).toBe('2026-12-16T09:00:00.000Z');
 
     store.dispatch(
-      { type: 'object.create', kind: 'task', data: { title: 'Fahrrad finden', assignee: 'agent' } },
+      { type: 'object.create', kind: 'task', data: { title: 'Fahrrad finden' } },
       'agent',
     );
     advance(HEARTBEAT_MS - 1000);
@@ -240,11 +240,8 @@ describe('Proaktivität', () => {
     proactive.tick();
     expect(events()).toHaveLength(1);
 
-    // Neue fällige Aufgabe nachts (00:30 Berlin): Der Herzschlag arbeitet trotzdem.
-    store.dispatch(
-      { type: 'object.create', kind: 'task', data: { title: 'Müll', due: '2026-12-17' } },
-      'user',
-    );
+    // Neue Aufgabe nachts (00:30 Berlin): Der Herzschlag arbeitet trotzdem.
+    store.dispatch({ type: 'object.create', kind: 'task', data: { title: 'Müll' } }, 'user');
     advance(14 * 60 * 60_000);
     proactive.tick();
     expect(events()).toHaveLength(2);
@@ -257,10 +254,7 @@ describe('Proaktivität', () => {
       ['anna', 'Steuer'],
       ['ben', 'Fahrrad'],
     ] as const) {
-      store.dispatch(
-        { type: 'object.create', kind: 'task', data: { title, assignee: 'agent', owner } },
-        'agent',
-      );
+      store.dispatch({ type: 'object.create', kind: 'task', data: { title, owner } }, 'agent');
     }
     proactive.tick();
     const byChat = Object.fromEntries(events().map((e) => [e.data.conversationId, e.data.text]));
@@ -271,10 +265,7 @@ describe('Proaktivität', () => {
 
   it('schweigt beim Herzschlag, solange Claude nicht verbunden ist', () => {
     const { store, proactive, events } = setup('2026-12-16T09:00:00Z', false);
-    store.dispatch(
-      { type: 'object.create', kind: 'task', data: { title: 'x', assignee: 'agent' } },
-      'agent',
-    );
+    store.dispatch({ type: 'object.create', kind: 'task', data: { title: 'x' } }, 'agent');
     proactive.tick();
     expect(events()).toHaveLength(0);
   });

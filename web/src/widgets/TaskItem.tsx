@@ -1,16 +1,11 @@
 import type { JarvObject } from '@jarvos/schema';
-import { CalendarDays, ChevronDown, NotebookText } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 import { useId, useState } from 'react';
 import { ConfirmButton } from '@/components/confirm-button';
 import { ErrorNote } from '@/components/error-note';
-import { Segmented } from '@/components/segmented';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { daysFromToday, formatDue } from '@/format';
 import { useI18n } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { useAction } from '@/useAction';
@@ -18,22 +13,13 @@ import { useAction } from '@/useAction';
 type Task = JarvObject<'task'>;
 type TaskChanges = Partial<Task['data']>;
 
-function dueTone(task: Task): string {
-  if (!task.data.due || task.data.done) return 'text-muted-foreground';
-  const days = daysFromToday(task.data.due);
-  if (days < 0) return 'bg-destructive/12 text-destructive';
-  if (days === 0) return 'bg-warning/15 text-warning';
-  return 'text-muted-foreground';
-}
-
+/** Aufgeklappt: Bezeichnung und Inhalt in voller Länge, direkt bearbeitbar. */
 function TaskDetails({
   task,
-  creatureName,
   update,
   remove,
 }: {
   task: Task;
-  creatureName: string;
   update: (changes: TaskChanges) => void;
   remove: () => void;
 }) {
@@ -48,11 +34,13 @@ function TaskDetails({
     <div className="grid gap-3 border-t px-4 pt-3 pb-4">
       <div className="grid gap-1.5">
         <Label htmlFor={`${id}-title`}>{t('tasks.field.title')}</Label>
-        <Input
+        <Textarea
           id={`${id}-title`}
+          className="min-h-0 resize-none"
+          rows={1}
           value={titleDraft ?? task.data.title}
           onChange={(e) => {
-            setTitleDraft(e.target.value);
+            setTitleDraft(e.target.value.replace(/\n/g, ' '));
           }}
           onBlur={() => {
             const next = titleDraft?.trim();
@@ -61,53 +49,11 @@ function TaskDetails({
           }}
         />
       </div>
-      <div className="flex flex-wrap gap-3">
-        <div className="grid gap-1.5">
-          <Label htmlFor={`${id}-due`}>{t('tasks.field.due')}</Label>
-          <div className="flex items-center gap-1">
-            <Input
-              id={`${id}-due`}
-              type="date"
-              className="w-auto"
-              value={task.data.due ?? ''}
-              onChange={(e) => {
-                update({ due: e.target.value || null });
-              }}
-            />
-            {task.data.due && (
-              <Button
-                variant="link"
-                size="sm"
-                onClick={() => {
-                  update({ due: null });
-                }}
-              >
-                {t('tasks.due.clear')}
-              </Button>
-            )}
-          </div>
-        </div>
-        <div className="grid gap-1.5">
-          <Label>{t('tasks.field.assignee')}</Label>
-          <Segmented
-            label={t('tasks.field.assignee')}
-            value={task.data.assignee}
-            options={[
-              { value: 'user', label: t('tasks.assignee.user') },
-              { value: 'agent', label: creatureName },
-            ]}
-            onChange={(assignee) => {
-              update({ assignee });
-            }}
-          />
-        </div>
-      </div>
       <div className="grid gap-1.5">
         <Label htmlFor={`${id}-notes`}>{t('tasks.field.notes')}</Label>
         <Textarea
           id={`${id}-notes`}
           value={notesDraft ?? task.data.notes}
-          rows={3}
           placeholder={t('tasks.notes.placeholder')}
           onChange={(e) => {
             setNotesDraft(e.target.value);
@@ -126,9 +72,8 @@ function TaskDetails({
   );
 }
 
-/** Eine Aufgabe: abhaken, Fälligkeit sehen, aufklappen zum Bearbeiten. */
-export function TaskItem({ task, creatureName }: { task: Task; creatureName: string }) {
-  const { t, locale } = useI18n();
+/** Eine Aufgabe: abhaken, Inhalt kurz sehen, aufklappen für alles und zum Bearbeiten. */
+export function TaskItem({ task }: { task: Task }) {
   const { run, error } = useAction();
   const [open, setOpen] = useState(false);
   const { id, data } = task;
@@ -136,8 +81,9 @@ export function TaskItem({ task, creatureName }: { task: Task; creatureName: str
 
   return (
     <li className={cn('rounded-2xl border bg-card transition-colors', open && 'bg-secondary')}>
-      <div className="flex items-center gap-3 py-1 pr-2 pl-4">
+      <div className="flex items-start gap-3 py-1 pr-2 pl-4">
         <Checkbox
+          className="mt-2.5"
           checked={data.done}
           aria-label={data.title}
           onCheckedChange={() => {
@@ -146,39 +92,29 @@ export function TaskItem({ task, creatureName }: { task: Task; creatureName: str
         />
         <button
           type="button"
-          className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 py-2 text-left outline-none"
+          className="grid min-w-0 flex-1 gap-0.5 py-2 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
           aria-expanded={open}
           onClick={() => {
             setOpen(!open);
           }}
         >
           <span
-            className={cn('min-w-0 break-words', data.done && 'text-muted-foreground line-through')}
+            className={cn(
+              'line-clamp-2 break-words',
+              data.done && 'text-muted-foreground line-through',
+            )}
           >
             {data.title}
           </span>
-          {data.due && (
-            <Badge variant="secondary" className={dueTone(task)}>
-              <CalendarDays />
-              {formatDue(data.due, locale)}
-            </Badge>
-          )}
-          {data.assignee === 'agent' && (
-            <Badge variant="soft">{t('tasks.assignee.agent', { name: creatureName })}</Badge>
-          )}
-          {data.notes && (
-            <Badge
-              variant="secondary"
-              className="text-muted-foreground"
-              title={t('tasks.field.notes')}
-            >
-              <NotebookText />
-            </Badge>
+          {data.notes && !open && (
+            <span className="line-clamp-2 text-sm break-words whitespace-pre-line text-muted-foreground">
+              {data.notes}
+            </span>
           )}
         </button>
         <ChevronDown
           className={cn(
-            'size-4 shrink-0 text-muted-foreground transition-transform',
+            'mt-3 size-4 shrink-0 text-muted-foreground transition-transform',
             open && 'rotate-180',
           )}
           aria-hidden="true"
@@ -187,7 +123,6 @@ export function TaskItem({ task, creatureName }: { task: Task; creatureName: str
       {open && (
         <TaskDetails
           task={task}
-          creatureName={creatureName}
           update={update}
           remove={() => void run({ type: 'object.delete', id })}
         />

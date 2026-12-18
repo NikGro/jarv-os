@@ -14,7 +14,7 @@ function SheetContent({
   closeLabel,
   ...props
 }: ComponentProps<typeof SheetPrimitive.Content> & {
-  side?: 'left' | 'right' | 'bottom';
+  side?: 'left' | 'right' | 'bottom' | 'full';
   closeLabel?: string;
 }) {
   return (
@@ -30,6 +30,8 @@ function SheetContent({
             'inset-y-0 right-0 h-full w-[85%] max-w-sm border-l data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right',
           side === 'bottom' &&
             'inset-x-0 bottom-0 max-h-[85dvh] rounded-t-2xl border-t data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom',
+          side === 'full' &&
+            'inset-0 overflow-y-auto bg-background pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=open]:zoom-in-[0.98]',
           className,
         )}
         {...props}

@@ -6,8 +6,6 @@ describe('parseObjectData', () => {
     expect(parseObjectData('task', { title: '  Zählerstand melden ' })).toEqual({
       title: 'Zählerstand melden',
       done: false,
-      due: null,
-      assignee: 'user',
       notes: '',
       owner: null,
     });

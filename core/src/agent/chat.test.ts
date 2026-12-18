@@ -205,7 +205,7 @@ describe('ChatService', () => {
       const createTask = input.tools.find((t) => t.name === 'create_task');
       const remember = input.tools.find((t) => t.name === 'write_user_memory');
       const character = input.tools.find((t) => t.name === 'write_character');
-      void createTask?.run({ title: 'Zählerstand melden', assignee: 'agent' }, input.context);
+      void createTask?.run({ title: 'Zählerstand melden' }, input.context);
       void remember?.run({ content: 'Wohnt zur Miete.' }, input.context);
       void character?.run({ content: 'Siezt alle.' }, input.context);
       return [{ type: 'done', sessionId: 's' }];
@@ -215,7 +215,6 @@ describe('ChatService', () => {
     // Aufgabe und Gedächtnis gehören der Person, der das Gespräch gehört
     expect(task?.data).toMatchObject({
       title: 'Zählerstand melden',
-      assignee: 'agent',
       owner: 'anna',
     });
     expect(knowledge.read('user', 'anna')).toBe('Wohnt zur Miete.');

@@ -1,7 +1,7 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import type { CommandResult, EventSource, JarvObject, ObjectData } from '@jarvos/schema';
 import type { Store } from './store.js';
-import { isTimeZone, nextRun, systemTimeZone, wallClock } from './time.js';
+import { isTimeZone, nextRun, systemTimeZone } from './time.js';
 
 /** Fester Rhythmus des Herzschlags; nicht einstellbar. */
 export const HEARTBEAT_MS = 30 * 60_000;
@@ -238,7 +238,7 @@ export class Proactive {
 
   /**
    * Der Herzschlag: Ohne Modell schaut der Core alle 30 Minuten auf die offene Arbeit jeder
-   * Person (Aufgaben des Agenten, fällige und überfällige Aufgaben). Nur wenn es welche gibt
+   * Person (ihre offenen Aufgaben). Nur wenn es welche gibt
    * und sie sich seit dem letzten Wecken geändert hat, weckt er den Agenten in ihrem
    * Hauptchat. Er arbeitet auch nachts.
    */
@@ -250,7 +250,7 @@ export class Proactive {
 
     const ready = this.#ready();
     const agendas: Record<string, string> = {};
-    for (const [owner, lines] of this.#agendas(now, this.timeZone())) {
+    for (const [owner, lines] of this.#agendas()) {
       const agenda = fingerprint(lines);
       const known = last[owner] ?? '';
       // Ohne Claude bleibt der alte Stand, damit die Arbeit danach noch weckt.
@@ -259,7 +259,7 @@ export class Proactive {
           owner === '' ? null : owner,
           'heartbeat',
           '',
-          `Open work right now:\n${lines.join('\n')}\n\nContinue what you can do yourself now. Remind the user only of what needs their attention today.`,
+          `Open work right now:\n${lines.join('\n')}\n\nContinue what you can do yourself now. Remind the user only of what needs their attention.`,
           null,
         );
         agendas[owner] = agenda;
@@ -271,24 +271,16 @@ export class Proactive {
   }
 
   /** Die offene Arbeit je Besitzer (`''`: niemand), als Zeilen für den Agenten. */
-  #agendas(now: Date, timeZone: string): Map<string, string[]> {
-    const { year, month, day } = wallClock(now, timeZone);
-    const today = `${String(year)}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  #agendas(): Map<string, string[]> {
     const result = new Map<string, string[]>();
     Object.values(this.#store.objects)
       .filter((o): o is JarvObject<'task'> => o.kind === 'task')
       .filter((t) => !t.data.done)
-      .filter((t) => t.data.assignee === 'agent' || (t.data.due !== null && t.data.due <= today))
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
       .forEach((t) => {
-        const due = t.data.due
-          ? t.data.due < today
-            ? `, overdue since ${t.data.due}`
-            : ', due today'
-          : '';
         const key = t.data.owner ?? '';
         const lines = result.get(key) ?? [];
-        lines.push(`- "${t.data.title}" (task ${t.id}, for ${t.data.assignee}${due})`);
+        lines.push(`- "${t.data.title}" (task ${t.id})`);
         result.set(key, lines);
       });
     return result;

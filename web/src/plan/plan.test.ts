@@ -11,35 +11,27 @@ function task(title: string, data: Partial<Task['data']> = {}): Task {
     rev: 1,
     createdAt: at,
     updatedAt: at,
-    data: {
-      title,
-      done: false,
-      due: null,
-      assignee: 'agent',
-      notes: '',
-      owner: 'anna',
-      ...data,
-    },
+    data: { title, done: false, notes: '', owner: 'anna', ...data },
   };
 }
 
 describe('planOf', () => {
-  it('trennt Agent und Person und sortiert Offenes nach Fälligkeit', () => {
-    const plan = planOf([
-      task('später'),
-      task('morgen', { due: '2026-12-18' }),
-      task('heute', { due: '2026-12-17' }),
-      task('Müll', { assignee: 'user' }),
-    ]);
-    expect(plan.agent.open.map((t) => t.id)).toEqual(['heute', 'morgen', 'später']);
-    expect(plan.user.open.map((t) => t.id)).toEqual(['Müll']);
+  it('zeigt Offenes in der Reihenfolge, in der es dazukam', () => {
+    const plan = planOf([task('erst'), task('fertig', { done: true }), task('dann')]);
+    expect(plan.open.map((t) => t.id)).toEqual(['erst', 'dann']);
+    expect(plan.done.map((t) => t.id)).toEqual(['fertig']);
   });
 
-  it('zeigt nur die letzten erledigten Schritte, ältester zuerst', () => {
+  it('zeigt nur die zuletzt erledigten, jüngste zuerst', () => {
     const done = Array.from({ length: RECENT_DONE + 2 }, (_, i) =>
       task(`schritt ${String(i)}`, { done: true }),
     );
-    const ids = planOf(done).agent.done.map((t) => t.id);
-    expect(ids).toEqual(done.slice(-RECENT_DONE).map((t) => t.id));
+    const ids = planOf(done).done.map((t) => t.id);
+    expect(ids).toEqual(
+      done
+        .slice(-RECENT_DONE)
+        .reverse()
+        .map((t) => t.id),
+    );
   });
 });

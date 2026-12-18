@@ -5,12 +5,10 @@ import { SpeechEngine } from './speech.js';
 export const ObjectId = z.string().min(1);
 export type ObjectId = z.infer<typeof ObjectId>;
 
-/** Inhalt einer Aufgabe. */
+/** Eine Aufgabe: Bezeichnung und Inhalt. Offene Aufgaben greift der Herzschlag auf. */
 export const TaskData = z.object({
   title: z.string().trim().min(1).max(500),
   done: z.boolean().default(false),
-  due: z.iso.date().nullable().default(null),
-  assignee: z.enum(['user', 'agent']).default('user'),
   notes: z.string().max(5000).default(''),
   /** Die Person, für die die Aufgabe da ist. Ohne: für alle. */
   owner: z.string().nullable().default(null),

@@ -110,11 +110,9 @@ export function createTools({
     defineTool({
       name: 'create_task',
       description:
-        'Create a task in the Jarv-OS task list. Use assignee "agent" for work you take on yourself.',
+        'Create a task in the Jarv-OS task list. Open tasks come back to you with the heartbeat until they are done.',
       input: {
         title: z.string().describe('Short, actionable title'),
-        due: z.string().optional().describe('Due date as YYYY-MM-DD'),
-        assignee: z.enum(['user', 'agent']).optional(),
         notes: z.string().optional().describe('Details, links or steps'),
       },
       run: (data, context) => {
@@ -129,14 +127,11 @@ export function createTools({
     }),
     defineTool({
       name: 'update_task',
-      description:
-        'Change a task: rename it, mark it done or undone, change its due date, assignee or notes.',
+      description: 'Change a task: rename it, mark it done or undone or change its notes.',
       input: {
         id: z.string(),
         title: z.string().optional(),
         done: z.boolean().optional(),
-        due: z.string().nullable().optional().describe('YYYY-MM-DD or null to remove'),
-        assignee: z.enum(['user', 'agent']).optional(),
         notes: z.string().optional(),
       },
       run: ({ id, ...changes }, context) => {

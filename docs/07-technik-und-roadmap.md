@@ -86,7 +86,7 @@ Stand: ✅ erledigt · ⬜ offen
 - ✅ Anmeldung mit gleichberechtigten Konten (Benutzername und Passwort): erstes Konto beim ersten Öffnen, weitere unter „Personen“; Sitzungen pro Gerät (Cookie im Browser, Token für Apps), Geräte abmelden, Passwort ändern
 - ✅ Profil je Person (Name, Geburtstag, Wohnort mit OpenStreetMap-Karte); Gespräche, Aufgaben, Zeitpläne, Webhooks, Journal und Nutzerwissen je Person, Charakter für alle
 - ✅ Onboarding in der Web-GUI für jede neue Person: Profil, Claude verbinden, Wesen gestalten, Charakter im Chat erfragen, Zeit; das Wesen folgt dabei dem Mauszeiger
-- ✅ Fester Hauptchat je Person und Unterchats (selbst angelegt oder vom Agenten per Karte vorgeschlagen); Aufgaben als Plan des Agenten mit Punkt-Zeitleiste im Chat statt eigener Ansicht
+- ✅ Fester Hauptchat je Person und Unterchats (selbst angelegt oder vom Agenten per Karte vorgeschlagen); Aufgaben (Bezeichnung und Inhalt) als gemeinsamer Plan: Karten im Chat und Vollbildseite aus dem Chatkopf statt eigener Ansicht
 - ✅ Läuft per `docker compose up` auf jedem Linux: Core mit Web-GUI und Arbeitsplatz als zwei Container, Daten und Zuhause in Volumes
 - ✅ Charakter und Nutzer (je Person) als Dateien mit Zeichenlimits
 - ✅ Journal (Volltextsuche) mit Werkzeug für den Agenten und Lagebild im Prompt

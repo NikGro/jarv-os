@@ -6,7 +6,7 @@ import { useJarv, useJarvState } from '../jarv';
 import { useTheme } from '../theme';
 import { Body, space } from '../ui';
 
-/** Offene Aufgaben, fällige zuerst; abhaken und neue anlegen. */
+/** Offene Aufgaben in der Reihenfolge, in der sie dazukamen; abhaken und neue anlegen. */
 export function TasksScreen() {
   const theme = useTheme();
   const { client } = useJarv();
@@ -14,7 +14,7 @@ export function TasksScreen() {
   const [title, setTitle] = useState('');
   const tasks = objectsOfKind(objects, 'task')
     .filter((task) => !task.data.done)
-    .sort((a, b) => (a.data.due ?? '9999').localeCompare(b.data.due ?? '9999'));
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 
   const add = () => {
     const trimmed = title.trim();
@@ -53,8 +53,10 @@ export function TasksScreen() {
           <View style={[styles.check, { borderColor: theme.accent }]} />
           <View style={styles.rowText}>
             <Text style={[styles.title, { color: theme.text }]}>{item.data.title}</Text>
-            {item.data.due && (
-              <Text style={{ color: theme.textMuted, fontSize: 13 }}>{item.data.due}</Text>
+            {item.data.notes !== '' && (
+              <Text numberOfLines={2} style={{ color: theme.textMuted, fontSize: 13 }}>
+                {item.data.notes}
+              </Text>
             )}
           </View>
         </Pressable>

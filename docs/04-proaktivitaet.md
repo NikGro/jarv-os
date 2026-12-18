@@ -19,7 +19,7 @@ Proaktive Nachrichten wirken oft „dumm“, wenn sie in einer frischen, leeren 
 ### Herzschlag: fest und erzwungen
 
 - Fester Rhythmus: **alle 30 Minuten**, nicht einstellbar, nicht abschaltbar.
-- **Erster Blick ohne Modell:** Der Core stellt die offene Arbeit **je Person** zusammen, also Aufgaben, die der Agent übernommen hat, sowie heute fällige und überfällige Aufgaben. Gibt es welche und haben sie sich seit dem letzten Wecken geändert, weckt er den Agenten im Hauptchat dieser Person mit ihrer Liste. Sonst kostet der Herzschlag nichts.
+- **Erster Blick ohne Modell:** Der Core stellt die offene Arbeit **je Person** zusammen, also ihre offenen Aufgaben. Gibt es welche und haben sie sich seit dem letzten Wecken geändert, weckt er den Agenten im Hauptchat dieser Person mit ihrer Liste. Sonst kostet der Herzschlag nichts.
 - Der Agent macht weiter, was er selbst erledigen kann, erinnert an das, was heute zählt, und bleibt still, wenn nichts ansteht.
 - Er arbeitet **auch nachts**. Ist Claude nicht verbunden, schweigt er; was dabei anstand, weckt ihn danach.
 - Sobald es [offene Arbeit](#offene-arbeit-dranbleiben-bis-es-erledigt-ist) als eigenes Objekt gibt, kommt sie in diese Zusammenstellung, und ein erster Blick mit **Haiku 5.5** entscheidet, ob es etwas zu tun gibt.

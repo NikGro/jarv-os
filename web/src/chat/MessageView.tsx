@@ -24,7 +24,6 @@ import { cn } from '@/lib/utils';
 import { Markdown } from '@/markdown';
 import { routeHref } from '@/router';
 import { ReadAloudButton } from '@/speech/ReadAloud';
-import { Timeline } from '@/plan/Plan';
 import { ApprovalCard } from '@/widgets/ApprovalCard';
 import { SubchatCard } from '@/widgets/SubchatCard';
 import { TaskItem } from '@/widgets/TaskItem';
@@ -125,13 +124,6 @@ function Attachment({ id, creatureName }: { id: string; creatureName: string }) 
   const { t } = useI18n();
   const { objects } = useJarvState();
   const object = objects[id];
-  if (object?.kind === 'task') {
-    return (
-      <ul className="max-w-xl">
-        <TaskItem task={object as JarvObject<'task'>} creatureName={creatureName} />
-      </ul>
-    );
-  }
   if (object?.kind === 'conversation') {
     return <SubchatCard conversation={object as JarvObject<'conversation'>} />;
   }
@@ -141,23 +133,21 @@ function Attachment({ id, creatureName }: { id: string; creatureName: string }) 
   return <p className="text-sm text-muted-foreground">{t('chat.attachment.gone')}</p>;
 }
 
-/**
- * Was der Agent an seine Antwort hängt. Eine einzelne Aufgabe erscheint als Karte zum
- * Aufklappen; mehrere werden zu einer kleinen Zeitleiste wie im Plan.
- */
+/** Was der Agent an seine Antwort hängt: Aufgaben als Liste aufklappbarer Karten, dann den Rest. */
 function Attachments({ ids, creatureName }: { ids: readonly string[]; creatureName: string }) {
   const { objects } = useJarvState();
   const tasks = ids
     .map((id) => objects[id])
     .filter((o): o is JarvObject<'task'> => o?.kind === 'task');
-  const grouped = tasks.length > 1;
-  const rest = grouped ? ids.filter((id) => objects[id]?.kind !== 'task') : ids;
+  const rest = ids.filter((id) => objects[id]?.kind !== 'task');
   return (
     <div className="grid gap-2.5">
-      {grouped && (
-        <div className="max-w-xl rounded-2xl border bg-card px-3 py-2">
-          <Timeline tasks={tasks} />
-        </div>
+      {tasks.length > 0 && (
+        <ul className="grid max-w-xl gap-2">
+          {tasks.map((task) => (
+            <TaskItem key={task.id} task={task} />
+          ))}
+        </ul>
       )}
       {rest.map((id) => (
         <Attachment key={id} id={id} creatureName={creatureName} />
