@@ -7,7 +7,6 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. Neue 
 ### Chat und Projekte
 
 - **Projekte statt Unterchats:** Unterchats heißen „Projekte“ und dienen dem Arbeiten an einem Thema. Der Hauptchat heißt dann einfach „Chat“. Projekte kennen den Kontext des Hauptchats; der Hauptagent sieht in die Projekte hinein (offene Punkte, letzte Aktivität) und schlägt von sich aus vor, ein lange liegengebliebenes Projekt wieder aufzunehmen.
-- **„Im Hintergrund“ im Chat entfällt:** Das Symbol mit der Liste der Hintergrundarbeit im Chatkopf fällt weg; Helfer, Prozesse und Wächter stehen nur noch im Arbeitsplatz unter „Subagenten“. Was für die Person zählt (z. B. „Outlook-Anmeldung abschließen“), steht stattdessen als Aufgabe im Plan. Jede Aufgabe bekommt ein kleines Symbol, das zeigt, wer daran arbeitet: gemeinsam im Gespräch, gerade im Hintergrund durch einen Helfer oder wartet auf die Person. Kein Umschalter, nur das Symbol in der Zeile.
 - **Token-Limit:** Ist das Kontingent des Abos erschöpft, sagt der Chat das deutlich und zeigt ein Banner, wann es wieder weitergeht.
 - **UI-Bausteine ausbauen:** Der Agent bekommt möglichst die ganze Komponentenbibliothek der Oberfläche als Bausteine (Kacheln, Überschriften, Raster, Tabellen, Abzeichen …) und nutzt sie von sich aus für Übersicht. Die Bausteine sind von sich aus responsiv; der Agent kennt den Rahmen (Chatbreite, Gerät) und die Regeln dafür.
 

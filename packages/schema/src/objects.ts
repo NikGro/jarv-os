@@ -7,10 +7,18 @@ export const ObjectId = z.string().min(1);
 export type ObjectId = z.infer<typeof ObjectId>;
 
 /** Eine Aufgabe: Bezeichnung und Inhalt. Offene Aufgaben greift der Herzschlag auf. */
+/**
+ * Wer an einer offenen Aufgabe arbeitet: gemeinsam im Gespräch, ein Helfer im Hintergrund
+ * oder niemand, weil sie auf die Person wartet.
+ */
+export const TaskMode = z.enum(['together', 'background', 'waiting']);
+export type TaskMode = z.infer<typeof TaskMode>;
+
 export const TaskData = z.object({
   title: z.string().trim().min(1).max(500),
   done: z.boolean().default(false),
   notes: z.string().max(5000).default(''),
+  mode: TaskMode.default('together'),
   /** Die Person, für die die Aufgabe da ist. Ohne: für alle. */
   owner: z.string().nullable().default(null),
 });

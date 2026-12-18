@@ -73,6 +73,7 @@ Darunter stehen die **Unterchats** für größere Themen (ein Projekt, eine Rech
 Aufgaben sind der **gemeinsame Plan**, keine eigene Ansicht in der Navigation. Man gibt sie im Chat („Kümmer dich um den Stromwechsel“), und der Agent legt Punkte an und hakt sie ab. Eine Aufgabe hat nur eine **Bezeichnung** und einen **Inhalt**; Fälligkeit und Zuständigkeit gibt es bewusst nicht, denn alles soll gleich abgearbeitet werden.
 
 - **Im Verlauf:** Aufgaben, die der Agent in einer Antwort anlegt oder ändert, erscheinen darunter als Karten: abhaken, aufklappen, Bezeichnung und Inhalt in voller Länge lesen und bearbeiten, löschen.
+- **Wer daran arbeitet:** Jede offene Aufgabe trägt ein kleines Symbol: gemeinsam im Gespräch (Sprechblasen), gerade im Hintergrund durch einen Helfer oder Prozess (Roboter) oder wartet auf die Person (Sanduhr). Der Agent hält es beim Anlegen und Ändern aktuell (`mode` an der Aufgabe).
 - **Im Kopf des Chats:** Ein Listen-Symbol zählt die offenen Aufgaben. Es öffnet den Plan als **Vollbildseite**: oben „Offen“ in der Reihenfolge, in der die Punkte dazukamen, darunter „Zuletzt erledigt“. Jeder Punkt klappt auf wie im Verlauf.
 - **Erledigtes räumt sich weg:** Eine abgehakte Aufgabe bleibt nach ihrer letzten Änderung noch etwa eine Stunde stehen, dann nimmt der Core sie aus dem Plan (`core/src/tasks.ts`). Das Event-Log behält ihre Geschichte.
 - Der Herzschlag schaut auf dieselben offenen Aufgaben und weckt den Agenten, solange es welche gibt und sich etwas geändert hat.
@@ -254,9 +255,9 @@ Die Grundfarbe, die man dem Wesen im Onboarding oder später gibt, wird zur **Ak
 
 Alles, was der Agent im Hintergrund tut, soll man sehen können, ohne danach suchen zu müssen.
 
-### Das Hintergrund-Fenster
+### Hintergrundarbeit im Arbeitsplatz
 
-Hintergrundarbeit hat ein **eigenes Menü bzw. Fenster** („⚙️ Hintergrund“). Man erreicht es über die Seitenleiste oder ein Symbol mit Zähler oben in der Kopfzeile (z. B. `⚙️ 3`), in den Apps als eigener Bildschirm.
+Hintergrundarbeit hat einen **eigenen Ort**: den Reiter **Subagenten** im Arbeitsplatz, in den Apps als eigener Bildschirm. Der Chat bleibt frei davon; was für die Person zählt (etwa „Outlook-Anmeldung abschließen“), steht als Aufgabe im [Plan](#der-plan-aufgaben-im-chat), mit einem Symbol, wer gerade daran arbeitet.
 
 ```
 ┌─ ⚙️ Hintergrund ────────────────────────────────────────────────────────┐
@@ -278,17 +279,16 @@ Hintergrundarbeit hat ein **eigenes Menü bzw. Fenster** („⚙️ Hintergrund�
 - **Links die Liste**, gruppiert nach *Läuft jetzt* (Subagenten, offene Arbeit in Bearbeitung, Wächter, Auslöser-Läufe), *Wartet* (offene Arbeit, die auf etwas wartet) und *Verlauf*.
 - **Rechts die Details** zum ausgewählten Eintrag: Auftrag, Fortschritt, Schritte und Tool-Aufrufe live mitlaufend, Gedanken (falls eingeschaltet), Screenshots, Verbrauch. Bei Browser-Arbeit führt **„Live zuschauen“** in die Live-Ansicht.
 - **Eingreifen:** pausieren, abbrechen, bei offener Arbeit auch „Weitermachen“. Wird abgebrochen, erfährt der Hauptagent davon und erwähnt es nicht weiter als offen.
-- Im Chat bleibt nur ein kleiner Hinweis, z. B. das Symbol mit Zähler. Das Gespräch selbst bleibt aufgeräumt.
 
-**Umgesetzt (erste Stufe):** Im Chat-Kopf erscheint ein Symbol mit der Zahl der laufenden Helfer und Prozesse des Gesprächs, sobald es welche gibt. Es öffnet ein Seitenfenster „Im Hintergrund“: Laufendes steht oben, darunter das Neueste. Jeder Eintrag zeigt Art, Startzeit und Zustand und lässt sich aufklappen: Auftrag oder Befehl, woran ein Helfer gerade ist, die letzten Zeilen eines Prozesses und am Ende das Ergebnis. Prozesse lassen sich dort stoppen; Helfer enden mit der Antwort, die man im Chat stoppt. Beendetes bleibt einen Tag sichtbar. Der Reiter **Subagenten** im Arbeitsplatz zeigt dasselbe über alle Gespräche, jeweils mit Link zum Gespräch, und dazu die Durchgänge der Wächter: was der Lern-Wächter abgelegt hat und welche Abweichungen der Synchronitäts-Wächter bemerkt hat. Im Chat erscheinen die Wächter nicht, damit das Gespräch ruhig bleibt.
+**Umgesetzt (erste Stufe):** Der Reiter **Subagenten** im Arbeitsplatz zeigt Helfer und Prozesse über alle Gespräche, jeweils mit Link zum Gespräch: Laufendes steht oben, darunter das Neueste. Jeder Eintrag zeigt Art, Startzeit und Zustand und lässt sich aufklappen: Auftrag oder Befehl, woran ein Helfer gerade ist, die letzten Zeilen eines Prozesses und am Ende das Ergebnis. Prozesse lassen sich dort stoppen; Helfer enden mit der Antwort, die man im Chat stoppt. Beendetes bleibt einen Tag sichtbar. Dazu kommen die Durchgänge der Wächter: was der Lern-Wächter abgelegt hat und welche Abweichungen der Synchronitäts-Wächter bemerkt hat. Im Chat erscheinen die Wächter nicht, damit das Gespräch ruhig bleibt.
 
-In den Apps zeigt zusätzlich die **Live Activity** (iOS) bzw. die Laufzeit-Benachrichtigung (Android), dass gerade gearbeitet wird. Ein Tipp darauf öffnet das Hintergrund-Fenster.
+In den Apps zeigt zusätzlich die **Live Activity** (iOS) bzw. die Laufzeit-Benachrichtigung (Android), dass gerade gearbeitet wird. Ein Tipp darauf öffnet die Subagenten im Arbeitsplatz.
 
 ### Gedanken auf Wunsch
 
 Claude kann vor der Antwort „nachdenken“ (Extended Thinking). Jarv-OS zeigt diese Gedanken **auf Wunsch**:
 
-- An jeder Antwort sitzt ein eingeklappter Bereich **„💭 Gedanken“**, der aufklappbar ist. Er erscheint auch in den Details im Hintergrund-Fenster.
+- An jeder Antwort sitzt ein eingeklappter Bereich **„💭 Gedanken“**, der aufklappbar ist. Er erscheint auch in den Details unter „Subagenten“.
 - Einstellung: **aus · einklappbar (Standard) · immer offen**
 - Die Gedanken kommen so, wie die Claude-API sie liefert. Je nach Modell können das Zusammenfassungen des Denkprozesses sein, nicht der vollständige Wortlaut.
 - In Telegram & Co. werden keine Gedanken angezeigt.

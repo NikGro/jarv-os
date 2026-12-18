@@ -26,6 +26,7 @@ describe('Store', () => {
       title: 'Alt',
       done: false,
       notes: '',
+      mode: 'together',
       owner: null,
     });
   });

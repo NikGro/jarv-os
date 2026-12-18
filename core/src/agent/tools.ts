@@ -7,6 +7,7 @@ import {
   SKILL_BODY_LIMIT,
   SkillDescription,
   SkillName,
+  TaskMode,
   WATCHER_COMMAND_LIMIT,
   WATCHER_PATTERN_LIMIT,
   type JarvObject,
@@ -22,6 +23,11 @@ import type { Store } from '../store.js';
 import { isVisible } from '../visibility.js';
 import { approve } from './approve.js';
 import { defineTool, type AgentTool, type RunContext } from './provider.js';
+
+/** Wer an einer Aufgabe arbeitet; die Person sieht es als kleines Symbol im Plan. */
+const TASK_MODE = TaskMode.optional().describe(
+  'Who works on it: "together" (you and the person in the chat, the default), "background" (a helper or process of yours is on it) or "waiting" (it waits for the person, e.g. to finish a sign-in). Keep it current.',
+);
 
 /** Alles, worauf die Werkzeuge zugreifen. */
 export interface ToolContext {
@@ -114,6 +120,7 @@ export function createTools({
       input: {
         title: z.string().describe('Short, actionable title'),
         notes: z.string().optional().describe('Details, links or steps'),
+        mode: TASK_MODE,
       },
       run: (data, context) => {
         const id = dispatch({
@@ -127,12 +134,14 @@ export function createTools({
     }),
     defineTool({
       name: 'update_task',
-      description: 'Change a task: rename it, mark it done or undone or change its notes.',
+      description:
+        'Change a task: rename it, mark it done or undone, change its notes or who works on it.',
       input: {
         id: z.string(),
         title: z.string().optional(),
         done: z.boolean().optional(),
         notes: z.string().optional(),
+        mode: TASK_MODE,
       },
       run: ({ id, ...changes }, context) => {
         find(id, ['task'], context);

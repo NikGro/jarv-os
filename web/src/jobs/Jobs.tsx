@@ -2,23 +2,20 @@ import {
   Bot,
   ChevronRight,
   RefreshCw,
-  Layers,
   LoaderCircle,
   Sparkles,
   SquareTerminal,
   type LucideIcon,
 } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { ErrorNote } from '@/components/error-note';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
 import { formatTime } from '@/format';
 import { useI18n } from '@/i18n';
-import { useJarvState } from '@/jarv';
 import { cn } from '@/lib/utils';
 import { useAction } from '@/useAction';
-import { jobsOf, type Job } from './jobs';
+import type { Job } from './jobs';
 
 const icons: Record<string, LucideIcon> = {
   agent: Bot,
@@ -97,54 +94,5 @@ export function JobItem({ job, context }: { job: Job; context?: ReactNode }) {
         </div>
       </details>
     </li>
-  );
-}
-
-/**
- * Was neben dem Gespräch läuft: Helfer, die der Agent beauftragt, und Prozesse im
- * Arbeitsplatz. Der Knopf erscheint, sobald es welche gibt, und zählt die laufenden.
- */
-export function Jobs({
-  conversationId,
-  creatureName,
-}: {
-  conversationId: string;
-  creatureName: string;
-}) {
-  const { t } = useI18n();
-  const { objects } = useJarvState();
-  const [open, setOpen] = useState(false);
-  const jobs = jobsOf(objects, conversationId);
-  if (jobs.length === 0) return null;
-  const running = jobs.filter((job) => job.data.state === 'running').length;
-
-  return (
-    <>
-      <Button
-        variant="ghost"
-        size="sm"
-        className="rounded-full text-muted-foreground"
-        aria-label={t('jobs.open', { count: running })}
-        onClick={() => {
-          setOpen(true);
-        }}
-      >
-        <Layers className={cn(running > 0 && 'text-primary')} />
-        {running > 0 && <span className="tabular-nums">{running}</span>}
-      </Button>
-      <Sheet open={open} onOpenChange={setOpen}>
-        <SheetContent side="right" closeLabel={t('common.close')} className="overflow-y-auto">
-          <div className="grid gap-1 pr-8">
-            <SheetTitle>{t('jobs.title')}</SheetTitle>
-            <SheetDescription>{t('jobs.hint', { name: creatureName })}</SheetDescription>
-          </div>
-          <ul className="grid gap-2">
-            {jobs.map((job) => (
-              <JobItem key={job.id} job={job} />
-            ))}
-          </ul>
-        </SheetContent>
-      </Sheet>
-    </>
   );
 }

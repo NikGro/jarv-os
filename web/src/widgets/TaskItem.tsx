@@ -1,5 +1,5 @@
-import type { JarvObject } from '@jarvos/schema';
-import { ChevronDown } from 'lucide-react';
+import type { JarvObject, TaskMode } from '@jarvos/schema';
+import { Bot, ChevronDown, Hourglass, MessagesSquare, type LucideIcon } from 'lucide-react';
 import { useId, useState } from 'react';
 import { ConfirmButton } from '@/components/confirm-button';
 import { ErrorNote } from '@/components/error-note';
@@ -11,6 +11,13 @@ import { cn } from '@/lib/utils';
 import { useAction } from '@/useAction';
 
 type Task = JarvObject<'task'>;
+
+/** Wer an einer offenen Aufgabe arbeitet, als kleines Symbol vor dem Pfeil. */
+const modeIcons: Record<TaskMode, LucideIcon> = {
+  together: MessagesSquare,
+  background: Bot,
+  waiting: Hourglass,
+};
 type TaskChanges = Partial<Task['data']>;
 
 /** Aufgeklappt: Bezeichnung und Inhalt in voller Länge, direkt bearbeitbar. */
@@ -74,9 +81,11 @@ function TaskDetails({
 
 /** Eine Aufgabe: abhaken, Inhalt kurz sehen, aufklappen für alles und zum Bearbeiten. */
 export function TaskItem({ task }: { task: Task }) {
+  const { t } = useI18n();
   const { run, error } = useAction();
   const [open, setOpen] = useState(false);
   const { id, data } = task;
+  const ModeIcon = modeIcons[data.mode];
   const update = (changes: TaskChanges) => void run({ type: 'object.update', id, changes });
 
   return (
@@ -113,6 +122,18 @@ export function TaskItem({ task }: { task: Task }) {
               </span>
             )}
           </span>
+          {!data.done && (
+            <ModeIcon
+              className={cn(
+                'mt-1 size-4 shrink-0',
+                data.mode === 'together' ? 'text-muted-foreground' : 'text-primary',
+              )}
+              role="img"
+              aria-label={t(`tasks.mode.${data.mode}`)}
+            >
+              <title>{t(`tasks.mode.${data.mode}`)}</title>
+            </ModeIcon>
+          )}
           <ChevronDown
             className={cn(
               'mt-1 size-4 shrink-0 text-muted-foreground transition-transform',

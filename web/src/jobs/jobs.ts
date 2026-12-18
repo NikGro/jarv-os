@@ -15,10 +15,3 @@ function byState(a: Job, b: Job): number {
 export function allJobs(objects: ObjectMap): Job[] {
   return objectsOfKind(objects, 'job').sort(byState);
 }
-
-/** Helfer und Prozesse eines Gesprächs; Wächter stehen nur im Arbeitsplatz. */
-export function jobsOf(objects: ObjectMap, conversationId: string): Job[] {
-  return objectsOfKind(objects, 'job')
-    .filter((job) => job.data.conversationId === conversationId && job.data.type !== 'watcher')
-    .sort(byState);
-}
