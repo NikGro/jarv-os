@@ -262,7 +262,15 @@ function Flow({
           {t('onboarding.progress', { step: index + 1, total: steps.length })}
         </span>
       </header>
-      <div className="mx-auto grid w-full max-w-2xl flex-1 grid-cols-[minmax(0,1fr)] content-start gap-6 px-4 pt-6 pb-10">
+      {/* Im Hatching füllt das Gespräch die Höhe, damit das Eingabefeld über der Leiste bleibt */}
+      <div
+        className={cn(
+          'mx-auto w-full max-w-2xl flex-1 gap-6 px-4 pt-6 pb-10',
+          current === 'hatching'
+            ? 'flex min-h-0 flex-col pb-4'
+            : 'grid grid-cols-[minmax(0,1fr)] content-start',
+        )}
+      >
         <div className="flex justify-center">
           <Creature
             size={current === 'hatching' ? 80 : framed ? 112 : 180}

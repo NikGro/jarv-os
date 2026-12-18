@@ -255,10 +255,7 @@ export function CreatureLookEditor({ creature }: { creature: JarvObject<'creatur
 
       <Card>
         <Tabs defaultValue="shape">
-          <TabsList
-            aria-label={t('settings.creature.title')}
-            className="max-w-full overflow-x-auto"
-          >
+          <TabsList aria-label={t('settings.creature.title')}>
             {tabs.map((value) => (
               <TabsTrigger key={value} value={value}>
                 {t(tabLabels[value])}

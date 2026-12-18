@@ -65,11 +65,18 @@ function NavLink({ view, active, compact }: { view: View; active: boolean; compa
       className={cn(
         'flex items-center text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50',
         compact
-          ? 'min-w-0 flex-1 flex-col gap-0.5 rounded-xl px-0.5 py-1.5 text-[10px] aria-[current=page]:text-primary'
+          ? 'group min-w-0 flex-1 flex-col gap-1 rounded-2xl py-1.5 text-[10px] aria-[current=page]:font-semibold aria-[current=page]:text-foreground'
           : 'gap-3 rounded-xl px-3 py-2 text-sm hover:bg-accent aria-[current=page]:bg-accent aria-[current=page]:font-medium aria-[current=page]:text-foreground',
       )}
     >
-      <Icon className={cn('shrink-0', compact ? 'size-5' : 'size-4.5', active && 'text-primary')} />
+      {compact ? (
+        // Auf dem Handy trägt das aktive Symbol eine Pille in der Farbe des Wesens.
+        <span className="grid h-7 w-12 max-w-full place-items-center rounded-full transition-colors group-aria-[current=page]:bg-primary/15">
+          <Icon className={cn('size-5 shrink-0', active && 'text-primary')} />
+        </span>
+      ) : (
+        <Icon className={cn('size-4.5 shrink-0', active && 'text-primary')} />
+      )}
       <span className="max-w-full truncate">{t(compact && short ? short : key)}</span>
     </a>
   );
@@ -128,7 +135,7 @@ export function App() {
         </main>
 
         <nav
-          className="flex shrink-0 border-t bg-background/95 px-1 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] md:hidden"
+          className="flex shrink-0 rounded-t-[1.75rem] border-t bg-card px-1.5 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] shadow-[0_-8px_24px_-12px_rgb(0_0_0/0.25)] md:hidden"
           aria-label={t('nav.label')}
         >
           {views.map((view) => (

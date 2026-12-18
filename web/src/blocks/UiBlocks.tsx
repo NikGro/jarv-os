@@ -307,7 +307,7 @@ function Block({ block }: { block: UiBlock }) {
   if (block.type === 'tabs') {
     return (
       <Tabs defaultValue="0" className="gap-3">
-        <TabsList className="max-w-full overflow-x-auto">
+        <TabsList>
           {block.items.map((tab, index) => (
             <TabsTrigger key={index} value={String(index)}>
               {tab.label}
