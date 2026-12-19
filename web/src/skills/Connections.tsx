@@ -1,6 +1,6 @@
 import { ConnectorProvider, type JarvObject } from '@jarvos/schema';
 import { objectsOfKind } from '@jarvos/sdk';
-import { ExternalLink, Plug } from 'lucide-react';
+import { ExternalLink } from 'lucide-react';
 import { useState, type SubmitEvent } from 'react';
 import { PasswordField } from '@/auth';
 import { ConfirmButton } from '@/components/confirm-button';
@@ -8,7 +8,6 @@ import { CopyButton } from '@/components/copy-button';
 import { ErrorNote } from '@/components/error-note';
 import { Field } from '@/components/field';
 import { ProviderLogo } from '@/components/provider-logo';
-import { Section } from '@/components/section';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -27,9 +26,9 @@ function ConnectorRow({ connector }: { connector: Connector }) {
     <li className="grid min-w-0 grid-cols-1 content-start gap-2 rounded-2xl border p-4">
       <div className="flex items-center gap-2">
         <ProviderLogo provider={provider} className="size-6" />
-        <div className="grid min-w-0 flex-1 gap-0.5">
+        <div className="grid min-w-0 flex-1 grid-cols-1 gap-0.5">
           <strong className="truncate font-medium">{account}</strong>
-          <span className="truncate text-sm text-muted-foreground">
+          <span className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
             {t(`connectors.provider.${provider}`)}
             {' · '}
             {services.map((service) => t(`connectors.service.${service}`)).join(', ')}
@@ -147,7 +146,7 @@ function ICloudForm({ onDone }: { onDone: () => void }) {
  * Verbindungen zu Konten bei Google, Microsoft und iCloud: Kalender, Mail und Erinnerungen,
  * die der Agent nutzt und deren Neues der Ereignis-Wächter prüft.
  */
-export function Connections({ creatureName, catalog }: { creatureName: string; catalog: boolean }) {
+export function Connections({ catalog }: { catalog: boolean }) {
   const { t } = useI18n();
   const { objects } = useJarvState();
   const { attempt, client, error } = useAction();
@@ -197,11 +196,7 @@ export function Connections({ creatureName, catalog }: { creatureName: string; c
     (provider) => available.data?.[provider] === false,
   );
   return (
-    <Section
-      icon={Plug}
-      title={t('connectors.title')}
-      description={t('connectors.hint', { name: creatureName })}
-    >
+    <>
       {!catalog && connectors.length === 0 && (
         <p className="text-sm text-muted-foreground">{t('connectors.empty')}</p>
       )}
@@ -214,23 +209,35 @@ export function Connections({ creatureName, catalog }: { creatureName: string; c
       )}
       {catalog && (
         <>
-          {' '}
           <div className="grid auto-rows-fr gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            {ConnectorProvider.options
-              .filter((provider) => available.data?.[provider])
-              .map((provider) => (
+            {ConnectorProvider.options.map((provider) => {
+              const enabled = available.data?.[provider];
+              return (
                 <Button
                   key={provider}
-                  className="h-auto min-h-16 whitespace-normal"
-                  variant="secondary"
+                  disabled={!enabled}
+                  className="h-auto min-h-20 min-w-0 flex-col gap-1 whitespace-normal disabled:opacity-100"
+                  variant={enabled ? 'secondary' : 'outline'}
                   onClick={() => {
                     connect(provider);
                   }}
                 >
-                  <ProviderLogo provider={provider} />
-                  {t('connectors.add', { provider: t(`connectors.provider.${provider}`) })}
+                  <span className="flex items-center justify-center gap-2">
+                    <ProviderLogo provider={provider} />
+                    {t(`connectors.provider.${provider}`)}
+                  </span>
+                  <span
+                    className={
+                      enabled ? 'text-xs text-primary' : 'text-xs font-normal text-muted-foreground'
+                    }
+                  >
+                    {enabled === undefined
+                      ? '…'
+                      : t(enabled ? 'connectors.add' : 'connectors.registration')}
+                  </span>
                 </Button>
-              ))}
+              );
+            })}
           </div>
           {microsoft && <MicrosoftCode code={microsoft} />}
           {icloud && (
@@ -246,12 +253,20 @@ export function Connections({ creatureName, catalog }: { creatureName: string; c
                 providers: missing
                   .map((provider) => t(`connectors.provider.${provider}`))
                   .join(', '),
-              })}
+              })}{' '}
+              <a
+                href="https://github.com/NikGro/jarv-os#readme"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline underline-offset-2"
+              >
+                {t('connectors.instructions')}
+              </a>
             </p>
           )}
           <ErrorNote error={error ?? available.error} />
         </>
       )}
-    </Section>
+    </>
   );
 }
