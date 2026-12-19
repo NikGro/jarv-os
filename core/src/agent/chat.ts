@@ -120,6 +120,7 @@ export class ChatService {
       if (message.data.role === 'user') this.#nameConversation(message);
       this.#enqueue(message);
     });
+    for (const message of options.store.pendingConnectorMessages()) this.#enqueue(message);
   }
 
   /**
@@ -166,7 +167,7 @@ export class ChatService {
       .at(-1);
     if (!request) throw new ActionError('Keine Nachricht zum Wiederholen gefunden');
     store.dispatch({ type: 'object.delete', id: reply.id }, 'user');
-    this.#enqueue(request);
+    this.#enqueue(request, true);
   }
 
   /** Wartet, bis alle angefangenen Läufe fertig sind. */
@@ -204,17 +205,17 @@ export class ChatService {
     );
   }
 
-  #enqueue(message: Message): void {
+  #enqueue(message: Message, retry = false): void {
     const key = message.data.conversationId;
     const previous = this.#queues.get(key) ?? Promise.resolve();
-    const next = previous.then(() => this.#respond(message));
+    const next = previous.then(() => this.#respond(message, retry));
     this.#queues.set(key, next);
     void next.finally(() => {
       if (this.#queues.get(key) === next) this.#queues.delete(key);
     });
   }
 
-  async #respond(message: Message): Promise<void> {
+  async #respond(message: Message, retry: boolean): Promise<void> {
     const {
       store,
       knowledge,
@@ -232,27 +233,24 @@ export class ChatService {
     const conversation = store.get(conversationId) as Conversation | undefined;
     if (!conversation || this.#closed.signal.aborted) return;
 
+    const action = {
+      type: 'object.create',
+      kind: 'message',
+      data: { conversationId, role: 'agent', text: '', status: 'streaming', phase: 'thinking' },
+    };
+    const connector = !retry && message.data.event?.source === 'connector';
+    const created = connector
+      ? store.dispatch(action, 'agent', { requestId: message.id })
+      : store.dispatch(action, 'agent');
+    if (!created) return;
+    const replyId = created.id;
+
     const abort = new AbortController();
     const onClose = () => {
       abort.abort();
     };
     this.#closed.signal.addEventListener('abort', onClose);
     this.#running.set(conversationId, abort);
-
-    const replyId = store.dispatch(
-      {
-        type: 'object.create',
-        kind: 'message',
-        data: {
-          conversationId,
-          role: 'agent',
-          text: '',
-          status: 'streaming',
-          phase: 'thinking',
-        },
-      },
-      'agent',
-    ).id;
 
     const silent = new Set(tools.filter((t) => t.silent).map((t) => t.name));
     let separateAfterTool = false;

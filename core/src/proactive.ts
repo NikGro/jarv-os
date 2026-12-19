@@ -413,22 +413,17 @@ export class Proactive {
     text: string,
     sourceId: string | null,
     payload: string | null = null,
+    deliveryId?: string,
   ): string | null {
     const conversationId = this.#mainConversation(owner);
     if (!conversationId) return null;
-    this.#store.dispatch(
-      {
-        type: 'object.create',
-        kind: 'message',
-        data: {
-          conversationId,
-          role: 'event',
-          text,
-          event: { source, title, sourceId, payload },
-        },
-      },
-      'system',
-    );
+    const action = {
+      type: 'object.create',
+      kind: 'message',
+      data: { conversationId, role: 'event', text, event: { source, title, sourceId, payload } },
+    };
+    if (deliveryId) this.#store.dispatch(action, 'system', { id: deliveryId, conversationId });
+    else this.#store.dispatch(action, 'system');
     return conversationId;
   }
 

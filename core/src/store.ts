@@ -24,6 +24,8 @@ export interface DispatchResult {
   id: string;
 }
 
+type ConnectorDispatch = { id: string; conversationId: string } | { requestId: string };
+
 const SCHEMA = `
   CREATE TABLE IF NOT EXISTS events (
     seq INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -42,6 +44,14 @@ const SCHEMA = `
     updated_at TEXT NOT NULL,
     data TEXT NOT NULL
   );
+  CREATE TABLE IF NOT EXISTS connector_deliveries (
+    id TEXT PRIMARY KEY,
+    conversation_id TEXT NOT NULL REFERENCES objects(id) ON DELETE CASCADE,
+    message_id TEXT UNIQUE,
+    started INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE INDEX IF NOT EXISTS connector_deliveries_pending ON connector_deliveries(started)
+    WHERE started=0;
 `;
 
 interface ObjectRow {
@@ -160,14 +170,24 @@ export class Store {
   }
 
   /** Prüft und führt eine Aktion aus. Wirft `ActionError`, wenn sie ungültig ist. */
-  dispatch(input: unknown, actor: Actor): DispatchResult {
+  dispatch(input: unknown, actor: Actor): DispatchResult;
+  dispatch(input: unknown, actor: Actor, delivery: ConnectorDispatch): DispatchResult | null;
+  dispatch(input: unknown, actor: Actor, delivery?: ConnectorDispatch): DispatchResult | null {
     const parsed = Action.safeParse(input);
     if (!parsed.success) throw new ActionError(parsed.error.issues[0]?.message ?? 'Ungültig');
     const action = parsed.data;
     this.#db.exec('BEGIN IMMEDIATE');
     let result: DispatchResult;
     try {
+      if (delivery && !this.#claimConnectorDispatch(delivery)) {
+        this.#db.exec('COMMIT');
+        return null;
+      }
       result = this.#apply(action, actor);
+      if (delivery && 'id' in delivery)
+        this.#db
+          .prepare('UPDATE connector_deliveries SET message_id=? WHERE id=?')
+          .run(result.id, delivery.id);
       this.#db.exec('COMMIT');
     } catch (error) {
       this.#db.exec('ROLLBACK');
@@ -181,6 +201,36 @@ export class Store {
       }
     }
     return result;
+  }
+
+  #claimConnectorDispatch(delivery: ConnectorDispatch): boolean {
+    if ('id' in delivery) {
+      return (
+        this.#db
+          .prepare(
+            'INSERT INTO connector_deliveries (id, conversation_id) VALUES (?, ?) ON CONFLICT(id) DO NOTHING',
+          )
+          .run(delivery.id, delivery.conversationId).changes > 0
+      );
+    }
+    const receipt = this.#db
+      .prepare('SELECT started FROM connector_deliveries WHERE message_id=?')
+      .get(delivery.requestId);
+    if (!receipt) return true;
+    if (receipt.started === 1) return false;
+    this.#db
+      .prepare('UPDATE connector_deliveries SET started=1 WHERE message_id=?')
+      .run(delivery.requestId);
+    return true;
+  }
+
+  pendingConnectorMessages(): JarvObject<'message'>[] {
+    const rows = this.#db
+      .prepare(
+        'SELECT o.* FROM connector_deliveries d JOIN objects o ON o.id=d.message_id WHERE d.started=0 ORDER BY d.rowid',
+      )
+      .all() as unknown as ObjectRow[];
+    return rows.map(toObject) as JarvObject<'message'>[];
   }
 
   /** Meldet jede erfolgreiche Änderung, egal ob von einem Client, dem Agenten oder dem System. */

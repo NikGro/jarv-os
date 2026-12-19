@@ -24,7 +24,11 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function setup(proactivity: Proactivity = 'medium', dir?: string) {
+function setup(
+  proactivity: Proactivity = 'medium',
+  dir?: string,
+  receive?: (id: string) => boolean,
+) {
   const store = new Store(':memory:');
   const provider = new FilterProvider();
   const conversationId = store.dispatch(
@@ -40,7 +44,10 @@ function setup(proactivity: Proactivity = 'medium', dir?: string) {
     proactivity: () => proactivity,
     rules: (owner) => (owner === 'anna' ? 'Mails der Bank nicht melden.' : ''),
     mainConversation: () => conversationId,
-    wake: (owner, title, text, payload) => woken.push({ owner, title, text, payload }),
+    wake: (owner, title, text, payload, id) => {
+      woken.push({ owner, title, text, payload });
+      return receive?.(id) ?? true;
+    },
   });
   const jobs = () =>
     Object.values(store.objects)
@@ -140,6 +147,57 @@ it('prüft einen wiederholten Connector-Batch nach einem Neustart nur einmal', a
     expect(next.provider.runs).toHaveLength(1);
   } finally {
     next.watcher.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+it('stellt nach einem Abbruch nach der Chatbuchung nur dieselbe Meldung erneut zu', async () => {
+  vi.useFakeTimers();
+  const dir = mkdtempSync(join(tmpdir(), 'jarv-delivery-'));
+  const path = join(dir, 'chat.db');
+  let chat = new Store(path);
+  const conversationId = chat.dispatch(
+    { type: 'object.create', kind: 'conversation', data: { kind: 'main', owner: 'anna' } },
+    'system',
+  ).id;
+  const attempts: string[] = [];
+  function receive(id: string) {
+    attempts.push(id);
+    chat.dispatch(
+      {
+        type: 'object.create',
+        kind: 'message',
+        data: { conversationId, role: 'event', text: 'Post' },
+      },
+      'system',
+      { id, conversationId },
+    );
+    return true;
+  }
+  const first = setup('medium', dir, (id) => {
+    receive(id);
+    return false;
+  });
+  try {
+    first.watcher.news(first.source, ['Rechnung']);
+    await vi.waitFor(() => {
+      expect(attempts).toHaveLength(1);
+    });
+    first.watcher.close();
+    chat.close();
+    chat = new Store(path);
+    const next = setup('medium', dir, receive);
+    try {
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(attempts).toEqual([attempts[0], attempts[0]]);
+      expect(chat.messages(conversationId)).toHaveLength(1);
+      expect(next.provider.runs).toHaveLength(0);
+    } finally {
+      next.watcher.close();
+    }
+  } finally {
+    first.watcher.close();
+    chat.close();
     rmSync(dir, { recursive: true, force: true });
   }
 });

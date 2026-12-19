@@ -1,10 +1,15 @@
 {
   "name": "read_image_text",
-  "description": "Read the text in an image (PNG, JPEG, TIFF, …) in the workspace with OCR (Tesseract, German and English). Use it for photos of letters, receipts, screenshots or scanned pages. For PDFs, convert the pages to images first (pdftoppm -png).",
+  "description": "Read the text in an image or one scanned PDF page in the workspace with OCR (Tesseract, German and English). Use it for photos of letters, receipts, screenshots or scanned pages.",
   "input": {
     "path": {
       "type": "string",
-      "description": "Path of the image, absolute or relative to the home directory"
+      "description": "Path of the image or PDF, absolute or relative to the home directory"
+    },
+    "page": {
+      "type": "number",
+      "description": "PDF page number, starting at 1. Defaults to the first page.",
+      "optional": true
     },
     "languages": {
       "type": "string",

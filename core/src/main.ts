@@ -186,9 +186,8 @@ const eventWatcher = new EventWatcher({
   proactivity: () => currentSettings(store).proactivity,
   rules: (owner) => context.knowledge.read('rules', owner),
   mainConversation: (owner) => chat.ensureMain(owner),
-  wake: (owner, title, text, payload) => {
-    proactive.event(owner, 'connector', title, text, null, payload);
-  },
+  wake: (owner, title, text, payload, id) =>
+    proactive.event(owner, 'connector', title, text, null, payload, id) !== null,
 });
 
 const chat = new ChatService({

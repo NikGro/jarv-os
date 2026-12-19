@@ -41,8 +41,10 @@ try {
     await p.addInitScript(() => localStorage.setItem('jarvos.creature-place', 'composer'));
     let stored = 'Start',
       last = 100,
-      notify;
+      notify,
+      wire;
     await p.routeWebSocket(/.*/, (ws) => {
+      wire = ws;
       notify = () => {
         last++;
         ws.send(JSON.stringify({ type: 'notify', topic: 'journal' }));
@@ -133,6 +135,11 @@ try {
         await t.fill('Testentwurf');
         await t.press('Enter');
         await p.waitForTimeout(300);
+        assert.equal(await t.inputValue(), 'Testentwurf');
+        const status = p.getByRole('status').filter({ hasText: 'Verbinde …' }).first();
+        await wire.close({ code: 1012, reason: 'Neustart' });
+        await status.waitFor({ state: 'visible' });
+        await status.waitFor({ state: 'hidden' });
         assert.equal(await t.inputValue(), 'Testentwurf');
       }
       if (route === 'memory/user') {
