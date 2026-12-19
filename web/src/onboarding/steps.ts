@@ -6,6 +6,7 @@ export const ONBOARDING_STEPS = [
   'claude',
   'creature',
   'hatching',
+  'migration',
   'time',
   'done',
 ] as const;

@@ -259,7 +259,9 @@ export function Settings({
   const { t } = useI18n();
   // Freigaben stehen im empfohlenen Modus fest auf „bei Gefährlichem fragen“.
   const advanced = useAdvancedMode();
-  const shown = advanced ? sections : sections.filter((section) => section !== 'approvals');
+  const shown = advanced
+    ? sections
+    : sections.filter((section) => section !== 'approvals' && section !== 'migration');
   const chosen = shown.find((section) => section === param) ?? null;
   // Am Desktop ist immer ein Bereich offen; am Handy zeigt `#settings` die Liste.
   const active = chosen ?? 'profile';

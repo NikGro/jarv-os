@@ -1,133 +1,117 @@
-import { MIGRATION_TEXT_LIMIT } from '@jarvos/schema';
-import { FileUp } from 'lucide-react';
-import { useRef, useState, type ChangeEvent, type SubmitEvent } from 'react';
+import type { MoveStatus } from '@jarvos/schema';
+import { useEffect, useState } from 'react';
 import { CopyButton } from '@/components/copy-button';
 import { ErrorNote } from '@/components/error-note';
-import { Field } from '@/components/field';
 import { Section } from '@/components/section';
-import { SettingRow } from '@/components/setting-row';
 import { Button } from '@/components/ui/button';
-import { Switch } from '@/components/ui/switch';
-import { Textarea } from '@/components/ui/textarea';
 import { useI18n } from '@/i18n';
-import { routeHref } from '@/router';
-import { useAdvancedMode } from '@/settings';
+import { useRemote } from '@/jarv';
 import { useAction } from '@/useAction';
+import { formatDateTime } from '@/format';
 
-/**
- * Umzug von einem früheren Assistenten: Die Seite erzeugt den Text, mit dem der alte
- * Assistent alles exportiert, nimmt seine Antwort entgegen und übergibt sie einem Helfer,
- * der sie einsortiert. Frühere Gespräche kommen nur im erweiterten Modus und auf Wunsch mit.
- */
-export function MigrationSettings({ creatureName }: { creatureName: string }) {
-  const { t } = useI18n();
-  const advanced = useAdvancedMode();
+export function MigrationSettings({
+  creatureName,
+  onBusy,
+}: {
+  creatureName: string;
+  onBusy?: (busy: boolean) => void;
+}) {
+  const { t, locale } = useI18n();
   const { attempt, client, error } = useAction();
-  const [chats, setChats] = useState(false);
-  const [text, setText] = useState('');
-  const [started, setStarted] = useState(false);
-  const file = useRef<HTMLInputElement>(null);
-  const withChats = advanced && chats;
-  const prompt = [
-    t('migration.prompt'),
-    withChats && t('migration.prompt.chats'),
-    t('migration.prompt.end'),
-  ]
-    .filter(Boolean)
-    .join('\n\n');
-
-  const load = (event: ChangeEvent<HTMLInputElement>) => {
-    const chosen = event.target.files?.[0];
-    event.target.value = '';
-    if (chosen)
-      void chosen.text().then((content) => {
-        setText(content.slice(0, MIGRATION_TEXT_LIMIT));
-      });
-  };
-
-  const submit = async (event: SubmitEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const done = await attempt(() =>
-      client.request('migration.import', { text, chats: withChats }),
-    );
-    if (done === undefined) return;
-    setText('');
-    setStarted(true);
-  };
-
+  const { data, error: loadError, reload } = useRemote('migration.status', {}, null);
+  const [pending, setPending] = useState(false);
+  const state = data?.state;
+  const open = state === 'waiting' || state === 'receiving';
+  const busy = open || state === 'sorting';
+  useEffect(() => {
+    onBusy?.(pending || busy || state === 'failed' || (!state && !loadError));
+  }, [pending, busy, state, onBusy, loadError]);
+  useEffect(() => {
+    if (!busy) return;
+    const timer = setInterval(reload, 2500);
+    return () => {
+      clearInterval(timer);
+    };
+  }, [busy, reload]);
+  async function act(method: 'migration.open' | 'migration.finish' | 'migration.cancel') {
+    setPending(true);
+    await attempt(() => client.request(method, {}));
+    reload();
+    setPending(false);
+  }
+  function instructions(info: MoveStatus) {
+    if (!info.url || !info.password) return '';
+    return [
+      t('migration.prompt'),
+      t('migration.address') + ' ' + info.url,
+      t('migration.password') + ' ' + info.password,
+      t('migration.protocol'),
+      '1. POST /login   Authorization: Bearer ' + info.password + '   Body: {} → token',
+      '2. POST /upload   Authorization: Bearer <token>   Body: {"name":"memory/01.md","text":"…"} ' +
+        t('migration.or') +
+        ' {"name":"skills/demo/SKILL.md","base64":"…"}',
+      '3. POST /finish   Authorization: Bearer <token>   Body: {} → 202',
+      t('migration.complete'),
+    ].join('\n\n');
+  }
+  const prompt = data ? instructions(data) : '';
   return (
-    <>
-      <Section
-        title={t('migration.step.prompt')}
-        description={t('migration.step.prompt.hint', { name: creatureName })}
-      >
-        {advanced && (
-          <SettingRow label={t('migration.chats')} hint={t('migration.chats.hint')}>
-            <Switch checked={chats} aria-label={t('migration.chats')} onCheckedChange={setChats} />
-          </SettingRow>
+    <Section description={t('migration.hint', { name: creatureName })}>
+      <div className="grid min-w-0 grid-cols-1 gap-3 text-sm">
+        {state && <p role="status">{t(`migration.state.${state}`)}</p>}
+        {(state === 'idle' || state === 'done') && (
+          <Button disabled={pending} onClick={() => void act('migration.open')}>
+            {t('migration.open')}
+          </Button>
         )}
-        <div className="relative">
-          <pre className="max-h-72 overflow-auto rounded-xl bg-muted p-3 pr-11 font-sans text-sm whitespace-pre-wrap">
-            {prompt}
-          </pre>
-          <div className="absolute top-1.5 right-1.5">
-            <CopyButton text={prompt} label={t('common.copy')} />
+        {open && !data?.online && <p>{t('migration.connecting')}</p>}
+        {prompt && (
+          <div className="relative min-w-0">
+            <pre className="max-h-64 overflow-auto rounded-xl bg-muted p-3 pr-12 font-sans text-sm whitespace-pre-wrap [overflow-wrap:anywhere]">
+              {prompt}
+            </pre>
+            <div className="absolute top-1 right-1">
+              <CopyButton text={prompt} label={t('common.copy')} />
+            </div>
           </div>
-        </div>
-      </Section>
-
-      <Section
-        title={t('migration.step.answer')}
-        description={t('migration.step.answer.hint', { name: creatureName })}
-      >
-        <form className="grid gap-3" onSubmit={(event) => void submit(event)}>
-          <Field label={t('migration.answer')}>
-            <Textarea
-              value={text}
-              rows={8}
-              maxLength={MIGRATION_TEXT_LIMIT}
-              onChange={(e) => {
-                setText(e.target.value);
-                setStarted(false);
-              }}
-            />
-          </Field>
+        )}
+        {data?.expires && (
+          <p>{t('migration.expires', { time: formatDateTime(data.expires, locale) })}</p>
+        )}
+        {data && data.files.length > 0 && (
+          <details>
+            <summary className="cursor-pointer">
+              {t('migration.files', { count: data.files.length, bytes: data.bytes })}
+            </summary>
+            <ul className="max-h-48 overflow-auto rounded-xl bg-muted p-3 [overflow-wrap:anywhere]">
+              {data.files.map((name) => (
+                <li key={name}>{name}</li>
+              ))}
+            </ul>
+          </details>
+        )}
+        {(open || state === 'failed') && (
           <div className="flex flex-wrap gap-2">
-            <Button type="submit" disabled={!text.trim()}>
-              {t('migration.start')}
+            <Button
+              disabled={pending || !data?.files.length}
+              onClick={() => void act('migration.finish')}
+            >
+              {t(state === 'failed' ? 'migration.retry' : 'migration.finish')}
             </Button>
             <Button
-              type="button"
+              disabled={pending}
               variant="secondary"
               onClick={() => {
-                file.current?.click();
+                if (!data?.files.length || window.confirm(t('migration.confirm')))
+                  void act('migration.cancel');
               }}
             >
-              <FileUp />
-              {t('migration.file')}
+              {t('migration.cancel')}
             </Button>
-            <input
-              ref={file}
-              type="file"
-              accept=".md,.txt,.json,text/*,application/json"
-              className="hidden"
-              onChange={load}
-            />
           </div>
-          {started && (
-            <p className="text-sm text-muted-foreground">
-              {t('migration.started')}{' '}
-              <a
-                className="text-primary underline-offset-4 hover:underline"
-                href={routeHref('workspace', 'watchers')}
-              >
-                {t('migration.started.link')}
-              </a>
-            </p>
-          )}
-          <ErrorNote error={error} />
-        </form>
-      </Section>
-    </>
+        )}
+        <ErrorNote error={error ?? loadError} />
+      </div>
+    </Section>
   );
 }

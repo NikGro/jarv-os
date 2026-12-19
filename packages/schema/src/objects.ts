@@ -451,6 +451,7 @@ export const SettingsData = z.object({
       agendas: z.record(z.string(), z.string().max(200)).default({}),
     })
     .default({ intervalMinutes: DEFAULT_HEARTBEAT_INTERVAL, lastRunAt: null, agendas: {} }),
+  syncCheckedAt: z.iso.datetime({ offset: true }).optional(),
   sync: z
     .object({ intervalMinutes: WatcherInterval.default(DEFAULT_SYNC_INTERVAL) })
     .default({ intervalMinutes: DEFAULT_SYNC_INTERVAL }),

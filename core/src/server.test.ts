@@ -241,6 +241,14 @@ describe('Sync zwischen Core und Clients', () => {
     expect(await b.request('tools.list', {})).toEqual([]);
   });
 
+  it('öffnet den Umzug nach dem Onboarding nur im erweiterten Modus', async () => {
+    const client = connect(await startCore());
+    await waitFor(client, (s) => s.status === 'online');
+    expect(await client.request('migration.open', {})).toMatchObject({ state: 'unavailable' });
+    await client.request('onboarding.finish', {});
+    await expect(client.request('migration.open', {})).rejects.toThrow('erweiterten Modus');
+  });
+
   it('gibt verständliche Fehler bei ungültigen Anfragen', async () => {
     const client = connect(await startCore());
     await waitFor(client, (s) => s.status === 'online');

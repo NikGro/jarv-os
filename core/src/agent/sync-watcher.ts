@@ -1,6 +1,7 @@
 import type { JarvObject } from '@jarvos/schema';
 import { z } from 'zod';
 import type { Jobs } from '../jobs.js';
+import { findSettings } from '../settings.js';
 import type { Store } from '../store.js';
 import { withRules } from './prompt.js';
 import { defineTool, type AgentProvider, type AgentTool, type RunContext } from './provider.js';
@@ -71,11 +72,15 @@ export class SyncWatcher {
   constructor(options: SyncWatcherOptions) {
     this.#options = options;
     this.#now = options.now ?? (() => new Date());
-    this.#lastRun = this.#now().getTime();
+    const previous = findSettings(options.store)?.data.syncCheckedAt;
+    this.#lastRun = previous ? Date.parse(previous) : this.#now().getTime();
   }
 
   /** Prüft von nun an regelmäßig. */
   start(): void {
+    if (!findSettings(this.#options.store)?.data.syncCheckedAt)
+      this.#lastRun = Number.NEGATIVE_INFINITY;
+    void this.tick();
     this.#timer = setInterval(() => void this.tick(), TICK_MS);
   }
 
@@ -87,6 +92,17 @@ export class SyncWatcher {
     const now = this.#now().getTime();
     if (now - this.#lastRun < this.#options.intervalMinutes() * 60_000) return;
     this.#lastRun = now;
+    const { store } = this.#options;
+    const settings = findSettings(store);
+    if (settings)
+      store.dispatch(
+        {
+          type: 'object.update',
+          id: settings.id,
+          changes: { syncCheckedAt: new Date(now).toISOString() },
+        },
+        'system',
+      );
     for (const conversationId of [...this.#calls.keys()]) await this.#review(conversationId);
   }
 

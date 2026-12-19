@@ -147,6 +147,8 @@ const provider = new ClaudeProvider({
 });
 const learner = new Learner({ ...context, provider, tools });
 const migration = new Migration({
+  inbox: join(config.dataDir, 'geheim', 'umzug.db'),
+  relay: process.env.JARVOS_RELAY_URL ?? '',
   ...context,
   provider,
   tools,

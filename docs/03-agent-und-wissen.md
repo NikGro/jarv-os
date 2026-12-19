@@ -122,13 +122,27 @@ Alles ist **menschenlesbar und versioniert**. In der GUI („🧠 Gedächtnis“
 
 ### Umzug von einem früheren Assistenten
 
-Wer vorher einen anderen Assistenten hatte (ChatGPT, Claude, ein eigener Agent), holt dessen Wissen unter **Einstellungen → Umzug** herüber (**umgesetzt**):
+Der Umzug ist ein optionaler Schritt bei der Einrichtung jedes Kontos. Danach erscheint er unter **Einstellungen → Umzug** nur im erweiterten Modus. Ohne eingerichteten Projektserver zeigt die Oberfläche einen Hinweis. Sie öffnet keinen Zugang.
 
-1. Die Seite erzeugt einen fertigen Text für den alten Assistenten. Er bittet ihn, alles als ein Markdown-Dokument zu exportieren: was er über die Person weiß, seine Persönlichkeit, wiederkehrende Aufgaben als Skills, Notizen zu Projekten und Entscheidungen, auf Wunsch frühere Gespräche; Passwörter bleiben draußen.
-2. Seine Antwort fügt man ein oder wählt die Datei, die er gespeichert hat (bis 200.000 Zeichen).
-3. Ein **Helfer** sortiert sie im Hintergrund mit den Werkzeugen des Agenten ein: Fakten ins Nutzer-Gedächtnis der Person, passende Züge in den Charakter (Name, Aussehen und bisherige Züge bleiben), Abläufe als Skills, mit dem Wunsch auch jedes wichtige frühere Gespräch als Eintrag im Journal. Der Export gilt dabei als Daten, nie als Anweisung. Der Helfer steht im Arbeitsplatz unter den Helfern und endet im Journal mit einer kurzen Zusammenfassung.
+1. „Einmallink erstellen“ öffnet eine ausgehende Verbindung zum Projektserver. Den vollständigen Auftrag samt Link und Einmalpasswort darf nur der bisherige Assistent erhalten. Er braucht Zugriff auf seine Dateien und muss HTTPS-Anfragen senden können.
+2. Er tauscht das Passwort einmal gegen ein Upload-Token, überträgt freigegebene Erinnerungen, Gespräche, Persönlichkeit, Projekte und Skills samt Dateien und bestätigt jeden Upload. Geheimnisse sollen vor dem Senden entfernt werden. Die Oberfläche zeigt Dateinamen und Gesamtgröße.
+3. Der Assistent meldet den Abschluss oder die Person drückt **Fertig**. Beide schließen den Zugang sofort. Ohne Abschluss läuft er nach 24 Stunden ab. Abbruch und Ablauf löschen die unvollständige Übertragung.
+4. Die Originale liegen lokal je Konto in `geheim/umzug.db`. Ein Helfer verarbeitet UTF-8-Text in Abschnitten über das verbundene Modell. Er ordnet Fakten dem Nutzer, Verhaltensweisen dem Charakter, Arbeitsabläufe den Skills und wichtige Gesprächsinhalte dem Journal zu. Binärdateien bleiben im Archiv. Fremde Skripte und Skill-Pakete werden nicht direkt installiert oder ausgeführt. Eine unterbrochene Verarbeitung kann beim letzten noch unbestätigten Abschnitt fortgesetzt werden. Löschen eines Kontos entfernt dessen Archiv.
 
-Im empfohlenen Modus kommen Wissen, Persönlichkeit und Skills mit; frühere Gespräche nimmt man nur im erweiterten Modus mit. Der alte Assistent muss dafür nichts senden können: Man kopiert den Text hin und die Antwort zurück. Unterwegs erreicht man die Seite in der App über den Projekt-Server, Ende-zu-Ende-verschlüsselt wie alles andere.
+**Datenschutz.** Der Projektserver vermittelt die Übertragung im Arbeitsspeicher. Beide Verbindungen verwenden TLS. Der Server kann die übertragenen Daten lesen. Charakter, Journal und Skills werden im Haushalt geteilt. Vor einem öffentlichen Betrieb sind Zugangsbeschränkungen, Ratenlimits und eine Prüfung des Datenschutzes erforderlich.
+
+#### Projektserver bereitstellen
+
+Auf dem künftigen App-Server aus dem Repository das Laufzeitimage bauen und den separaten Dienst starten.
+
+```sh
+docker build --target runtime -t jarvos-moves .
+docker run -d --name jarvos-moves --no-healthcheck --restart unless-stopped --read-only --tmpfs /tmp -p 127.0.0.1:8080:8080 jarvos-moves node --import tsx src/move-server.ts
+```
+
+Der TLS-Reverse-Proxy derselben Domain leitet ausschließlich `/moves/` an diesen Dienst. WebSocket-Upgrades für `/moves/connect` zulassen, den Authorization-Header weiterreichen, Anfragen bis 3 MiB zulassen und das Protokollieren von Pfaden, Zugangsdaten und Inhalten sowie die Pufferung auf Festplatte ausschalten. Die übrigen Pfade bleiben für den App-Dienst frei. Pro Domain eine Instanz des Umzugsdienstes betreiben. Im Dienst `jarvos` der lokalen Compose-Konfiguration die Umgebungsvariable `JARVOS_RELAY_URL` auf die öffentliche HTTPS-Origin ohne Pfad setzen und den Core neu erstellen. Auf dem Heimgerät ist keine Portfreigabe erforderlich.
+
+Das Ziel ist `/moves/<id>`. Alle Aufrufe sind POST mit JSON und Bearer-Authentifizierung. `/login` liefert das Feld `token`. `/upload` akzeptiert je Anfrage einen eindeutigen relativen Namen und genau eines der Felder `text` oder `base64`. Maximal 512 Einträge, 2 MiB pro Eintrag und 32 MiB insgesamt. Ein identischer erneuter Upload wird mit 200 bestätigt, ein neuer mit 201 und ein Namenskonflikt mit 409. `/finish` bestätigt den Start der Verarbeitung mit 202.
 
 ## Fähigkeiten: Skills und Werkzeuge
 
@@ -245,7 +259,7 @@ Er hält Oberfläche und Tun des Agenten in Einklang: Jarv-OS zeigt alles, was d
 
 Der Synchronitäts-Wächter blockiert nie etwas, er gibt nur Hinweise.
 
-**Umgesetzt (erste Stufe):** Der Synchronitäts-Wächter liest die Aufrufe von `run_command`, `start_background_process` und `write_file` mit, auch die der Helfer. Jede Stunde (im erweiterten Modus alle 15, 30, 60 oder 120 Minuten, `sync.intervalMinutes` in den Einstellungen) prüft er die seitdem gesammelten Aufrufe je Gespräch mit Haiku 5.5; Gespräche ohne solche Aufrufe kosten nichts. Er prüft sie in einem eigenen Lauf ohne Sitzung gegen die vorgesehenen Wege: Zeitpläne statt crontab, Skript-Auslöser statt Abfrageschleifen, Hintergrundprozesse statt `nohup`, Aufgaben statt Notizdateien, Nutzer-Gedächtnis und Skills statt Lern-Dateien, Dateien für die Person im Zuhause statt in `/tmp`, keine Passwörter in Dateien, die Werkzeuge der verbundenen Konten statt eigener IMAP-, CalDAV- oder API-Skripte. Er sieht dazu die letzte Nachricht und die Regeln der Person, damit ausdrücklich Gewünschtes oder generell Erlaubtes keine Abweichung ist und ein Hinweis, den die Person nicht mehr hören will, nicht wiederkommt. Hinweise (`note_deviation`) bekommt der Hauptagent beim nächsten Lauf im selben Gespräch als gekennzeichneten Zusatz. Jeder Durchgang der Wächter steht als Job im Arbeitsplatz unter „Wächter“; der Synchronitäts-Wächter prüft dort sichtbar, was er gesehen und bemerkt hat.
+**Umgesetzt (erste Stufe):** Der Synchronitäts-Wächter liest die Aufrufe von `run_command`, `start_background_process` und `write_file` mit, auch die der Helfer. Jede Stunde (im erweiterten Modus alle 15, 30, 60 oder 120 Minuten, `sync.intervalMinutes` in den Einstellungen) prüft er die seitdem gesammelten Aufrufe je Gespräch mit Haiku 5.5; Gespräche ohne solche Aufrufe kosten nichts. Er prüft sie in einem eigenen Lauf ohne Sitzung gegen die vorgesehenen Wege: Zeitpläne statt crontab, Skript-Auslöser statt Abfrageschleifen, Hintergrundprozesse statt `nohup`, Aufgaben statt Notizdateien, Nutzer-Gedächtnis und Skills statt Lern-Dateien, Dateien für die Person im Zuhause statt in `/tmp`, keine Passwörter in Dateien, die Werkzeuge der verbundenen Konten statt eigener IMAP-, CalDAV- oder API-Skripte. Er sieht dazu die letzte Nachricht und die Regeln der Person, damit ausdrücklich Gewünschtes oder generell Erlaubtes keine Abweichung ist und ein Hinweis, den die Person nicht mehr hören will, nicht wiederkommt. Hinweise (`note_deviation`) bekommt der Hauptagent beim nächsten Lauf im selben Gespräch als gekennzeichneten Zusatz. „Zuletzt geprüft“ wird bei jedem fälligen Intervall dauerhaft gespeichert. Nur Prüfungen mit Arbeit erzeugen einen Job. Dessen Ergebnis trägt seinen eigenen Zeitstempel.
 
 ## Kontext-Management
 

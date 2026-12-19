@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { Jobs } from '../jobs.js';
+import { ensureSettings, findSettings } from '../settings.js';
 import { Store } from '../store.js';
 import { SyncWatcher } from './sync-watcher.js';
 import {
@@ -38,6 +39,7 @@ const task = defineTool({
 
 function setup() {
   const store = new Store(':memory:');
+  ensureSettings(store);
   const provider = new GuideProvider();
   let now = new Date('2026-12-18T08:00:00Z');
   const watcher = new SyncWatcher({
@@ -66,7 +68,7 @@ function setup() {
   };
   const [run, create] = watcher.watch([command, task]);
   const jobs = () => Object.values(store.objects).filter((o) => o.kind === 'job');
-  return { watcher, provider, conversationId, context, run, create, jobs, later };
+  return { store, watcher, provider, conversationId, context, run, create, jobs, later };
 }
 
 describe('SyncWatcher', () => {
@@ -98,11 +100,12 @@ describe('SyncWatcher', () => {
   });
 
   it('bleibt still, wenn der Agent nichts im Arbeitsplatz getan hat', async () => {
-    const { watcher, provider, context, create, jobs, later } = setup();
+    const { store, watcher, provider, context, create, jobs, later } = setup();
     await create?.run({ title: 'Einkaufen' }, context);
     later(60);
     await watcher.tick();
     expect(provider.runs).toHaveLength(0);
     expect(jobs()).toHaveLength(0);
+    expect(findSettings(store)?.data.syncCheckedAt).toBe('2026-12-18T09:00:00.000Z');
   });
 });
