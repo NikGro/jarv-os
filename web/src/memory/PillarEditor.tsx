@@ -9,6 +9,7 @@ import { useI18n } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { useRemote } from '@/jarv';
 import { useAdvancedMode } from '@/settings';
+import { useTextDraft } from '@/useTextDraft';
 import { useAction } from '@/useAction';
 
 /** Ab diesem Anteil des Limits wird der Zähler gelb. */
@@ -30,11 +31,22 @@ export function PillarEditor({ pillar }: { pillar: Pillar }) {
   const editable = pillar !== 'rules' || advanced;
   const remote = useRemote('memory.read', { pillar }, 'memory');
   const { attempt, error, client } = useAction();
-  const [draft, setDraft] = useState<string | null>(null);
+
   const [saved, setSaved] = useState(false);
 
   const stored = remote.data?.content ?? '';
   const limit = remote.data?.limit ?? 0;
+  const {
+    draft,
+    setDraft,
+    saving,
+    save: commit,
+  } = useTextDraft(
+    stored,
+    (content, expected) =>
+      attempt(() => client.request('memory.write', { pillar, content, expected })),
+    (text) => text.trim(),
+  );
   const text = draft ?? stored;
   const dirty = draft !== null && draft !== stored;
   const over = text.trim().length > limit;
@@ -55,9 +67,7 @@ export function PillarEditor({ pillar }: { pillar: Pillar }) {
   }, [saved]);
 
   const save = async () => {
-    const ok = await attempt(() => client.request('memory.write', { pillar, content: text }));
-    if (ok !== undefined) {
-      setDraft(null);
+    if (await commit()) {
       setSaved(true);
     }
   };
@@ -86,7 +96,7 @@ export function PillarEditor({ pillar }: { pillar: Pillar }) {
         <span className={cn('mr-auto text-sm tabular-nums', tone)}>
           {t('memory.counter', { used: text.trim().length, limit })}
         </span>
-        {saved && (
+        {saved && !dirty && (
           <span className="flex items-center gap-1 text-sm text-success" role="status">
             <Check className="size-4" />
             {t('common.saved')}
@@ -103,7 +113,7 @@ export function PillarEditor({ pillar }: { pillar: Pillar }) {
           </Button>
         )}
         {editable && (
-          <Button disabled={!dirty || over} onClick={() => void save()}>
+          <Button disabled={!dirty || over || saving} onClick={() => void save()}>
             {t('common.save')}
           </Button>
         )}

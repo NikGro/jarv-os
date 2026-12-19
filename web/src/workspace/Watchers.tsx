@@ -185,8 +185,7 @@ function SystemWatcher({
 
 /**
  * Die Wächter: oben die von Jarv-OS, die immer da sind, darunter die temporären, also die
- * Helfer und Prozesse, die der Agent gestartet hat. Von ihnen bleibt stehen, was läuft oder
- * nicht fertig geworden ist; Fertiges verschwindet.
+ * Helfer und Prozesse, die der Agent gestartet hat. Von ihnen bleibt stehen, nur, was gerade läuft.
  */
 export function Watchers({ creatureName }: { creatureName: string }) {
   const { t } = useI18n();
@@ -196,7 +195,9 @@ export function Watchers({ creatureName }: { creatureName: string }) {
     objectsOfKind(objects, 'conversation').map((conversation) => [conversation.id, conversation]),
   );
   const name = creatureName;
-  const temporary = jobs.filter((job) => job.data.type !== 'watcher' && job.data.state !== 'done');
+  const temporary = jobs.filter(
+    (job) => job.data.type !== 'watcher' && job.data.state === 'running',
+  );
   // `allJobs` stellt Laufendes und Neues nach oben: Der erste Treffer ist der maßgebliche.
   const latest = (kind: WatcherKind) => jobs.find((job) => job.data.watcher === kind);
 

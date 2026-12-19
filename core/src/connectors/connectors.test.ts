@@ -32,7 +32,7 @@ function setup() {
 }
 
 /** Ein Google-Konto mit einer Mail, die `mails` später um neue ergänzt. */
-function googleApi(mails: { id: string; at: number }[]) {
+function googleApi(mails: { id: string; at: number }[], offline = () => false) {
   return fakeFetch(({ url }) => {
     if (url === 'https://oauth2.googleapis.com/token')
       return {
@@ -54,6 +54,7 @@ function googleApi(mails: { id: string; at: number }[]) {
           payload: { headers: [{ name: 'Subject', value: `Mail ${mail.id}` }] },
         },
       };
+    if (offline() && url.includes('/calendar/')) return { status: 503, body: 'offline' };
     if (url.includes('/calendar/') || url.includes('/tasks/')) return { body: { items: [] } };
     return undefined;
   });
@@ -144,4 +145,27 @@ describe('Verbindungen', () => {
       icloud: true,
     });
   });
+});
+
+it('verliert bei Kalenderfehlern keine bereits abgeholten Mails', async () => {
+  const { connectors, news, list } = setup();
+  const mails = [{ id: 'm1', at: 1000 }];
+  let outage = false;
+  googleApi(mails, () => outage);
+  const state =
+    new URL(connectors.startGoogle('anna', 'https://jarv.example.org')).searchParams.get('state') ??
+    '';
+  await connectors.finishGoogle(state, 'code');
+  await vi.waitFor(() => {
+    expect(list()[0]?.data.lastSyncAt).not.toBeNull();
+  });
+  await connectors.poll();
+  mails.unshift({ id: 'm2', at: 2000 });
+  outage = true;
+  await connectors.poll();
+  expect(list()[0]?.data.state).toBe('failed');
+  outage = false;
+  await connectors.poll();
+  await connectors.poll();
+  expect(news).toHaveLength(1);
 });

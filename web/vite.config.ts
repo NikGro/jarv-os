@@ -30,6 +30,7 @@ export default defineConfig({
   server: {
     proxy: {
       '/sync': { target: core, ws: true },
+      '/connect': { target: core },
       '/auth': { target: core },
       '/speech': { target: core },
       '/device': { target: core },

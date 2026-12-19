@@ -96,8 +96,23 @@ export interface UsageWindow {
  * Anfragen, die keine Objekte verändern: Gedächtnis und Skills lesen und pflegen, Läufe steuern.
  * Jede Methode hat ein Schema für ihre Parameter; die Ergebnistypen stehen in `RpcResults`.
  */
+export type MoveChange =
+  | { kind: 'user' | 'character'; content: string; previous: string }
+  | { kind: 'skill'; name: string; description: string; instructions: string; previous: string }
+  | { kind: 'journal'; topic: string; summary: string; details: string };
 export interface MoveStatus {
-  state: 'unavailable' | 'idle' | 'waiting' | 'receiving' | 'sorting' | 'done' | 'failed';
+  chats?: boolean;
+  preview?: { id: string; changes: MoveChange[] };
+  progress?: {
+    completed: number;
+    total: number;
+    archived: string[];
+    applied: number;
+    skipped: number;
+  };
+
+  state:
+    'unavailable' | 'idle' | 'waiting' | 'receiving' | 'sorting' | 'review' | 'done' | 'failed';
   online: boolean;
   files: string[];
   bytes: number;
@@ -107,7 +122,11 @@ export interface MoveStatus {
 }
 export const rpcMethods = {
   'memory.read': z.object({ pillar: Pillar }),
-  'memory.write': z.object({ pillar: Pillar, content: z.string() }),
+  'memory.write': z.object({
+    pillar: Pillar,
+    content: z.string(),
+    expected: z.string().optional(),
+  }),
   'journal.list': z.object({
     /** Nur Einträge vor dieser Kennung (zum Nachladen älterer Einträge). */
     before: z.number().int().positive().optional(),
@@ -129,7 +148,8 @@ export const rpcMethods = {
   'skills.catalogRead': z.object({ source: CatalogSource, name: SkillName }),
   /** Übernimmt einen Skill aus dem Katalog mit allen Dateien. */
   'skills.adopt': z.object({ source: CatalogSource, name: SkillName }),
-  'migration.open': z.object({}),
+  'migration.open': z.object({ chats: z.boolean().default(true) }),
+  'migration.review': z.object({ id: z.string(), accept: z.boolean() }),
   'migration.status': z.object({}),
   'migration.finish': z.object({}),
   'migration.cancel': z.object({}),
@@ -219,6 +239,7 @@ export const rpcMethods = {
   'workspace.list': z.object({ path: z.string().max(1000).default('') }),
   'workspace.read': z.object({ path: z.string().min(1).max(1000) }),
   'workspace.write': z.object({
+    expected: z.string().max(WORKSPACE_TEXT_LIMIT).optional(),
     path: z.string().min(1).max(1000),
     content: z.string().max(WORKSPACE_TEXT_LIMIT),
   }),
@@ -249,6 +270,7 @@ export interface RpcResults {
   'skills.catalogRead': string;
   'skills.adopt': null;
   'migration.open': MoveStatus;
+  'migration.review': MoveStatus;
   'migration.status': MoveStatus;
   'migration.finish': MoveStatus;
   'migration.cancel': MoveStatus;

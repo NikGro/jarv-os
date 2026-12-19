@@ -284,6 +284,7 @@ export type ApprovalState = z.infer<typeof ApprovalState>;
  * entschieden wird über `approvals.decide`, nie über eine Aktion.
  */
 export const ApprovalData = z.object({
+  external: z.boolean().optional(),
   conversationId: ObjectId,
   command: z.string().min(1).max(4000),
   risk: ApprovalRisk,

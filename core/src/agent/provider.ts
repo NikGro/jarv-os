@@ -3,6 +3,7 @@ import type { z } from 'zod';
 
 /** Was ein Werkzeug während eines Laufs an der Antwort ergänzen kann. */
 export interface RunContext {
+  external?: boolean;
   /** Das Konto der Person, mit der der Agent spricht; `null` in Gesprächen für alle. */
   person: string | null;
   /** Das Gespräch, in dem der Lauf antwortet. */

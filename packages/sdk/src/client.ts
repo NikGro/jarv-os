@@ -50,6 +50,7 @@ export interface ClientOptions {
 }
 
 interface Pending {
+  timer: ReturnType<typeof setTimeout>;
   resolve: (value: unknown) => void;
   reject: (error: Error) => void;
 }
@@ -117,8 +118,20 @@ export class JarvClient {
     }
     const requestId = `r${String(++this.#requestCounter)}`;
     return new Promise((resolve, reject) => {
-      this.#pending.set(requestId, { resolve, reject });
-      socket.send(JSON.stringify(build(requestId)));
+      const timer = setTimeout(() => {
+        this.#pending.delete(requestId);
+        reject(
+          new Error('Keine Bestätigung vom Core. Vor dem Wiederholen den aktuellen Stand prüfen.'),
+        );
+      }, 120000);
+      this.#pending.set(requestId, { resolve, reject, timer });
+      try {
+        socket.send(JSON.stringify(build(requestId)));
+      } catch (error) {
+        this.#pending.delete(requestId);
+        clearTimeout(timer);
+        reject(error instanceof Error ? error : new Error('Anfrage fehlgeschlagen'));
+      }
     });
   }
 
@@ -177,6 +190,7 @@ export class JarvClient {
       case 'response': {
         const pending = this.#pending.get(message.requestId);
         this.#pending.delete(message.requestId);
+        clearTimeout(pending?.timer);
         if (!message.ok) pending?.reject(new Error(message.error));
         else pending?.resolve(message.type === 'result' ? message.id : message.result);
         break;
@@ -188,7 +202,10 @@ export class JarvClient {
   }
 
   #rejectPending(error: Error): void {
-    for (const pending of this.#pending.values()) pending.reject(error);
+    for (const pending of this.#pending.values()) {
+      clearTimeout(pending.timer);
+      pending.reject(error);
+    }
     this.#pending.clear();
   }
 

@@ -32,6 +32,7 @@ const PENDING_MS = 10 * 60_000;
 export const GOOGLE_CALLBACK_PATH = '/connect/google/callback';
 
 interface Stored {
+  pending?: Sealed;
   owner: string;
   credentials: Sealed;
   /** Je Dienst, bis wohin der Core zuletzt abgeholt hat. */
@@ -68,6 +69,7 @@ export class Connectors {
   readonly #sealer: Sealer;
   readonly #state: Map<string, Stored>;
   readonly #pending = new Map<string, PendingGoogle>();
+  readonly #removed = new Set<string>();
   readonly #clients = new Map<string, ProviderClient>();
   #timer: ReturnType<typeof setInterval> | undefined;
   #polling = false;
@@ -137,13 +139,13 @@ export class Connectors {
     const { userCode, verificationUri, done } = await microsoftDeviceCode(config, () =>
       this.#now().getTime(),
     );
-    done.then(
-      ({ account, credentials }) =>
+    void done
+      .then(({ account, credentials }) =>
         this.#add(owner, 'microsoft', account || 'Microsoft', credentials),
-      (error: unknown) => {
+      )
+      .catch((error: unknown) => {
         console.error('Anmeldung bei Microsoft fehlgeschlagen', error);
-      },
-    );
+      });
     return { userCode, verificationUri };
   }
 
@@ -159,6 +161,17 @@ export class Connectors {
       throw error;
     }
     return this.#add(owner, 'icloud', username, { kind: 'password', username, password });
+  }
+
+  forget(owner: string) {
+    this.#removed.add(owner);
+    for (const [key, auth] of this.#pending) if (auth.owner === owner) this.#pending.delete(key);
+    for (const [id, value] of this.#state)
+      if (value.owner === owner) {
+        this.#state.delete(id);
+        this.#clients.delete(id);
+      }
+    this.#save();
   }
 
   remove(owner: string, id: string): void {
@@ -209,18 +222,30 @@ export class Connectors {
     const stored = this.#state.get(connector.id);
     if (!stored) return;
     const client = this.#client(connector);
+    const deliver = () => {
+      if (!stored.pending || this.#state.get(connector.id) !== stored) return;
+      const lines = JSON.parse(this.#sealer.open(stored.pending)) as string[];
+      this.#options.onNews(connector, lines);
+      delete stored.pending;
+      this.#save();
+    };
+    const cursors = { ...stored.cursors };
     const lines: string[] = [];
     try {
+      deliver();
       for (const service of ['mail', 'calendar', 'tasks'] as const) {
         const source = client[service];
         if (!source || !connector.data.services.includes(service)) continue;
         const news = await source.news(stored.cursors[service] ?? null);
-        stored.cursors[service] = news.cursor;
+        cursors[service] = news.cursor;
         lines.push(...news.lines);
       }
+      if (this.#state.get(connector.id) !== stored) return;
+      stored.cursors = cursors;
+      if (lines.length) stored.pending = this.#sealer.seal(JSON.stringify(lines));
       this.#save();
+      deliver();
       this.#update(connector.id, { state: 'connected', error: null });
-      if (lines.length > 0) this.#options.onNews(connector, lines);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       this.#update(connector.id, { state: 'failed', error: message.slice(0, 500) });
@@ -232,7 +257,7 @@ export class Connectors {
   }
 
   #connectors(): Connector[] {
-    return Object.values(this.#store.objects).filter((o): o is Connector => o.kind === 'connector');
+    return this.#store.byKind('connector');
   }
 
   #add(
@@ -241,6 +266,7 @@ export class Connectors {
     account: string,
     credentials: Credentials,
   ): Connector {
+    if (this.#removed.has(owner)) throw new ConnectorError('Konto wurde entfernt.');
     // Dasselbe Konto ein zweites Mal ersetzt die alte Verbindung.
     const existing = this.#connectors().find(
       (c) => c.data.owner === owner && c.data.provider === provider && c.data.account === account,

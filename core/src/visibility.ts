@@ -129,7 +129,7 @@ export function claimUnowned(store: Store, accountId: string): void {
 /** Löscht alles, was einer Person gehört, deren Konto entfernt wurde. */
 export function removeOwned(store: Store, accountId: string): void {
   for (const object of Object.values(store.objects)) {
-    if (isOwned(object) && object.data.owner === accountId) {
+    if (isOwned(object) && object.data.owner === accountId && store.get(object.id)) {
       store.dispatch({ type: 'object.delete', id: object.id }, 'system');
     }
   }

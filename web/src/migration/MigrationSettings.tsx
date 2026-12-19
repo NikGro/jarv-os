@@ -19,12 +19,13 @@ export function MigrationSettings({
   const { t, locale } = useI18n();
   const { attempt, client, error } = useAction();
   const { data, error: loadError, reload } = useRemote('migration.status', {}, null);
+  const [chats, setChats] = useState(true);
   const [pending, setPending] = useState(false);
   const state = data?.state;
   const open = state === 'waiting' || state === 'receiving';
   const busy = open || state === 'sorting';
   useEffect(() => {
-    onBusy?.(pending || busy || state === 'failed' || (!state && !loadError));
+    onBusy?.(pending || busy || state === 'review' || state === 'failed' || (!state && !loadError));
   }, [pending, busy, state, onBusy, loadError]);
   useEffect(() => {
     if (!busy) return;
@@ -35,7 +36,15 @@ export function MigrationSettings({
   }, [busy, reload]);
   async function act(method: 'migration.open' | 'migration.finish' | 'migration.cancel') {
     setPending(true);
-    await attempt(() => client.request(method, {}));
+    await attempt(() =>
+      method === 'migration.open' ? client.request(method, { chats }) : client.request(method, {}),
+    );
+    reload();
+    setPending(false);
+  }
+  async function review(id: string, accept: boolean) {
+    setPending(true);
+    await attempt(() => client.request('migration.review', { id, accept }));
     reload();
     setPending(false);
   }
@@ -43,6 +52,7 @@ export function MigrationSettings({
     if (!info.url || !info.password) return '';
     return [
       t('migration.prompt'),
+      ...(info.chats === false ? [t('migration.withoutChats')] : []),
       t('migration.address') + ' ' + info.url,
       t('migration.password') + ' ' + info.password,
       t('migration.protocol'),
@@ -60,9 +70,89 @@ export function MigrationSettings({
       <div className="grid min-w-0 grid-cols-1 gap-3 text-sm">
         {state && <p role="status">{t(`migration.state.${state}`)}</p>}
         {(state === 'idle' || state === 'done') && (
-          <Button disabled={pending} onClick={() => void act('migration.open')}>
-            {t('migration.open')}
-          </Button>
+          <>
+            <label className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={chats}
+                onChange={(event) => {
+                  setChats(event.target.checked);
+                }}
+              />
+              {t('migration.chats')}
+            </label>
+            <Button disabled={pending} onClick={() => void act('migration.open')}>
+              {t('migration.open')}
+            </Button>
+          </>
+        )}
+        {data?.progress && (
+          <>
+            <p>
+              {t('migration.progress', {
+                count: data.progress.completed,
+                total: data.progress.total,
+                applied: data.progress.applied,
+                skipped: data.progress.skipped,
+              })}
+            </p>
+            {data.progress.archived.length > 0 && (
+              <details>
+                <summary>{t('migration.archive')}</summary>
+                <p className="wrap-anywhere">{data.progress.archived.join(', ')}</p>
+              </details>
+            )}
+          </>
+        )}
+        {data?.preview && (
+          <>
+            <div className="grid gap-3">
+              {data.preview.changes.map((item, index) => (
+                <div className="grid gap-2 rounded-xl border p-3" key={index}>
+                  <strong>
+                    {item.kind === 'skill'
+                      ? item.name
+                      : item.kind === 'journal'
+                        ? item.topic
+                        : t(item.kind === 'user' ? 'memory.tab.user' : 'memory.tab.character')}
+                  </strong>
+                  {'previous' in item && item.previous && (
+                    <details>
+                      <summary>{t('migration.previous')}</summary>
+                      <pre className="max-h-64 overflow-auto whitespace-pre-wrap wrap-anywhere">
+                        {item.previous}
+                      </pre>
+                    </details>
+                  )}
+                  <span>{t('migration.proposed')}</span>
+                  <pre className="max-h-64 overflow-auto font-sans whitespace-pre-wrap wrap-anywhere">
+                    {item.kind === 'journal'
+                      ? [item.summary, item.details].join('\n')
+                      : item.kind === 'skill'
+                        ? [item.description, item.instructions].join('\n')
+                        : item.content}
+                  </pre>
+                </div>
+              ))}
+            </div>
+            <Button
+              disabled={pending}
+              onClick={() => {
+                if (data.preview) void review(data.preview.id, true);
+              }}
+            >
+              {t('migration.apply')}
+            </Button>
+            <Button
+              variant="secondary"
+              disabled={pending}
+              onClick={() => {
+                if (data.preview) void review(data.preview.id, false);
+              }}
+            >
+              {t('migration.skip')}
+            </Button>
+          </>
         )}
         {open && !data?.online && <p>{t('migration.connecting')}</p>}
         {prompt && (

@@ -167,11 +167,11 @@ export function Chat({ creatureName, param }: { creatureName: string; param: str
 
   const send = async (text: string) => {
     const id = conversation?.id ?? (await run(newConversationAction));
-    if (!id) return;
+    if (!id) return undefined;
     if (!conversation) navigate('chat', id);
     follow.current = true;
     setAtBottom(true);
-    await run(sendAction(id, text));
+    return run(sendAction(id, text));
   };
 
   return (
@@ -211,13 +211,8 @@ export function Chat({ creatureName, param }: { creatureName: string; param: str
 
       <div
         ref={scroller}
-        className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]"
-        style={{
-          maskImage:
-            place === 'top'
-              ? 'linear-gradient(to bottom,transparent,#0002 0.6rem,#0008 1.25rem,#000e 1.9rem,black 2.5rem)'
-              : 'linear-gradient(to bottom,transparent,black 1.5rem)',
-        }}
+        className="chat-history min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]"
+        data-top={place === 'top'}
         onScroll={(e) => {
           const el = e.currentTarget;
           const bottom = el.scrollHeight - el.scrollTop - el.clientHeight < BOTTOM_THRESHOLD;
@@ -232,7 +227,7 @@ export function Chat({ creatureName, param }: { creatureName: string; param: str
         <div
           ref={content}
           className="mx-auto w-full max-w-3xl px-4 pb-6 md:px-6"
-          style={{ paddingTop: place === 'top' ? '2rem' : '1.5rem' }}
+          style={{ paddingTop: 'var(--history-padding)' }}
         >
           {messages.length === 0 ? (
             <div className="grid justify-items-center gap-3 pt-6 text-center">
@@ -330,7 +325,7 @@ export function Chat({ creatureName, param }: { creatureName: string; param: str
             busy={busy}
             disabled={status !== 'online'}
             conversationId={conversation?.id ?? null}
-            onSend={(text) => void send(text)}
+            onSend={send}
             onStop={() => {
               if (conversation) {
                 void attempt(() =>

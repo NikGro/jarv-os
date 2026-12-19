@@ -176,6 +176,7 @@ function Flow({
                 : t('onboarding.welcome.text')
             }
           />
+          <p className="text-sm text-muted-foreground">{t('people.retention')}</p>
           <Button
             size="lg"
             className="justify-self-center rounded-full px-8"

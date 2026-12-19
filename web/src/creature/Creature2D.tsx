@@ -1,11 +1,11 @@
-import { observeGaze } from '@/creature/gaze';
+import { FOLLOW_SIZE, observeGaze } from '@/creature/gaze';
 import type { CreatureEyes, CreatureLook, Gesture } from '@jarvos/schema';
 import { useEffect, useId, useRef } from 'react';
 import '@/creature/creature.css';
 import type { Mood } from '@/creature/mood';
 import { path, silhouette, silhouettePath } from '@/creature/silhouette';
 
-/** Ab dieser Größe bekommt das Wesen Fell-Kante, Blickverfolgung und Begleitzeichen (Zz, Funken). */
+/** Ab dieser Größe bekommt das Wesen Fell-Kante und Begleitzeichen (Zz, Funken). */
 const DETAIL_SIZE = 48;
 /** Wie weit die Augen dem Zeiger folgen (in Einheiten der 100er-Zeichenfläche). */
 const LOOK_RANGE = 3.2;
@@ -85,7 +85,7 @@ export function Creature2D({
 }) {
   const id = useId().replace(/:/g, '');
   const detailed = size >= DETAIL_SIZE;
-  const ref = useLookAtPointer(detailed && !still);
+  const ref = useLookAtPointer(size >= FOLLOW_SIZE && !still);
   const a11y = label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true };
   const { face } = silhouette(look.shape);
   const spread = (face.spread + (eyeSpread[look.eyes] ?? 0)) * UNIT;

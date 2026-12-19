@@ -11,7 +11,12 @@ export interface Route {
 
 export function parseHash(hash: string): Route {
   const [view = '', ...rest] = hash.replace(/^#\/?/, '').split('/');
-  const param = rest.length > 0 ? decodeURIComponent(rest.join('/')) : null;
+  let param: string | null = null;
+  try {
+    if (rest.length) param = decodeURIComponent(rest.join('/'));
+  } catch {
+    return { view: 'chat', param: null };
+  }
   const known = views.find((v) => v === view);
   return known ? { view: known, param } : { view: 'chat', param: null };
 }

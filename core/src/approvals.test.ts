@@ -55,8 +55,9 @@ function setup(mode: ApprovalMode = 'ask', advanced = true) {
   ).id;
   const approvals = new Approvals({ store, timeZone: () => 'Europe/Berlin', now: () => now });
   const attached: string[] = [];
-  const check = (command: string) =>
+  const check = (command: string, external = false) =>
     approvals.check({
+      external,
       command,
       conversationId,
       attach: (id) => {
@@ -168,4 +169,15 @@ describe('Freigaben', () => {
     abort.abort();
     expect(await pending).toEqual({ ok: false, state: 'expired' });
   });
+});
+
+it('erzwingt bei Fremddaten eine einzelne Zustimmung auch im offenen Modus', async () => {
+  const { check, answer, store } = setup('open');
+  const first = check('write_rules', true);
+  await answer('always');
+  expect(await first).toEqual({ ok: false, state: 'denied' });
+  const next = check('write_rules', true);
+  await answer('once');
+  expect(await next).toEqual({ ok: true });
+  store.close();
 });

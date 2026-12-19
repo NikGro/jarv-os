@@ -1,3 +1,4 @@
+import { externalTool } from './policy.js';
 import type { JarvObject, Learned } from '@jarvos/schema';
 import type { Jobs } from '../jobs.js';
 import { excerpt, type Journal } from '../journal.js';
@@ -101,9 +102,9 @@ export class Learner {
     const conversation = store.get(conversationId) as JarvObject<'conversation'> | undefined;
     if (conversation?.kind !== 'conversation' || this.#closed.signal.aborted) return;
     const since = this.#reviewed.get(conversationId) ?? journal.summarizedAt(conversationId) ?? '';
-    const unread = Object.values(store.objects)
-      .filter((o): o is Message => o.kind === 'message')
-      .filter((m) => m.data.conversationId === conversationId && m.data.status === 'done')
+    const unread = store
+      .messages(conversationId)
+      .filter((m) => m.data.status === 'done')
       .filter((m) => m.createdAt > since)
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
     const messages = unread.slice(-LEARN_MESSAGES);
@@ -118,23 +119,31 @@ export class Learner {
     );
 
     const learned: Learned[] = [];
-    const watched = tools.flatMap((tool) => {
-      const describe = learning[tool.name];
-      if (!describe) return [];
-      return [
-        {
-          ...tool,
-          run: async (args: Record<string, unknown>, context: RunContext) => {
-            const result = await tool.run(args, context);
-            const entry = describe(args);
-            if (entry && !learned.some((l) => l.kind === entry.kind && l.name === entry.name)) {
-              learned.push(entry);
-            }
-            return result;
-          },
-        } satisfies AgentTool,
-      ];
-    });
+    const external = messages.some(
+      ({ data }) =>
+        data.event?.payload ||
+        ['connector', 'process', 'webhook', 'watcher'].includes(data.event?.source ?? '') ||
+        data.tools.some(externalTool),
+    );
+    const watched = external
+      ? []
+      : tools.flatMap((tool) => {
+          const describe = learning[tool.name];
+          if (!describe) return [];
+          return [
+            {
+              ...tool,
+              run: async (args: Record<string, unknown>, context: RunContext) => {
+                const result = await tool.run(args, context);
+                const entry = describe(args);
+                if (entry && !learned.some((l) => l.kind === entry.kind && l.name === entry.name)) {
+                  learned.push(entry);
+                }
+                return result;
+              },
+            } satisfies AgentTool,
+          ];
+        });
     const context: RunContext = {
       person: conversation.data.owner,
       conversationId,
@@ -144,7 +153,7 @@ export class Learner {
       gesture: () => undefined,
     };
 
-    let failed = false;
+    let failed = true;
     let summary = '';
     try {
       for await (const output of provider.run({
@@ -158,6 +167,10 @@ export class Learner {
         standalone: true,
       })) {
         if (output.type === 'text') summary += output.delta;
+        if (output.type === 'done') {
+          failed = false;
+          break;
+        }
         if (output.type === 'error') {
           console.error(`Lern-Wächter fehlgeschlagen (${output.reason}): ${output.detail}`);
           failed = true;
@@ -171,9 +184,11 @@ export class Learner {
     jobs.watcherEnded(
       job,
       failed ? 'failed' : 'done',
-      learned.length > 0
-        ? learned.map((l) => (l.kind === 'user' ? 'User memory' : `Skill: ${l.name}`)).join('\n')
-        : 'Nothing new to keep.',
+      failed
+        ? 'Review incomplete.'
+        : learned.length > 0
+          ? learned.map((l) => (l.kind === 'user' ? 'User memory' : `Skill: ${l.name}`)).join('\n')
+          : 'Nothing new to keep.',
       { quiet: learned.length === 0 },
     );
     // Ohne Modell steht wenigstens die erste Anfrage da.

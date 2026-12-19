@@ -30,13 +30,14 @@ export function Composer({
   placeholder: string;
   busy: boolean;
   disabled: boolean;
-  onSend: (text: string) => void;
+  onSend: (text: string) => Promise<string | undefined>;
   onStop: () => void;
   /** Beim Wechsel bekommt das Feld den Fokus; der angefangene Text gilt je Gespräch. */
   conversationId: string | null;
 }) {
   const { t, locale } = useI18n();
-  const [text, setText] = useDraft(conversationId);
+  const [sending, setSending] = useState(false);
+  const [text, setText, acknowledge] = useDraft(conversationId);
   const area = useRef<HTMLTextAreaElement>(null);
   const engine = useEffectiveSettings()?.speech.engine ?? 'local';
   /** Was vor dem Diktat im Feld stand; das Erkannte kommt dahinter. */
@@ -92,10 +93,16 @@ export function Composer({
 
   const send = () => {
     const value = text.trim();
-    if (!value || disabled) return;
+    if (!value || disabled || sending) return;
     dictation.cancel();
-    onSend(value);
-    setText('');
+    setSending(true);
+    void onSend(value)
+      .then((id) => {
+        if (id) acknowledge();
+      })
+      .finally(() => {
+        setSending(false);
+      });
   };
 
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
@@ -172,7 +179,8 @@ export function Composer({
             className="rounded-full"
             aria-label={showStop ? t('chat.stop') : t('chat.send')}
             title={showStop ? t('chat.stop') : t('chat.send')}
-            disabled={showStop ? false : disabled || !text.trim()}
+            aria-busy={sending}
+            disabled={sending || (!showStop && (disabled || !text.trim()))}
           >
             {showStop ? <Square className="fill-current" /> : <ArrowUp />}
           </Button>

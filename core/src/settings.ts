@@ -12,7 +12,7 @@ export function ensureSettings(store: Store): void {
 
 /** Das eine Einstellungs-Objekt; vor `ensureSettings` gibt es noch keins. */
 export function findSettings(store: Store): Settings | undefined {
-  return Object.values(store.objects).find((o): o is Settings => o.kind === 'settings');
+  return store.byKind('settings')[0];
 }
 
 /** Die Einstellungen, die gerade gelten (mit den Empfehlungen des empfohlenen Modus). */

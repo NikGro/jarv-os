@@ -8,8 +8,7 @@ import type { Mood } from '@/creature/mood';
 import { defaultLook, type RigLook } from '@/creature/three/look';
 import type { Stage } from '@/creature/three/stage';
 
-/** Ab dieser Größe folgen die Augen dem Zeiger. */
-const FOLLOW_SIZE = 48;
+import { FOLLOW_SIZE } from '@/creature/gaze';
 
 // three.js wird erst geladen, wenn das erste Wesen erscheint; nur bei fehlendem WebGL gilt 2D.
 let loading: Promise<Stage | null> | undefined;

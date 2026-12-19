@@ -1,6 +1,6 @@
 import type { JarvObject, JournalEntry } from '@jarvos/schema';
 import { Bot, MessageSquare } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { ErrorNote } from '@/components/error-note';
 import { EmptyState } from '@/components/page';
 import { SearchInput } from '@/components/search-input';
@@ -14,6 +14,11 @@ import { JOB_ICONS } from '@/jobs/jobs';
 import { routeHref } from '@/router';
 
 const PAGE_SIZE = 50;
+function mergeEntries(first: JournalEntry[], rest: JournalEntry[]) {
+  return [...new Map([...rest, ...first].map((e) => [e.id, e])).values()].sort(
+    (a, b) => b.id - a.id,
+  );
+}
 
 function useDebounced<T>(value: T, delayMs: number): T {
   const [debounced, setDebounced] = useState(value);
@@ -132,6 +137,8 @@ export function JournalView() {
   const client = useClient();
   const [query, setQuery] = useState('');
   const search = useDebounced(query.trim(), 250);
+  const busy = useRef(false);
+  const [loading, setLoading] = useState(false);
   const [older, setOlder] = useState<JournalEntry[]>([]);
   const [exhausted, setExhausted] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -139,15 +146,27 @@ export function JournalView() {
   const results = useRemote('journal.search', { query: search }, null);
   useTopic('journal', results.reload);
 
-  const entries = [...(latest.data ?? []), ...older];
+  const [previous, setPrevious] = useState(latest.data);
+  if (latest.data !== previous) {
+    setPrevious(latest.data);
+    if (previous && older.length) setOlder(mergeEntries(previous, older));
+  }
+  const entries = mergeEntries(latest.data ?? [], older);
   const loadOlder = async () => {
+    if (busy.current) return;
+    busy.current = true;
+    setLoading(true);
+    setError(null);
     const before = entries.at(-1)?.id;
     try {
       const page = await client.request('journal.list', { limit: PAGE_SIZE, before });
-      setOlder((current) => [...current, ...page]);
+      setOlder((current) => mergeEntries(current, page));
       if (page.length < PAGE_SIZE) setExhausted(true);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      busy.current = false;
+      setLoading(false);
     }
   };
 
@@ -177,6 +196,7 @@ export function JournalView() {
             <Button
               variant="secondary"
               className="justify-self-center"
+              disabled={loading}
               onClick={() => void loadOlder()}
             >
               {t('memory.journal.older')}

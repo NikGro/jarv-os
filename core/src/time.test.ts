@@ -56,3 +56,12 @@ describe('Zeitrechnung', () => {
     ).toBe('2026-12-16T10:30:00.000Z');
   });
 });
+
+it('führt einen Sonntagstermin bei doppelter Stunde genau einmal aus', () => {
+  const repeat: Repeat = { type: 'daily', days: [0], time: '02:30' };
+  const first = nextRun(repeat, at('2026-10-24T20:00:00Z'), berlin, null);
+  expect(first?.toISOString()).toBe('2026-10-25T01:30:00.000Z');
+  expect(nextRun(repeat, at('2026-10-25T01:30:00Z'), berlin, first)?.toISOString()).toBe(
+    '2026-11-01T01:30:00.000Z',
+  );
+});

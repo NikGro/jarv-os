@@ -7,7 +7,7 @@ import { expect, it, vi } from 'vitest';
 import { createMoveRelay } from './move-relay.js';
 import { Moves } from './moves.js';
 
-it.each(['agent', 'manual'])(
+it.each(['agent', 'manual', 'accept', 'reject'])(
   'übergibt Text und Skill über den Projektserver, Abschluss durch %s',
   async (mode) => {
     const server = createMoveRelay().listen(0, '127.0.0.1');
@@ -15,11 +15,21 @@ it.each(['agent', 'manual'])(
     const origin = 'http://127.0.0.1:' + String((server.address() as AddressInfo).port);
     const dir = mkdtempSync(join(tmpdir(), 'jarv-move-'));
     const sorted: string[] = [];
+    const applied: string[] = [];
     const setup = () =>
-      new Moves(join(dir, 'move.db'), origin, (person, text) => {
-        sorted.push(person + text);
-        return Promise.resolve(true);
-      });
+      new Moves(
+        join(dir, 'move.db'),
+        origin,
+        (person, text, _chats, changes) => {
+          if (mode === 'accept' || mode === 'reject')
+            changes.push({ kind: 'character', previous: '', content: 'Neu' });
+          sorted.push(person + text);
+          return Promise.resolve(true);
+        },
+        (owner) => {
+          applied.push(owner);
+        },
+      );
     let moves = setup();
     try {
       moves.open('anna');
@@ -63,6 +73,19 @@ it.each(['agent', 'manual'])(
       expect(moves.finish('ben').state).toBe('idle');
       if (mode === 'agent') expect((await post('finish', token)).status).toBe(202);
       else moves.finish('anna');
+      if (mode === 'accept' || mode === 'reject') {
+        await vi.waitFor(() => {
+          expect(moves.status('anna').state).toBe('review');
+        });
+        const id = String(moves.status('anna').preview?.id);
+        moves.close();
+        moves = setup();
+        expect(applied).toEqual([]);
+        expect(() => moves.review('ben', id, true)).toThrow();
+        moves.review('anna', id, mode === 'accept');
+        expect(() => moves.review('anna', id, true)).toThrow();
+        expect(applied).toEqual(mode === 'accept' ? ['anna'] : []);
+      }
       await vi.waitFor(() => {
         expect(moves.status('anna').state).toBe('done');
       });

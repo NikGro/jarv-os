@@ -44,6 +44,7 @@ export interface ProactiveOptions {
   open: OpenWatch | null;
   /** Gibt Neues aus dem Ablauf (`jarvos-event`) an den Ereignis-Wächter der Person. */
   report: (owner: string | null, source: string, data: string) => void;
+  recordFailure?: (title: string, reason: string) => void;
   now?: () => Date;
 }
 
@@ -55,6 +56,7 @@ export interface ProactiveOptions {
  * dem aktuellen Kontext.
  */
 export class Proactive {
+  readonly #recordFailure: (title: string, reason: string) => void;
   readonly #store: Store;
   readonly #jobs: Jobs;
   readonly #ready: () => boolean;
@@ -77,9 +79,13 @@ export class Proactive {
     mainConversation,
     open,
     report,
+    recordFailure = (title, reason) => {
+      console.warn(title, reason);
+    },
     now = () => new Date(),
   }: ProactiveOptions) {
     this.#store = store;
+    this.#recordFailure = recordFailure;
     this.#jobs = jobs;
     this.#ready = ready;
     this.#mainConversation = mainConversation;
@@ -89,6 +95,11 @@ export class Proactive {
   }
 
   start(): void {
+    if (this.#timer) return;
+    for (const s of this.#schedules()) {
+      if (s.data.repeat.type === 'once' && s.data.lastRunAt && !s.data.nextRunAt && s.data.enabled)
+        this.#finishOnce(s, 'Durch Neustart unterbrochen. Nicht erneut ausgeführt.');
+    }
     this.tick();
     this.#planAll();
     this.#unsubscribe = this.#store.subscribe(({ event }) => {
@@ -114,6 +125,8 @@ export class Proactive {
 
   stop(): void {
     clearInterval(this.#timer);
+    this.#timer = undefined;
+    this.#planned.clear();
     this.#unsubscribe?.();
     for (const id of [...this.#runs.keys()]) this.#halt(id);
   }
@@ -131,7 +144,9 @@ export class Proactive {
       const { enabled, nextRunAt } = schedule.data;
       if (!enabled || !nextRunAt || Date.parse(nextRunAt) > now.getTime()) continue;
       if (now.getTime() - Date.parse(nextRunAt) > CATCH_UP_MS) {
-        this.#plan(schedule, true);
+        if (schedule.data.repeat.type === 'once')
+          this.#finishOnce(schedule, 'Zeitpunkt um mehr als eine Stunde verpasst.');
+        else this.#plan(schedule, true);
         continue;
       }
       this.#run(schedule, now);
@@ -164,7 +179,7 @@ export class Proactive {
   }
 
   #schedules(): Schedule[] {
-    return Object.values(this.#store.objects).filter((o): o is Schedule => o.kind === 'schedule');
+    return this.#store.byKind('schedule');
   }
 
   #planAll(): void {
@@ -180,7 +195,7 @@ export class Proactive {
     this.#planned.set(schedule.id, key);
     const now = this.#now();
     let next: Date | null = null;
-    if (enabled && repeat.type === 'interval' && !lastRunAt) {
+    if (enabled && repeat.type === 'interval') {
       // Abstände zählen ab der Erstellung, damit ein Neustart sie nicht verschiebt.
       next = nextSlot(new Date(schedule.createdAt), now, repeat.minutes);
     } else if (enabled) {
@@ -190,9 +205,24 @@ export class Proactive {
     if (nextRunAt !== schedule.data.nextRunAt) this.#update(schedule.id, { nextRunAt });
   }
 
+  #finishOnce(trigger: Trigger, reason: string | null): boolean {
+    if (
+      trigger.kind !== 'schedule' ||
+      trigger.data.repeat.type !== 'once' ||
+      this.#store.get(trigger.id)?.rev !== trigger.rev
+    )
+      return false;
+    if (reason) this.#recordFailure(trigger.data.title, reason);
+    this.#store.dispatch({ type: 'object.delete', id: trigger.id }, 'system');
+    return true;
+  }
+
   #run(schedule: Schedule, now: Date): void {
     const { repeat } = schedule.data;
-    const next = nextRun(repeat, now, this.timeZone(), now);
+    const next =
+      repeat.type === 'interval'
+        ? nextSlot(new Date(schedule.createdAt), now, repeat.minutes)
+        : nextRun(repeat, now, this.timeZone(), now);
     const changes: Partial<ObjectData<'schedule'>> = {
       lastRunAt: now.toISOString(),
       nextRunAt: next?.toISOString() ?? null,
@@ -217,7 +247,8 @@ export class Proactive {
     const trigger = this.#store.get(id) as Trigger | undefined;
     if (!trigger || !isTrigger(trigger)) return;
     if (!this.#open) {
-      this.#setRunError(id, 'Kein Arbeitsplatz eingerichtet.');
+      if (!this.#finishOnce(trigger, 'Kein Arbeitsplatz eingerichtet.'))
+        this.#setRunError(id, 'Kein Arbeitsplatz eingerichtet.');
       return;
     }
     const runs = this.#runs.get(id) ?? new Set<() => void>();
@@ -240,18 +271,11 @@ export class Proactive {
       finish();
       stop();
     };
-    const removeOnce = (code: number | null): boolean => {
-      if (trigger.kind !== 'schedule' || trigger.data.repeat.type !== 'once') return false;
-      // Einen zwischenzeitlich geänderten Zeitplan nicht löschen.
-      if (this.#store.get(id)?.rev !== trigger.rev) return false;
-      if (code !== 0) console.warn('Einmaliger Zeitplan endete mit Fehler', id, code);
-      this.#store.dispatch({ type: 'object.delete', id }, 'system');
-      return true;
-    };
     runs.add(cancel);
     const timer = setTimeout(() => {
       cancel();
-      if (!removeOnce(null)) this.#setRunError(id, 'Nach 24 Stunden abgebrochen.');
+      if (!this.#finishOnce(trigger, 'Nach 24 Stunden abgebrochen.'))
+        this.#setRunError(id, 'Nach 24 Stunden abgebrochen.');
     }, RUN_LIMIT_MS);
     timer.unref();
     stop = this.#open(
@@ -272,7 +296,17 @@ export class Proactive {
         exit: (code, error) => {
           if (!runs.has(cancel)) return;
           finish();
-          if (removeOnce(code)) return;
+          if (
+            this.#finishOnce(
+              trigger,
+              code === 0
+                ? null
+                : code === null
+                  ? 'Ablauf abgebrochen.'
+                  : 'Exit-Code ' + String(code),
+            )
+          )
+            return;
           const reason =
             code === 0
               ? null

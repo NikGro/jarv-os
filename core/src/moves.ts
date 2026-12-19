@@ -2,7 +2,7 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { WebSocket } from 'ws';
 import { z } from 'zod';
-import type { MoveStatus } from '@jarvos/schema';
+import type { MoveChange, MoveStatus } from '@jarvos/schema';
 
 const secret = () => randomBytes(32).toString('base64url');
 const digest = (key: string) => createHash('sha256').update(key).digest('hex');
@@ -35,14 +35,23 @@ interface Session {
   password: string;
   token: string;
   expires: number;
-  state: 'waiting' | 'receiving' | 'sorting' | 'failed' | 'done';
+  chats?: boolean;
+  preview?: NonNullable<MoveStatus['preview']>;
+  progress?: NonNullable<MoveStatus['progress']>;
+  state: 'review' | 'waiting' | 'receiving' | 'sorting' | 'failed' | 'done';
   cursor: number;
 }
 interface Item {
   name: string;
   data: Uint8Array;
 }
-type Sort = (person: string, text: string) => Promise<boolean>;
+type Sort = (
+  person: string,
+  text: string,
+  chats: boolean,
+  changes: MoveChange[],
+) => Promise<boolean>;
+type Apply = (owner: string, change: MoveChange, id: string) => void;
 function active(s: Session) {
   return s.state === 'waiting' || s.state === 'receiving';
 }
@@ -55,7 +64,12 @@ export class Moves {
   readonly timer: NodeJS.Timeout;
   readonly origin: string;
   readonly sort: Sort;
-  constructor(file: string, server: string, sort: Sort) {
+  constructor(
+    file: string,
+    server: string,
+    sort: Sort,
+    private readonly apply?: Apply,
+  ) {
     this.sort = sort;
     this.origin = '';
     if (server) {
@@ -172,6 +186,9 @@ export class Moves {
     const online = this.sockets.get(owner)?.readyState === WebSocket.OPEN;
     return {
       state: s.state,
+      chats: s.chats ?? true,
+      ...(s.preview ? { preview: s.preview } : {}),
+      ...(s.progress ? { progress: s.progress } : {}),
       online,
       files: items.map((x) => String(x.name)),
       bytes: items.reduce((n, x) => n + Number(x.size), 0),
@@ -181,7 +198,7 @@ export class Moves {
         : {}),
     };
   }
-  open(owner: string) {
+  open(owner: string, chats = true) {
     const old = this.sessions.get(owner);
     if (!this.origin || (old && old.state !== 'done')) return this.status(owner);
     this.save({
@@ -191,6 +208,7 @@ export class Moves {
       token: '',
       expires: Date.now() + 86400000,
       state: 'waiting',
+      chats,
       cursor: 0,
     });
     this.tick();
@@ -226,6 +244,26 @@ export class Moves {
     }
     return this.status(owner);
   }
+  review(owner: string, id: string, accept: boolean) {
+    const s = this.sessions.get(owner);
+    if (!s || s.state !== 'review' || s.preview?.id !== id || !s.progress || !this.apply)
+      throw new Error('Vorschau nicht mehr aktuell');
+    while (s.preview.changes.length) {
+      const change = s.preview.changes[0];
+      if (!change) break;
+      if (accept) {
+        this.apply(owner, change, id + '-' + String(s.preview.changes.length));
+        s.progress.applied++;
+      } else s.progress.skipped++;
+      s.preview.changes.shift();
+      this.save(s);
+    }
+    delete s.preview;
+    s.cursor++;
+    s.progress.completed = s.cursor;
+    this.begin(s);
+    return this.status(owner);
+  }
   private begin(s: Session) {
     s.password = '';
     s.token = '';
@@ -241,6 +279,7 @@ export class Moves {
   private async process(s: Session) {
     const decoder = new TextDecoder('utf-8', { fatal: true });
     const batches: string[] = [];
+    const archived: string[] = [];
     let batch = '';
     for (const row of this.db
       .prepare('SELECT name,data FROM items WHERE move=? ORDER BY rowid')
@@ -251,7 +290,8 @@ export class Moves {
         text = decoder.decode(data);
         if (text.includes('\0')) throw new Error();
       } catch {
-        text = '[Binary file retained in local archive]';
+        archived.push(name);
+        continue;
       }
       for (let i = 0; i < text.length || i === 0; i += 40000) {
         const part =
@@ -264,15 +304,25 @@ export class Moves {
       }
     }
     if (batch) batches.push(batch);
+    s.progress ??= { total: batches.length, completed: s.cursor, archived, applied: 0, skipped: 0 };
+    this.save(s);
     while (s.cursor < batches.length) {
-      const ok = await this.sort(s.owner, batches[s.cursor] ?? '');
+      const changes: MoveChange[] = [];
+      const ok = await this.sort(s.owner, batches[s.cursor] ?? '', s.chats ?? true, changes);
       if (this.sessions.get(s.owner) !== s) return;
       if (!ok) {
         s.state = 'failed';
         this.save(s);
         return;
       }
+      if (changes.length) {
+        s.state = 'review';
+        s.preview = { id: secret(), changes };
+        this.save(s);
+        return;
+      }
       s.cursor++;
+      s.progress.completed = s.cursor;
       this.save(s);
     }
     s.state = 'done';

@@ -122,3 +122,11 @@ Die Zugänge der Verbindungen (OAuth-Tokens, das app-spezifische Passwort für i
 - Alles bleibt lokal **außer** den Modell-Aufrufen an Claude (Anthropic). Sprache wird lokal verarbeitet. Das wird im Onboarding ehrlich gesagt.
 - Optional: **Privat-Markierungen** für Bereiche (z. B. Gesundheit), die nur mit ausdrücklicher Zustimmung in Prompts gelangen
 - Telemetrie standardmäßig aus; wenn an, nur anonymisierte Qualitätsmetriken (z. B. Widget-Fehler)
+
+## Stand der Umsetzung im Dezember 2026
+
+**Aktiv** sind die Trennung von Core und Arbeitsplatz, unprivilegierte Benutzer, ein schreibgeschütztes Root-Dateisystem, der Verzicht auf zusätzliche Linux-Rechte sowie Speichergrenzen. Schreibbar bleiben Daten, Schlüssel im Core, das Benutzerverzeichnis im Arbeitsplatz und temporäre Verzeichnisse. Eine Freigabe für heute oder dauerhaft gilt für den Haushalt. Der Umzug erfordert vor jeder Übernahme vorgeschlagener Änderungen eine bewusste Auswahl. Ohne JARVOS_RELAY_URL bleibt er inaktiv.
+
+**Teilweise umgesetzt** ist die Herkunftsprüfung. Im laufenden Chat markieren Ereignisse mit Fremddaten und lesende Werkzeuge den Lauf. Nachfolgende Aktionen mit Außenwirkung brauchen Einzelzustimmung. Ein Modelllauf ist die Grenze dieser Markierung. Die Herkunft über spätere Sitzungen, Zusammenfassungen und alle indirekten Datenflüsse ist noch nicht lückenlos nachverfolgbar. Ein Terminalbefehl ist eine Einheit und kann mehrere Aktionen umfassen.
+
+**Geplant** sind weitergehende Netzwerkregeln außerhalb des Compose-Netzes und die gesonderte Abnahme des öffentlichen Projektservers. CPU- und Prozessgrenzen hängen vom Kernel des Hosts ab. Vor dem öffentlichen Betrieb müssen Transport, Erreichbarkeit, Aufbewahrung und Wiederherstellung am tatsächlichen Standort geprüft werden.

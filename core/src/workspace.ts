@@ -177,8 +177,8 @@ export class Workspace {
     return this.#call('/files/read', { path });
   }
 
-  async write(path: string, content: string): Promise<void> {
-    await this.#call('/files/write', { path, content });
+  async write(path: string, content: string, expected?: string): Promise<void> {
+    await this.#call('/files/write', { path, content, expected });
     this.changes.emit();
   }
 

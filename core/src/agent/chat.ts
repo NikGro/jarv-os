@@ -1,10 +1,5 @@
-import {
-  MAX_GESTURES,
-  type JarvObject,
-  type ObjectData,
-  type Person,
-  type ReplyPhase,
-} from '@jarvos/schema';
+import { bufferedReply } from './reply.js';
+import { MAX_GESTURES, type JarvObject, type ObjectData, type Person } from '@jarvos/schema';
 import type { Jobs } from '../jobs.js';
 import type { Journal } from '../journal.js';
 import { excerpt } from '../journal.js';
@@ -80,7 +75,6 @@ function withNotes(prompt: string, notes: readonly string[]): string {
 
 type Message = JarvObject<'message'>;
 type Conversation = JarvObject<'conversation'>;
-type ReplyChanges = Partial<Pick<ObjectData<'message'>, 'status' | 'error'>>;
 
 /**
  * Verbindet Gespräche mit dem Agenten: Jede neue Nachricht des Nutzers startet einen Lauf.
@@ -108,6 +102,13 @@ export class ChatService {
       notes: () => [],
       ...options,
     };
+    for (const reply of options.store.byKind('message')) {
+      if (reply.data.role === 'agent' && reply.data.status === 'streaming')
+        options.store.dispatch(
+          { type: 'object.update', id: reply.id, changes: { status: 'stopped', phase: null } },
+          'system',
+        );
+    }
     this.#unsubscribe = this.#options.store.subscribe(({ event }) => {
       if (event.type === 'object.deleted') {
         this.#running.get(event.id)?.abort();
@@ -127,10 +128,7 @@ export class ChatService {
    */
   ensureMain(person: string): string {
     const { store } = this.#options;
-    const own = Object.values(store.objects).filter(
-      (o): o is Conversation =>
-        o.kind === 'conversation' && (o as Conversation).data.owner === person,
-    );
+    const own = store.byKind('conversation').filter((o) => o.data.owner === person);
     const main = own.find((c) => c.data.kind === 'main');
     if (main) return main.id;
     const latest = own
@@ -182,10 +180,7 @@ export class ChatService {
   }
 
   #messages(conversationId: string): Message[] {
-    return Object.values(this.#options.store.objects)
-      .filter((o): o is Message => o.kind === 'message')
-      .filter((m) => m.data.conversationId === conversationId)
-      .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+    return this.#options.store.messages(conversationId);
   }
 
   /** Ein neues Gespräch heißt wie seine erste Nachricht, bis jemand es umbenennt. */
@@ -259,31 +254,21 @@ export class ChatService {
       'agent',
     ).id;
 
-    const reply = {
-      text: '',
-      tools: [] as string[],
-      attachments: [] as string[],
-      choices: [] as string[],
-      gestures: [] as ObjectData<'message'>['gestures'],
-      phase: 'thinking' as ReplyPhase | null,
-    };
     const silent = new Set(tools.filter((t) => t.silent).map((t) => t.name));
-    let lastFlush = 0;
-    let pending: ReturnType<typeof setTimeout> | undefined;
     let separateAfterTool = false;
-    const flush = (changes: ReplyChanges = {}) => {
-      clearTimeout(pending);
-      pending = undefined;
-      if (!store.get(replyId)) return;
-      store.dispatch(
-        { type: 'object.update', id: replyId, changes: { ...reply, ...changes } },
-        'agent',
-      );
-      lastFlush = Date.now();
-    };
+    const { reply, flush, setPhase, finish, schedule, cancel } = bufferedReply(
+      store,
+      replyId,
+      abort.signal,
+      flushIntervalMs,
+    );
     const { owner } = conversation.data;
     const main = conversation.data.kind === 'main';
     const context: RunContext = {
+      external: Boolean(
+        message.data.event?.payload ||
+        ['webhook', 'watcher', 'process', 'connector'].includes(message.data.event?.source ?? ''),
+      ),
       person: owner,
       conversationId,
       signal: abort.signal,
@@ -303,20 +288,7 @@ export class ChatService {
     };
     /** Die Subagenten dieses Laufs; was am Ende noch läuft, ist gestoppt. */
     const subagents = new Set<string>();
-    const setPhase = (phase: ReplyPhase) => {
-      if (reply.phase === phase) return;
-      reply.phase = phase;
-      flush();
-    };
-
-    const agentName =
-      Object.values(store.objects).find((o): o is JarvObject<'creature'> => o.kind === 'creature')
-        ?.data.name ?? 'Jarv';
-
-    const finish = (changes: ReplyChanges) => {
-      reply.phase = null;
-      flush(abort.signal.aborted ? { status: 'stopped' } : changes);
-    };
+    const agentName = store.byKind('creature')[0]?.data.name ?? 'Jarv';
 
     try {
       for await (const output of provider.run({
@@ -361,8 +333,7 @@ export class ChatService {
             if (message.data.role === 'event' && SILENT_REPLY.startsWith(reply.text.trim())) break;
             // Höchstens alle `flushIntervalMs` speichern, aber nie Text liegen lassen,
             // wenn das Modell danach eine Pause macht.
-            if (Date.now() - lastFlush >= flushIntervalMs) flush();
-            else pending ??= setTimeout(flush, flushIntervalMs - (Date.now() - lastFlush));
+            schedule();
             break;
           case 'tool':
             separateAfterTool = reply.text.length > 0;
@@ -426,7 +397,7 @@ export class ChatService {
       if (!abort.signal.aborted) console.error('Agent-Lauf abgebrochen', error);
       finish({ status: 'error', error: 'failed' });
     } finally {
-      clearTimeout(pending);
+      cancel();
       jobs.runEnded(subagents);
       this.#closed.signal.removeEventListener('abort', onClose);
       if (this.#running.get(conversationId) === abort) this.#running.delete(conversationId);

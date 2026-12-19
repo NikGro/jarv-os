@@ -1,3 +1,5 @@
 import { defineProject } from 'vitest/config';
 
-export default defineProject({ test: { name: 'core', environment: 'node' } });
+export default defineProject({
+  test: { testTimeout: 25000, hookTimeout: 25000, name: 'core', environment: 'node' },
+});

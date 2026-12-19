@@ -66,7 +66,7 @@ describe('Access', () => {
   });
 
   it('trennt Sitzungen und Passwörter je Konto', async () => {
-    const { access } = setup();
+    const { access, open } = setup();
     const anna = access.authenticate(await access.setup('anna', 'passwort anna', browser));
     if (!anna) throw new Error('nicht angemeldet');
     const benId = (await access.createAccount('ben', 'passwort ben', 'user', anna.accountId)).id;
@@ -79,6 +79,17 @@ describe('Access', () => {
     await access.changePassword(anna.accountId, 'passwort anna', 'neu und lang', anna.id);
     expect(access.isActive(ben.id)).toBe(true);
     access.removeAccount(benId, anna.accountId);
+    expect(() => {
+      access.finishRemovals(() => {
+        throw new Error('Abbruch');
+      });
+    }).toThrow('Abbruch');
+    const cleaned: string[] = [];
+    for (let i = 0; i < 2; i++)
+      open().finishRemovals((id) => {
+        cleaned.push(id);
+      });
+    expect(cleaned).toEqual([benId]);
     expect(access.isActive(ben.id)).toBe(false);
     expect(() => {
       access.removeAccount(anna.accountId, anna.accountId);

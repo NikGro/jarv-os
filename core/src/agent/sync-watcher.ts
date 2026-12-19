@@ -30,7 +30,6 @@ const SYSTEM_PROMPT = [
   'For every clear deviation, call note_deviation once with one sentence: what was done, the intended way, and what the person misses because of it (e.g. "not visible in the interface"). If the person explicitly asked for exactly this, or one of their rules allows it or asks not to hint at it again, it is no deviation. Ordinary commands (listing, reading, installing packages, running scripts) are fine. Most runs have no deviation; then do nothing.',
 ].join('\n');
 
-type Message = JarvObject<'message'>;
 type Conversation = JarvObject<'conversation'>;
 
 interface Call {
@@ -130,9 +129,9 @@ export class SyncWatcher {
     if (!calls || this.#closed.signal.aborted) return;
     const { store, provider, jobs, rules } = this.#options;
     const owner = (store.get(conversationId) as Conversation | undefined)?.data.owner ?? null;
-    const asked = Object.values(store.objects)
-      .filter((o): o is Message => o.kind === 'message')
-      .filter((m) => m.data.conversationId === conversationId && m.data.role === 'user')
+    const asked = store
+      .messages(conversationId)
+      .filter((m) => m.data.role === 'user')
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
       .at(-1)?.data.text;
     const listed = calls.map((call) => `${call.tool} ${call.args}`).join('\n');
@@ -148,7 +147,7 @@ export class SyncWatcher {
         return 'Noted.';
       },
     });
-    let failed = false;
+    let failed = true;
     try {
       for await (const output of provider.run({
         prompt: withRules(
@@ -175,6 +174,10 @@ export class SyncWatcher {
         model: 'fast',
         standalone: true,
       })) {
+        if (output.type === 'done') {
+          failed = false;
+          break;
+        }
         if (output.type === 'error') {
           console.error(
             `Synchronitäts-Wächter fehlgeschlagen (${output.reason}): ${output.detail}`,
@@ -187,14 +190,23 @@ export class SyncWatcher {
       console.error('Synchronitäts-Wächter abgebrochen', error);
       failed = true;
     }
-    if (notes.length > 0) {
+    if (failed && store.get(conversationId)) {
+      this.#calls.set(
+        conversationId,
+        [...calls, ...(this.#calls.get(conversationId) ?? [])].slice(-MAX_CALLS),
+      );
+    } else if (notes.length > 0) {
       const pending = [...(this.#notes.get(conversationId) ?? []), ...notes];
       this.#notes.set(conversationId, pending.slice(-MAX_NOTES));
     }
     jobs.watcherEnded(
       job,
       failed ? 'failed' : 'done',
-      notes.length > 0 ? notes.join('\n') : 'All on the intended ways.',
+      failed
+        ? 'Prüfung fehlgeschlagen. Erneuter Versuch beim nächsten Durchgang.'
+        : notes.length > 0
+          ? notes.join('\n')
+          : 'All on the intended ways.',
       { quiet: notes.length === 0 },
     );
   }

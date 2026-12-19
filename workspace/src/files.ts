@@ -87,7 +87,17 @@ export class HomeFiles {
     }
   }
 
-  async write(path: string, content: string): Promise<void> {
+  #writes = Promise.resolve();
+  write(path: string, content: string, expected?: string): Promise<void> {
+    const task = this.#writes.then(async () => {
+      if (expected !== undefined && (await this.read(path)).content !== expected)
+        throw new FilesError('Datei inzwischen geändert. Entwurf sichern und vergleichen.');
+      await this.#write(path, content);
+    });
+    this.#writes = task.catch(() => undefined);
+    return task;
+  }
+  async #write(path: string, content: string): Promise<void> {
     if (Buffer.byteLength(content) > WORKSPACE_TEXT_LIMIT) {
       throw new FilesError('Die Datei ist zu groß.');
     }

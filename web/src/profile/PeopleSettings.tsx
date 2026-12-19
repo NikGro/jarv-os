@@ -69,6 +69,9 @@ function PersonRow({ person, admin, last }: { person: Person; admin: boolean; la
           )}
         </span>
         <span className="truncate text-sm text-muted-foreground">@{person.username}</span>
+        {!last && (admin || person.current) && (
+          <p className="whitespace-normal text-xs text-muted-foreground">{t('people.retention')}</p>
+        )}
         <ErrorNote error={error} />
       </div>
       {admin && (

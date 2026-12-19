@@ -1,3 +1,4 @@
+export const FOLLOW_SIZE = 48;
 export type GazeTarget = { x: number; y: number; caret?: boolean };
 const listeners = new Set<(point: GazeTarget) => void>();
 

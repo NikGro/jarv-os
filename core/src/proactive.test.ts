@@ -433,3 +433,78 @@ describe('Skript-Auslöser', () => {
     expect(events()).toHaveLength(1);
   });
 });
+
+it.each([59, 60, 61, 120])('Nachholgrenze nach %i Minuten', async (minutes) => {
+  const w = fakeWorkspace();
+  const { store, advance, proactive } = setup(undefined, true, w.open);
+  proactive.start();
+  const { id } = store.dispatch(
+    {
+      type: 'object.create',
+      kind: 'schedule',
+      data: {
+        title: 'Test',
+        run: "jarvos-prompt 'Test'",
+        repeat: { type: 'once', at: '2026-12-16T09:01:00Z' },
+      },
+    },
+    'user',
+  );
+  await flush();
+  advance((minutes + 1) * 60000);
+  proactive.tick();
+  proactive.tick();
+  expect(w.opened.length).toBe(minutes <= 60 ? 1 : 0);
+  expect(store.get(id)).toBeUndefined();
+});
+it('schließt unterbrochene Einmalläufe ohne Wiederholung ab', async () => {
+  const w = fakeWorkspace({ auto: false });
+  const { store, advance, proactive } = setup(undefined, true, w.open);
+  proactive.start();
+  const { id } = store.dispatch(
+    {
+      type: 'object.create',
+      kind: 'schedule',
+      data: {
+        title: 'Test',
+        run: 'sleep 10',
+        repeat: { type: 'once', at: '2026-12-16T09:01:00Z' },
+      },
+    },
+    'user',
+  );
+  await flush();
+  advance(60000);
+  proactive.tick();
+  proactive.stop();
+  proactive.start();
+  proactive.tick();
+  expect(w.opened.length).toBe(1);
+  expect(store.get(id)).toBeUndefined();
+});
+it('behält das Raster bei langem Ausfall bei', async () => {
+  const w = fakeWorkspace();
+  const { store, advance, proactive } = setup(undefined, true, w.open);
+  proactive.start();
+  const { id } = store.dispatch(
+    {
+      type: 'object.create',
+      kind: 'schedule',
+      data: {
+        title: 'Test',
+        run: "jarvos-prompt 'Test'",
+        repeat: { type: 'interval', minutes: 5 },
+      },
+    },
+    'user',
+  );
+  await flush();
+  advance(300000);
+  proactive.tick();
+  advance(7200000);
+  proactive.tick();
+  advance(20000);
+  proactive.tick();
+  expect(w.opened.length).toBe(1);
+  expect(store.get(id)?.data).toMatchObject({ nextRunAt: '2026-12-16T11:10:00.000Z' });
+});

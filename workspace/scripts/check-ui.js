@@ -1,0 +1,172 @@
+/* global document, location, innerWidth */
+import { chromium } from 'playwright-core';
+import http from 'node:http';
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+import { SettingsData } from '@jarvos/schema';
+const srv = http
+  .createServer((req, res) => {
+    const path = req.url === '/' ? '/index.html' : req.url;
+    res.setHeader(
+      'content-type',
+      path.endsWith('.js')
+        ? 'text/javascript'
+        : path.endsWith('.css')
+          ? 'text/css'
+          : path.endsWith('html')
+            ? 'text/html'
+            : 'application/octet-stream',
+    );
+    if (path.includes('..') || !fs.existsSync('../web/dist' + path))
+      return res.writeHead(404).end();
+    res.end(fs.readFileSync('../web/dist' + path));
+  })
+  .listen(8080, '127.0.0.1');
+const b = await chromium.launch({
+  executablePath: process.env.JARVOS_CHROMIUM || '/usr/bin/chromium',
+  args: ['--disable-webgl'],
+});
+try {
+  for (const width of [320, 390, 1280]) {
+    const p = await b.newPage({
+      viewport: { width, height: 844 },
+      hasTouch: width < 500,
+      isMobile: width < 500,
+      locale: 'de-DE',
+      colorScheme: width === 390 ? 'dark' : 'light',
+      reducedMotion: width === 320 ? 'reduce' : 'no-preference',
+    });
+    const errors = [];
+    p.on('pageerror', (e) => errors.push(e.message));
+    await p.addInitScript(() => localStorage.setItem('jarvos.creature-place', 'composer'));
+    let stored = 'Start',
+      last = 100,
+      notify;
+    await p.routeWebSocket(/.*/, (ws) => {
+      notify = () => {
+        last++;
+        ws.send(JSON.stringify({ type: 'notify', topic: 'journal' }));
+      };
+      ws.onMessage((m) => {
+        const { type, method, requestId, params } = JSON.parse(m);
+        if (type === 'action') {
+          return ws.send(
+            JSON.stringify({ type: 'result', requestId, ok: false, error: 'Testfehler' }),
+          );
+        }
+        if (method === 'memory.write') {
+          stored = params.content;
+          setTimeout(() => {
+            ws.send(JSON.stringify({ type: 'notify', topic: 'memory' }));
+            ws.send(JSON.stringify({ type: 'response', requestId, ok: true, result: null }));
+          }, 650);
+          return;
+        }
+        const result =
+          {
+            'journal.list': Array.from({ length: 50 }, (_, i) => ({
+              id: (params?.before ? params.before - 1 : last) - i,
+              subject: 'Record' + ((params?.before ? params.before - 1 : last) - i) + 'Z',
+              kind: 'conversation',
+              summary: 'Test',
+              at: '2026-12-19T13:00:00Z',
+            })),
+            'people.list': [
+              { id: 'p', profile: { home: null }, current: true, onboarded: true, role: 'admin' },
+            ],
+            'account.status': { state: 'missing' },
+            'connectors.available': { google: true, microsoft: true, icloud: true },
+            'memory.read': { content: stored, limit: 5000 },
+            'workspace.status': { state: 'online' },
+            'migration.status': { state: 'unavailable', files: [], bytes: 0, online: false },
+          }[method] ?? [];
+        ws.send(JSON.stringify({ type: 'response', requestId, ok: true, result }));
+      });
+      const objects = {
+        q: { id: 'q', kind: 'conversation', data: { kind: 'main', owner: 'p', title: 'Chat' } },
+        c: {
+          id: 'c',
+          kind: 'creature',
+          data: {
+            name: 'Jarv',
+            color: '#003399',
+            shape: 'round',
+            eyes: 'bean',
+            glasses: 'round',
+            texture: 'fluffy',
+            accessories: [],
+          },
+        },
+        s: {
+          id: 's',
+          kind: 'settings',
+          data: { ...SettingsData.parse({}), advanced: width === 390 },
+        },
+      };
+      for (const o of Object.values(objects)) o.createdAt = '2026-01-01';
+      setTimeout(() => ws.send(JSON.stringify({ type: 'snapshot', seq: 1, objects })), 100);
+    });
+    await p.goto('http://127.0.0.1:8080/#chat');
+    p.setDefaultTimeout(10000);
+    await p.waitForTimeout(900);
+    for (const route of [
+      'chat',
+      'triggers',
+      'skills',
+      'skills/tools/catalog',
+      'workspace/watchers',
+      'memory/user',
+      'memory/journal',
+      'memory/decisions',
+      'settings',
+      'settings/creature',
+    ]) {
+      console.log(width, route);
+      await p.evaluate((r) => {
+        location.hash = r;
+      }, route);
+      await p.waitForTimeout(route.endsWith('creature') ? 2800 : 450);
+      assert.deepEqual(errors, []);
+      assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+      if (route === 'chat') {
+        const t = p.locator('textarea:visible').first();
+        await t.fill('Testentwurf');
+        await t.press('Enter');
+        await p.waitForTimeout(300);
+        assert.equal(await t.inputValue(), 'Testentwurf');
+      }
+      if (route === 'memory/user') {
+        const t = p.locator('textarea:visible').first();
+        await t.fill('Gesendet');
+        await t.press('Control+s');
+        await t.fill('Weitere Eingabe');
+        await p.waitForTimeout(1000);
+        assert.equal(await t.inputValue(), 'Weitere Eingabe');
+        assert.equal(stored, 'Gesendet');
+      }
+      if (route === 'memory/journal') {
+        await p
+          .locator('button:visible')
+          .filter({ hasText: /ältere/i })
+          .first()
+          .click();
+        await p.waitForTimeout(500);
+        notify();
+        await p.waitForTimeout(600);
+        assert.equal((await p.locator('body').innerText()).match(/Record[0-9]+Z/g)?.length, 101);
+      }
+      if (route === 'settings') {
+        await p.keyboard.press('Tab');
+        assert.ok(await p.evaluate(() => document.activeElement !== document.body));
+        await p.addStyleTag({ content: 'html {font-size:200% !important}' });
+        assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+        await p.reload();
+        await p.waitForTimeout(800);
+      }
+    }
+    await p.close();
+  }
+} finally {
+  await b.close();
+  srv.close();
+}
