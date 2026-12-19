@@ -102,7 +102,7 @@ function setup(
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe('Proaktivität', () => {
-  it('plant Zeitpläne, führt sie im Hauptchat ihrer Person aus und schaltet einmalige ab', async () => {
+  it('plant Zeitpläne, führt sie im Hauptchat ihrer Person aus und löscht einmalige nach dem Ende', async () => {
     const { store, proactive, advance, events, main } = setup();
     proactive.start();
     const id = store.dispatch(
@@ -133,9 +133,40 @@ describe('Proaktivität', () => {
       text: 'Erinnere an den Zählerstand.',
       event: { source: 'schedule', title: 'Zählerstand', sourceId: id },
     });
-    expect(schedule().data).toMatchObject({ enabled: false, nextRunAt: null });
+    expect(store.get(id)).toBeUndefined();
     proactive.tick();
     expect(events()).toHaveLength(1);
+  });
+
+  it('wartet bei einmaligen Zeitplänen bis zur letzten Ausgabe und startet nicht doppelt', async () => {
+    const workspace = fakeWorkspace({ auto: false });
+    const { store, proactive, advance, events } = setup(undefined, true, workspace.open);
+    proactive.start();
+    const id = store.dispatch(
+      {
+        type: 'object.create',
+        kind: 'schedule',
+        data: {
+          title: 'Später',
+          run: 'sleep 10',
+          repeat: { type: 'once', at: '2026-12-16T09:01:00Z' },
+        },
+      },
+      'user',
+    ).id;
+    await flush();
+    advance(60000);
+    proactive.tick();
+    await flush();
+    proactive.tick();
+    expect(workspace.opened).toHaveLength(1);
+    const entry = workspace.opened[0];
+    expect(entry?.stopped).toBe(false);
+    expect(store.get(id)?.data).toMatchObject({ enabled: true, nextRunAt: null });
+    entry?.on.prompt?.('Erledigt', null);
+    expect(events()[0]?.data.text).toBe('Erledigt');
+    entry?.on.exit(0, '');
+    expect(store.get(id)).toBeUndefined();
   });
 
   it('wiederholt tägliche Zeitpläne und überspringt lange verpasste Läufe', async () => {

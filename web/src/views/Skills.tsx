@@ -37,10 +37,8 @@ export function Skills({ param, creatureName }: { param: string | null; creature
         />
         <IconButton
           icon={catalog ? X : Plus}
-          variant={catalog ? 'secondary' : 'default'}
-          className={
-            catalog ? 'text-foreground' : 'text-primary-foreground hover:text-primary-foreground'
-          }
+          variant="secondary"
+          className="border text-foreground"
           label={t(catalog ? 'skills.catalog.close' : 'skills.catalog.open')}
           aria-expanded={catalog}
           onClick={() => {

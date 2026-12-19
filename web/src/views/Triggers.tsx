@@ -335,7 +335,7 @@ function Failure({ text }: { text: string }) {
 /**
  * Zeile eines Auslösers, zugeklappt: Titel, sein Anlass und eine Zeile Zustand, daneben
  * Schalter und Löschen. Aufgeklappt zeigt sie Einzelheiten zum Anlass und den Ablauf in
- * voller Breite. Ein Fehler bleibt immer sichtbar. Ausgeschaltete treten zurück.
+ * voller Breite. Bei Skripten stehen Anlass, Zustand und Fehler nur in den Details. Ausgeschaltete treten zurück.
  */
 function Row({
   trigger,
@@ -383,11 +383,16 @@ function Row({
           />
           <span className="grid min-w-0 grid-cols-1 gap-0.5">
             <strong className="font-medium [overflow-wrap:anywhere]">{title}</strong>
-            <span className="flex items-start gap-1.5 text-sm">
-              <Icon className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden="true" />
-              <span className="min-w-0 [overflow-wrap:anywhere]">{cause}</span>
-            </span>
-            <span className="pl-5 text-sm text-muted-foreground">{status}</span>
+            {trigger.kind !== 'watcher' && (
+              <>
+                {' '}
+                <span className="flex items-start gap-1.5 text-sm">
+                  <Icon className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden="true" />
+                  <span className="min-w-0 [overflow-wrap:anywhere]">{cause}</span>
+                </span>
+                <span className="pl-5 text-sm text-muted-foreground">{status}</span>
+              </>
+            )}{' '}
           </span>
         </button>
         <Switch
@@ -404,9 +409,24 @@ function Row({
           }}
         />
       </div>
-      {problem && <Failure text={problem} />}
+      {problem && trigger.kind !== 'watcher' && <Failure text={problem} />}
       {open && (
         <div id={details} className="grid min-w-0 grid-cols-1 gap-2 pl-7">
+          {trigger.kind === 'watcher' && (
+            <>
+              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                <Icon className="size-4" aria-hidden="true" />
+                {status}
+              </div>
+              {problem && <Failure text={problem} />}
+              <div className="grid min-w-0 grid-cols-1 gap-1">
+                <span className="text-xs font-medium text-muted-foreground">
+                  {t('triggers.field.command')}
+                </span>
+                {cause}
+              </div>
+            </>
+          )}
           {children}
           <div className="grid gap-1">
             <span className="text-xs font-medium text-muted-foreground">

@@ -25,8 +25,7 @@ export const MAX_RUNS = 3;
 export const RUN_LIMIT_MS = 24 * 60 * 60_000;
 
 type Schedule = JarvObject<'schedule'>;
-type TriggerKind = 'schedule' | 'webhook' | 'watcher';
-type Trigger = JarvObject<TriggerKind>;
+type Trigger = Schedule | JarvObject<'webhook'> | JarvObject<'watcher'>;
 
 export type WebhookResult = 'ok' | 'not_found' | 'disabled' | 'too_soon';
 
@@ -193,18 +192,18 @@ export class Proactive {
 
   #run(schedule: Schedule, now: Date): void {
     const { repeat } = schedule.data;
-    this.#fire(schedule.id, null);
     const next = nextRun(repeat, now, this.timeZone(), now);
     const changes: Partial<ObjectData<'schedule'>> = {
       lastRunAt: now.toISOString(),
       nextRunAt: next?.toISOString() ?? null,
     };
-    if (repeat.type === 'once') changes.enabled = false;
     this.#planned.set(
       schedule.id,
-      JSON.stringify([repeat, changes.enabled ?? true, changes.lastRunAt, this.timeZone()]),
+      JSON.stringify([repeat, schedule.data.enabled, changes.lastRunAt, this.timeZone()]),
     );
+    // Vor dem Start austragen, aber bis zur letzten Ausgabe aktiv lassen.
     this.#update(schedule.id, changes);
+    this.#fire(schedule.id, null);
   }
 
   /**
@@ -241,10 +240,18 @@ export class Proactive {
       finish();
       stop();
     };
+    const removeOnce = (code: number | null): boolean => {
+      if (trigger.kind !== 'schedule' || trigger.data.repeat.type !== 'once') return false;
+      // Einen zwischenzeitlich geänderten Zeitplan nicht löschen.
+      if (this.#store.get(id)?.rev !== trigger.rev) return false;
+      if (code !== 0) console.warn('Einmaliger Zeitplan endete mit Fehler', id, code);
+      this.#store.dispatch({ type: 'object.delete', id }, 'system');
+      return true;
+    };
     runs.add(cancel);
     const timer = setTimeout(() => {
       cancel();
-      this.#setRunError(id, 'Nach 24 Stunden abgebrochen.');
+      if (!removeOnce(null)) this.#setRunError(id, 'Nach 24 Stunden abgebrochen.');
     }, RUN_LIMIT_MS);
     timer.unref();
     stop = this.#open(
@@ -263,7 +270,9 @@ export class Proactive {
           this.#report(current.data.owner, current.data.title, data);
         },
         exit: (code, error) => {
+          if (!runs.has(cancel)) return;
           finish();
+          if (removeOnce(code)) return;
           const reason =
             code === 0
               ? null

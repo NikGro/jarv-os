@@ -179,7 +179,7 @@ const triggerRun = {
 
 /**
  * Ein Zeitplan: Zur geplanten Zeit läuft sein Ablauf. `nextRunAt` berechnet der Core; ein
- * einmaliger Zeitplan schaltet sich danach ab.
+ * einmaliger Zeitplan wird nach Ende des Ablaufs gelöscht.
  */
 export const ScheduleData = z.object({
   title: z.string().trim().min(1).max(200),

@@ -659,7 +659,7 @@
   "watchers.proactivity.medium.text": "{name} hears about what matters and sets up reminders for appointments and mail when useful.",
   "watchers.proactivity.high.text": "{name} hears about everything that might interest you and takes care of appointments and mail on their own.",
   "connectors.empty": "No accounts connected yet. Select + to choose a provider.",
-  "connectors.add": "Connect",
+  "connectors.add": "Add",
   "connectors.connect": "Connect",
   "connectors.remove": "Disconnect",
   "connectors.confirm_remove": "Disconnect {account}?",
@@ -719,5 +719,9 @@
   "skills.catalog.open": "Open catalog",
   "skills.catalog.close": "Close catalog",
   "connectors.registration": "Setup required",
-  "connectors.instructions": "Setup guide"
+  "connectors.instructions": "Setup guide",
+  "connectors.addProvider": "Add {provider}",
+  "connectors.about.google": "Search and read Gmail, save drafts, view and create Google Calendar events, and list, add or complete Google Tasks.",
+  "connectors.about.microsoft": "Search and read Outlook mail, save drafts, view and create calendar events, and list, add or complete Microsoft To Do tasks.",
+  "connectors.about.icloud": "View and create iCloud Calendar events. List, add and complete Apple Reminders."
 }

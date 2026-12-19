@@ -1,6 +1,6 @@
 import { ConnectorProvider, type JarvObject } from '@jarvos/schema';
 import { objectsOfKind } from '@jarvos/sdk';
-import { ExternalLink } from 'lucide-react';
+import { ExternalLink, Plus } from 'lucide-react';
 import { useState, type SubmitEvent } from 'react';
 import { PasswordField } from '@/auth';
 import { ConfirmButton } from '@/components/confirm-button';
@@ -209,33 +209,44 @@ export function Connections({ catalog }: { catalog: boolean }) {
       )}
       {catalog && (
         <>
-          <div className="grid auto-rows-fr gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid auto-rows-fr gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {ConnectorProvider.options.map((provider) => {
               const enabled = available.data?.[provider];
               return (
-                <Button
+                <article
                   key={provider}
-                  disabled={!enabled}
-                  className="h-auto min-h-20 min-w-0 flex-col gap-1 whitespace-normal disabled:opacity-100"
-                  variant={enabled ? 'secondary' : 'outline'}
-                  onClick={() => {
-                    connect(provider);
-                  }}
+                  className="flex min-w-0 flex-col gap-3 rounded-2xl border bg-card p-4"
                 >
-                  <span className="flex items-center justify-center gap-2">
-                    <ProviderLogo provider={provider} />
-                    {t(`connectors.provider.${provider}`)}
-                  </span>
-                  <span
-                    className={
-                      enabled ? 'text-xs text-primary' : 'text-xs font-normal text-muted-foreground'
-                    }
-                  >
-                    {enabled === undefined
-                      ? '…'
-                      : t(enabled ? 'connectors.add' : 'connectors.registration')}
-                  </span>
-                </Button>
+                  <div className="flex items-center gap-3">
+                    <ProviderLogo provider={provider} className="size-7 shrink-0" />
+                    <h3 className="font-semibold">{t(`connectors.provider.${provider}`)}</h3>
+                  </div>
+                  <p className="text-sm leading-relaxed text-muted-foreground">
+                    {t(`connectors.about.${provider}`)}
+                  </p>
+                  <div className="mt-auto flex flex-col gap-2">
+                    {enabled === false && (
+                      <span className="text-xs text-muted-foreground">
+                        {t('connectors.registration')}
+                      </span>
+                    )}
+                    <Button
+                      type="button"
+                      className="w-full border"
+                      variant="secondary"
+                      disabled={!enabled}
+                      aria-label={t('connectors.addProvider', {
+                        provider: t(`connectors.provider.${provider}`),
+                      })}
+                      onClick={() => {
+                        connect(provider);
+                      }}
+                    >
+                      <Plus aria-hidden="true" />
+                      {t('connectors.add')}
+                    </Button>
+                  </div>
+                </article>
               );
             })}
           </div>

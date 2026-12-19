@@ -659,7 +659,7 @@
   "watchers.proactivity.medium.text": "{name} hört von Wichtigem und legt bei Bedarf selbst Erinnerungen zu Terminen und Mails an.",
   "watchers.proactivity.high.text": "{name} hört von allem, was dich interessieren könnte, und kümmert sich von sich aus um Termine und Mails.",
   "connectors.empty": "Noch keine Konten verbunden. Tippe auf +, um einen Anbieter auszuwählen.",
-  "connectors.add": "Verbinden",
+  "connectors.add": "Hinzufügen",
   "connectors.connect": "Verbinden",
   "connectors.remove": "Verbindung trennen",
   "connectors.confirm_remove": "{account} trennen?",
@@ -719,5 +719,9 @@
   "skills.catalog.open": "Katalog öffnen",
   "skills.catalog.close": "Katalog schließen",
   "connectors.registration": "Einrichtung erforderlich",
-  "connectors.instructions": "Zur Anleitung"
+  "connectors.instructions": "Zur Anleitung",
+  "connectors.addProvider": "{provider} hinzufügen",
+  "connectors.about.google": "Gmail durchsuchen, Mails lesen und Entwürfe schreiben. Termine in Google Kalender anzeigen und anlegen. Google Tasks auflisten, hinzufügen und abhaken.",
+  "connectors.about.microsoft": "Outlook-Mails suchen, lesen und als Entwurf vorbereiten. Kalendertermine anzeigen und anlegen. Aufgaben in Microsoft To Do auflisten, hinzufügen und abhaken.",
+  "connectors.about.icloud": "Termine im iCloud-Kalender anzeigen und anlegen. Apple Erinnerungen auflisten, hinzufügen und als erledigt markieren."
 }
