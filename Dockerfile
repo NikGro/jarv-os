@@ -3,7 +3,7 @@
 #   workspace  der Arbeitsplatz des Agenten: Debian mit Shell, Werkzeugen und eigenem Zuhause
 # Bauen und starten: docker compose up -d   →   http://localhost:8040
 
-FROM node:22-trixie-slim AS base
+FROM node:25-trixie-slim AS base
 ENV CI=true \
     npm_config_store_dir=/pnpm-store
 RUN corepack enable
