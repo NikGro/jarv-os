@@ -43,6 +43,10 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. **Jet
 - **Ablaufdatum:** Eine Entscheidung kann bis zu einem festen Zeitpunkt gelten („keine Werbung für Autos bis Jahresende“); sagt die Person „für einen Tag“, rechnet Jarv den Zeitpunkt aus. Zeiträume wie „nur im September“ gibt es vorerst nicht. Abgelaufene Entscheidungen verschwinden.
 - **Freigaben als Entscheidungen:** Die Freigaben für Befehle („für heute“, „für immer“) werden Entscheidungen mit Ablaufdatum und stehen in derselben Liste.
 - **Wer sie liest:** Der Synchronitäts-Wächter und der Ereignis-Wächter lesen die Entscheidungen, wie heute die Regeln.
+- **Suche statt Journal, wie bei Hermes:** Der Reiter „Journal“ fällt weg, ebenso die Zusammenfassung jedes Gesprächs durch den Lern-Wächter, die bei jedem Gespräch Tokens kostet. Gespeichert bleibt der volle Wortlaut aller Gespräche und dessen, was Helfer, Prozesse und Wächter getan haben, mit Volltextsuche.
+  - **Für die Person:** eine Suche in der Übersicht mit dem Chat und den Projekten; ein Treffer öffnet das Gespräch an der Stelle.
+  - **Für Jarv:** wie die Sitzungssuche von Hermes. Sein Suchwerkzeug durchsucht alle Gespräche und die Hintergrundarbeit; erst bei einer Suche fasst ein günstiges Modell die Treffer zusammen, statt jedes Gespräch vorab.
+  - **Lagebild:** Statt der zehn neuesten Journal-Einträge stehen im Prompt die zuletzt aktiven Gespräche und Hintergrundaufgaben mit Titel und Zeit.
 - **Reiterleiste ohne Scrollleiste:** Wischt man auf dem Handy durch die Reiter des Gedächtnisses, erscheint eine Scrollleiste. Sie soll dort nicht erscheinen.
 
 ### Auslöser
