@@ -381,11 +381,11 @@ function Row({
             className="mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform group-aria-expanded/row:rotate-90"
             aria-hidden="true"
           />
-          <span className="grid min-w-0 gap-0.5">
-            <strong className="font-medium break-words">{title}</strong>
+          <span className="grid min-w-0 grid-cols-1 gap-0.5">
+            <strong className="font-medium [overflow-wrap:anywhere]">{title}</strong>
             <span className="flex items-start gap-1.5 text-sm">
               <Icon className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden="true" />
-              <span className="min-w-0 break-words">{cause}</span>
+              <span className="min-w-0 [overflow-wrap:anywhere]">{cause}</span>
             </span>
             <span className="pl-5 text-sm text-muted-foreground">{status}</span>
           </span>
@@ -473,7 +473,11 @@ function WatcherRow({ watcher }: { watcher: Watcher }) {
   return (
     <Row
       trigger={watcher}
-      cause={<code className="font-mono text-xs">{command}</code>}
+      cause={
+        <code className="block min-w-0 max-w-full font-mono text-xs break-all whitespace-pre-wrap [overflow-wrap:anywhere]">
+          {command}
+        </code>
+      }
       icon={SquareTerminal}
       failure={state === 'failed' ? watcher.data.error : null}
       status={
