@@ -31,7 +31,7 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. **Jet
 - **Aufbau des Gedächtnisses:** Heute gibt es zwei Reiter für dasselbe: „Regeln“ ist eine Freitextdatei mit 2000 Zeichen Limit, „Entscheidungen“ zeigt dieselbe Datei Zeile für Zeile (zum Löschen) und dazu die Freigaben für Befehle. Künftig gibt es, ähnlich wie bei Hermes:
   - **Charakter:** wer Jarv ist, Ton und Persönlichkeit. Zeichenlimit wie bisher.
   - **Über dich:** wer die Person ist, auch Name, Geburtstag und Wohnort (siehe „Konto“) und wie sie Jarvs Verhalten mag. Zeichenlimit wie bisher.
-  - **Memory:** Jarvs eigene Notizen, wie `MEMORY.md` bei Hermes: Wissen über die Umgebung, Konventionen und Lektionen, die weder etwas über die Person sind noch ein ganzer Ablauf („auf diesem NAS gibt es kein `sudo`“).
+  - **Memory:** Jarvs eigene Notizen, wie `MEMORY.md` bei Hermes: Wissen über die Umgebung, Konventionen und Lektionen, die weder etwas über die Person sind noch ein ganzer Ablauf („auf diesem NAS gibt es kein `sudo`“) Steht immer im Prompt, mit 2500 Zeichen Limit, ähnlich wie Hermes (2200). Ist es voll, fasst Jarv zusammen und räumt Veraltetes weg; Ausführliches gehört in Skills.
   - **Entscheidungen:** eine echte Liste einzelner Entscheidungen, jede als kurzer Text, ohne Zeichenlimit, einzeln löschbar, mit eigener Ansicht in der Oberfläche. Der Reiter „Regeln“ entfällt.
   - **Skills:** Abläufe und Stolperfallen, wie bisher.
 - **In Abschnitten arbeiten:** Jarv schreibt Charakter, Über dich und Memory nicht jedes Mal als ganzen Text neu, sondern ergänzt, ändert oder löscht einzelne Abschnitte bzw. Einträge, wie Hermes. Ist das Limit erreicht, fasst er zusammen oder räumt Veraltetes weg.
