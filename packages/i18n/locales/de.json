@@ -716,6 +716,7 @@
   "migration.state.receiving": "Angemeldet. Dein bisheriger Assistent kann jetzt Daten senden. Drücke erst auf „Fertig“, wenn alles da ist.",
   "migration.state.sorting": "Zugang geschlossen. Der Helfer sortiert die übertragenen Inhalte ein.",
   "migration.state.done": "Import abgeschlossen. Originale bleiben im lokalen Archiv. Binärdateien werden nicht ausgeführt.",
+  "migration.state.doneWithoutChanges": "Keine Inhalte übernommen. Die Originaldateien bleiben im lokalen Archiv.",
   "migration.state.failed": "Import unterbrochen. Prüfe die Modellverbindung und versuche es erneut. Bereits übernommene Inhalte bleiben erhalten.",
   "migration.connecting": "Verbindung zum Projektserver wird aufgebaut …",
   "migration.open": "Einmallink erstellen",

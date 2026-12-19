@@ -12,6 +12,7 @@ import { Jobs } from '../jobs.js';
 import { ensureSettings } from '../settings.js';
 import { ChatService, TITLE_LENGTH, type EventReply } from './chat.js';
 import { SILENT_REPLY } from './prompt.js';
+import { RunPolicy } from './policy.js';
 import type { AgentOutput, AgentProvider, AgentRunInput } from './provider.js';
 import { createTools } from './tools.js';
 
@@ -124,6 +125,37 @@ function setup(script: (input: AgentRunInput) => Step[], flushIntervalMs = 0) {
 }
 
 describe('ChatService', () => {
+  it('behält Fremdinhalte nach einem abgebrochenen Lauf bei einer fortgesetzten Sitzung', async () => {
+    let runs = 0;
+    const { conversationId, provider, send, store } = setup((input) => {
+      runs++;
+      if (runs === 2) {
+        void new RunPolicy(input.context).allow('WebFetch', {});
+        return [{ type: 'error', reason: 'failed', detail: 'Unterbrochen' }];
+      }
+      return [{ type: 'done', sessionId: 'sitzung' }];
+    });
+    await send('Start');
+    expect(store.get(conversationId)?.data).toMatchObject({ sessionExternal: false });
+    await send('Schau nach');
+    expect(store.get(conversationId)?.data).toMatchObject({ sessionExternal: true });
+    await send('Weiter');
+    expect(provider.runs[2]?.sessionId).toBe('sitzung');
+    expect(provider.runs[2]?.context.external).toBe(true);
+  });
+
+  it('behandelt eine ältere Claude-Sitzung ohne Herkunftsmerkmal als extern', async () => {
+    const { conversationId, provider, send, store } = setup(() => [
+      { type: 'done', sessionId: 'alte-sitzung' },
+    ]);
+    store.dispatch(
+      { type: 'object.update', id: conversationId, changes: { sessionId: 'alte-sitzung' } },
+      'system',
+    );
+    await send('Weiter');
+    expect(provider.runs[0]?.context.external).toBe(true);
+    expect(store.get(conversationId)?.data).toMatchObject({ sessionExternal: true });
+  });
   it('beantwortet Ereignisse im Gespräch und kennzeichnet sie für den Agenten', async () => {
     const { emit, messages, provider, store, conversationId, eventReplies } = setup(() => [
       { type: 'text', delta: 'Guten Morgen!' },

@@ -119,12 +119,15 @@ export class Learner {
     );
 
     const learned: Learned[] = [];
-    const external = messages.some(
-      ({ data }) =>
-        data.event?.payload ||
-        ['connector', 'process', 'webhook', 'watcher'].includes(data.event?.source ?? '') ||
-        data.tools.some(externalTool),
-    );
+    const external =
+      conversation.data.sessionExternal === true ||
+      (conversation.data.sessionId !== null && conversation.data.sessionExternal !== false) ||
+      messages.some(
+        ({ data }) =>
+          data.event?.payload ||
+          ['connector', 'process', 'webhook', 'watcher'].includes(data.event?.source ?? '') ||
+          data.tools.some(externalTool),
+      );
     const watched = external
       ? []
       : tools.flatMap((tool) => {

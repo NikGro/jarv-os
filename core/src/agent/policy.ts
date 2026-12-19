@@ -40,11 +40,14 @@ export class RunPolicy {
   needsConsent(name: string) {
     return this.#external && !presentation.has(name) && !reads.has(name);
   }
-  async allow(name: string, args: unknown) {
+  async allow(name: string, args: unknown, external = externalTool(name)) {
     const { signal, conversationId } = this.context;
     if (signal.aborted) return false;
     const ask = this.needsConsent(name);
-    if (externalTool(name)) this.#external = true;
+    if (!this.#external && external) {
+      this.context.markExternal?.();
+      this.#external = true;
+    }
     if (!ask) return true;
     if (!this.approvals) return false;
     const targets = Object.entries((args ?? {}) as Record<string, unknown>)

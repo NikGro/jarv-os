@@ -7,7 +7,7 @@ import { expect, it, vi } from 'vitest';
 import { createMoveRelay } from './move-relay.js';
 import { Moves } from './moves.js';
 
-it.each(['agent', 'manual', 'accept', 'reject'])(
+it.each(['agent', 'manual', 'accept', 'reject', 'multi'])(
   'übergibt Text und Skill über den Projektserver, Abschluss durch %s',
   async (mode) => {
     const server = createMoveRelay().listen(0, '127.0.0.1');
@@ -24,6 +24,7 @@ it.each(['agent', 'manual', 'accept', 'reject'])(
           if (mode === 'accept' || mode === 'reject')
             changes.push({ kind: 'character', previous: '', content: 'Neu' });
           sorted.push(person + text);
+          if (mode === 'multi' && sorted.length === 2) return Promise.resolve(false);
           return Promise.resolve(true);
         },
         (owner) => {
@@ -70,6 +71,11 @@ it.each(['agent', 'manual', 'accept', 'reject'])(
         ).status,
       ).toBe(201);
       expect(moves.status('anna').files).toEqual(['info.md', 'skills/tee/SKILL.md']);
+      if (mode === 'multi') {
+        expect(
+          (await post('upload', token, { name: 'large.md', text: 'a'.repeat(65000) })).status,
+        ).toBe(201);
+      }
       expect(moves.finish('ben').state).toBe('idle');
       if (mode === 'agent') expect((await post('finish', token)).status).toBe(202);
       else moves.finish('anna');
@@ -86,11 +92,26 @@ it.each(['agent', 'manual', 'accept', 'reject'])(
         expect(() => moves.review('anna', id, true)).toThrow();
         expect(applied).toEqual(mode === 'accept' ? ['anna'] : []);
       }
+      if (mode === 'multi') {
+        await vi.waitFor(() => {
+          expect(moves.status('anna')).toMatchObject({
+            state: 'failed',
+            progress: { total: 2, completed: 1, applied: 0 },
+          });
+        });
+        moves.close();
+        moves = setup();
+        moves.finish('anna');
+      }
       await vi.waitFor(() => {
         expect(moves.status('anna').state).toBe('done');
       });
       moves.finish('anna');
-      expect(sorted).toHaveLength(1);
+      expect(sorted).toHaveLength(mode === 'multi' ? 3 : 1);
+      if (mode === 'multi') {
+        expect(sorted[2]).toBe(sorted[1]);
+        expect(moves.status('anna').progress).toMatchObject({ completed: 2, applied: 0 });
+      }
       expect(sorted[0]).toContain('Kakao');
       expect(sorted[0]).toContain('Earl Grey');
       await vi.waitFor(async () => {

@@ -76,8 +76,11 @@ const connectors = new Connectors({
   dir: join(config.dataDir, 'geheim'),
   oauth: config.oauth,
   timeZone: () => proactive.timeZone(),
-  onNews: ({ data: { owner, provider, account } }, lines) => {
-    eventWatcher.news({ owner, label: `${provider} ${account}` }, lines);
+  onNews: ({ id, data: { owner, provider, account } }, lines, batchId) => {
+    eventWatcher.news({ owner, label: `${provider} ${account}` }, lines, {
+      connectorId: id,
+      id: batchId,
+    });
   },
 });
 const context = {
@@ -165,6 +168,7 @@ const migration = new Migration({
   mainConversation: (person) => chat.ensureMain(person),
 });
 const syncWatcher = new SyncWatcher({
+  dir: join(config.dataDir, 'geheim'),
   store,
   provider,
   jobs,
@@ -175,6 +179,7 @@ syncWatcher.start();
 const eventWatcher = new EventWatcher({
   dir: join(config.dataDir, 'geheim'),
   exists: (owner) => access.people().some((person) => person.id === owner),
+  connectorExists: (id) => store.get(id)?.kind === 'connector',
   provider,
   jobs,
   ready: () => ['unchecked', 'working'].includes(account.status().state),
@@ -220,6 +225,7 @@ connectors.start();
 settlePeople();
 access.changes.subscribe(() => {
   eventWatcher.prune();
+  syncWatcher.prune();
   settlePeople();
 });
 proactive.start();

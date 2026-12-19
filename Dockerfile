@@ -4,8 +4,7 @@
 # Bauen und starten: docker compose up -d   →   http://localhost:8040
 
 FROM node:22-trixie-slim AS base
-ENV CI=true \
-    npm_config_store_dir=/pnpm-store
+ENV CI=true
 RUN corepack enable
 WORKDIR /app
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
@@ -19,7 +18,7 @@ COPY workspace/package.json workspace/
 
 # Web-GUI bauen (braucht alle Entwicklungsabhängigkeiten)
 FROM base AS web
-RUN --mount=type=cache,id=pnpm,target=/pnpm-store pnpm install --frozen-lockfile
+RUN --mount=type=cache,id=pnpm,target=/pnpm-store pnpm install --frozen-lockfile --store-dir /pnpm-store
 COPY tsconfig.base.json ./
 COPY packages packages
 COPY web web
@@ -28,22 +27,23 @@ RUN pnpm --filter @jarvos/web build
 # Arbeitsplatz: ein eigener Linux-Rechner für den Agenten. Er läuft als Nutzer jarv ohne
 # Root-Rechte; Programme installiert der Agent mit pip oder npm in sein Zuhause.
 FROM base AS workspace
-RUN apt-get update \
-  && apt-get upgrade -y --no-install-recommends \
-  && apt-get install -y --no-install-recommends \
-    bash ca-certificates chromium curl fonts-liberation fonts-noto-color-emoji git jq less nano \
-    poppler-utils procps python3 python3-pip ripgrep tesseract-ocr tesseract-ocr-deu tesseract-ocr-eng unzip wget \
-  && rm -rf /var/lib/apt/lists/* \
-  && groupmod -n jarv node && usermod -l jarv -d /home/jarv -m node \
-  && mkdir -p /run/jarvos && chown jarv:jarv /run/jarvos
 RUN --mount=type=cache,id=pnpm,target=/pnpm-store \
-    pnpm install --frozen-lockfile --prod --filter "@jarvos/workspace..." \
+    pnpm install --frozen-lockfile --store-dir /pnpm-store --prod --filter "@jarvos/workspace..." \
   && npm install --global npm@12.2.3 --ignore-scripts --no-audit --no-fund \
   && rm -rf /root/.npm /root/.cache/node /opt/yarn-* /usr/local/lib/node_modules/corepack \
   && rm -f /usr/local/bin/corepack /usr/local/bin/pnpm /usr/local/bin/pnpx /usr/local/bin/yarn /usr/local/bin/yarnpkg
 COPY tsconfig.base.json ./
 COPY packages/schema packages/schema
 COPY workspace workspace
+# Die Paketaktualisierung bei Änderungen am Arbeitsplatz erneut ausführen.
+RUN apt-get update \
+  && apt-get upgrade -y --no-install-recommends \
+  && apt-get install -y --no-install-recommends \
+    bash ca-certificates chromium curl fonts-liberation fonts-noto-color-emoji git jq less nano \
+    poppler-utils procps python3 python3-pip ripgrep tesseract-ocr tesseract-ocr-deu tesseract-ocr-eng unzip \
+  && rm -rf /var/lib/apt/lists/* \
+  && groupmod -n jarv node && usermod -l jarv -d /home/jarv -m node \
+  && mkdir -p /run/jarvos && chown jarv:jarv /run/jarvos
 
 ENV NODE_ENV=production \
     JARVOS_HOME=/home/jarv \
@@ -62,11 +62,10 @@ CMD ["node", "--import", "tsx", "src/main.ts"]
 
 # Laufzeit: nur der Core mit seinen Abhängigkeiten, dazu die gebaute Web-GUI
 FROM base AS runtime
-RUN apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/lib/apt/lists/*
 # Der Paket-Speicher bleibt im Build-Cache statt im Image. Claude Code bringt pro
 # Plattform ein eigenes Programm mit; das Image läuft auf glibc, die musl-Varianten fallen weg.
 RUN --mount=type=cache,id=pnpm,target=/pnpm-store \
-    pnpm install --frozen-lockfile --prod --filter "@jarvos/core..." \
+    pnpm install --frozen-lockfile --store-dir /pnpm-store --prod --filter "@jarvos/core..." \
   && rm -rf node_modules/.pnpm/@anthropic-ai+claude-agent-sdk-linux-*-musl@* \
   && rm -rf /root/.npm /root/.cache/node /opt/yarn-* /usr/local/lib/node_modules \
   && rm -f /usr/local/bin/corepack /usr/local/bin/pnpm /usr/local/bin/pnpx /usr/local/bin/yarn /usr/local/bin/yarnpkg /usr/local/bin/npm /usr/local/bin/npx \
@@ -76,6 +75,7 @@ COPY packages packages
 COPY core core
 COPY tools tools
 COPY --from=web /app/web/dist web/dist
+RUN apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/lib/apt/lists/*
 
 ENV NODE_ENV=production \
     JARVOS_DATA_DIR=/data \

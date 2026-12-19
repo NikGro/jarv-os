@@ -98,9 +98,10 @@ export function createTools({
             .describe('Only objects of this kind'),
         },
         run: ({ kind }, context) => {
-          const readable = new Set(kind ? [kind] : ['task', 'schedule', 'webhook', 'watcher']);
-          const objects = Object.values(store.objects)
-            .filter((o) => readable.has(o.kind) && visible(o, context))
+          const readable = kind ? [kind] : (['task', 'schedule', 'webhook', 'watcher'] as const);
+          const objects = readable
+            .flatMap((readKind) => store.byKind(readKind))
+            .filter((o) => visible(o, context))
             .map(({ id, kind: k, data }) => ({ id, kind: k, data }));
           return JSON.stringify(objects);
         },

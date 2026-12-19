@@ -180,7 +180,7 @@ function toSdkTool(agentTool: AgentTool, context: RunContext, policy: RunPolicy 
   return tool(agentTool.name, agentTool.description, agentTool.input, async (args) => {
     try {
       const consent = policy?.needsConsent(agentTool.name);
-      if (policy && !(await policy.allow(agentTool.name, args)))
+      if (policy && !(await policy.allow(agentTool.name, args, agentTool.external)))
         throw new Error('Action not approved. Do not retry.');
       context.signal.throwIfAborted();
       const scoped = consent

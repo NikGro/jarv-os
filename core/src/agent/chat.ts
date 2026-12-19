@@ -264,11 +264,20 @@ export class ChatService {
     );
     const { owner } = conversation.data;
     const main = conversation.data.kind === 'main';
+    let external = conversation.data.sessionExternal === true;
+    const markExternal = () => {
+      if (external) return;
+      store.dispatch(
+        { type: 'object.update', id: conversationId, changes: { sessionExternal: true } },
+        'system',
+      );
+      external = true;
+    };
     const context: RunContext = {
-      external: Boolean(
-        message.data.event?.payload ||
-        ['webhook', 'watcher', 'process', 'connector'].includes(message.data.event?.source ?? ''),
-      ),
+      get external() {
+        return external;
+      },
+      markExternal,
       person: owner,
       conversationId,
       signal: abort.signal,
@@ -291,8 +300,24 @@ export class ChatService {
     const agentName = store.byKind('creature')[0]?.data.name ?? 'Jarv';
 
     try {
+      const notes = this.#options.notes(conversationId);
+      const mainConversation = main
+        ? undefined
+        : store
+            .byKind('conversation')
+            .find(({ data }) => data.kind === 'main' && data.owner === owner);
+      const mainContext = mainChatExcerpt(store, mainConversation);
+      if (
+        (conversation.data.sessionId && conversation.data.sessionExternal !== false) ||
+        message.data.event?.payload ||
+        ['webhook', 'watcher', 'process', 'connector'].includes(message.data.event?.source ?? '') ||
+        notes.length ||
+        (mainContext.length && mainConversation?.data.sessionExternal !== false)
+      ) {
+        markExternal();
+      }
       for await (const output of provider.run({
-        prompt: withNotes(promptFor(message), this.#options.notes(conversation.id)),
+        prompt: withNotes(promptFor(message), notes),
         systemPrompt: buildSystemPrompt({
           agentName,
           knowledge,
@@ -303,10 +328,10 @@ export class ChatService {
           people: people(),
           person: owner,
           conversation: conversation.data,
-          projects: main ? projectsOf(store.objects, owner) : [],
-          mainContext: main ? [] : mainChatExcerpt(store.objects, owner),
-          connectors: Object.values(store.objects)
-            .filter((o): o is JarvObject<'connector'> => o.kind === 'connector')
+          projects: main ? projectsOf(store, owner) : [],
+          mainContext,
+          connectors: store
+            .byKind('connector')
             .filter((c) => c.data.owner === owner)
             .map(({ data }) => data),
           proactivity: currentSettings(store).proactivity,
@@ -379,7 +404,7 @@ export class ChatService {
                 {
                   type: 'object.update',
                   id: conversationId,
-                  changes: { sessionId: output.sessionId },
+                  changes: { sessionId: output.sessionId, sessionExternal: external },
                 },
                 'agent',
               );

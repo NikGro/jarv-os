@@ -53,7 +53,7 @@ export interface ConnectorsOptions {
   oauth: OAuthConfig;
   timeZone: () => string;
   /** Meldet, was bei einem Konto neu ist, etwa an den Ereignis-Wächter. */
-  onNews: (connector: Connector, lines: string[]) => void;
+  onNews: (connector: Connector, lines: string[], batchId: string) => void;
   now?: () => Date;
 }
 
@@ -223,11 +223,17 @@ export class Connectors {
     if (!stored) return;
     const client = this.#client(connector);
     const deliver = () => {
-      if (!stored.pending || this.#state.get(connector.id) !== stored) return;
-      const lines = JSON.parse(this.#sealer.open(stored.pending)) as string[];
-      this.#options.onNews(connector, lines);
+      const { pending } = stored;
+      if (!pending || this.#state.get(connector.id) !== stored) return;
+      const lines = JSON.parse(this.#sealer.open(pending)) as string[];
+      this.#options.onNews(connector, lines, pending.iv);
       delete stored.pending;
-      this.#save();
+      try {
+        this.#save();
+      } catch (error) {
+        stored.pending = pending;
+        throw error;
+      }
     };
     const cursors = { ...stored.cursors };
     const lines: string[] = [];
@@ -241,9 +247,16 @@ export class Connectors {
         lines.push(...news.lines);
       }
       if (this.#state.get(connector.id) !== stored) return;
+      const previous = stored.cursors;
       stored.cursors = cursors;
-      if (lines.length) stored.pending = this.#sealer.seal(JSON.stringify(lines));
-      this.#save();
+      try {
+        if (lines.length) stored.pending = this.#sealer.seal(JSON.stringify(lines));
+        this.#save();
+      } catch (error) {
+        stored.cursors = previous;
+        delete stored.pending;
+        throw error;
+      }
       deliver();
       this.#update(connector.id, { state: 'connected', error: null });
     } catch (error) {

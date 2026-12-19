@@ -124,6 +124,27 @@ export class Store {
     return rows.map(toObject) as JarvObject<'message'>[];
   }
 
+  messageStats(conversationId: string): { count: number; latest: string | null } {
+    return this.#db
+      .prepare(
+        "SELECT COUNT(*) AS count, MAX(created_at) AS latest FROM objects WHERE kind='message' AND json_extract(data,'$.conversationId')=?",
+      )
+      .get(conversationId) as { count: number; latest: string | null };
+  }
+
+  recentChatMessages(conversationId: string, limit: number): JarvObject<'message'>[] {
+    const rows = this.#db
+      .prepare(
+        `SELECT * FROM objects WHERE kind='message' AND json_extract(data,'$.conversationId')=?
+         AND json_extract(data,'$.role')<>'event'
+         AND COALESCE(json_extract(data,'$.status'),'done')<>'streaming'
+         AND json_extract(data,'$.text')<>''
+         ORDER BY created_at DESC,rowid DESC LIMIT ?`,
+      )
+      .all(conversationId, limit) as unknown as ObjectRow[];
+    return rows.reverse().map(toObject) as JarvObject<'message'>[];
+  }
+
   get(id: string): JarvObject | undefined {
     const row = this.#db.prepare('SELECT * FROM objects WHERE id = ?').get(id) as
       ObjectRow | undefined;

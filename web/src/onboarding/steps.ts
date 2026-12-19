@@ -30,3 +30,8 @@ export function stepsFor({
     (step) => (first || !shared.has(step)) && !(step === 'claude' && connected),
   );
 }
+
+export function resumeStep(steps: readonly OnboardingStep[], saved: string | null): OnboardingStep {
+  const previous = ONBOARDING_STEPS.findIndex((step) => step === saved);
+  return steps.find((step) => ONBOARDING_STEPS.indexOf(step) >= previous) ?? 'welcome';
+}

@@ -37,10 +37,12 @@ interface QueueState {
   inbox: WaitingNews[];
   deliveries: Delivery[];
   wakes: [string, number][];
+  received?: [string, string][];
 }
 export interface EventWatcherOptions {
   dir?: string;
   exists?: (owner: string) => boolean;
+  connectorExists?: (id: string) => boolean;
   provider: AgentProvider;
   jobs: Jobs;
   /** Ob der Agent gerade arbeiten kann (Claude verbunden). */
@@ -90,6 +92,7 @@ export class EventWatcher {
   readonly #closed = new AbortController();
   /** Ein Durchgang nach dem anderen, damit sich Meldungen nicht überholen. */
   readonly #inbox: WaitingNews[] = [];
+  readonly #received = new Map<string, string>();
   readonly #disk: { file: string; sealer: Sealer } | undefined;
   #draining = false;
   #retry: NodeJS.Timeout | undefined;
@@ -106,6 +109,9 @@ export class EventWatcher {
       const saved = readJson<Sealed | null>(file, null);
       if (saved) {
         const state = JSON.parse(sealer.open(saved)) as QueueState;
+        for (const [connectorId, batchId] of state.received ?? [])
+          if (options.connectorExists?.(connectorId) !== false)
+            this.#received.set(connectorId, batchId);
         for (const [owner, at] of state.wakes)
           if (this.#exists(owner)) this.#lastWake.set(owner, at);
         this.#inbox.push(...state.inbox.filter((item) => this.#exists(item.source.owner)));
@@ -125,6 +131,7 @@ export class EventWatcher {
     const state: QueueState = {
       wakes: [...this.#lastWake],
       inbox: this.#inbox,
+      received: [...this.#received],
       deliveries: [...this.#pending].map(([owner, { sources, items, notes, at }]) => ({
         owner,
         sources: [...sources],
@@ -136,6 +143,8 @@ export class EventWatcher {
     writeJson(this.#disk.file, this.#disk.sealer.seal(JSON.stringify(state)));
   }
   prune() {
+    for (const id of this.#received.keys())
+      if (this.#options.connectorExists?.(id) === false) this.#received.delete(id);
     for (const [owner, item] of this.#pending)
       if (!this.#exists(owner)) {
         clearTimeout(item.timer);
@@ -173,10 +182,26 @@ export class EventWatcher {
   }
 
   /** Neues aus einer Quelle; die Prüfung läuft im Hintergrund. */
-  news(source: NewsSource, lines: readonly string[]): void {
+  news(
+    source: NewsSource,
+    lines: readonly string[],
+    batch?: { connectorId: string; id: string },
+  ): void {
     if (!this.#exists(source.owner) || this.#options.proactivity() === 'low') return;
+    const previous = batch ? this.#received.get(batch.connectorId) : undefined;
+    if (batch && previous === batch.id) return;
     this.#inbox.push({ source, lines });
-    this.#save();
+    if (batch) this.#received.set(batch.connectorId, batch.id);
+    try {
+      this.#save();
+    } catch (error) {
+      this.#inbox.pop();
+      if (batch) {
+        if (previous === undefined) this.#received.delete(batch.connectorId);
+        else this.#received.set(batch.connectorId, previous);
+      }
+      throw error;
+    }
     void this.#drain();
   }
 

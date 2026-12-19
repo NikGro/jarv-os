@@ -383,21 +383,16 @@ export class Proactive {
       const key = owner ?? '';
       result.set(key, [...(result.get(key) ?? []), line]);
     };
-    const objects = Object.values(this.#store.objects);
-    objects
-      .filter((o): o is JarvObject<'task'> => o.kind === 'task')
+    this.#store
+      .byKind('task')
       .filter((t) => !t.data.done)
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
       .forEach((t) => {
         add(t.data.owner, `- "${t.data.title}" (task ${t.id})`);
       });
-    const owners = new Set(
-      objects
-        .filter((o): o is JarvObject<'conversation'> => o.kind === 'conversation')
-        .map((c) => c.data.owner),
-    );
+    const owners = new Set(this.#store.byKind('conversation').map((c) => c.data.owner));
     for (const owner of owners) {
-      for (const project of idleProjects(this.#store.objects, owner, now)) {
+      for (const project of idleProjects(this.#store, owner, now)) {
         add(
           owner,
           `- Project "${project.title}" (${project.id}) has been quiet since ${project.lastActivity.slice(0, 10)}`,

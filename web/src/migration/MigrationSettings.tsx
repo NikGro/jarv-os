@@ -65,10 +65,12 @@ export function MigrationSettings({
     ].join('\n\n');
   }
   const prompt = data ? instructions(data) : '';
+  const stateLabel =
+    state === 'done' && data?.progress?.applied === 0 ? 'doneWithoutChanges' : state;
   return (
     <Section description={t('migration.hint', { name: creatureName })}>
       <div className="grid min-w-0 grid-cols-1 gap-3 text-sm">
-        {state && <p role="status">{t(`migration.state.${state}`)}</p>}
+        {stateLabel && <p role="status">{t(`migration.state.${stateLabel}`)}</p>}
         {(state === 'idle' || state === 'done') && (
           <>
             <label className="flex items-center gap-2">

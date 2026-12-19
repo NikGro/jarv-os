@@ -123,3 +123,23 @@ it('stellt eine verschlüsselt vorgemerkte Meldung genau einmal wieder her', asy
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+it('prüft einen wiederholten Connector-Batch nach einem Neustart nur einmal', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'jarv-replay-'));
+  const batch = { connectorId: 'google-1', id: 'batch-1' };
+  const first = setup('medium', dir);
+  first.watcher.news(first.source, ['Rechnung'], batch);
+  first.watcher.close();
+  const next = setup('medium', dir);
+  try {
+    next.watcher.news(next.source, ['Rechnung'], batch);
+    await vi.waitFor(() => {
+      expect(next.woken).toHaveLength(1);
+    });
+    next.watcher.news(next.source, ['Rechnung'], batch);
+    expect(next.provider.runs).toHaveLength(1);
+  } finally {
+    next.watcher.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

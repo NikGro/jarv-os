@@ -139,12 +139,14 @@ export class Migration {
                 (item) => item.kind === 'skill' && item.name === name,
               );
               if (index >= 0) changes.splice(index, 1);
+              const previous = this.skillVersion(name);
+              if (previous === JSON.stringify([description, instructions])) return 'Unchanged';
               changes.push({
                 kind: 'skill',
                 name,
                 description,
                 instructions,
-                previous: this.skillVersion(name),
+                previous,
               });
             } else {
               const kind = tool.name === 'write_character' ? 'character' : 'user';
@@ -156,7 +158,9 @@ export class Migration {
                 .parse(args.content);
               const index = changes.findIndex((item) => item.kind === kind);
               if (index >= 0) changes.splice(index, 1);
-              changes.push({ kind, content, previous: knowledge.read(kind, person) });
+              const previous = knowledge.read(kind, person);
+              if (previous === content) return 'Unchanged';
+              changes.push({ kind, content, previous });
             }
             return 'Added to preview';
           },
@@ -204,7 +208,12 @@ export class Migration {
     }
     if (!completed || context.signal.aborted) failure ??= 'Import nicht bestätigt';
     if (failure) console.error('Umzug fehlgeschlagen:', failure);
-    jobs.agentEnded(agentId, failure ? 'failed' : 'done', failure ?? summary.trim());
+    jobs.agentEnded(
+      agentId,
+      failure ? 'failed' : 'done',
+      failure ??
+        (changes.length ? summary.trim() : 'Keine Änderungen zur Übernahme vorgeschlagen.'),
+    );
     return failure === null;
   }
 

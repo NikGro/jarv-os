@@ -16,7 +16,7 @@ describe('Projekte', () => {
     const umzug = create('conversation', { kind: 'project', title: 'Umzug', owner: 'anna' });
     create('conversation', { kind: 'project', title: 'Vorschlag', owner: 'anna', suggested: true });
     create('conversation', { kind: 'project', title: 'Fremd', owner: 'ben' });
-    expect(projectsOf(store.objects, 'anna').map((p) => p.id)).toEqual([umzug]);
+    expect(projectsOf(store, 'anna').map((p) => p.id)).toEqual([umzug]);
   });
 
   it('erkennt Projekte, in denen eine Woche niemand geschrieben hat', () => {
@@ -25,8 +25,8 @@ describe('Projekte', () => {
     create('message', { conversationId: umzug, role: 'user', text: 'Kartons zählen' });
     const soon = new Date(Date.now() + 24 * 60 * 60 * 1000);
     const later = new Date(Date.now() + 8 * 24 * 60 * 60 * 1000);
-    expect(idleProjects(store.objects, 'anna', soon)).toEqual([]);
-    expect(idleProjects(store.objects, 'anna', later).map((p) => p.id)).toEqual([umzug]);
+    expect(idleProjects(store, 'anna', soon)).toEqual([]);
+    expect(idleProjects(store, 'anna', later).map((p) => p.id)).toEqual([umzug]);
   });
 
   it('zeigt Projekten die letzten Nachrichten aus dem Chat', () => {
@@ -34,7 +34,8 @@ describe('Projekte', () => {
     const main = create('conversation', { kind: 'main', owner: 'anna' });
     create('message', { conversationId: main, role: 'user', text: 'Der Umzug ist im April.' });
     create('message', { conversationId: main, role: 'agent', text: 'Notiert.' });
-    const lines = mainChatExcerpt(store.objects, 'anna');
+    const mainConversation = store.byKind('conversation').find((c) => c.id === main);
+    const lines = mainChatExcerpt(store, mainConversation);
     expect(lines).toHaveLength(2);
     expect(lines[0]).toContain('user: Der Umzug ist im April.');
     expect(lines[1]).toContain('you: Notiert.');

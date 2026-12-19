@@ -518,6 +518,8 @@ export const ConversationData = z.object({
   suggested: z.boolean().default(false),
   channel: Channel.default('web'),
   sessionId: z.string().nullable().default(null),
+  /** Bei Sitzungen aus der Zeit vor der Herkunftsprüfung fehlt das Merkmal. */
+  sessionExternal: z.boolean().optional(),
   /** Das Konto, dem das Gespräch gehört; nur diese Person sieht es. Ohne: für alle. */
   owner: z.string().nullable().default(null),
 });

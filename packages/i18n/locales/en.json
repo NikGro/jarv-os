@@ -716,6 +716,7 @@
   "migration.state.receiving": "Signed in. Your former assistant can now send data. Only finish manually when everything has arrived.",
   "migration.state.sorting": "Access closed. The helper is organizing the transferred content.",
   "migration.state.done": "Import complete. Originals remain in the local archive. Binary files are never executed.",
+  "migration.state.doneWithoutChanges": "No content was applied. The original files remain in the local archive.",
   "migration.state.failed": "Import interrupted. Check the model connection and retry. Previously imported content is retained.",
   "migration.connecting": "Connecting to the project server …",
   "migration.open": "Create one-time link",

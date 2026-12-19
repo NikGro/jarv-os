@@ -1,5 +1,5 @@
-import type { JarvObject, ObjectMap } from '@jarvos/schema';
-import { messagesOf, summarizeConversations } from '@jarvos/sdk';
+import type { JarvObject } from '@jarvos/schema';
+import type { Store } from './store.js';
 
 /** Nach so vielen Tagen ohne Nachricht gilt ein Projekt als liegengeblieben. */
 export const PROJECT_IDLE_DAYS = 7;
@@ -18,43 +18,34 @@ export interface ProjectSummary {
 }
 
 /** Die Projekte einer Person, zuletzt aktive zuerst; Vorschläge zählen erst nach dem Annehmen. */
-export function projectsOf(objects: ObjectMap, owner: string | null): ProjectSummary[] {
-  return summarizeConversations(objects)
-    .filter(({ conversation }) => conversation.data.kind === 'project')
-    .filter(({ conversation }) => conversation.data.owner === owner)
-    .map(({ conversation, lastActivity, messageCount }) => ({
-      id: conversation.id,
-      title: conversation.data.title,
-      brief: conversation.data.brief,
-      lastActivity,
-      messageCount,
-    }));
+export function projectsOf(store: Store, owner: string | null): ProjectSummary[] {
+  return store
+    .byKind('conversation')
+    .filter(({ data }) => data.kind === 'project' && data.owner === owner && !data.suggested)
+    .map(({ id, createdAt, data: { title, brief } }) => {
+      const { count, latest } = store.messageStats(id);
+      return { id, title, brief, lastActivity: latest ?? createdAt, messageCount: count };
+    })
+    .sort((a, b) => b.lastActivity.localeCompare(a.lastActivity));
 }
 
 /** Projekte, in denen seit {@link PROJECT_IDLE_DAYS} Tagen niemand mehr geschrieben hat. */
-export function idleProjects(objects: ObjectMap, owner: string | null, now: Date) {
+export function idleProjects(store: Store, owner: string | null, now: Date) {
   const limit = now.getTime() - PROJECT_IDLE_DAYS * 24 * 60 * 60 * 1000;
-  return projectsOf(objects, owner).filter(
+  return projectsOf(store, owner).filter(
     (project) => project.messageCount > 0 && Date.parse(project.lastActivity) < limit,
   );
 }
 
 /** Die letzten Nachrichten aus dem Chat einer Person, gekürzt, als Zeilen für den Agenten. */
-export function mainChatExcerpt(objects: ObjectMap, owner: string | null): string[] {
-  const main = Object.values(objects).find(
-    (o): o is JarvObject<'conversation'> =>
-      o.kind === 'conversation' &&
-      (o as JarvObject<'conversation'>).data.kind === 'main' &&
-      (o as JarvObject<'conversation'>).data.owner === owner,
-  );
+export function mainChatExcerpt(
+  store: Store,
+  main: JarvObject<'conversation'> | undefined,
+): string[] {
   if (!main) return [];
-  return messagesOf(objects, main.id)
-    .filter((m) => m.data.role !== 'event' && m.data.status !== 'streaming' && m.data.text)
-    .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
-    .slice(-MAIN_CONTEXT_MESSAGES)
-    .map((m) => {
-      const text = m.data.text.replace(/\s+/g, ' ').trim();
-      const short = text.length > EXCERPT_CHARS ? `${text.slice(0, EXCERPT_CHARS)}…` : text;
-      return `- ${m.createdAt.slice(0, 16).replace('T', ' ')} ${m.data.role === 'user' ? 'user' : 'you'}: ${short}`;
-    });
+  return store.recentChatMessages(main.id, MAIN_CONTEXT_MESSAGES).map((m) => {
+    const text = m.data.text.replace(/\s+/g, ' ').trim();
+    const short = text.length > EXCERPT_CHARS ? `${text.slice(0, EXCERPT_CHARS)}…` : text;
+    return `- ${m.createdAt.slice(0, 16).replace('T', ' ')} ${m.data.role === 'user' ? 'user' : 'you'}: ${short}`;
+  });
 }

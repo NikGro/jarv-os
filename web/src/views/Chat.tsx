@@ -3,20 +3,13 @@ import type { ObjectMap } from '@jarvos/schema';
 import type { Conversation } from '@jarvos/sdk';
 import { mainConversation, messagesOf, newConversationAction, sendAction } from '@jarvos/sdk';
 import { ArrowDown, Menu } from 'lucide-react';
-import {
-  Fragment,
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from 'react';
+import { Fragment, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { ConnectForm, needsConnection, useAccount } from '@/account';
 import { LimitBanner } from '@/chat/LimitBanner';
 import { Composer } from '@/chat/Composer';
 import { ConversationList } from '@/chat/ConversationList';
 import { MessageView } from '@/chat/MessageView';
+import { useChatScroll } from '@/chat/useChatScroll';
 import { ConnectionBadge } from '@/components/connection-badge';
 import { ErrorNote } from '@/components/error-note';
 import { IconButton } from '@/components/icon-button';
@@ -41,8 +34,6 @@ const suggestions: MessageKey[] = [
   'chat.suggestion.skills',
 ];
 
-/** Ab diesem Abstand vom Ende gilt der Verlauf als „hochgescrollt“. */
-const BOTTOM_THRESHOLD = 120;
 /** Unterhalb dieser Breite (Tailwind md) wird das Wesen oben kleiner. */
 const NARROW_QUERY = '(width < 48rem)';
 
@@ -104,24 +95,14 @@ export function Chat({ creatureName, param }: { creatureName: string; param: str
   const { run, attempt, error, client } = useAction();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const place = useCreaturePlace();
-  const scroller = useRef<HTMLDivElement>(null);
-  // Ob der Verlauf unten steht, gilt immer für ein bestimmtes Gespräch.
-  const [scrollState, setScrollState] = useState({ conversationId: '', atBottom: true });
-
   const conversation = activeConversation(objects, param);
   const messages = conversation ? messagesOf(objects, conversation.id) : [];
-  const atBottom = scrollState.conversationId !== conversation?.id || scrollState.atBottom;
-  const setAtBottom = (value: boolean) => {
-    setScrollState({ conversationId: conversation?.id ?? '', atBottom: value });
-  };
+  const { scroller, content, atBottom, onScroll, followNextMessage, jumpToBottom } = useChatScroll(
+    conversation?.id,
+  );
   const busy = messages.some((m) => m.data.status === 'streaming');
   useAutoRead(messages);
   const last = messages.at(-1);
-  /** Folgt der Verlauf neuem Inhalt? Ein Ref, weil es bei jedem Scroll-Ereignis wechselt. */
-  const follow = useRef(true);
-  const lastScrollTop = useRef(0);
-  const content = useRef<HTMLDivElement>(null);
-
   // Ist der Hauptchat noch leer, eröffnet das Wesen selbst mit dem ersten Kennenlernen,
   // etwa wenn Claude im Onboarding noch nicht verbunden war.
   const hatchable =
@@ -141,36 +122,11 @@ export function Chat({ creatureName, param }: { creatureName: string; param: str
     if (param && status === 'online' && !objects[param]) navigate('chat');
   }, [param, status, objects]);
 
-  const scrollToBottom = useCallback((behavior: ScrollBehavior) => {
-    const element = scroller.current;
-    element?.scrollTo({ top: element.scrollHeight, behavior });
-  }, []);
-
-  // Beim Gesprächswechsel ans Ende springen und wieder mitlaufen.
-  useLayoutEffect(() => {
-    follow.current = true;
-    scrollToBottom('auto');
-  }, [conversation?.id, scrollToBottom]);
-
-  // Wächst der Inhalt (Text, Widgets, Bilder), folgt der Verlauf, solange er unten stand.
-  useEffect(() => {
-    const element = content.current;
-    if (!element) return;
-    const observer = new ResizeObserver(() => {
-      if (follow.current) scrollToBottom('auto');
-    });
-    observer.observe(element);
-    return () => {
-      observer.disconnect();
-    };
-  }, [scrollToBottom]);
-
   const send = async (text: string) => {
     const id = conversation?.id ?? (await run(newConversationAction));
     if (!id) return undefined;
     if (!conversation) navigate('chat', id);
-    follow.current = true;
-    setAtBottom(true);
+    followNextMessage();
     return run(sendAction(id, text));
   };
 
@@ -213,16 +169,7 @@ export function Chat({ creatureName, param }: { creatureName: string; param: str
         ref={scroller}
         className="chat-history min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]"
         data-top={place === 'top'}
-        onScroll={(e) => {
-          const el = e.currentTarget;
-          const bottom = el.scrollHeight - el.scrollTop - el.clientHeight < BOTTOM_THRESHOLD;
-          // Nur wer selbst nach oben scrollt, hält das Mitlaufen an. Ein eigener Sprung ans
-          // Ende kann ankommen, nachdem der Inhalt schon weiter gewachsen ist.
-          if (bottom) follow.current = true;
-          else if (el.scrollTop < lastScrollTop.current - 1) follow.current = false;
-          lastScrollTop.current = el.scrollTop;
-          if (bottom !== atBottom) setAtBottom(bottom);
-        }}
+        onScroll={onScroll}
       >
         <div
           ref={content}
@@ -306,10 +253,7 @@ export function Chat({ creatureName, param }: { creatureName: string; param: str
             variant="secondary"
             size="sm"
             className="absolute -top-11 left-1/2 -translate-x-1/2 rounded-full border shadow-md"
-            onClick={() => {
-              follow.current = true;
-              scrollToBottom('smooth');
-            }}
+            onClick={jumpToBottom}
           >
             <ArrowDown />
             {t('chat.jump')}
