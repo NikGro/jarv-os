@@ -2,6 +2,7 @@ import { localeNames, locales, type Locale, type MessageKey } from '@jarvos/i18n
 import type { JarvObject } from '@jarvos/schema';
 import type { ThemePreference } from '@jarvos/theme';
 import {
+  LoaderCircle,
   ArrowLeft,
   Bell,
   ChevronRight,
@@ -18,7 +19,7 @@ import {
   type LucideIcon,
   Truck,
 } from 'lucide-react';
-import { useState } from 'react';
+import { startTransition, useEffect, useState } from 'react';
 import { AccountSettings } from '@/account';
 import { ApprovalSettings } from '@/approvals/ApprovalSettings';
 import { VaultSettings } from '@/vault/VaultSettings';
@@ -65,7 +66,36 @@ const themeKeys: Record<ThemePreference, MessageKey> = {
   light: 'settings.appearance.light',
 };
 
-function CreatureSettings({ creature }: { creature: JarvObject<'creature'> }) {
+function CreatureSettings({ creature }: { creature: JarvObject<'creature'> | undefined }) {
+  const { t } = useI18n();
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    // Zuerst die neue Seite zeichnen, dann die aufwendigen Vorschauen aufbauen.
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => {
+        startTransition(() => {
+          setReady(true);
+        });
+      });
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+    };
+  }, []);
+  if (!ready || !creature)
+    return (
+      <div
+        className="grid min-h-64 place-items-center"
+        role="status"
+        aria-label={t('common.loading')}
+      >
+        <LoaderCircle className="size-8 motion-safe:animate-spin" />
+      </div>
+    );
+  return <CreatureEditor creature={creature} />;
+}
+
+function CreatureEditor({ creature }: { creature: JarvObject<'creature'> }) {
   const mood = useMood();
   const look = creature.data;
 
@@ -286,7 +316,7 @@ export function Settings({
           </h2>
         </header>
         {active === 'profile' && <ProfileSettings />}
-        {active === 'creature' && creature && <CreatureSettings creature={creature} />}
+        {active === 'creature' && <CreatureSettings creature={creature} />}
         {active === 'appearance' && (
           <>
             <AppearanceSettings />

@@ -1,7 +1,8 @@
 import { ArrowUp, LoaderCircle, Mic, Square } from 'lucide-react';
-import { useEffect, useRef, useState, type SubmitEvent } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type SubmitEvent } from 'react';
 import { ErrorNote } from '@/components/error-note';
 import { Button } from '@/components/ui/button';
+import { followCaret } from '@/creature/gaze';
 import { setTyping } from '@/creature/typing';
 import { useI18n } from '@/i18n';
 import { cn } from '@/lib/utils';
@@ -17,6 +18,7 @@ const MAX_HEIGHT = 220;
  * Solange der Agent antwortet, wird aus Senden ein Stopp-Knopf.
  */
 export function Composer({
+  beside,
   placeholder,
   busy,
   disabled,
@@ -24,6 +26,7 @@ export function Composer({
   onStop,
   conversationId,
 }: {
+  beside?: ReactNode;
   placeholder: string;
   busy: boolean;
   disabled: boolean;
@@ -50,6 +53,27 @@ export function Composer({
     element.style.height = 'auto';
     element.style.height = `${String(Math.min(element.scrollHeight, MAX_HEIGHT))}px`;
   }, [text]);
+
+  const trackCaret = Boolean(beside);
+  useEffect(() => {
+    const element = area.current;
+    if (!trackCaret || !element) return;
+    let frame = 0;
+    const update = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        followCaret(element);
+      });
+    };
+    if (text) update();
+    element.addEventListener('select', update);
+    element.addEventListener('scroll', update);
+    return () => {
+      cancelAnimationFrame(frame);
+      element.removeEventListener('select', update);
+      element.removeEventListener('scroll', update);
+    };
+  }, [trackCaret, text]);
 
   // Das Wesen hört zu, solange etwas im Feld steht oder diktiert wird.
   useEffect(() => {
@@ -98,55 +122,62 @@ export function Composer({
   const dictateLabel = t(listening ? 'speech.dictate.stop' : 'speech.dictate');
   return (
     <>
-      <form
-        className="flex items-end gap-2 rounded-3xl border bg-secondary p-1.5 pl-4 shadow-lg shadow-black/10 transition-colors focus-within:border-primary"
-        onSubmit={submit}
-      >
-        <textarea
-          ref={area}
-          rows={1}
-          value={text}
-          placeholder={placeholder}
-          aria-label={placeholder}
-          className="max-h-[220px] flex-1 resize-none bg-transparent py-2.5 outline-none placeholder:text-muted-foreground"
-          onChange={(e) => {
-            setText(e.target.value);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-              e.preventDefault();
-              send();
-            }
-          }}
-        />
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className={cn(
-            'rounded-full text-muted-foreground',
-            listening && 'animate-pulse bg-primary/15 text-primary',
-          )}
-          aria-label={dictateLabel}
-          aria-pressed={listening}
-          title={dictateLabel}
-          disabled={dictation.state === 'transcribing'}
-          onClick={toggleDictation}
+      <div className="flex min-w-0 items-center gap-2">
+        {beside}
+        <form
+          className="flex min-w-0 flex-1 items-end gap-2 rounded-3xl border bg-secondary p-1.5 pl-4 shadow-lg shadow-black/10 transition-colors focus-within:border-primary"
+          onSubmit={submit}
         >
-          {dictation.state === 'transcribing' ? <LoaderCircle className="animate-spin" /> : <Mic />}
-        </Button>
-        <Button
-          type="submit"
-          size="icon"
-          variant={showStop ? 'secondary' : 'default'}
-          className="rounded-full"
-          aria-label={showStop ? t('chat.stop') : t('chat.send')}
-          title={showStop ? t('chat.stop') : t('chat.send')}
-          disabled={showStop ? false : disabled || !text.trim()}
-        >
-          {showStop ? <Square className="fill-current" /> : <ArrowUp />}
-        </Button>
-      </form>
+          <textarea
+            ref={area}
+            rows={1}
+            value={text}
+            placeholder={placeholder}
+            aria-label={placeholder}
+            className="max-h-[220px] min-w-0 flex-1 resize-none bg-transparent py-2.5 outline-none placeholder:text-muted-foreground"
+            onChange={(e) => {
+              setText(e.target.value);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                send();
+              }
+            }}
+          />
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className={cn(
+              'rounded-full text-muted-foreground',
+              listening && 'animate-pulse bg-primary/15 text-primary',
+            )}
+            aria-label={dictateLabel}
+            aria-pressed={listening}
+            title={dictateLabel}
+            disabled={dictation.state === 'transcribing'}
+            onClick={toggleDictation}
+          >
+            {dictation.state === 'transcribing' ? (
+              <LoaderCircle className="animate-spin" />
+            ) : (
+              <Mic />
+            )}
+          </Button>
+          <Button
+            type="submit"
+            size="icon"
+            variant={showStop ? 'secondary' : 'default'}
+            className="rounded-full"
+            aria-label={showStop ? t('chat.stop') : t('chat.send')}
+            title={showStop ? t('chat.stop') : t('chat.send')}
+            disabled={showStop ? false : disabled || !text.trim()}
+          >
+            {showStop ? <Square className="fill-current" /> : <ArrowUp />}
+          </Button>
+        </form>
+      </div>
       {blocker && (
         <p className="text-center text-[13px] text-muted-foreground">
           {t(`speech.blocked.${blocker}`)}

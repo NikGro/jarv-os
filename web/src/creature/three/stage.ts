@@ -1,3 +1,4 @@
+import { observeGaze, type GazeTarget } from '@/creature/gaze';
 import {
   DirectionalLight,
   HemisphereLight,
@@ -57,7 +58,7 @@ class Stage {
   readonly #observer: IntersectionObserver;
   readonly #motion = window.matchMedia('(prefers-reduced-motion: reduce)');
   #frame = 0;
-  #pointer: { x: number; y: number } | null = null;
+  #pointer: GazeTarget | null = null;
   #color = '';
   #lastFrame = 0;
 
@@ -87,13 +88,9 @@ class Stage {
       }
       this.#schedule();
     });
-    window.addEventListener(
-      'pointermove',
-      (event) => {
-        this.#pointer = { x: event.clientX, y: event.clientY };
-      },
-      { passive: true },
-    );
+    observeGaze((point) => {
+      this.#pointer = point;
+    });
     document.addEventListener('visibilitychange', () => {
       this.#schedule();
     });
@@ -220,7 +217,8 @@ class Stage {
 
     const motion = !still && !this.#motion.matches;
     let look: { x: number; y: number } | null = null;
-    if (follow && motion && this.#pointer) {
+    if (follow && motion && this.#pointer?.caret) look = this.#pointer;
+    else if (follow && motion && this.#pointer) {
       const dx = this.#pointer.x - (rect.left + rect.width / 2);
       const dy = this.#pointer.y - (rect.top + rect.height / 2);
       const reach = Math.max(window.innerWidth, window.innerHeight) / 2;
