@@ -3,7 +3,7 @@
 #   workspace  der Arbeitsplatz des Agenten: Debian mit Shell, Werkzeugen und eigenem Zuhause
 # Bauen und starten: docker compose up -d   →   http://localhost:8040
 
-FROM node:22-bookworm-slim AS base
+FROM node:22-trixie-slim AS base
 ENV CI=true \
     npm_config_store_dir=/pnpm-store
 RUN corepack enable
@@ -29,6 +29,7 @@ RUN pnpm --filter @jarvos/web build
 # Root-Rechte; Programme installiert der Agent mit pip oder npm in sein Zuhause.
 FROM base AS workspace
 RUN apt-get update \
+  && apt-get upgrade -y --no-install-recommends \
   && apt-get install -y --no-install-recommends \
     bash ca-certificates chromium curl fonts-liberation fonts-noto-color-emoji git jq less nano \
     poppler-utils procps python3 python3-pip ripgrep tesseract-ocr tesseract-ocr-deu tesseract-ocr-eng unzip wget \
@@ -36,7 +37,10 @@ RUN apt-get update \
   && groupmod -n jarv node && usermod -l jarv -d /home/jarv -m node \
   && mkdir -p /run/jarvos && chown jarv:jarv /run/jarvos
 RUN --mount=type=cache,id=pnpm,target=/pnpm-store \
-    pnpm install --frozen-lockfile --prod --filter "@jarvos/workspace..."
+    pnpm install --frozen-lockfile --prod --filter "@jarvos/workspace..." \
+  && npm install --global npm@12.2.3 --ignore-scripts --no-audit --no-fund \
+  && rm -rf /root/.npm /root/.cache/node /opt/yarn-* /usr/local/lib/node_modules/corepack \
+  && rm -f /usr/local/bin/corepack /usr/local/bin/pnpm /usr/local/bin/pnpx /usr/local/bin/yarn /usr/local/bin/yarnpkg
 COPY tsconfig.base.json ./
 COPY packages/schema packages/schema
 COPY workspace workspace
@@ -58,11 +62,14 @@ CMD ["node", "--import", "tsx", "src/main.ts"]
 
 # Laufzeit: nur der Core mit seinen Abhängigkeiten, dazu die gebaute Web-GUI
 FROM base AS runtime
+RUN apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/lib/apt/lists/*
 # Der Paket-Speicher bleibt im Build-Cache statt im Image. Claude Code bringt pro
 # Plattform ein eigenes Programm mit; das Image läuft auf glibc, die musl-Varianten fallen weg.
 RUN --mount=type=cache,id=pnpm,target=/pnpm-store \
     pnpm install --frozen-lockfile --prod --filter "@jarvos/core..." \
   && rm -rf node_modules/.pnpm/@anthropic-ai+claude-agent-sdk-linux-*-musl@* \
+  && rm -rf /root/.npm /root/.cache/node /opt/yarn-* /usr/local/lib/node_modules \
+  && rm -f /usr/local/bin/corepack /usr/local/bin/pnpm /usr/local/bin/pnpx /usr/local/bin/yarn /usr/local/bin/yarnpkg /usr/local/bin/npm /usr/local/bin/npx \
   && mkdir /data /run/jarvos && chown node:node /data /run/jarvos
 COPY tsconfig.base.json ./
 COPY packages packages

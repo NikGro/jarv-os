@@ -179,10 +179,21 @@ export function mapSdkMessage(message: SDKMessage): AgentOutput | null {
 function toSdkTool(agentTool: AgentTool, context: RunContext, policy: RunPolicy | null) {
   return tool(agentTool.name, agentTool.description, agentTool.input, async (args) => {
     try {
+      const consent = policy?.needsConsent(agentTool.name);
       if (policy && !(await policy.allow(agentTool.name, args)))
         throw new Error('Action not approved. Do not retry.');
       context.signal.throwIfAborted();
-      const text = await agentTool.run(args, context);
+      const scoped = consent
+        ? {
+            ...context,
+            approvedCommands: new Set(
+              Object.entries(args).flatMap(([k, v]) =>
+                (k === 'command' || k === 'run') && typeof v === 'string' ? [v] : [],
+              ),
+            ),
+          }
+        : context;
+      const text = await agentTool.run(args, scoped);
       return { content: [{ type: 'text' as const, text }] };
     } catch (error) {
       const text = error instanceof Error ? error.message : String(error);

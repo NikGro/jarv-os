@@ -37,10 +37,13 @@ export class RunPolicy {
   ) {
     this.#external = !!context.external;
   }
+  needsConsent(name: string) {
+    return this.#external && !presentation.has(name) && !reads.has(name);
+  }
   async allow(name: string, args: unknown) {
     const { signal, conversationId } = this.context;
     if (signal.aborted) return false;
-    const ask = this.#external && !presentation.has(name) && !reads.has(name);
+    const ask = this.needsConsent(name);
     if (externalTool(name)) this.#external = true;
     if (!ask) return true;
     if (!this.approvals) return false;
@@ -49,6 +52,9 @@ export class RunPolicy {
         ([key, value]) =>
           [
             'path',
+            'cwd',
+            'enabled',
+            'selector',
             'id',
             'command',
             'name',

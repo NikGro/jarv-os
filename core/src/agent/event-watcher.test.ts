@@ -1,3 +1,6 @@
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { JarvObject, Proactivity } from '@jarvos/schema';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Jobs } from '../jobs.js';
@@ -21,7 +24,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function setup(proactivity: Proactivity = 'medium') {
+function setup(proactivity: Proactivity = 'medium', dir?: string) {
   const store = new Store(':memory:');
   const provider = new FilterProvider();
   const conversationId = store.dispatch(
@@ -30,6 +33,7 @@ function setup(proactivity: Proactivity = 'medium') {
   ).id;
   const woken: { owner: string; title: string; text: string; payload: string }[] = [];
   const watcher = new EventWatcher({
+    ...(dir ? { dir } : {}),
     provider,
     jobs: new Jobs({ store, open: null }),
     ready: () => true,
@@ -95,4 +99,27 @@ describe('Ereignis-Wächter', () => {
     expect(woken[1]?.payload).toContain('"Rechnung" 3');
     watcher.close();
   });
+});
+
+it('stellt eine verschlüsselt vorgemerkte Meldung genau einmal wieder her', async () => {
+  vi.useFakeTimers({ now: new Date('2026-06-01T10:00:00Z') });
+  const dir = mkdtempSync(join(tmpdir(), 'jarv-inbox-'));
+  try {
+    const first = setup('medium', dir);
+    await first.watcher.review(first.source, ['Rechnung 1']);
+    await first.watcher.review(first.source, ['Rechnung 2']);
+    first.watcher.close();
+    expect(readFileSync(join(dir, 'ereignisse.json'), 'utf8')).not.toContain('Rechnung');
+    const next = setup('medium', dir);
+    vi.advanceTimersByTime(900000);
+    expect(next.woken).toHaveLength(1);
+    expect(next.woken[0]?.payload).toContain('Rechnung 2');
+    next.watcher.close();
+    const last = setup('medium', dir);
+    vi.advanceTimersByTime(900000);
+    expect(last.woken).toHaveLength(0);
+    last.watcher.close();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

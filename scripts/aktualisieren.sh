@@ -15,12 +15,17 @@ if [ "$(revision jarv-os-jarvos-1)" = "$rev" ] && [ "$(revision jarv-os-workspac
 fi
 # Nur erfolgreiche Push-Prüfungen derselben Revision übernehmen.
 runs=$(curl -fsS --max-time 20 "https://api.github.com/repos/NikGro/jarv-os/actions/workflows/checks.yml/runs?branch=main&event=push&head_sha=$rev&per_page=1")
-printf '%s' "$runs" | python3 -c '
+ready=$(printf '%s' "$runs" | python3 -c '
 import json,sys
 runs=json.load(sys.stdin)["workflow_runs"]
-if not runs or not (runs[0]["head_sha"]==sys.argv[1] and runs[0]["status"]=="completed" and runs[0]["conclusion"]=="success"):
- sys.exit("Noch keine erfolgreiche Prüfung für "+sys.argv[1])
-' "$rev"
+if not runs or runs[0]["status"]!="completed":
+ print("pending")
+elif runs[0]["head_sha"]==sys.argv[1] and runs[0]["conclusion"]=="success":
+ print("ready")
+else:
+ sys.exit("Prüfung nicht erfolgreich für "+sys.argv[1])
+' "$rev")
+[ "$ready" = ready ] || { echo "Warte auf Prüfung für $rev"; exit 0; }
 [ "$(git branch --show-current)" = main ]
 [ -z "$(git status --porcelain)" ] || { echo "Lokale Änderungen, Update abgebrochen"; exit 1; }
 if [ -f .git/shallow ]; then
