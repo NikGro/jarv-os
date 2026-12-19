@@ -4,4 +4,5 @@ Noch offene Entscheidungen, jeweils mit einer ersten Einschätzung. Ist eine Fra
 
 ### 1. Wer betreibt den Projekt-Server und die App-Store-Konten?
 App-Store-Konten und der Server brauchen einen Betreiber, idealerweise eine juristische Person (Verein, Stiftung oder kleine Firma).
-*Einschätzung:* Früh klären. App-Store-Konten braucht es erst, wenn die Apps in die Stores sollen; die iOS-App über SideStore kommt ohne aus. Ein gemeinnütziger Verein passt gut zu Open Source und Spenden.
+*Stand:* Bis zu einer Veröffentlichung betreibt der Projektinhaber alles selbst. Vor einer Veröffentlichung braucht es außerdem Datenschutzerklärung, Impressum und Ähnliches.
+*Einschätzung:* Vor einer Veröffentlichung klären. App-Store-Konten braucht es erst, wenn die Apps in die Stores sollen; die iOS-App über SideStore kommt ohne aus. Ein gemeinnütziger Verein passt gut zu Open Source und Spenden.

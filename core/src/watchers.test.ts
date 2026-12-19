@@ -59,9 +59,8 @@ function create(data: Record<string, unknown> = {}): string {
       kind: 'watcher',
       data: {
         title: 'Abgestürzte Container',
-        instruction: 'Sag Bescheid.',
         command: 'docker events',
-        pattern: 'die|oom',
+        run: "jarvos-prompt 'Sag Bescheid.'",
         ...data,
       },
     },
@@ -72,22 +71,18 @@ function create(data: Record<string, unknown> = {}): string {
 const watcher = (id: string) => store.get(id) as JarvObject<'watcher'>;
 const settle = () => vi.advanceTimersByTimeAsync(0);
 
-describe('Beobachter', () => {
-  it('startet eingeschaltete Beobachter und meldet, dass sie laufen', async () => {
-    const id = create({ ignoreCase: true });
+describe('Skript-Auslöser', () => {
+  it('startet eingeschaltete Skript-Auslöser und meldet, dass sie laufen', async () => {
+    const id = create();
     create({ enabled: false });
     begin();
     expect(runs).toHaveLength(1);
-    expect(runs[0]?.start).toEqual({
-      command: 'docker events',
-      pattern: 'die|oom',
-      ignoreCase: true,
-    });
+    expect(runs[0]?.start).toEqual({ command: 'docker events' });
     await settle();
     expect(watcher(id).data).toMatchObject({ state: 'running', error: null });
   });
 
-  it('sammelt Treffer kurz und weckt höchstens einmal pro Minute', async () => {
+  it('sammelt neue Zeilen kurz und startet den Ablauf höchstens einmal pro Minute', async () => {
     const id = create();
     begin();
     const run = runs[0] as FakeRun;
@@ -132,7 +127,7 @@ describe('Beobachter', () => {
     expect(runs).toHaveLength(3);
   });
 
-  it('startet sofort neu, wenn Befehl oder Filter sich ändern', async () => {
+  it('startet sofort neu, wenn der Befehl sich ändert, nicht beim Ablauf', async () => {
     const id = create();
     begin();
     runs[0]?.on.exit(1, 'kaputt');
@@ -145,13 +140,13 @@ describe('Beobachter', () => {
     expect(runs).toHaveLength(2);
     expect(runs[1]?.start.command).toBe('docker events -f x');
 
-    store.dispatch({ type: 'object.update', id, changes: { pattern: 'kill' } }, 'user');
+    store.dispatch({ type: 'object.update', id, changes: { run: "jarvos-prompt 'Neu'" } }, 'user');
     await settle();
-    expect(runs[1]?.stopped).toBe(true);
-    expect(runs[2]?.start.pattern).toBe('kill');
+    expect(runs).toHaveLength(2);
+    expect(runs[1]?.stopped).toBe(false);
   });
 
-  it('beendet ausgeschaltete und gelöschte Beobachter', async () => {
+  it('beendet ausgeschaltete und gelöschte Skript-Auslöser', async () => {
     const a = create();
     const b = create();
     begin();

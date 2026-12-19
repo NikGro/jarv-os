@@ -10,6 +10,8 @@ import type { Journal } from '../journal.js';
 import { excerpt } from '../journal.js';
 import type { Knowledge } from '../knowledge.js';
 import type { Skills } from '../skills.js';
+import { mainChatExcerpt, projectsOf } from '../projects.js';
+import { currentSettings } from '../settings.js';
 import { ActionError, type Store } from '../store.js';
 import { buildSystemPrompt, SILENT_REPLY } from './prompt.js';
 import type { AgentProvider, AgentTool, RunContext } from './provider.js';
@@ -30,8 +32,12 @@ export interface ChatServiceOptions {
   timeZone?: () => string;
   /** Meldet eine fertige Antwort auf ein Ereignis, die nicht still blieb. */
   onEventReply?: (reply: EventReply) => void;
+  /** Meldet jede fertige Antwort, die nicht still blieb, z. B. für den Lern-Wächter. */
+  onReply?: (conversationId: string) => void;
   /** Alle Personen mit Konto, damit der Agent weiß, mit wem er spricht. */
   people?: () => Person[];
+  /** Hinweise des Synchronitäts-Wächters, die der nächste Lauf im Gespräch mitbekommt. */
+  notes?: (conversationId: string) => string[];
 }
 
 export interface EventReply {
@@ -51,6 +57,7 @@ const eventLabels = {
   watcher: 'Watcher',
   process: 'Background process',
   hatching: 'Onboarding',
+  connector: 'Event watcher (connectors)',
 } as const;
 
 /** Was der Agent zu einer Nachricht zu lesen bekommt. Ereignisse tragen ihre Herkunft. */
@@ -64,6 +71,13 @@ function promptFor(message: Message): string {
   return `[Event from ${eventLabels[event.source]}${title}, not written by the user]\n${text}${payload}`;
 }
 
+/** Hängt Hinweise des Synchronitäts-Wächters an; der Agent entscheidet selbst, was er damit macht. */
+function withNotes(prompt: string, notes: readonly string[]): string {
+  if (notes.length === 0) return prompt;
+  const list = notes.map((note) => `- ${note}`).join('\n');
+  return `${prompt}\n\n[Notes from the sync watcher about your last run, not written by the user. Correct it if you chose the way yourself, tell the person briefly if they asked for it, or ignore it if they already said it is fine.]\n${list}`;
+}
+
 type Message = JarvObject<'message'>;
 type Conversation = JarvObject<'conversation'>;
 type ReplyChanges = Partial<Pick<ObjectData<'message'>, 'status' | 'error'>>;
@@ -74,7 +88,7 @@ type ReplyChanges = Partial<Pick<ObjectData<'message'>, 'status' | 'error'>>;
  * Werkzeuge, angehängter Objekte und Auswahlknöpfe. Dazu kommt, woran der Agent gerade ist
  * (nachdenken, arbeiten, schreiben) und welche Gesten das Wesen dabei zeigt.
  * Pro Gespräch läuft immer nur ein Lauf; weitere Nachrichten warten in einer Schlange.
- * Jeder abgeschlossene Lauf landet als Eintrag im Journal.
+ * Jeder abgeschlossene Lauf wird gemeldet (`onReply`); ins Journal kommt das Gespräch zusammengefasst, sobald es still wird (siehe `Learner`).
  */
 export class ChatService {
   readonly #options: Required<ChatServiceOptions>;
@@ -89,7 +103,9 @@ export class ChatService {
       now: () => new Date(),
       timeZone: () => 'UTC',
       onEventReply: () => undefined,
+      onReply: () => undefined,
       people: () => [],
+      notes: () => [],
       ...options,
     };
     this.#unsubscribe = this.#options.store.subscribe(({ event }) => {
@@ -254,6 +270,7 @@ export class ChatService {
     const silent = new Set(tools.filter((t) => t.silent).map((t) => t.name));
     let lastFlush = 0;
     let pending: ReturnType<typeof setTimeout> | undefined;
+    let separateAfterTool = false;
     const flush = (changes: ReplyChanges = {}) => {
       clearTimeout(pending);
       pending = undefined;
@@ -265,6 +282,7 @@ export class ChatService {
       lastFlush = Date.now();
     };
     const { owner } = conversation.data;
+    const main = conversation.data.kind === 'main';
     const context: RunContext = {
       person: owner,
       conversationId,
@@ -302,7 +320,7 @@ export class ChatService {
 
     try {
       for await (const output of provider.run({
-        prompt: promptFor(message),
+        prompt: withNotes(promptFor(message), this.#options.notes(conversation.id)),
         systemPrompt: buildSystemPrompt({
           agentName,
           knowledge,
@@ -313,6 +331,13 @@ export class ChatService {
           people: people(),
           person: owner,
           conversation: conversation.data,
+          projects: main ? projectsOf(store.objects, owner) : [],
+          mainContext: main ? [] : mainChatExcerpt(store.objects, owner),
+          connectors: Object.values(store.objects)
+            .filter((o): o is JarvObject<'connector'> => o.kind === 'connector')
+            .filter((c) => c.data.owner === owner)
+            .map(({ data }) => data),
+          proactivity: currentSettings(store).proactivity,
         }),
         sessionId: conversation.data.sessionId,
         tools,
@@ -325,6 +350,11 @@ export class ChatService {
             setPhase('thinking');
             break;
           case 'text':
+            if (separateAfterTool && output.delta.trim()) {
+              if (reply.text.trim() && !/\n\s*\n\s*$/.test(reply.text))
+                reply.text = reply.text.trimEnd() + '\n\n';
+              separateAfterTool = false;
+            }
             reply.text += output.delta;
             reply.phase = 'writing';
             // Ein stilles „Nichts zu melden“ soll gar nicht erst aufblitzen.
@@ -335,6 +365,7 @@ export class ChatService {
             else pending ??= setTimeout(flush, flushIntervalMs - (Date.now() - lastFlush));
             break;
           case 'tool':
+            separateAfterTool = reply.text.length > 0;
             if (silent.has(output.name)) break;
             reply.tools.push(output.name);
             reply.phase = 'working';
@@ -370,15 +401,7 @@ export class ChatService {
                   conversationId,
                 });
               }
-              journal.add({
-                channel: conversation.data.channel,
-                person: owner,
-                conversationId,
-                request: message.data.event
-                  ? `[${message.data.event.source}] ${message.data.event.title || message.data.text}`
-                  : message.data.text,
-                response: reply.text,
-              });
+              this.#options.onReply(conversationId);
             }
             if (store.get(conversationId)) {
               store.dispatch(

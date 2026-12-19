@@ -7,7 +7,7 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
-import { join, relative, resolve, sep } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import { SkillName, type Skill, type SkillSummary } from '@jarvos/schema';
 import { Emitter } from './emitter.js';
 
@@ -15,6 +15,8 @@ import { Emitter } from './emitter.js';
 export class SkillsError extends Error {}
 
 export const SKILL_FILE = 'SKILL.md';
+/** Vermerkt im Ordner eines übernommenen Skills, aus welchem Katalog er stammt. */
+const SOURCE_FILE = '.quelle';
 /** Größte Zusatzdatei, die der Agent aus einem Skill lesen kann. */
 const FILE_LIMIT = 256 * 1024;
 
@@ -80,8 +82,8 @@ export class Skills {
       .filter((entry) => entry.isDirectory() && SkillName.safeParse(entry.name).success)
       .flatMap((entry) => {
         try {
-          const { name, description, updatedAt } = this.read(entry.name);
-          return [{ name, description, updatedAt }];
+          const { name, description, updatedAt, source } = this.read(entry.name);
+          return [{ name, description, updatedAt, source }];
         } catch {
           return [];
         }
@@ -96,12 +98,14 @@ export class Skills {
     const { meta, body } = parseSkill(readFileSync(file, 'utf8'));
     const description = meta.description?.trim();
     if (!description) throw new SkillsError(`Skill ohne Beschreibung: ${name}`);
+    const sourceFile = join(dir, SOURCE_FILE);
     return {
       name,
       description,
       body,
       files: this.#files(dir),
       updatedAt: statSync(file).mtime.toISOString(),
+      source: existsSync(sourceFile) ? readFileSync(sourceFile, 'utf8').trim() : null,
     };
   }
 
@@ -123,6 +127,29 @@ export class Skills {
     const dir = this.#dir(name);
     mkdirSync(dir, { recursive: true });
     writeFileSync(join(dir, SKILL_FILE), formatSkill(name, description, body));
+    this.changes.emit();
+  }
+
+  /**
+   * Übernimmt einen ganzen Skill-Ordner aus einem Katalog und vermerkt die Quelle. Einen
+   * eigenen Skill gleichen Namens überschreibt er nicht; einen aus derselben Quelle ersetzt er.
+   */
+  adopt(name: string, source: string, files: ReadonlyMap<string, Buffer>): void {
+    const dir = this.#dir(name);
+    if (existsSync(dir) && this.read(name).source !== source)
+      throw new SkillsError(`Es gibt schon einen Skill namens ${name}.`);
+    if (!files.has(SKILL_FILE)) throw new SkillsError(`${SKILL_FILE} fehlt.`);
+    const targets = [...files].map(([path, content]) => {
+      const target = resolve(dir, path);
+      if (!target.startsWith(dir + sep)) throw new SkillsError(`Ungültiger Pfad: ${path}`);
+      return [target, content] as const;
+    });
+    rmSync(dir, { recursive: true, force: true });
+    for (const [target, content] of targets) {
+      mkdirSync(dirname(target), { recursive: true });
+      writeFileSync(target, content);
+    }
+    writeFileSync(join(dir, SOURCE_FILE), `${source}\n`);
     this.changes.emit();
   }
 

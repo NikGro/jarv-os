@@ -1,7 +1,7 @@
 import type { ApprovalMode, JarvObject } from '@jarvos/schema';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Approvals, riskOf, SESSION_IDLE_MS } from './approvals.js';
-import { ensureSettings } from './proactive.js';
+import { ensureSettings } from './settings.js';
 import { Store } from './store.js';
 
 afterEach(() => {
@@ -33,7 +33,7 @@ describe('Gefährliche Befehle', () => {
   });
 });
 
-function setup(mode: ApprovalMode = 'ask') {
+function setup(mode: ApprovalMode = 'ask', advanced = true) {
   let now = new Date('2026-12-16T09:00:00Z');
   const store = new Store(':memory:', () => now);
   ensureSettings(store);
@@ -42,7 +42,11 @@ function setup(mode: ApprovalMode = 'ask') {
       (o): o is JarvObject<'settings'> => o.kind === 'settings',
     ) as JarvObject<'settings'>;
   store.dispatch(
-    { type: 'object.update', id: settings().id, changes: { approvals: { mode, grants: [] } } },
+    {
+      type: 'object.update',
+      id: settings().id,
+      changes: { advanced, approvals: { mode, grants: [] } },
+    },
     'user',
   );
   const conversationId = store.dispatch(
@@ -99,6 +103,14 @@ describe('Freigaben', () => {
     const open = setup('open');
     expect(await open.check('rm -rf /tmp/x')).toEqual({ ok: true });
     expect(open.attached).toEqual([]);
+  });
+
+  it('fragt im empfohlenen Modus nur bei gefährlichen Befehlen, egal was eingestellt ist', async () => {
+    const open = setup('open', false);
+    const pending = open.check('rm -rf /tmp/x');
+    expect((await open.answer('once')).data.risk).toBe('delete');
+    expect(await pending).toEqual({ ok: true });
+    expect(await setup('strict', false).check('ls')).toEqual({ ok: true });
   });
 
   it('merkt sich Freigaben für die Sitzung, bis das Gespräch eine Stunde ruht', async () => {

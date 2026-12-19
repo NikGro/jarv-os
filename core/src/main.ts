@@ -1,63 +1,96 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { SYNC_PATH } from '@jarvos/schema';
+import type { ToolInfo } from '@jarvos/schema';
 import { ChatService } from './agent/chat.js';
 import { Access } from './access.js';
 import { ClaudeAccount } from './account.js';
 import { ClaudeLogin } from './claude-login.js';
-import { ClaudeProvider, verifyClaudeToken } from './agent/claude.js';
+import { ClaudeProvider, readClaudeUsage, verifyClaudeToken, WEB_TOOLS } from './agent/claude.js';
+import { createCollectionTools, loadCollection } from './agent/collection-tools.js';
+import { Learner } from './agent/learner.js';
+import { Migration } from './agent/migration.js';
+import { SyncWatcher } from './agent/sync-watcher.js';
+import { EventWatcher } from './agent/event-watcher.js';
+import { createConnectorTools } from './agent/connector-tools.js';
+import { Connectors } from './connectors/connectors.js';
 import { createProfileTools } from './agent/profile-tools.js';
 import { createTools } from './agent/tools.js';
+import { createVaultTools } from './agent/vault-tools.js';
+import { createBrowserTools } from './agent/browser-tools.js';
+import { createCatalogTools } from './agent/catalog-tools.js';
 import { createWorkspaceTools } from './agent/workspace-tools.js';
 import { loadConfig } from './config.js';
 import { Jobs } from './jobs.js';
 import { Journal } from './journal.js';
 import { Knowledge } from './knowledge.js';
 import { moveNotebook } from './legacy-notebook.js';
+import { migrateTriggers } from './legacy-triggers.js';
 import { Skills } from './skills.js';
 import { announceReply } from './announce.js';
 import { Approvals } from './approvals.js';
-import { ensureSettings, Proactive } from './proactive.js';
-import { loadDeviceKey, RemoteLink } from './remote.js';
+import { Proactive } from './proactive.js';
+import { currentSettings, ensureSettings } from './settings.js';
 import { createRpcHandler } from './rpc.js';
+import { SelfAddresses } from './device.js';
 import { createCoreServer, ensureCreature } from './server.js';
+import { SkillCatalog } from './skill-catalog.js';
 import { Speech } from './speech.js';
 import { Store } from './store.js';
+import { requestReset, resetIfRequested } from './reset.js';
+import { TaskSweeper } from './tasks.js';
 import { claimUnowned } from './visibility.js';
-import { Watchers } from './watchers.js';
+import { Vault } from './vault.js';
+import { Watchers, type OpenWatch } from './watchers.js';
 import { ensureWorkspaceKey, Workspace } from './workspace.js';
 
 const config = loadConfig();
-/** Wo der Core sich selbst erreicht, wenn er auf allen Adressen lauscht. */
-const localHost = (host: string) => (host === '0.0.0.0' || host === '::' ? '127.0.0.1' : host);
 const dir = (name: string) => {
   const path = join(config.dataDir, name);
   mkdirSync(path, { recursive: true });
   return path;
 };
 
+if (resetIfRequested(config.dataDir))
+  console.log('Jarv-OS wurde auf Werkseinstellungen zurückgesetzt.');
 const database = join(dir('.'), 'jarvos.db');
 const store = new Store(database);
 ensureCreature(store);
 ensureSettings(store);
+const migrated = migrateTriggers(store);
+if (migrated > 0) console.log(`${String(migrated)} Auslöser ins neue Format übernommen`);
 
 const workspace =
   config.workspaceUrl === undefined
     ? undefined
     : new Workspace(config.workspaceUrl, ensureWorkspaceKey(config.workspaceKeyFile));
+const openWatch: OpenWatch | null = workspace ? (start, on) => workspace.watch(start, on) : null;
 const approvals = new Approvals({ store, timeZone: () => proactive.timeZone() });
+const journal = new Journal(database);
 const jobs = new Jobs({
   store,
-  open: workspace ? (start, on) => workspace.watch(start, on) : null,
+  journal,
+  open: openWatch,
+});
+const connectors = new Connectors({
+  store,
+  dir: join(config.dataDir, 'geheim'),
+  oauth: config.oauth,
+  timeZone: () => proactive.timeZone(),
+  onNews: ({ data: { owner, provider, account } }, lines) => {
+    eventWatcher.news({ owner, label: `${provider} ${account}` }, lines);
+  },
 });
 const context = {
   store,
   approvals,
   jobs,
+  connectors,
+  vault: new Vault({ dir: join(config.dataDir, 'geheim'), store }),
   knowledge: new Knowledge(dir('wissen')),
-  journal: new Journal(database),
+  journal,
   skills: new Skills(dir('wissen/skills')),
 };
+const catalog = new SkillCatalog(context.skills);
 const speech = new Speech({
   recognitionUrl: config.speechRecognitionUrl,
   synthesisUrl: config.speechSynthesisUrl,
@@ -68,42 +101,92 @@ const account = new ClaudeAccount(join(config.dataDir, 'geheim'), (token) =>
   verifyClaudeToken(token, claude),
 );
 const login = new ClaudeLogin(account);
+/** Wem etwas gehört: der Person oder, wenn es niemandem gehört, der ersten Person. */
+const personOf = (owner: string | null): string | null => owner ?? access.people()[0]?.id ?? null;
 const proactive = new Proactive({
   store,
+  jobs,
   ready: () => ['unchecked', 'working'].includes(account.status().state),
   mainConversation: (owner): string | null => {
-    const person = owner ?? access.people()[0]?.id;
+    const person = personOf(owner);
     return person ? chat.ensureMain(person) : null;
   },
-  runScript: workspace ? (script, timeoutMs) => workspace.exec(script, { timeoutMs }) : null,
+  open: openWatch,
+  report: (owner, label, data) => {
+    const person = personOf(owner);
+    if (person) eventWatcher.news({ owner: person, label }, data.split('\n'));
+  },
 });
-const remote = new RemoteLink({
-  relayUrl: config.relayUrl,
-  key: loadDeviceKey(join(config.dataDir, 'geheim', 'geraet-schluessel')),
-  access,
-  syncUrl: () => `ws://${localHost(config.host)}:${String(config.port)}${SYNC_PATH}`,
-});
-remote.changes.subscribe(() => {
-  const { state, relay, deviceId } = remote.status();
-  if (state === 'online')
-    console.log(`Projekt-Server verbunden, Gerät ${deviceId} über ${String(relay)}`);
-});
-const tools = [
+const ownTools = [
   ...createTools(context),
   ...createProfileTools(access),
-  ...(workspace ? createWorkspaceTools(workspace, approvals, jobs) : []),
+  ...createVaultTools(context.vault),
+  ...createConnectorTools(connectors),
+  ...createCatalogTools(catalog),
+  ...(workspace
+    ? [
+        ...createWorkspaceTools(workspace, approvals, jobs, context.vault),
+        ...createBrowserTools(workspace, context.vault),
+      ]
+    : []),
 ];
+// Die Werkzeug-Sammlung läuft im Arbeitsplatz; ohne ihn gibt es sie nicht.
+const collection = workspace
+  ? loadCollection(config.toolsDir, new Set(ownTools.map((tool) => tool.name)))
+  : [];
+const tools = [...ownTools, ...(workspace ? createCollectionTools(collection, workspace) : [])];
+const toolInfo: ToolInfo[] = [
+  ...ownTools.map(({ name }) => ({ name, source: 'jarvos' as const })),
+  ...collection.map(({ name }) => ({ name, source: 'collection' as const })),
+  ...WEB_TOOLS.map((name) => ({ name, source: 'claude' as const })),
+];
+const provider = new ClaudeProvider({
+  ...claude,
+  credentials: account,
+  models: () => currentSettings(store).models,
+});
+const learner = new Learner({ ...context, provider, tools });
+const migration = new Migration({
+  ...context,
+  provider,
+  tools,
+  mainConversation: (person) => chat.ensureMain(person),
+});
+const syncWatcher = new SyncWatcher({
+  store,
+  provider,
+  jobs,
+  intervalMinutes: () => currentSettings(store).sync.intervalMinutes,
+  rules: (owner) => context.knowledge.read('rules', owner),
+});
+syncWatcher.start();
+const eventWatcher = new EventWatcher({
+  provider,
+  jobs,
+  ready: () => ['unchecked', 'working'].includes(account.status().state),
+  proactivity: () => currentSettings(store).proactivity,
+  rules: (owner) => context.knowledge.read('rules', owner),
+  mainConversation: (owner) => chat.ensureMain(owner),
+  wake: (owner, title, text, payload) => {
+    proactive.event(owner, 'connector', title, text, null, payload);
+  },
+});
+connectors.start();
 const chat = new ChatService({
   ...context,
   timeZone: () => proactive.timeZone(),
+  onReply: (conversationId) => {
+    learner.schedule(conversationId);
+  },
+  notes: (conversationId) => syncWatcher.takeNotes(conversationId),
   onEventReply: ({ event, messageId }) => {
     // Das Hatching läuft vor den Augen der Person; dafür braucht es keine Mitteilung.
     if (event.source === 'hatching') return;
     announceReply(store, messageId);
   },
   people: () => access.people(),
-  provider: new ClaudeProvider({ ...claude, credentials: account }),
-  tools,
+  provider,
+  tools: syncWatcher.watch(tools),
 });
 /**
  * Hält die Konten und ihre Daten beisammen: Was aus der Zeit vor den Konten stammt, gehört
@@ -121,9 +204,11 @@ const settlePeople = (): void => {
 settlePeople();
 access.changes.subscribe(settlePeople);
 proactive.start();
+const sweeper = new TaskSweeper(store);
+sweeper.start();
 const watchers = new Watchers({
   store,
-  open: workspace ? (start, on) => workspace.watch(start, on) : null,
+  open: openWatch,
   wake: (id, lines, skipped) => {
     proactive.watched(id, lines, skipped);
   },
@@ -142,40 +227,63 @@ if (workspace) {
 
 const server = createCoreServer(store, access, {
   webDir: config.webDir,
-  workspace,
+  addresses: new SelfAddresses({ port: config.port, publicUrls: config.publicUrls }),
   speech,
   rpc: createRpcHandler({
     ...context,
-    tools,
+    catalog,
+    migration,
+    tools: toolInfo,
     chat,
     account,
+    // Gelöscht wird beim nächsten Start; Docker startet den Core nach dem Beenden neu.
+    reset: async () => {
+      requestReset(config.dataDir);
+      await workspace?.clear().catch((error: unknown) => {
+        console.error('Arbeitsplatz ließ sich nicht leeren', error);
+      });
+      setTimeout(shutdown, 500);
+    },
+    usage: () => {
+      const token = account.token();
+      return token ? readClaudeUsage(token, claude) : Promise.resolve(null);
+    },
     login,
     access,
-    remote,
     workspace,
     speech,
   }),
   webhook: (id, key, payload) => proactive.webhook(id, key, payload),
+  googleCallback: (state, code) => connectors.finishGoogle(state, code),
   topics: {
     memory: context.knowledge.changes,
     journal: context.journal.changes,
     skills: context.skills.changes,
     account: account.changes,
     access: access.changes,
-    remote: remote.changes,
-    ...(workspace && { workspace: workspace.changes }),
+    vault: context.vault.changes,
+    ...(workspace && {
+      workspace: workspace.changes,
+      commands: workspace.commands,
+      browser: workspace.browserViews,
+    }),
   },
 });
 server.listen(config.port, config.host, () => {
   console.log(`Jarv-OS Core läuft auf http://${config.host}:${String(config.port)}`);
-  remote.start();
 });
 
 const shutdown = (): void => {
   proactive.stop();
+  sweeper.stop();
   watchers.stop();
   jobs.close();
-  remote.close();
+  context.vault.close();
+  learner.close();
+  migration.close();
+  syncWatcher.close();
+  eventWatcher.close();
+  connectors.close();
   chat.close();
   login.cancel();
   server.close(() => {

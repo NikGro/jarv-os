@@ -1,8 +1,7 @@
 import { objectsOfKind } from '@jarvos/sdk';
 import { defaultCreatureColor } from '@jarvos/theme';
-import { Component, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Component, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useJarvState } from '@/jarv';
-import { useThemePreference } from '@/theme';
 import { Creature2D } from '@/creature/Creature2D';
 import type { GestureCue } from '@/creature/gesture';
 import type { Mood } from '@/creature/mood';
@@ -12,7 +11,7 @@ import type { Stage } from '@/creature/three/stage';
 /** Ab dieser Größe folgen die Augen dem Zeiger. */
 const FOLLOW_SIZE = 56;
 
-// three.js wird erst geladen, wenn das erste Wesen erscheint; bis dahin und ohne WebGL gilt 2D.
+// three.js wird erst geladen, wenn das erste Wesen erscheint; nur bei fehlendem WebGL gilt 2D.
 let loading: Promise<Stage | null> | undefined;
 let loaded: Stage | null | undefined;
 function loadStage(): Promise<Stage | null> {
@@ -67,10 +66,18 @@ function useLook(): { color: string; look: string } {
   const { objects } = useJarvState();
   const data = objectsOfKind(objects, 'creature')[0]?.data;
   if (!data) return { color: defaultCreatureColor, look: JSON.stringify(defaultLook) };
-  const { shape, eyes, glasses, texture, accessories } = data;
+  const { shape, eyes, glasses, texture, accessories, glassesColor, accessoryColor } = data;
   return {
     color: data.color,
-    look: JSON.stringify({ shape, eyes, glasses, texture, accessories } satisfies RigLook),
+    look: JSON.stringify({
+      shape,
+      eyes,
+      glasses,
+      texture,
+      accessories,
+      glassesColor,
+      accessoryColor,
+    } satisfies RigLook),
   };
 }
 
@@ -106,9 +113,15 @@ function Creature3D({
   const canvas = useRef<HTMLCanvasElement>(null);
   const follow = size >= FOLLOW_SIZE;
   const flat = useFlatLook();
-  const { mode } = useThemePreference();
 
-  useEffect(() => {
+  // Aussehen zuerst, damit schon das erste Bild stimmt (Effekte laufen in dieser Reihenfolge).
+  useLayoutEffect(() => {
+    stage?.setLook(JSON.parse(look) as RigLook);
+    stage?.setColor(color);
+  }, [stage, look, color]);
+
+  // Vor dem ersten Bild anmelden, damit eine neue Leinwand nicht kurz leer bleibt.
+  useLayoutEffect(() => {
     const element = canvas.current;
     if (!stage || !element) return;
     stage.add({ canvas: element, mood, still, follow, cue });
@@ -124,15 +137,18 @@ function Creature3D({
     if (stage && element) stage.update({ canvas: element, mood, still, follow, cue });
   }, [stage, mood, still, follow, cue]);
 
-  useEffect(() => {
-    stage?.setLook(JSON.parse(look) as RigLook);
-    stage?.setColor(color);
-  }, [stage, look, color]);
-
-  useEffect(() => {
-    stage?.setDark(mode === 'dark');
-  }, [stage, mode]);
-
+  if (stage === undefined)
+    return (
+      <span
+        className="inline-grid shrink-0 place-items-center"
+        style={{ width: size, height: size }}
+        role="status"
+        aria-busy="true"
+        aria-label={label}
+      >
+        <span className="size-1/2 rounded-full border-2 border-primary border-t-transparent motion-safe:animate-spin" />
+      </span>
+    );
   if (!stage)
     return (
       <Creature2D

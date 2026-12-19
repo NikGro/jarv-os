@@ -9,7 +9,7 @@ import { Skills } from '../skills.js';
 import { ActionError, Store } from '../store.js';
 import { Approvals } from '../approvals.js';
 import { Jobs } from '../jobs.js';
-import { ensureSettings } from '../proactive.js';
+import { ensureSettings } from '../settings.js';
 import { ChatService, TITLE_LENGTH, type EventReply } from './chat.js';
 import { SILENT_REPLY } from './prompt.js';
 import type { AgentOutput, AgentProvider, AgentRunInput } from './provider.js';
@@ -125,7 +125,7 @@ function setup(script: (input: AgentRunInput) => Step[], flushIntervalMs = 0) {
 
 describe('ChatService', () => {
   it('beantwortet Ereignisse im Gespräch und kennzeichnet sie für den Agenten', async () => {
-    const { emit, messages, provider, journal, store, conversationId, eventReplies } = setup(() => [
+    const { emit, messages, provider, store, conversationId, eventReplies } = setup(() => [
       { type: 'text', delta: 'Guten Morgen!' },
       { type: 'done', sessionId: 's' },
     ]);
@@ -138,7 +138,6 @@ describe('ChatService', () => {
       { role: 'event', text: 'Fasse den Tag zusammen.' },
       { role: 'agent', text: 'Guten Morgen!', status: 'done' },
     ]);
-    expect(journal.recent('anna', 1)[0]?.request).toBe('[schedule] Briefing');
     // Ereignisse benennen das Gespräch nicht.
     expect(store.get(conversationId)?.data).toMatchObject({ title: '' });
     const reply = Object.values(store.objects).find(
@@ -172,14 +171,13 @@ describe('ChatService', () => {
   });
 
   it('lässt Ereignis und Antwort verschwinden, wenn es nichts zu melden gibt', async () => {
-    const { emit, messages, journal, eventReplies } = setup(() => [
+    const { emit, messages, eventReplies } = setup(() => [
       { type: 'text', delta: 'NOTHING_' },
       { type: 'text', delta: 'TO_REPORT' },
       { type: 'done', sessionId: 's' },
     ]);
     await emit('Schau nach offener Arbeit.');
     expect(messages()).toEqual([]);
-    expect(journal.recent('anna', 5)).toEqual([]);
     expect(eventReplies).toEqual([]);
   });
 
@@ -205,7 +203,7 @@ describe('ChatService', () => {
       const createTask = input.tools.find((t) => t.name === 'create_task');
       const remember = input.tools.find((t) => t.name === 'write_user_memory');
       const character = input.tools.find((t) => t.name === 'write_character');
-      void createTask?.run({ title: 'Zählerstand melden', assignee: 'agent' }, input.context);
+      void createTask?.run({ title: 'Zählerstand melden' }, input.context);
       void remember?.run({ content: 'Wohnt zur Miete.' }, input.context);
       void character?.run({ content: 'Siezt alle.' }, input.context);
       return [{ type: 'done', sessionId: 's' }];
@@ -215,30 +213,24 @@ describe('ChatService', () => {
     // Aufgabe und Gedächtnis gehören der Person, der das Gespräch gehört
     expect(task?.data).toMatchObject({
       title: 'Zählerstand melden',
-      assignee: 'agent',
       owner: 'anna',
     });
     expect(knowledge.read('user', 'anna')).toBe('Wohnt zur Miete.');
     expect(knowledge.read('character')).toBe('Siezt alle.');
   });
 
-  it('schreibt abgeschlossene Läufe ins Journal und zeigt sie im nächsten Prompt', async () => {
-    const { send, journal, provider } = setup(() => [
-      { type: 'text', delta: 'Erledigt.' },
-      { type: 'done', sessionId: 's' },
-    ]);
-    await send('Leg eine Aufgabe für die Steuer an');
-    expect(journal.recent('anna', 5)).toMatchObject([
-      { channel: 'web', request: 'Leg eine Aufgabe für die Steuer an', response: 'Erledigt.' },
-    ]);
+  it('zeigt die jüngsten Journal-Einträge des ganzen Haushalts im Prompt', async () => {
+    const { send, journal, provider } = setup(() => [{ type: 'done', sessionId: 's' }]);
+    journal.add({
+      kind: 'conversation',
+      conversationId: null,
+      subject: 'Steuer',
+      summary: 'Ben wollte eine Aufgabe für die Steuer.',
+    });
     await send('Danke');
-    expect(provider.runs[1]?.systemPrompt).toContain('Leg eine Aufgabe für die Steuer an');
-  });
-
-  it('schreibt fehlgeschlagene Läufe nicht ins Journal', async () => {
-    const { send, journal } = setup(() => [{ type: 'error', reason: 'failed', detail: 'x' }]);
-    await send('Hallo?');
-    expect(journal.recent('anna', 5)).toEqual([]);
+    expect(provider.runs[0]?.systemPrompt).toContain(
+      'conversation "Steuer": Ben wollte eine Aufgabe für die Steuer.',
+    );
   });
 
   it('meldet fehlenden Zugang als eigenen Fehler', async () => {
@@ -269,15 +261,15 @@ describe('ChatService', () => {
     ).toEqual(['Antwort auf eins', 'Antwort auf zwei']);
   });
 
-  it('benennt einen neuen Unterchat nach der ersten Nachricht, den Hauptchat nie', async () => {
+  it('benennt ein neues Projekt nach der ersten Nachricht, den Chat nie', async () => {
     const { store, conversationId, chat } = setup(() => [{ type: 'done', sessionId: 's' }]);
-    const sub = store.dispatch(
+    const project = store.dispatch(
       { type: 'object.create', kind: 'conversation', data: { owner: 'anna' } },
       'user',
     ).id;
     const text =
       'Plane bitte meinen Umzug nach Hamburg im März mit allem, was dazugehört, und noch mehr';
-    for (const id of [sub, conversationId]) {
+    for (const id of [project, conversationId]) {
       store.dispatch(
         {
           type: 'object.create',
@@ -288,30 +280,30 @@ describe('ChatService', () => {
       );
     }
     await chat.idle();
-    const title = (store.get(sub)?.data as { title: string }).title;
+    const title = (store.get(project)?.data as { title: string }).title;
     expect(title).toHaveLength(TITLE_LENGTH);
     expect(title.startsWith('Plane bitte meinen Umzug')).toBe(true);
     expect(store.get(conversationId)?.data).toMatchObject({ kind: 'main', title: '' });
   });
 
-  it('schlägt Unterchats als Karte unter der Antwort vor', async () => {
+  it('schlägt Projekte als Karte unter der Antwort vor', async () => {
     const { send, store, messages } = setup((input) => {
-      const suggest = input.tools.find((t) => t.name === 'suggest_subchat');
+      const suggest = input.tools.find((t) => t.name === 'suggest_project');
       void suggest?.run({ title: 'Umzug', brief: 'Umzug nach Hamburg im März.' }, input.context);
       return [{ type: 'done', sessionId: 's' }];
     });
     await send('Ich ziehe im März um');
-    const sub = Object.values(store.objects).find(
+    const project = Object.values(store.objects).find(
       (o): o is JarvObject<'conversation'> =>
-        o.kind === 'conversation' && (o as JarvObject<'conversation'>).data.kind === 'sub',
+        o.kind === 'conversation' && (o as JarvObject<'conversation'>).data.kind === 'project',
     );
-    expect(sub?.data).toMatchObject({
+    expect(project?.data).toMatchObject({
       title: 'Umzug',
       brief: 'Umzug nach Hamburg im März.',
       suggested: true,
       owner: 'anna',
     });
-    expect(messages().find((m) => m.role === 'agent')?.attachments).toEqual([sub?.id]);
+    expect(messages().find((m) => m.role === 'agent')?.attachments).toEqual([project?.id]);
   });
 
   it('macht das zuletzt benutzte Gespräch einer Person zu ihrem Hauptchat', async () => {
@@ -333,8 +325,21 @@ describe('ChatService', () => {
     );
     await chat.idle();
     expect(chat.ensureMain('ben')).toBe(older);
-    expect(store.get(newer ?? '')?.data).toMatchObject({ kind: 'sub' });
+    expect(store.get(newer ?? '')?.data).toMatchObject({ kind: 'project' });
     expect(chat.ensureMain('ben')).toBe(older);
+  });
+
+  it('trennt eine frühe Begrüßung vom Ergebnis, nicht die Textfragmente', async () => {
+    const { send, messages } = setup(() => [
+      { type: 'text', delta: 'Hallo! Ich sehe nach.' },
+      { type: 'tool', name: 'read_objects' },
+      { type: 'tool_result', ok: true },
+      { type: 'text', delta: 'Ein ' },
+      { type: 'text', delta: 'Termin.' },
+      { type: 'done', sessionId: 's' },
+    ]);
+    await send('Hallo');
+    expect(messages()[1]?.text).toBe('Hallo! Ich sehe nach.\n\nEin Termin.');
   });
 
   it('zeigt benutzte Werkzeuge, angehängte Objekte und Auswahlknöpfe an der Antwort', async () => {
@@ -406,7 +411,7 @@ describe('ChatService', () => {
   });
 
   it('stoppt einen Lauf auf Wunsch und behält den bisherigen Text', async () => {
-    const { store, chat, conversationId, messages, journal } = setup(() => [
+    const { store, chat, conversationId, messages } = setup(() => [
       { type: 'text', delta: 'Ich fange an' },
       WAIT_FOR_ABORT,
     ]);
@@ -422,7 +427,6 @@ describe('ChatService', () => {
     chat.stop(conversationId);
     await chat.idle();
     expect(messages()[1]).toMatchObject({ text: 'Ich fange an', status: 'stopped', error: null });
-    expect(journal.recent('anna', 5)).toEqual([]);
   });
 
   it('zeigt auch den letzten Text, wenn das Modell danach eine Pause macht', async () => {

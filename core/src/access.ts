@@ -5,7 +5,9 @@ import {
   PASSWORD_MIN_LENGTH,
   Profile,
   Username,
+  type Invite,
   type Person,
+  type Role,
   type SessionInfo,
   type SessionKind,
 } from '@jarvos/schema';
@@ -45,6 +47,8 @@ interface StoredAccount {
   username: string;
   password: StoredPassword;
   profile: Profile;
+  /** Fehlt bei Dateien aus der Zeit, als alle Konten gleichberechtigt waren: dann Administrator. */
+  role?: Role;
   createdAt: string;
   /** Wann die Person ihr Onboarding abgeschlossen hat; fehlt bei älteren Dateien. */
   onboardedAt?: string | null;
@@ -59,9 +63,18 @@ interface StoredSession extends Device {
   lastUsedAt: string;
 }
 
+interface StoredInvite {
+  /** SHA-256 des Codes; der Code selbst steht nur im Link. */
+  hash: string;
+  role: Role;
+  expiresAt: string;
+}
+
 interface StoredAccess {
   accounts: StoredAccount[];
   sessions: StoredSession[];
+  /** Fehlt bei älteren Dateien. */
+  invites?: StoredInvite[];
 }
 
 /** Aufbau vor den Konten: ein Passwort für alle, Sitzungen ohne Konto. */
@@ -82,8 +95,10 @@ const TOUCH_INTERVAL_MS = 60 * 60 * 1000;
 /** Fehlversuche, ab denen jede weitere Anmeldung warten muss. */
 const FREE_ATTEMPTS = 5;
 const MAX_LOCK_SECONDS = 15 * 60;
-/** So lange gilt ein Kopplungscode. */
-const PAIRING_MS = 10 * 60 * 1000;
+/** So lange gilt ein Einladungslink. */
+const INVITE_MS = 7 * 24 * 60 * 60 * 1000;
+/** So lange gilt die Einladung auf dem Bildschirm am Gerät; ab der Hälfte gibt es eine neue. */
+const DEVICE_INVITE_MS = 15 * 60 * 1000;
 
 function derive(password: string, salt: Buffer, options: ScryptOptions): Promise<Buffer> {
   return new Promise((resolve, reject) => {
@@ -116,11 +131,14 @@ function checkPassword(password: string): void {
   }
 }
 
+const roleOf = (account: StoredAccount): Role => account.role ?? 'admin';
+
 /**
- * Der Zugang zur Oberfläche und zu den Apps: Konten mit Benutzername und Passwort, alle
- * gleichberechtigt, und Sitzungen mit zufälligen Tokens. Das erste Konto entsteht bei der
- * Einrichtung, weitere legt jede angemeldete Person an. Gespeichert werden nur der
- * scrypt-Hash der Passwörter und SHA-256 der Tokens, nur für den Core lesbar.
+ * Der Zugang zur Oberfläche und zu den Apps: Konten mit Benutzername, Passwort und Rolle
+ * und Sitzungen mit zufälligen Tokens. Das erste Konto entsteht bei der Einrichtung und ist
+ * Administrator; weitere legen Administratoren an oder entstehen über Einladungslinks. Es
+ * bleibt immer mindestens ein Administrator. Gespeichert werden nur der scrypt-Hash der
+ * Passwörter und SHA-256 der Tokens und Einladungscodes, nur für den Core lesbar.
  */
 export class Access {
   /** Meldet neue, geänderte und entfernte Konten und Sitzungen. */
@@ -129,7 +147,8 @@ export class Access {
   #data: StoredAccess;
   readonly #failures = new Map<string, { count: number; until: number }>();
   /** Der eine gültige Kopplungscode, nur als Hash und nur im Speicher. */
-  #pairing: { hash: string; expiresAt: number; accountId: string } | null = null;
+  /** Die Einladung des Bildschirms am Gerät, nur im Speicher. */
+  #deviceInvite: { code: string; expiresAt: number } | null = null;
   /** Wird verglichen, wenn es den Benutzernamen nicht gibt, damit die Antwort gleich lange dauert. */
   #decoy: Promise<StoredPassword> | undefined;
 
@@ -150,7 +169,27 @@ export class Access {
   /** Legt beim ersten Start das erste Konto an und meldet dieses Gerät gleich an. */
   async setup(username: string, password: string, device: Device): Promise<string> {
     if (this.configured) throw new AccessError('Jarv-OS ist schon eingerichtet.');
-    const account = await this.#create(username, password);
+    const account = await this.#create(username, password, 'admin');
+    return this.#open(account.id, device);
+  }
+
+  /** Legt über einen Einladungslink ein Konto an und meldet dieses Gerät an. */
+  async register(
+    code: string,
+    username: string,
+    password: string,
+    device: Device,
+    address: string,
+  ): Promise<string> {
+    this.#throttle(address);
+    const role = this.#redeem(code);
+    if (!role) {
+      this.#fail(address);
+      throw new AccessError('Der Einladungslink ist ungültig oder abgelaufen.');
+    }
+    const account = await this.#create(username, password, role);
+    this.#consume(code);
+    this.#failures.delete(address);
     return this.#open(account.id, device);
   }
 
@@ -174,22 +213,82 @@ export class Access {
     return this.#open(account.id, device);
   }
 
-  /** Legt ein weiteres Konto an. */
-  async createAccount(username: string, password: string, currentId: string): Promise<Person> {
-    const account = await this.#create(username, password);
-    return this.#person(account, currentId);
+  /** Ob das Konto Administrator ist. */
+  isAdmin(id: string): boolean {
+    const account = this.#account(id);
+    return account !== undefined && roleOf(account) === 'admin';
   }
 
-  /** Entfernt ein Konto samt seinen Sitzungen. Das letzte Konto bleibt immer. */
-  removeAccount(id: string): void {
-    if (!this.#account(id)) throw new AccessError('Dieses Konto gibt es nicht mehr.');
+  /** Ein Administrator legt ein weiteres Konto an. */
+  async createAccount(
+    username: string,
+    password: string,
+    role: Role,
+    actorId: string,
+  ): Promise<Person> {
+    this.#requireAdmin(actorId);
+    const account = await this.#create(username, password, role);
+    return this.#person(account, actorId);
+  }
+
+  /**
+   * Entfernt ein Konto samt seinen Sitzungen: das eigene oder, als Administrator, ein
+   * fremdes. Das letzte Konto bleibt; es zu entfernen heißt, Jarv-OS zurückzusetzen.
+   */
+  removeAccount(id: string, actorId: string): void {
+    const account = this.#account(id);
+    if (!account) throw new AccessError('Dieses Konto gibt es nicht mehr.');
+    if (id !== actorId) this.#requireAdmin(actorId);
     if (this.#data.accounts.length === 1) {
-      throw new AccessError('Das letzte Konto lässt sich nicht entfernen.');
+      throw new AccessError('Das letzte Konto entfernt nur das Zurücksetzen.');
+    }
+    if (roleOf(account) === 'admin' && this.#admins() === 1) {
+      throw new AccessError('Ernenne zuerst eine weitere Person zum Administrator.');
     }
     this.#data.accounts = this.#data.accounts.filter((a) => a.id !== id);
     this.#data.sessions = this.#data.sessions.filter((s) => s.accountId !== id);
     this.#save();
     this.changes.emit();
+  }
+
+  /** Ein Administrator ändert die Rolle eines Kontos; der letzte Administrator bleibt es. */
+  setRole(id: string, role: Role, actorId: string): Person {
+    this.#requireAdmin(actorId);
+    const account = this.#account(id);
+    if (!account) throw new AccessError('Dieses Konto gibt es nicht mehr.');
+    if (role === 'user' && roleOf(account) === 'admin' && this.#admins() === 1) {
+      throw new AccessError('Es braucht immer mindestens einen Administrator.');
+    }
+    account.role = role;
+    this.#save();
+    this.changes.emit();
+    return this.#person(account, actorId);
+  }
+
+  /** Ein Administrator erzeugt einen Einladungslink, der sieben Tage für ein Konto gilt. */
+  createInvite(role: Role, actorId: string): Invite {
+    this.#requireAdmin(actorId);
+    const code = randomBytes(24).toString('base64url');
+    const expiresAt = new Date(this.now() + INVITE_MS).toISOString();
+    this.#data.invites = [...this.#openInvites(), { hash: sha256(code), role, expiresAt }];
+    this.#save();
+    return { code, role, expiresAt };
+  }
+
+  /**
+   * Die Einladung für den Bildschirm am Gerät: ein Administratorkonto für alle, die sich
+   * ausgesperrt haben. Wer den Bildschirm sieht, steht vor dem Gerät. Ist die Hälfte der Zeit
+   * um, ersetzt eine neue die alte, damit ein abfotografierter Code bald verfällt.
+   */
+  deviceInvite(): Invite {
+    if (!this.#deviceInvite || this.#deviceInvite.expiresAt - this.now() < DEVICE_INVITE_MS / 2) {
+      this.#deviceInvite = {
+        code: randomBytes(24).toString('base64url'),
+        expiresAt: this.now() + DEVICE_INVITE_MS,
+      };
+    }
+    const { code, expiresAt } = this.#deviceInvite;
+    return { code, role: 'admin', expiresAt: new Date(expiresAt).toISOString() };
   }
 
   /** Alle Konten, das älteste zuerst. */
@@ -219,36 +318,6 @@ export class Access {
     this.#save();
     this.changes.emit();
     return this.#person(account, id);
-  }
-
-  /**
-   * Erzeugt einen Einmal-Code für den QR-Code, mit dem sich eine App ohne Passwort
-   * im Konto von `accountId` anmeldet. Ein neuer Code ersetzt den alten.
-   */
-  createPairingCode(accountId: string): { code: string; expiresAt: string } {
-    const code = randomBytes(24).toString('base64url');
-    const expiresAt = this.now() + PAIRING_MS;
-    this.#pairing = { hash: sha256(code), expiresAt, accountId };
-    return { code, expiresAt: new Date(expiresAt).toISOString() };
-  }
-
-  /** Tauscht den Kopplungscode gegen das Token einer App; der Code gilt danach nicht mehr. */
-  pair(code: string, name: string, address: string): string {
-    this.#throttle(address);
-    const pairing = this.#pairing;
-    const actual = Buffer.from(sha256(code));
-    if (
-      !pairing ||
-      pairing.expiresAt < this.now() ||
-      !timingSafeEqual(actual, Buffer.from(pairing.hash)) ||
-      !this.#account(pairing.accountId)
-    ) {
-      this.#fail(address);
-      throw new AccessError('Der Kopplungscode ist ungültig oder abgelaufen.');
-    }
-    this.#pairing = null;
-    this.#failures.delete(address);
-    return this.#open(pairing.accountId, { kind: 'app', name });
   }
 
   /** Findet die Sitzung zu einem Token; verfallene werden dabei entfernt. */
@@ -318,7 +387,35 @@ export class Access {
     this.changes.emit();
   }
 
-  async #create(username: string, password: string): Promise<StoredAccount> {
+  #requireAdmin(id: string): void {
+    if (!this.isAdmin(id)) throw new AccessError('Das dürfen nur Administratoren.');
+  }
+
+  #admins(): number {
+    return this.#data.accounts.filter((a) => roleOf(a) === 'admin').length;
+  }
+
+  #openInvites(): StoredInvite[] {
+    const now = new Date(this.now()).toISOString();
+    return (this.#data.invites ?? []).filter((invite) => invite.expiresAt > now);
+  }
+
+  /** Die Rolle, für die ein Einladungscode gilt, oder `undefined`. */
+  #redeem(code: string): Role | undefined {
+    const hash = sha256(code);
+    const device = this.#deviceInvite;
+    if (device && device.expiresAt >= this.now() && sha256(device.code) === hash) return 'admin';
+    return this.#openInvites().find((invite) => invite.hash === hash)?.role;
+  }
+
+  #consume(code: string): void {
+    const hash = sha256(code);
+    if (this.#deviceInvite && sha256(this.#deviceInvite.code) === hash) this.#deviceInvite = null;
+    this.#data.invites = this.#openInvites().filter((invite) => invite.hash !== hash);
+    this.#save();
+  }
+
+  async #create(username: string, password: string, role: Role): Promise<StoredAccount> {
     const name = checkUsername(username);
     if (this.#data.accounts.some((a) => a.username === name)) {
       throw new AccessError('Diesen Benutzernamen gibt es schon.');
@@ -329,6 +426,7 @@ export class Access {
       username: name,
       password: await this.#hash(password),
       profile: Profile.parse({}),
+      role,
       createdAt: new Date(this.now()).toISOString(),
     };
     // Zwischen Prüfung und Hash kann ein zweites Konto mit demselben Namen entstanden sein
@@ -350,6 +448,7 @@ export class Access {
     return {
       id,
       username,
+      role: roleOf(account),
       profile,
       createdAt,
       onboarded: Boolean(onboardedAt),

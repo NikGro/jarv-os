@@ -1,45 +1,107 @@
 import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { createInterface } from 'node:readline';
-import { WATCHER_LINE_LIMIT, type WatchStart } from '@jarvos/schema';
+import { Readable } from 'node:stream';
+import { PAYLOAD_LIMIT, WATCHER_LINE_LIMIT, type WatchStart } from '@jarvos/schema';
 
-/** So viele ungefilterte Zeilen nennt ein beendeter Beobachter als Grund. */
+/** So viele Zeilen nennt ein mit Fehler beendeter Befehl als Grund. */
 const TAIL_LINES = 5;
 const ERROR_LIMIT = 1000;
+/** Hier liegen `jarvos-prompt` und `jarvos-event`; der Ordner kommt vorn in den `PATH` jedes Befehls. */
+const BIN = fileURLToPath(new URL('../bin', import.meta.url));
 
 export interface WatchHandlers {
   line: (text: string) => void;
+  /** Nur mit `prompts`: Der Befehl hat `jarvos-prompt` aufgerufen. */
+  prompt: (text: string, data: string | null) => void;
+  /** Nur mit `prompts`: Der Befehl hat `jarvos-event` aufgerufen. */
+  event: (data: string) => void;
   exit: (code: number | null, error: string) => void;
 }
 
+type Call = { type: 'prompt'; text: string; data: string | null } | { type: 'event'; data: string };
+
+/** Liest eine Zeile, die `jarvos-prompt` oder `jarvos-event` geschrieben hat; Unlesbares fällt weg. */
+function parseCall(line: string): Call | null {
+  try {
+    const value: unknown = JSON.parse(line);
+    if (typeof value !== 'object' || value === null) return null;
+    const { type, text, data } = value as Record<string, unknown>;
+    if (type === 'event') {
+      return typeof data === 'string' && data.trim()
+        ? { type, data: data.slice(0, PAYLOAD_LIMIT) }
+        : null;
+    }
+    if (type !== 'prompt' || typeof text !== 'string' || !text.trim()) return null;
+    return {
+      type,
+      text: text.slice(0, PAYLOAD_LIMIT),
+      data: typeof data === 'string' ? data.slice(0, PAYLOAD_LIMIT) : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
 /**
- * Startet einen Beobachter: Der Befehl läuft in einer Login-Shell mit Zeilenpuffer, seine
- * Ausgabe und Fehler gehen gemeinsam durch `grep -E`. `grep` prüft den Filter ohne
- * Rückverfolgung, ein ungünstiger Ausdruck legt also nichts lahm; ein leerer Filter lässt jede
- * Zeile durch. Endet der Befehl, nennt der Beobachter seinen Exit-Code und die letzten
- * Zeilen, auch ungefilterte. Gibt zurück, wie man ihn beendet; dabei endet die ganze
- * Prozessgruppe des Befehls.
+ * Startet einen Befehl in einer Login-Shell mit Zeilenpuffer und meldet jede Zeile seiner
+ * Ausgabe und Fehler. Mit `prompts` bekommt er Kanal 3, über den `jarvos-prompt` den Agenten
+ * weckt und `jarvos-event` dem Ereignis-Wächter Neues gibt. Endet der Befehl, nennt er seinen Exit-Code und bei Fehlern die letzten Zeilen.
+ * Gibt zurück, wie man ihn beendet; dabei endet die ganze Prozessgruppe des Befehls.
  */
 export function watch(
-  { command, pattern, ignoreCase }: WatchStart,
+  { command, env = {}, prompts = false }: WatchStart,
   cwd: string,
   on: WatchHandlers,
 ) {
-  const child = spawn('stdbuf', ['-oL', '-eL', 'bash', '-lc', command], {
+  const child = spawn('stdbuf', ['-oL', '-eL', 'bash', '-c', command], {
     cwd,
     detached: true,
-    stdio: ['ignore', 'pipe', 'pipe'],
-    env: { ...process.env, TERM: 'dumb', PAGER: 'cat' },
-  });
-  const grep = spawn('grep', ['--line-buffered', ignoreCase ? '-Ei' : '-E', '-e', pattern], {
-    stdio: ['pipe', 'pipe', 'pipe'],
+    stdio: prompts ? ['ignore', 'pipe', 'pipe', 'pipe'] : ['ignore', 'pipe', 'pipe'],
+    env: {
+      ...process.env,
+      ...env,
+      PATH: `${BIN}:${process.env.PATH ?? ''}`,
+      TERM: 'dumb',
+      PAGER: 'cat',
+    },
   });
 
   const tail: string[] = [];
-  let grepError = '';
-  let code: number | null = null;
   let finished = false;
 
-  const kill = () => {
+  for (const stream of [child.stdout, child.stderr]) {
+    if (!stream) continue;
+    createInterface({ input: stream }).on('line', (raw) => {
+      const line = raw.slice(0, WATCHER_LINE_LIMIT);
+      tail.push(line);
+      if (tail.length > TAIL_LINES) tail.shift();
+      if (!finished) on.line(line);
+    });
+  }
+  const channel = child.stdio[3];
+  if (channel instanceof Readable) {
+    createInterface({ input: channel }).on('line', (line) => {
+      const call = parseCall(line);
+      if (!call || finished) return;
+      if (call.type === 'prompt') on.prompt(call.text, call.data);
+      else on.event(call.data);
+    });
+  }
+
+  child.on('close', (code) => {
+    if (finished) return;
+    finished = true;
+    on.exit(code, code === 0 ? '' : tail.join('\n').slice(-ERROR_LIMIT));
+  });
+  child.on('error', (error) => {
+    if (finished) return;
+    finished = true;
+    on.exit(null, error.message);
+  });
+
+  return () => {
+    finished = true;
     if (child.exitCode === null && child.signalCode === null && child.pid !== undefined) {
       try {
         process.kill(-child.pid, 'SIGTERM');
@@ -47,45 +109,5 @@ export function watch(
         // Schon beendet.
       }
     }
-  };
-  const finish = () => {
-    if (finished) return;
-    finished = true;
-    const error = grepError || (code === 0 ? '' : tail.join('\n'));
-    on.exit(code, error.slice(-ERROR_LIMIT));
-  };
-
-  for (const stream of [child.stdout, child.stderr]) {
-    stream.pipe(grep.stdin, { end: false });
-    createInterface({ input: stream }).on('line', (line) => {
-      tail.push(line.slice(0, WATCHER_LINE_LIMIT));
-      if (tail.length > TAIL_LINES) tail.shift();
-    });
-  }
-  grep.stdin.on('error', () => {
-    // grep ist schon beendet; sein Fehler kommt über stderr.
-  });
-  createInterface({ input: grep.stdout }).on('line', (line) => {
-    on.line(line.slice(0, WATCHER_LINE_LIMIT));
-  });
-  grep.stderr.on('data', (chunk: Buffer) => {
-    grepError = (grepError + chunk.toString('utf8')).trim();
-  });
-
-  child.on('close', (exitCode) => {
-    code = exitCode;
-    grep.stdin.end();
-  });
-  grep.on('close', (grepCode) => {
-    // Ein kaputter Filter beendet grep (Code 2); dann hat auch der Befehl keinen Sinn mehr.
-    if (grepCode === 2) kill();
-    if (child.exitCode !== null || child.signalCode !== null) finish();
-    else child.once('close', finish);
-  });
-
-  return () => {
-    finished = true;
-    kill();
-    grep.kill();
   };
 }

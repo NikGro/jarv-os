@@ -10,6 +10,7 @@ import {
   RotateCw,
 } from 'lucide-react';
 import { useState, type ReactNode, type SubmitEvent } from 'react';
+import { useAdvancedMode } from '@/settings';
 import { ConfirmButton } from '@/components/confirm-button';
 import { EmptyState } from '@/components/page';
 import { ErrorNote } from '@/components/error-note';
@@ -120,7 +121,7 @@ function NewEntryForm({
 const rowLink =
   'flex min-w-0 flex-1 items-center gap-3 rounded-lg px-2 py-2 outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50';
 
-function EntryRow({ entry }: { entry: WorkspaceEntry }) {
+function EntryRow({ entry, editable }: { entry: WorkspaceEntry; editable: boolean }) {
   const { t, locale } = useI18n();
   const { attempt, error, client } = useAction();
   const folder = entry.type === 'folder';
@@ -140,22 +141,25 @@ function EntryRow({ entry }: { entry: WorkspaceEntry }) {
             {formatDateTime(entry.modifiedAt, locale)}
           </span>
         </a>
-        <ConfirmButton
-          className="md:opacity-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100"
-          label={t(folder ? 'workspace.files.delete_folder' : 'workspace.files.delete_file')}
-          onConfirm={() =>
-            void attempt(() => client.request('workspace.delete', { path: entry.path }))
-          }
-        />
+        {editable && (
+          <ConfirmButton
+            className="md:opacity-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100"
+            label={t(folder ? 'workspace.files.delete_folder' : 'workspace.files.delete_file')}
+            onConfirm={() =>
+              void attempt(() => client.request('workspace.delete', { path: entry.path }))
+            }
+          />
+        )}
       </div>
       <ErrorNote error={error} className="px-2" />
     </li>
   );
 }
 
-/** Ein Ordner im Zuhause des Arbeitsplatzes. */
+/** Ein Ordner im Zuhause des Arbeitsplatzes; anlegen und löschen im erweiterten Modus. */
 export function FolderView({ path }: { path: string }) {
   const { t } = useI18n();
+  const editable = useAdvancedMode();
   const entries = useRemote('workspace.list', { path }, 'workspace');
   const [creating, setCreating] = useState<'file' | 'folder' | null>(null);
   const toggle = (type: 'file' | 'folder') => {
@@ -166,25 +170,29 @@ export function FolderView({ path }: { path: string }) {
     <Card className="gap-0 overflow-hidden p-0">
       <FileHeader>
         <Breadcrumbs path={path} />
-        <IconButton
-          icon={FilePlus}
-          label={t('workspace.files.new_file')}
-          aria-pressed={creating === 'file'}
-          onClick={() => {
-            toggle('file');
-          }}
-        />
-        <IconButton
-          icon={FolderPlus}
-          label={t('workspace.files.new_folder')}
-          aria-pressed={creating === 'folder'}
-          onClick={() => {
-            toggle('folder');
-          }}
-        />
+        {editable && (
+          <>
+            <IconButton
+              icon={FilePlus}
+              label={t('workspace.files.new_file')}
+              aria-pressed={creating === 'file'}
+              onClick={() => {
+                toggle('file');
+              }}
+            />
+            <IconButton
+              icon={FolderPlus}
+              label={t('workspace.files.new_folder')}
+              aria-pressed={creating === 'folder'}
+              onClick={() => {
+                toggle('folder');
+              }}
+            />
+          </>
+        )}
         <IconButton icon={RotateCw} label={t('workspace.files.reload')} onClick={entries.reload} />
       </FileHeader>
-      {creating && (
+      {editable && creating && (
         <NewEntryForm
           key={creating}
           folder={path}
@@ -212,7 +220,7 @@ export function FolderView({ path }: { path: string }) {
               </li>
             )}
             {entries.data.map((entry) => (
-              <EntryRow key={entry.path} entry={entry} />
+              <EntryRow key={entry.path} entry={entry} editable={editable} />
             ))}
           </ul>
         )}
@@ -221,9 +229,10 @@ export function FolderView({ path }: { path: string }) {
   );
 }
 
-/** Eine Datei: Textdateien lassen sich ansehen und bearbeiten. */
+/** Eine Datei: Textdateien lassen sich ansehen, im erweiterten Modus auch bearbeiten. */
 export function FileView({ path }: { path: string }) {
   const { t, locale } = useI18n();
+  const editable = useAdvancedMode();
   const file = useRemote('workspace.read', { path }, 'workspace');
   const { attempt, error, client } = useAction();
   const [draft, setDraft] = useState<string | null>(null);
@@ -266,24 +275,26 @@ export function FileView({ path }: { path: string }) {
             </Button>
           </>
         ) : (
-          <>
-            <IconButton
-              icon={Pencil}
-              label={t('common.edit')}
-              disabled={content === null}
-              onClick={() => {
-                setDraft(content ?? '');
-              }}
-            />
-            <ConfirmButton
-              label={t('workspace.files.delete_file')}
-              onConfirm={() =>
-                void attempt(() => client.request('workspace.delete', { path })).then((ok) => {
-                  if (ok !== undefined) navigate('workspace', `files/${parentOf(path)}`);
-                })
-              }
-            />
-          </>
+          editable && (
+            <>
+              <IconButton
+                icon={Pencil}
+                label={t('common.edit')}
+                disabled={content === null}
+                onClick={() => {
+                  setDraft(content ?? '');
+                }}
+              />
+              <ConfirmButton
+                label={t('workspace.files.delete_file')}
+                onConfirm={() =>
+                  void attempt(() => client.request('workspace.delete', { path })).then((ok) => {
+                    if (ok !== undefined) navigate('workspace', `files/${parentOf(path)}`);
+                  })
+                }
+              />
+            </>
+          )
         )}
       </FileHeader>
       {file.error ? (

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { announceReply } from './announce.js';
-import { ensureSettings } from './proactive.js';
+import { ensureSettings } from './settings.js';
 import { Store } from './store.js';
 
 function setup() {

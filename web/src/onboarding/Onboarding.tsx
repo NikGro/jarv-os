@@ -23,16 +23,18 @@ import { useI18n } from '@/i18n';
 import { useClient, useJarvState } from '@/jarv';
 import { cn } from '@/lib/utils';
 import { HatchingChat } from '@/onboarding/HatchingChat';
+import { Permissions } from '@/onboarding/Permissions';
 import { stepsFor, type OnboardingStep } from '@/onboarding/steps';
 import { navigate } from '@/router';
 import { TimeSettings } from '@/time';
-import { AppearanceSettings } from '@/views/Settings';
+import { AppearanceSettings, ModeSettings } from '@/views/Settings';
 
 /** Wo das Onboarding steht, damit ein Neuladen nicht von vorn beginnt. */
 const STEP_KEY = 'jarvos.onboarding.step';
 
 const texts: Record<Exclude<OnboardingStep, 'welcome' | 'done'>, [MessageKey, MessageKey]> = {
   appearance: ['onboarding.appearance.title', 'onboarding.appearance.text'],
+  permissions: ['onboarding.permissions.title', 'onboarding.permissions.text'],
   claude: ['onboarding.claude.title', 'onboarding.claude.text'],
   creature: ['onboarding.creature.title', 'onboarding.creature.text'],
   hatching: ['onboarding.hatching.title', 'onboarding.hatching.text'],
@@ -41,7 +43,7 @@ const texts: Record<Exclude<OnboardingStep, 'welcome' | 'done'>, [MessageKey, Me
 
 const explanations: [LucideIcon, MessageKey][] = [
   [House, 'onboarding.done.main'],
-  [MessagesSquare, 'onboarding.done.sub'],
+  [MessagesSquare, 'onboarding.done.projects'],
   [ListChecks, 'onboarding.done.plan'],
   [BookHeart, 'onboarding.done.memory'],
 ];
@@ -85,7 +87,7 @@ function Heading({ title, text }: { title: string; text: string }) {
 /**
  * Das Onboarding in einem eigenen Fenster vor der eigentlichen Oberfläche. Die erste
  * Person richtet alles ein, wer später dazukommt, nur das Eigene. Am Ende erklärt das
- * Wesen, wie Hauptchat, Unterchats und der Plan zusammenspielen.
+ * Wesen, wie Chat, Projekte und der Plan zusammenspielen.
  */
 export function Onboarding({ person, people }: { person: Person; people: Person[] }) {
   const account = useAccount();
@@ -109,11 +111,10 @@ function Flow({
   const creature = objectsOfKind(objects, 'creature')[0];
   const name = creature?.data.name ?? t('app.name');
   const others = people.filter((p) => p.id !== person.id && p.onboarded);
+  const first = others.length === 0;
 
   // Die Schritte stehen fest, damit sie sich nicht verschieben, sobald Claude verbunden ist.
-  const [steps] = useState(() =>
-    stepsFor({ first: others.length === 0, connected: initiallyConnected }),
-  );
+  const [steps] = useState(() => stepsFor({ first, connected: initiallyConnected }));
   const [step, setStep] = useState<OnboardingStep>(
     () => (localStorage.getItem(STEP_KEY) as OnboardingStep | null) ?? 'welcome',
   );
@@ -186,7 +187,16 @@ function Flow({
       );
       break;
     case 'appearance':
-      body = <AppearanceSettings />;
+      // Den Modus wählt, wer Jarv-OS einrichtet; er gilt für den ganzen Haushalt.
+      body = (
+        <>
+          <AppearanceSettings />
+          {first && <ModeSettings />}
+        </>
+      );
+      break;
+    case 'permissions':
+      body = <Permissions creatureName={name} />;
       break;
     case 'claude':
       body = connected ? (
@@ -262,7 +272,15 @@ function Flow({
           {t('onboarding.progress', { step: index + 1, total: steps.length })}
         </span>
       </header>
-      <div className="mx-auto grid w-full max-w-2xl flex-1 grid-cols-[minmax(0,1fr)] content-start gap-6 px-4 pt-6 pb-10">
+      {/* Im Hatching füllt das Gespräch die Höhe, damit das Eingabefeld über der Leiste bleibt */}
+      <div
+        className={cn(
+          'mx-auto w-full max-w-2xl flex-1 gap-6 px-4 pt-6 pb-10',
+          current === 'hatching'
+            ? 'flex min-h-0 flex-col pb-4'
+            : 'grid grid-cols-[minmax(0,1fr)] content-start',
+        )}
+      >
         <div className="flex justify-center">
           <Creature
             size={current === 'hatching' ? 80 : framed ? 112 : 180}

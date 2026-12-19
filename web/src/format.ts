@@ -35,18 +35,6 @@ export function formatDay(iso: string, locale: string, now: Date = new Date()): 
   );
 }
 
-/** Fälligkeit relativ zu heute: „heute“, „morgen“, „in 3 Tagen“, „vor 2 Tagen“. */
-export function formatDue(date: string, locale: string, now: Date = new Date()): string {
-  const days = daysFromToday(date, now);
-  if (Math.abs(days) <= 6) {
-    return new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(days, 'day');
-  }
-  const [y = 0, m = 1, d = 1] = date.split('-').map(Number);
-  return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' }).format(
-    new Date(y, m - 1, d),
-  );
-}
-
 /** Gruppiert Einträge nach Kalendertag, in der gegebenen Reihenfolge. */
 export function groupByDay<T>(items: readonly T[], at: (item: T) => string): [string, T[]][] {
   const groups = new Map<string, T[]>();

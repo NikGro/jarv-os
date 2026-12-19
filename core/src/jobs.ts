@@ -1,6 +1,22 @@
-import { JOB_OUTPUT_LIMIT, type JarvObject, type JobState, type ObjectData } from '@jarvos/schema';
+import {
+  JOB_OUTPUT_LIMIT,
+  type JarvObject,
+  type JobState,
+  type ObjectData,
+  type WatcherKind,
+} from '@jarvos/schema';
+import type { Journal } from './journal.js';
 import type { Store } from './store.js';
 import type { OpenWatch } from './watchers.js';
+import { redact } from './workspace.js';
+
+/** Titel der Wächter-Jobs; in der Oberfläche steht der übersetzte Name. */
+const WATCHER_TITLES: Record<WatcherKind, string> = {
+  learning: 'Learning watcher',
+  sync: 'Sync watcher',
+  heartbeat: 'Heartbeat',
+  event: 'Event watcher',
+};
 
 /** So viele Zeilen eines Prozesses behält der Core; der Agent bekommt sie am Ende. */
 export const TAIL_LINES = 40;
@@ -21,6 +37,8 @@ export interface JobsOptions {
   store: Store;
   /** Startet einen Befehl im Arbeitsplatz; ohne Arbeitsplatz `null`. */
   open: OpenWatch | null;
+  /** Hält fest, was beendete Jobs getan haben. */
+  journal?: Journal;
   now?: () => Date;
 }
 
@@ -29,20 +47,22 @@ export interface JobsOptions {
  * endet er, endet auch, was von ihm noch läuft. Hintergrundprozesse startet der Core selbst
  * im Arbeitsplatz. Sie halten ihre letzten Zeilen fest und wecken den Agenten, wenn sie
  * fertig sind. Was vor einem Neustart lief, gilt als gestoppt; Beendetes verschwindet nach
- * einem Tag.
+ * einem Tag und steht dann nur noch im Journal.
  */
 export class Jobs {
   readonly #store: Store;
   readonly #open: OpenWatch | null;
+  readonly #journal: Journal | undefined;
   readonly #now: () => Date;
   readonly #processes = new Map<string, Process>();
   /** Kennung eines Subagenten beim Anbieter → Job. */
   readonly #agents = new Map<string, string>();
   readonly #unsubscribe: () => void;
 
-  constructor({ store, open, now = () => new Date() }: JobsOptions) {
+  constructor({ store, open, journal, now = () => new Date() }: JobsOptions) {
     this.#store = store;
     this.#open = open;
+    this.#journal = journal;
     this.#now = now;
     for (const job of this.#jobs()) {
       if (job.data.state === 'running') this.#end(job.id, 'stopped');
@@ -88,18 +108,49 @@ export class Jobs {
     }
   }
 
-  /** Startet einen Befehl im Hintergrund. Endet er, weckt er den Agenten im Gespräch. */
-  startProcess(conversationId: string, title: string, command: string): Job {
+  /** Ein Wächter beginnt, auf ein Gespräch zu schauen; `watcherEnded` meldet das Ergebnis. */
+  watcherStarted(conversationId: string, watcher: WatcherKind, detail: string): string {
+    this.#prune();
+    return this.#create({
+      conversationId,
+      type: 'watcher',
+      watcher,
+      title: WATCHER_TITLES[watcher],
+      detail: detail.slice(0, 4000),
+    });
+  }
+
+  /** Mit `quiet` kommt ein Durchgang, der nichts bewirkt hat, nicht ins Journal. */
+  watcherEnded(
+    id: string,
+    state: Exclude<JobState, 'running'>,
+    output: string,
+    { quiet = false }: { quiet?: boolean } = {},
+  ): void {
+    this.#end(id, state, output, quiet && state === 'done');
+  }
+
+  /**
+   * Startet einen Befehl im Hintergrund. Endet er, weckt er den Agenten im Gespräch.
+   * `secrets` kommen als Umgebungsvariablen dazu; in der Ausgabe steht statt ihres Werts
+   * ihr Name.
+   */
+  startProcess(
+    conversationId: string,
+    title: string,
+    command: string,
+    secrets: Record<string, string> = {},
+  ): Job {
     if (!this.#open) throw new Error('Kein Arbeitsplatz eingerichtet.');
     this.#prune();
     const id = this.#create({ conversationId, type: 'process', title, detail: command });
     const process: Process = { stop: () => undefined, lines: [], timer: undefined };
     this.#processes.set(id, process);
     process.stop = this.#open(
-      { command, pattern: '', ignoreCase: false },
+      { command, env: secrets },
       {
         line: (text) => {
-          process.lines.push(text);
+          process.lines.push(redact(text, secrets));
           if (process.lines.length > TAIL_LINES) process.lines.shift();
           process.timer ??= setTimeout(() => {
             process.timer = undefined;
@@ -109,7 +160,7 @@ export class Jobs {
         exit: (code, error) => {
           if (this.#processes.get(id) !== process) return;
           this.#forget(id);
-          const reason = code === null ? error : `Exit code ${String(code)}.`;
+          const reason = code === null ? redact(error, secrets) : `Exit code ${String(code)}.`;
           const output = tail(process.lines) || reason;
           this.#end(id, code === 0 ? 'done' : 'failed', output);
           this.#wake(id, reason, output);
@@ -173,15 +224,33 @@ export class Jobs {
     }
   }
 
-  #create(data: Pick<ObjectData<'job'>, 'conversationId' | 'type' | 'title' | 'detail'>): string {
+  #create(
+    data: Pick<ObjectData<'job'>, 'conversationId' | 'type' | 'title' | 'detail'> &
+      Partial<Pick<ObjectData<'job'>, 'watcher'>>,
+  ): string {
     return this.#store.dispatch({ type: 'object.create', kind: 'job', data }, 'system').id;
   }
 
-  #end(id: string, state: Exclude<JobState, 'running'>, output?: string): void {
+  #end(id: string, state: Exclude<JobState, 'running'>, output?: string, quiet = false): void {
     this.#update(id, {
       state,
       endedAt: this.#now().toISOString(),
       ...(output ? { output: output.slice(-JOB_OUTPUT_LIMIT) } : {}),
+    });
+    const job = this.#store.get(id) as Job | undefined;
+    if (!job || quiet) return;
+    const { conversationId, type, watcher, title, detail } = job.data;
+    const kind = type === 'watcher' ? watcher : type;
+    if (!kind) return;
+    const conversation = this.#store.get(conversationId) as JarvObject<'conversation'> | undefined;
+    this.#journal?.add({
+      kind,
+      state,
+      channel: conversation?.data.channel ?? null,
+      conversationId,
+      subject: type === 'watcher' ? '' : title,
+      summary: job.data.output,
+      detail,
     });
   }
 

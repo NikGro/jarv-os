@@ -1,3 +1,4 @@
+import { Activity, useState } from 'react';
 import type { MessageKey } from '@jarvos/i18n';
 import { objectsOfKind } from '@jarvos/sdk';
 import {
@@ -31,14 +32,16 @@ import { Settings } from '@/views/Settings';
 import { Workspace } from '@/views/Workspace';
 
 /** Navigation; `short` ist die Beschriftung in der schmalen Leiste am Handy. */
-const nav: Record<View, { key: MessageKey; short?: MessageKey; icon: LucideIcon }> = {
-  chat: { key: 'nav.chat', icon: MessageCircle },
-  triggers: { key: 'nav.triggers', icon: Zap },
-  skills: { key: 'nav.skills', icon: Blocks },
-  workspace: { key: 'nav.workspace', icon: SquareTerminal },
-  memory: { key: 'nav.memory', icon: Brain },
-  settings: { key: 'nav.settings', short: 'nav.settings.short', icon: SettingsIcon },
-};
+/** `main`: der wichtigste Ort; im Menü unten auf dem Handy ist er immer leicht hervorgehoben. */
+const nav: Record<View, { key: MessageKey; short?: MessageKey; icon: LucideIcon; main?: boolean }> =
+  {
+    chat: { key: 'nav.chat', icon: MessageCircle, main: true },
+    triggers: { key: 'nav.triggers', icon: Zap },
+    skills: { key: 'nav.skills', icon: Blocks },
+    workspace: { key: 'nav.workspace', icon: SquareTerminal },
+    memory: { key: 'nav.memory', icon: Brain },
+    settings: { key: 'nav.settings', short: 'nav.settings.short', icon: SettingsIcon },
+  };
 
 function ThemeToggle({ className }: { className?: string }) {
   const { t } = useI18n();
@@ -57,7 +60,7 @@ function ThemeToggle({ className }: { className?: string }) {
 
 function NavLink({ view, active, compact }: { view: View; active: boolean; compact?: boolean }) {
   const { t } = useI18n();
-  const { key, short, icon: Icon } = nav[view];
+  const { key, short, icon: Icon, main = false } = nav[view];
   return (
     <a
       href={routeHref(view)}
@@ -65,11 +68,19 @@ function NavLink({ view, active, compact }: { view: View; active: boolean; compa
       className={cn(
         'flex items-center text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50',
         compact
-          ? 'min-w-0 flex-1 flex-col gap-0.5 rounded-xl px-0.5 py-1.5 text-[10px] aria-[current=page]:text-primary'
+          ? 'group min-w-0 flex-1 flex-col gap-1 rounded-2xl py-1.5 text-[10px] aria-[current=page]:font-semibold aria-[current=page]:text-foreground'
           : 'gap-3 rounded-xl px-3 py-2 text-sm hover:bg-accent aria-[current=page]:bg-accent aria-[current=page]:font-medium aria-[current=page]:text-foreground',
       )}
     >
-      <Icon className={cn('shrink-0', compact ? 'size-5' : 'size-4.5', active && 'text-primary')} />
+      {compact ? (
+        // Auf dem Handy trägt das aktive Symbol eine Pille in der Farbe des Wesens; das Symbol
+        // des Chats hat diese Farbe immer, damit er als Hauptort auffällt.
+        <span className="grid h-7 w-12 max-w-full place-items-center rounded-full transition-colors group-aria-[current=page]:bg-primary/15">
+          <Icon className={cn('size-5 shrink-0', (active || main) && 'text-primary')} />
+        </span>
+      ) : (
+        <Icon className={cn('size-4.5 shrink-0', active && 'text-primary')} />
+      )}
       <span className="max-w-full truncate">{t(compact && short ? short : key)}</span>
     </a>
   );
@@ -79,6 +90,9 @@ export function App() {
   const { t } = useI18n();
   const { objects } = useJarvState();
   const route = useRoute();
+  // Besuchte Ansichten behalten ihren Zustand. Unsichtbare Ansichten pausieren ihre Effekte.
+  const [visited, setVisited] = useState<Partial<Record<View, string | null>>>({});
+  if (visited[route.view] !== route.param) setVisited({ ...visited, [route.view]: route.param });
   const creature = objectsOfKind(objects, 'creature')[0];
   const name = creature?.data.name ?? t('app.name');
   const mood = useMood();
@@ -119,16 +133,40 @@ export function App() {
         )}
 
         <main className={cn('min-h-0 flex-1', inChat ? 'overflow-hidden' : 'overflow-y-auto')}>
-          {route.view === 'chat' && <Chat creatureName={name} param={route.param} />}
-          {route.view === 'triggers' && <Triggers creatureName={name} />}
-          {route.view === 'workspace' && <Workspace param={route.param} creatureName={name} />}
-          {route.view === 'skills' && <Skills param={route.param} creatureName={name} />}
-          {route.view === 'memory' && <Memory param={route.param} />}
-          {route.view === 'settings' && <Settings creature={creature} param={route.param} />}
+          {visited.chat !== undefined && (
+            <Activity mode={route.view === 'chat' ? 'visible' : 'hidden'}>
+              <Chat creatureName={name} param={visited.chat} />
+            </Activity>
+          )}
+          {visited.triggers !== undefined && (
+            <Activity mode={route.view === 'triggers' ? 'visible' : 'hidden'}>
+              <Triggers creatureName={name} />
+            </Activity>
+          )}
+          {visited.workspace !== undefined && (
+            <Activity mode={route.view === 'workspace' ? 'visible' : 'hidden'}>
+              <Workspace param={visited.workspace} creatureName={name} />
+            </Activity>
+          )}
+          {visited.skills !== undefined && (
+            <Activity mode={route.view === 'skills' ? 'visible' : 'hidden'}>
+              <Skills param={visited.skills} creatureName={name} />
+            </Activity>
+          )}
+          {visited.memory !== undefined && (
+            <Activity mode={route.view === 'memory' ? 'visible' : 'hidden'}>
+              <Memory param={visited.memory} />
+            </Activity>
+          )}
+          {visited.settings !== undefined && (
+            <Activity mode={route.view === 'settings' ? 'visible' : 'hidden'}>
+              <Settings creature={creature} param={visited.settings} />
+            </Activity>
+          )}
         </main>
 
         <nav
-          className="flex shrink-0 border-t bg-background/95 px-1 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] md:hidden"
+          className="flex shrink-0 rounded-t-[1.75rem] border-t bg-card px-1.5 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] shadow-[0_-8px_24px_-12px_rgb(0_0_0/0.25)] md:hidden"
           aria-label={t('nav.label')}
         >
           {views.map((view) => (

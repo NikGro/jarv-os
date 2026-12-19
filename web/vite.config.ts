@@ -19,8 +19,6 @@ export default defineConfig({
             { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
             // three.js lädt erst mit dem ersten 3D-Wesen
             { name: 'three', test: /node_modules[\\/]three[\\/]/ },
-            // xterm.js lädt erst mit dem ersten Terminal
-            { name: 'xterm', test: /node_modules[\\/]@xterm[\\/]/ },
             // Leaflet lädt erst mit der ersten Karte
             { name: 'leaflet', test: /node_modules[\\/]leaflet[\\/]/ },
             { name: 'vendor', test: /node_modules[\\/]/ },
@@ -33,8 +31,8 @@ export default defineConfig({
     proxy: {
       '/sync': { target: core, ws: true },
       '/auth': { target: core },
-      '/terminal': { target: core, ws: true },
       '/speech': { target: core },
+      '/device': { target: core },
     },
   },
 });

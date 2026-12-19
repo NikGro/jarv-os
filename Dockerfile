@@ -1,7 +1,6 @@
-# Jarv-OS ohne eigenes OS-Image. Drei Images aus einer Datei:
+# Jarv-OS ohne eigenes OS-Image. Zwei Images aus einer Datei:
 #   runtime    (Standard) Core und Web-GUI
 #   workspace  der Arbeitsplatz des Agenten: Debian mit Shell, Werkzeugen und eigenem Zuhause
-#   relay      der Projekt-Server für den Zugriff von unterwegs (läuft nicht zuhause, siehe relay/)
 # Bauen und starten: docker compose up -d   →   http://localhost:8040
 
 FROM node:22-bookworm-slim AS base
@@ -14,11 +13,9 @@ COPY packages/schema/package.json packages/schema/
 COPY packages/sdk/package.json packages/sdk/
 COPY packages/i18n/package.json packages/i18n/
 COPY packages/theme/package.json packages/theme/
-COPY packages/tunnel/package.json packages/tunnel/
 COPY core/package.json core/
 COPY web/package.json web/
 COPY workspace/package.json workspace/
-COPY relay/package.json relay/
 
 # Web-GUI bauen (braucht alle Entwicklungsabhängigkeiten)
 FROM base AS web
@@ -33,7 +30,8 @@ RUN pnpm --filter @jarvos/web build
 FROM base AS workspace
 RUN apt-get update \
   && apt-get install -y --no-install-recommends \
-    bash ca-certificates curl git jq less nano procps python3 python3-pip ripgrep unzip wget \
+    bash ca-certificates chromium curl fonts-liberation fonts-noto-color-emoji git jq less nano \
+    poppler-utils procps python3 python3-pip ripgrep tesseract-ocr tesseract-ocr-deu tesseract-ocr-eng unzip wget \
   && rm -rf /var/lib/apt/lists/* \
   && groupmod -n jarv node && usermod -l jarv -d /home/jarv -m node \
   && mkdir -p /run/jarvos && chown jarv:jarv /run/jarvos
@@ -58,22 +56,6 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=10s \
   CMD ["node", "-e", "fetch('http://127.0.0.1:7070/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
 CMD ["node", "--import", "tsx", "src/main.ts"]
 
-# Projekt-Server: reicht verschlüsselte Nachrichten zwischen Apps und Geräten weiter.
-FROM base AS relay
-RUN --mount=type=cache,id=pnpm,target=/pnpm-store \
-    pnpm install --frozen-lockfile --prod --filter "@jarvos/relay..."
-COPY tsconfig.base.json ./
-COPY packages/tunnel packages/tunnel
-COPY relay relay
-ENV NODE_ENV=production \
-    JARVOS_RELAY_PORT=8080
-EXPOSE 8080
-USER node
-WORKDIR /app/relay
-HEALTHCHECK --interval=30s --timeout=5s --start-period=10s \
-  CMD ["node", "-e", "fetch('http://127.0.0.1:8080/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
-CMD ["node", "--import", "tsx", "src/main.ts"]
-
 # Laufzeit: nur der Core mit seinen Abhängigkeiten, dazu die gebaute Web-GUI
 FROM base AS runtime
 # Der Paket-Speicher bleibt im Build-Cache statt im Image. Claude Code bringt pro
@@ -85,6 +67,7 @@ RUN --mount=type=cache,id=pnpm,target=/pnpm-store \
 COPY tsconfig.base.json ./
 COPY packages packages
 COPY core core
+COPY tools tools
 COPY --from=web /app/web/dist web/dist
 
 ENV NODE_ENV=production \

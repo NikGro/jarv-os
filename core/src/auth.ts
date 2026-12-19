@@ -1,7 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
   LoginRequest,
-  PairRequest,
+  RegisterRequest,
   SESSION_COOKIE,
   TOKEN_PROTOCOL_PREFIX,
   type AuthStatus,
@@ -128,14 +128,18 @@ async function readJson(request: IncomingMessage): Promise<unknown> {
   }
 }
 
-/** Meldet ein Gerät an: Browser bekommen das Token als Cookie, Apps im Antworttext. */
+/**
+ * Meldet ein Gerät an: Browser bekommen das Token als Cookie, Apps im Antworttext.
+ * `setup` legt das erste Konto an, `register` eines über einen Einladungslink.
+ */
 async function signIn(
   access: Access,
   request: IncomingMessage,
   response: ServerResponse,
-  first: boolean,
+  mode: 'setup' | 'login' | 'register',
 ): Promise<void> {
-  const parsed = LoginRequest.safeParse(await readJson(request));
+  const body = await readJson(request);
+  const parsed = LoginRequest.safeParse(body);
   if (!parsed.success) {
     throw new AccessError(
       parsed.error.issues.some((issue) => issue.path[0] === 'username')
@@ -145,9 +149,17 @@ async function signIn(
   }
   const { username, password, kind, name } = parsed.data;
   const device: Device = { kind, name: name ?? deviceName(request.headers['user-agent']) };
-  const token = first
-    ? await access.setup(username, password, device)
-    : await access.login(username, password, device, request.socket.remoteAddress ?? '');
+  const address = request.socket.remoteAddress ?? '';
+  let token: string;
+  if (mode === 'setup') {
+    token = await access.setup(username, password, device);
+  } else if (mode === 'register') {
+    const invite = RegisterRequest.safeParse(body);
+    if (!invite.success) throw new AccessError('Ungültige Anfrage.');
+    token = await access.register(invite.data.invite, username, password, device, address);
+  } else {
+    token = await access.login(username, password, device, address);
+  }
   if (kind === 'app') {
     send(response, 200, { token } satisfies LoginResponse);
     return;
@@ -184,17 +196,14 @@ export function handleAuth(
           } satisfies AuthStatus);
           return;
         case 'POST /setup':
+          await signIn(access, request, response, 'setup');
+          return;
         case 'POST /login':
-          await signIn(access, request, response, route === 'POST /setup');
+          await signIn(access, request, response, 'login');
           return;
-        case 'POST /pair': {
-          const parsed = PairRequest.safeParse(await readJson(request));
-          if (!parsed.success) throw new AccessError('Ungültige Anfrage.');
-          const { code, name } = parsed.data;
-          const token = access.pair(code, name, request.socket.remoteAddress ?? '');
-          send(response, 200, { token } satisfies LoginResponse);
+        case 'POST /register':
+          await signIn(access, request, response, 'register');
           return;
-        }
         case 'POST /logout': {
           const session = authenticate(access, request);
           if (session) access.revoke(session.id, session.accountId);

@@ -1,59 +1,83 @@
 import { DatabaseSync } from 'node:sqlite';
-import type { Channel, JournalEntry } from '@jarvos/schema';
+import {
+  uiBlocksToText,
+  type Channel,
+  type JobState,
+  type JournalEntry,
+  type JournalKind,
+} from '@jarvos/schema';
 import { Emitter } from './emitter.js';
 
-export type NewJournalEntry = Omit<JournalEntry, 'id' | 'at'> & {
-  /** Das Konto, dessen Gespräch es war; `null` bei Gesprächen für alle. */
-  person: string | null;
-};
+export interface NewJournalEntry {
+  kind: JournalKind;
+  state?: JobState | null;
+  channel?: Channel | null;
+  conversationId: string | null;
+  subject: string;
+  summary: string;
+  /** Der volle Text dahinter, nur für die Suche, etwa die Nachrichten eines Gesprächs. */
+  detail?: string;
+}
 
-/** Wessen Einträge gelesen werden: die einer Person und die für alle, sonst nur die für alle. */
-export type JournalReader = string | null;
-
-/** Wie viele Zeichen von Anfrage und Antwort Liste und Lagebild zeigen. */
-export const JOURNAL_EXCERPT = 300;
-/** Wie viel von Anfrage und Antwort das Journal für die Volltextsuche aufhebt. */
+/** So lang wird eine Zusammenfassung höchstens. */
+export const JOURNAL_SUMMARY_LIMIT = 600;
+/** Wie viel vollen Text das Journal je Eintrag für die Suche aufhebt. */
 export const JOURNAL_TEXT_LIMIT = 20_000;
+/** Wie viele Zeichen ein Auszug ohne Zusammenfassung höchstens hat. */
+export const JOURNAL_EXCERPT = 300;
 /** Ungefähre Länge eines Suchtreffer-Ausschnitts in Wörtern. */
 const SNIPPET_WORDS = 40;
-
-const COLUMNS = ['at', 'channel', 'person', 'conversation', 'request', 'response'] as const;
 
 const SCHEMA = `
   CREATE VIRTUAL TABLE IF NOT EXISTS journal USING fts5(
     at UNINDEXED,
+    kind UNINDEXED,
+    state UNINDEXED,
     channel UNINDEXED,
-    person UNINDEXED,
     conversation UNINDEXED,
-    request,
-    response
+    subject,
+    summary,
+    detail
   );
 `;
 
 interface JournalRow {
   rowid: number;
   at: string;
-  channel: Channel;
+  kind: JournalKind;
+  state: string;
+  channel: string;
   conversation: string;
-  request: string;
-  response: string;
+  subject: string;
+  summary: string;
+  excerpt?: string;
 }
 
-/** Ein Eintrag für Liste und Lagebild: Anfrage und Antwort gekürzt. */
 function toEntry(row: JournalRow): JournalEntry {
-  const { rowid, at, channel, conversation, request, response } = row;
+  const { rowid, at, kind, state, channel, conversation, subject, summary, excerpt = '' } = row;
   return {
     id: rowid,
     at,
-    channel,
+    kind,
+    state: (state || null) as JobState | null,
+    channel: (channel || null) as Channel | null,
     conversationId: conversation || null,
-    request: excerpt(request),
-    response: excerpt(response),
+    subject,
+    summary,
+    excerpt: plainText(excerpt),
   };
 }
 
+/** Macht aus Markdown lesbaren Text für Auszüge: Hervorhebungen, Code und Links ohne Zeichen. */
+export function plainText(text: string): string {
+  return uiBlocksToText(text)
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/(\*\*|__|`+)/g, '')
+    .replace(/^\s{0,3}(#{1,6}|>)\s*/gm, '');
+}
+
 export function excerpt(text: string, length = JOURNAL_EXCERPT): string {
-  const clean = text.replace(/\s+/g, ' ').trim();
+  const clean = plainText(text).replace(/\s+/g, ' ').trim();
   return clean.length > length ? `${clean.slice(0, length - 1)}…` : clean;
 }
 
@@ -67,9 +91,10 @@ function toFtsQuery(query: string): string {
 }
 
 /**
- * Die Chronik: was wann über welchen Kanal passiert ist. Nur das System schreibt hinein.
- * Jede Person sieht ihre eigenen Einträge und die aus Gesprächen für alle.
- * Die jüngsten Einträge bilden das Lagebild im Prompt, der Rest ist per Volltextsuche erreichbar.
+ * Die gemeinsame Chronik des Haushalts: kurze Zusammenfassungen der Gespräche aller Personen
+ * und was Helfer, Prozesse und Wächter getan haben. Nur das System schreibt hinein. Die
+ * jüngsten Einträge bilden das Lagebild im Prompt; die Volltextsuche geht auch über den
+ * vollen Text hinter jeder Zusammenfassung.
  */
 export class Journal {
   readonly #db: DatabaseSync;
@@ -84,70 +109,80 @@ export class Journal {
     this.#now = now;
   }
 
-  /** Hält ein abgeschlossenes Gespräch fest, mit vollem Text für die Suche. */
   add(entry: NewJournalEntry): JournalEntry {
     const row = {
       at: this.#now().toISOString(),
-      channel: entry.channel,
+      kind: entry.kind,
+      state: entry.state ?? '',
+      channel: entry.channel ?? '',
       conversation: entry.conversationId ?? '',
-      request: entry.request.trim().slice(0, JOURNAL_TEXT_LIMIT),
-      response: entry.response.trim().slice(0, JOURNAL_TEXT_LIMIT),
+      subject: entry.subject.trim().slice(0, 200),
+      summary: excerpt(entry.summary, JOURNAL_SUMMARY_LIMIT),
     };
     const { lastInsertRowid } = this.#db
       .prepare(
-        'INSERT INTO journal (at, channel, person, conversation, request, response) VALUES (?, ?, ?, ?, ?, ?)',
+        'INSERT INTO journal (at, kind, state, channel, conversation, subject, summary, detail) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
       )
-      .run(row.at, row.channel, entry.person ?? '', row.conversation, row.request, row.response);
+      .run(
+        row.at,
+        row.kind,
+        row.state,
+        row.channel,
+        row.conversation,
+        row.subject,
+        row.summary,
+        (entry.detail ?? '').trim().slice(0, JOURNAL_TEXT_LIMIT),
+      );
     this.changes.emit();
     return toEntry({ rowid: Number(lastInsertRowid), ...row });
   }
 
-  /** Die jüngsten Einträge, die `reader` sehen darf, älteste zuerst. */
-  recent(reader: JournalReader, limit: number): JournalEntry[] {
-    return this.list(reader, { limit }).reverse();
+  /** Die jüngsten Einträge, älteste zuerst. */
+  recent(limit: number): JournalEntry[] {
+    return this.list({ limit }).reverse();
   }
 
   /** Einträge, neueste zuerst; mit `before` die nächste ältere Seite. */
-  list(
-    reader: JournalReader,
-    { limit, before }: { limit: number; before?: number | undefined },
-  ): JournalEntry[] {
+  list({ limit, before }: { limit: number; before?: number | undefined }): JournalEntry[] {
     const rows = this.#db
       .prepare(
-        "SELECT rowid, * FROM journal WHERE rowid < ? AND person IN (?, '') ORDER BY rowid DESC LIMIT ?",
+        'SELECT rowid, at, kind, state, channel, conversation, subject, summary FROM journal WHERE rowid < ? ORDER BY rowid DESC LIMIT ?',
       )
-      .all(before ?? Number.MAX_SAFE_INTEGER, reader ?? '', limit) as unknown as JournalRow[];
+      .all(before ?? Number.MAX_SAFE_INTEGER, limit) as unknown as JournalRow[];
+    return rows.map(toEntry);
+  }
+
+  /** Wann das Gespräch zuletzt zusammengefasst wurde; `null`, wenn noch nie. */
+  summarizedAt(conversationId: string): string | null {
+    const row = this.#db
+      .prepare(
+        "SELECT at FROM journal WHERE conversation = ? AND kind = 'conversation' ORDER BY rowid DESC LIMIT 1",
+      )
+      .get(conversationId) as { at: string } | undefined;
+    return row?.at ?? null;
+  }
+
+  /**
+   * Volltextsuche über Zusammenfassung und vollen Text, beste Treffer zuerst, jeweils mit
+   * einem Ausschnitt rund um die Fundstelle.
+   */
+  search(query: string, limit = 20): JournalEntry[] {
+    const match = toFtsQuery(query);
+    if (!match) return [];
+    const rows = this.#db
+      .prepare(
+        `SELECT rowid, at, kind, state, channel, conversation, subject, summary,
+           snippet(journal, -1, '', '', '…', ${String(SNIPPET_WORDS)}) AS excerpt
+         FROM journal WHERE journal MATCH ? ORDER BY rank LIMIT ?`,
+      )
+      .all(match, limit) as unknown as JournalRow[];
     return rows.map(toEntry);
   }
 
   /**
-   * Volltextsuche über den ganzen Text, beste Treffer zuerst. Statt gekürzter Texte kommen
-   * Ausschnitte rund um die Fundstellen zurück.
-   */
-  search(reader: JournalReader, query: string, limit = 20): JournalEntry[] {
-    const match = toFtsQuery(query);
-    if (!match) return [];
-    const snippet = (column: number) =>
-      `snippet(journal, ${String(column)}, '', '', '…', ${String(SNIPPET_WORDS)})`;
-    const rows = this.#db
-      .prepare(
-        `SELECT rowid, at, channel, conversation, ${snippet(4)} AS request, ${snippet(5)} AS response
-         FROM journal WHERE journal MATCH ? AND person IN (?, '') ORDER BY rank LIMIT ?`,
-      )
-      .all(match, reader ?? '', limit) as unknown as JournalRow[];
-    return rows.map((row) => ({
-      id: row.rowid,
-      at: row.at,
-      channel: row.channel,
-      conversationId: row.conversation || null,
-      request: row.request,
-      response: row.response,
-    }));
-  }
-
-  /**
-   * Bringt ein älteres Journal auf die aktuellen Spalten. Fehlende Spalten bleiben leer:
-   * ohne `person` gilt ein Eintrag für alle, ohne `conversation` gehört er zu keinem Gespräch.
+   * Bringt ein älteres Journal (je Lauf Anfrage und Antwort) auf die heutige Form: Jeder
+   * Lauf wird ein Gesprächseintrag mit der Anfrage als Zusammenfassung und dem ganzen
+   * Wortlaut für die Suche.
    */
   #migrate(): void {
     const present = new Set(
@@ -157,12 +192,16 @@ export class Journal {
         }[]
       ).map((c) => c.name),
     );
-    if (present.size === 0 || COLUMNS.every((c) => present.has(c))) return;
-    const source = COLUMNS.map((c) => (present.has(c) ? c : "''")).join(', ');
+    if (present.size === 0 || present.has('summary')) return;
+    const column = (name: string) => (present.has(name) ? name : "''");
     this.#db.exec('ALTER TABLE journal RENAME TO journal_alt');
     this.#db.exec(SCHEMA);
     this.#db.exec(
-      `INSERT INTO journal (rowid, ${COLUMNS.join(', ')}) SELECT rowid, ${source} FROM journal_alt; DROP TABLE journal_alt;`,
+      `INSERT INTO journal (rowid, at, kind, state, channel, conversation, subject, summary, detail)
+       SELECT rowid, at, 'conversation', '', ${column('channel')}, ${column('conversation')}, '',
+         substr(request, 1, ${String(JOURNAL_EXCERPT)}), request || char(10) || response
+       FROM journal_alt;
+       DROP TABLE journal_alt;`,
     );
   }
 

@@ -1,4 +1,4 @@
-import type { JarvObject, ObjectMap } from '@jarvos/schema';
+import { uiBlocksToText, type JarvObject, type ObjectMap } from '@jarvos/schema';
 import { objectsOfKind } from './client.js';
 
 /** So lang wird der Text einer Mitteilung höchstens. */
@@ -20,7 +20,7 @@ export function isFresh(message: JarvObject<'message'>, now: Date): boolean {
 
 /** Macht aus einer Markdown-Antwort einen kurzen Text für eine Mitteilung. */
 export function previewText(markdown: string): string {
-  const text = markdown
+  const text = uiBlocksToText(markdown)
     .replace(/```[\s\S]*?```/g, ' ')
     .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
     .replace(/[*_`#>|~]/g, '')

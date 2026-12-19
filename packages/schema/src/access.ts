@@ -52,10 +52,18 @@ export const Profile = z.object({
 });
 export type Profile = z.output<typeof Profile>;
 
-/** Eine Person mit Konto, wie sie die Einstellungen zeigen. Alle Konten sind gleichberechtigt. */
+/**
+ * Rolle eines Kontos. Administratoren legen Konten an, vergeben Rollen, verschicken
+ * Einladungen und können Jarv-OS zurücksetzen; es gibt immer mindestens einen.
+ */
+export const Role = z.enum(['admin', 'user']);
+export type Role = z.infer<typeof Role>;
+
+/** Eine Person mit Konto, wie sie die Einstellungen zeigen. */
 export interface Person {
   id: string;
   username: string;
+  role: Role;
   profile: Profile;
   createdAt: string;
   /** Ob die Person das Onboarding abgeschlossen hat. */
@@ -79,12 +87,37 @@ export const LoginRequest = z.object({
 });
 export type LoginRequest = z.input<typeof LoginRequest>;
 
-/** Anfrage an `/auth/pair`: Eine App tauscht den Code aus dem QR-Code gegen ein Token. */
-export const PairRequest = z.object({
-  code: z.string().min(1).max(200),
-  name: z.string().trim().min(1).max(80),
-});
-export type PairRequest = z.input<typeof PairRequest>;
+/** Anfrage an `/auth/register`: ein Konto über einen Einladungslink anlegen. */
+export const RegisterRequest = LoginRequest.extend({ invite: z.string().min(1).max(200) });
+export type RegisterRequest = z.input<typeof RegisterRequest>;
+
+/** Pfad des Einladungslinks in der Web-GUI: `#/einladung/<code>`. */
+export const INVITE_ROUTE = 'einladung';
+
+/** Der Einladungslink für eine Adresse der Web-GUI, z. B. `http://10.0.0.5:8040`. */
+export function inviteLink(origin: string, code: string): string {
+  return `${origin}/#/${INVITE_ROUTE}/${encodeURIComponent(code)}`;
+}
+
+/** Eine Einladung für ein neues Konto; den Link baut {@link inviteLink}. */
+export interface Invite {
+  code: string;
+  role: Role;
+  expiresAt: string;
+}
+
+/** Pfad für den Bildschirm am Gerät; der Core antwortet nur auf Anfragen vom Gerät selbst. */
+export const DEVICE_SCREEN_PATH = '/device';
+
+/** Was der Bildschirm am Gerät zeigt. */
+export interface DeviceScreen {
+  /** Ob es schon ein Konto gibt; vorher führt der QR-Code zur Einrichtung. */
+  configured: boolean;
+  /** Adressen, unter denen sich Jarv-OS selbst erreicht hat, die beste zuerst. */
+  addresses: string[];
+  /** Einladung für ein Administratorkonto, falls man sich ausgesperrt hat. */
+  invite: Invite | null;
+}
 
 /** Antwort von `/auth/status`. */
 export interface AuthStatus {

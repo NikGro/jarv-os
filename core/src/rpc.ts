@@ -1,18 +1,26 @@
-import { rpcMethods, type RpcMethod, type RpcResults } from '@jarvos/schema';
-import { encodeInvite } from '@jarvos/tunnel';
+import {
+  rpcMethods,
+  type RpcMethod,
+  type RpcResults,
+  type ToolInfo,
+  type UsageWindow,
+} from '@jarvos/schema';
 import type { z } from 'zod';
 import type { Access } from './access.js';
 import type { ClaudeAccount } from './account.js';
 import type { Approvals } from './approvals.js';
+import type { Vault } from './vault.js';
+import type { Connectors } from './connectors/connectors.js';
 import type { Jobs } from './jobs.js';
 import type { ChatService } from './agent/chat.js';
 import type { ClaudeLogin } from './claude-login.js';
 import { hatchingAgenda, startHatching } from './hatching.js';
 import type { Journal } from './journal.js';
 import { pillars, type Knowledge } from './knowledge.js';
-import type { RemoteLink } from './remote.js';
+import type { SkillCatalog } from './skill-catalog.js';
 import type { Skills } from './skills.js';
 import type { Speech } from './speech.js';
+import type { Migration } from './agent/migration.js';
 import type { Store } from './store.js';
 import { isVisible, removeOwned } from './visibility.js';
 import type { Workspace } from './workspace.js';
@@ -25,15 +33,22 @@ export interface RpcContext {
   knowledge: Knowledge;
   journal: Journal;
   skills: Skills;
+  catalog: SkillCatalog;
+  migration: Migration;
   approvals: Approvals;
   jobs: Jobs;
-  /** Die Werkzeuge des Agenten. */
-  tools: readonly { name: string }[];
+  vault: Vault;
+  connectors: Connectors;
+  /** Die Werkzeuge des Agenten mit ihrer Herkunft. */
+  tools: readonly ToolInfo[];
   chat: ChatService;
   account: ClaudeAccount;
+  /** Liest die Kontingente des Abos; `null`, wenn sie nicht zu bekommen sind. */
+  usage: () => Promise<UsageWindow[] | null>;
+  /** Setzt Jarv-OS auf Werkseinstellungen zurück: Daten löschen und neu starten. */
+  reset: () => Promise<void>;
   login: ClaudeLogin;
   access: Access;
-  remote: RemoteLink;
   /** Fehlt, wenn kein Arbeitsplatz eingerichtet ist. */
   workspace?: Workspace | undefined;
   speech?: Speech | undefined;
@@ -57,14 +72,19 @@ function createHandlers({
   knowledge,
   journal,
   skills,
+  catalog,
+  migration,
   approvals,
   jobs,
+  vault,
+  connectors,
   tools,
   chat,
   account,
+  usage,
+  reset,
   login,
   access,
-  remote,
   workspace,
   speech,
 }: RpcContext): Handlers {
@@ -86,9 +106,8 @@ function createHandlers({
       knowledge.write(pillar, content, accountId);
       return null;
     },
-    'journal.list': ({ before, limit }, { accountId }) =>
-      journal.list(accountId, { before, limit }),
-    'journal.search': ({ query }, { accountId }) => journal.search(accountId, query, 50),
+    'journal.list': ({ before, limit }) => journal.list({ before, limit }),
+    'journal.search': ({ query }) => journal.search(query, 50),
     'skills.list': () => skills.list(),
     'skills.read': ({ name }) => skills.read(name),
     'skills.write': ({ name, description, body }) => {
@@ -99,7 +118,17 @@ function createHandlers({
       skills.delete(name);
       return null;
     },
-    'tools.list': () => tools.map(({ name }) => ({ name })),
+    'skills.catalog': () => catalog.list(),
+    'skills.catalogRead': ({ source, name }) => catalog.read(source, name),
+    'skills.adopt': async ({ source, name }) => {
+      await catalog.adopt(source, name);
+      return null;
+    },
+    'migration.import': ({ text, chats }, { accountId }) => {
+      migration.start(accountId, text, chats);
+      return null;
+    },
+    'tools.list': () => [...tools],
     'approvals.decide': ({ id, decision }, { accountId }) => {
       requireVisible(id, accountId);
       approvals.decide(id, decision);
@@ -108,6 +137,30 @@ function createHandlers({
     'jobs.stop': ({ id }, { accountId }) => {
       requireVisible(id, accountId);
       jobs.stop(id);
+      return null;
+    },
+    'vault.list': (_params, { accountId }) => vault.list(accountId),
+    'vault.save': (input, { accountId }) => vault.save(accountId, input),
+    'vault.delete': ({ id }, { accountId }) => {
+      vault.remove(accountId, id);
+      return null;
+    },
+    'vault.reveal': ({ id }, { accountId }) => ({ secret: vault.reveal(accountId, id) }),
+    'vault.answer': ({ id, secret, username }, { accountId }) => {
+      vault.answer(accountId, id, secret, username);
+      return null;
+    },
+    'connectors.available': () => connectors.available(),
+    'connectors.google': ({ origin }, { accountId }) => ({
+      url: connectors.startGoogle(accountId, origin),
+    }),
+    'connectors.microsoft': (_params, { accountId }) => connectors.startMicrosoft(accountId),
+    'connectors.icloud': async ({ username, password }, { accountId }) => {
+      await connectors.connectICloud(accountId, username, password);
+      return null;
+    },
+    'connectors.remove': ({ id }, { accountId }) => {
+      connectors.remove(accountId, id);
       return null;
     },
     'chat.stop': ({ conversationId }, { accountId }) => {
@@ -127,13 +180,26 @@ function createHandlers({
     'account.login.pending': () => ({ url: login.pending() }),
     'account.check': () => account.check(),
     'account.disconnect': () => account.disconnect(),
+    'account.usage': () => usage(),
     'people.list': (_, { accountId }) => access.people(accountId),
-    'people.create': ({ username, password }, { accountId }) =>
-      access.createAccount(username, password, accountId),
-    'people.remove': ({ id }) => {
-      access.removeAccount(id);
+    'people.create': ({ username, password, role }, { accountId }) =>
+      access.createAccount(username, password, role, accountId),
+    'people.remove': async ({ id }, { accountId }) => {
+      // Das letzte Konto zu entfernen heißt, Jarv-OS zurückzusetzen.
+      if (access.people().length === 1 && id === accountId) {
+        await reset();
+        return null;
+      }
+      access.removeAccount(id, accountId);
       knowledge.forget(id);
       removeOwned(store, id);
+      return null;
+    },
+    'people.setRole': ({ id, role }, { accountId }) => access.setRole(id, role, accountId),
+    'people.invite': ({ role }, { accountId }) => access.createInvite(role, accountId),
+    'system.reset': async (_, { accountId }) => {
+      if (!access.isAdmin(accountId)) throw new RpcError('Das dürfen nur Administratoren.');
+      await reset();
       return null;
     },
     'profile.write': (profile, { accountId }) => access.updateProfile(accountId, profile),
@@ -158,17 +224,10 @@ function createHandlers({
       await access.changePassword(accountId, current, next, sessionId);
       return null;
     },
-    'remote.status': () => remote.status(),
-    'remote.invite': ({ local }, { accountId }) => {
-      const { relay } = remote.status();
-      if (!local && !relay) {
-        throw new RpcError('Ohne Projekt-Server lässt sich die App nur im Heimnetz koppeln.');
-      }
-      const { code, expiresAt } = access.createPairingCode(accountId);
-      return { link: encodeInvite({ publicKey: remote.publicKey, code, local, relay }), expiresAt };
-    },
     'speech.status': () => speech?.status() ?? { recognition: 'missing', synthesis: 'missing' },
     'workspace.status': () => workspace?.status() ?? { state: 'missing', home: null },
+    'workspace.browser': () => workspace?.browserView() ?? null,
+    'workspace.history': () => workspace?.history() ?? [],
     'workspace.list': ({ path }) => requireWorkspace().list(path),
     'workspace.read': ({ path }) => requireWorkspace().read(path),
     'workspace.write': async ({ path, content }) => {

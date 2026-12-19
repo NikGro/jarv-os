@@ -15,7 +15,12 @@ function setup(verdict: Verdict = 'ok', env: NodeJS.ProcessEnv = {}) {
 describe('ClaudeAccount', () => {
   it('speichert ein funktionierendes Token nur für den Core lesbar', async () => {
     const { dir, account } = setup();
-    expect(account.status()).toEqual({ state: 'missing', source: null, lastOkAt: null });
+    expect(account.status()).toEqual({
+      state: 'missing',
+      source: null,
+      lastOkAt: null,
+      limit: null,
+    });
     const status = await account.connect(token);
     expect(status.state).toBe('working');
     expect(status.lastOkAt).not.toBeNull();
@@ -55,6 +60,30 @@ describe('ClaudeAccount', () => {
     account.report(false);
     expect(account.status().state).toBe('rejected');
     expect(changes).toBe(1);
+  });
+
+  it('merkt sich ein erschöpftes Kontingent bis zur Rücksetzung', async () => {
+    let now = new Date('2026-12-18T10:00:00Z');
+    const dir = join(mkdtempSync(join(tmpdir(), 'jarvos-konto-')), 'geheim');
+    const account = new ClaudeAccount(
+      dir,
+      () => Promise.resolve('ok'),
+      {},
+      () => now,
+    );
+    await account.connect(token);
+    expect(account.status().limit).toBeNull();
+
+    account.limit('2026-12-18T12:00:00.000Z');
+    expect(account.status().limit).toEqual({ until: '2026-12-18T12:00:00.000Z' });
+    now = new Date('2026-12-18T12:00:01Z');
+    expect(account.status().limit).toBeNull();
+
+    // Ohne bekannte Rücksetzzeit hebt erst ein erfolgreicher Lauf das Limit auf.
+    account.limit(null);
+    expect(account.status().limit).toEqual({ until: null });
+    account.report(true);
+    expect(account.status().limit).toBeNull();
   });
 
   it('markiert das Token als abgelehnt, wenn eine erneute Prüfung scheitert', async () => {

@@ -22,7 +22,7 @@ flowchart TB
             RT[Agent-Runtime<br/>Hauptagent + Subagenten]
             BUS[Event-Bus & Trigger-Engine]
             STORE[(Objekt-Store<br/>+ Event-Log)]
-            KNOW[(Wissen<br/>Charakter · Nutzer · Journal · Skills)]
+            KNOW[(Wissen<br/>Charakter · Nutzer · Regeln · Journal · Skills)]
         end
 
         subgraph WS["Arbeitsplätze (Incus)"]
@@ -83,7 +83,7 @@ Aufgaben:
 | **Updates** | OS (A/B), Core, Erweiterungen; mit Rückfall |
 | **Backups** | Verschlüsselt, vollständig oder partiell, lokal, NAS oder Cloud |
 | **Hardware & Discovery** | mDNS/SSDP-Scan im Heimnetz, USB-Geräte, Speicher |
-| **Fernzugriff** | Ausgehende Verbindung zum Projekt-Server, der Ende-zu-Ende-verschlüsselte Nachrichten an die App weiterreicht (heute hält der Core sie selbst); Kopplung per QR-Code (siehe [Kapitel 5](05-oberflaeche-und-sync.md#verbindung-zwischen-jarv-os-und-dem-handy)) |
+| **Fernzugriff** | Ausgehende Verbindung zum Projekt-Server, der Ende-zu-Ende-verschlüsselte Nachrichten an die App weiterreicht (geplant, eine erste Umsetzung liegt auf Halde); Kopplung per QR-Code (siehe [Kapitel 5](05-oberflaeche-und-sync.md#verbindung-zwischen-jarv-os-und-dem-handy)) |
 
 **Sprache:** Rust oder Go. Der Supervisor ist klein, stabil und gut auditierbar.
 
@@ -94,9 +94,10 @@ Ein Container, in dem der Agent „denkt“. Er enthält:
 - **Gateway & Sync-API:** WebSocket-API für alle Clients, Authentifizierung der Clients, Verbindung zum Projekt-Server
 - **Agent-Runtime:** auf Basis des Claude Agent SDK; Hauptagent und Subagenten, Kontextverwaltung, Tool-Routing, Modellrollen (Opus/Sonnet/Haiku 5.5)
 - **Objekt-Store & Event-Log:** die eine Wahrheit (Aufgaben, Trigger, Läufe, Widgets …)
-- **Wissen:** Charakter, Nutzer, Journal, Skills (siehe [Kapitel 3](03-agent-und-wissen.md))
-- **Event-Bus, Herzschlag, Zeitpläne, Ereignis-Auslöser & offene Arbeit:** alles, was den Agenten proaktiv macht; Antworten entstehen im Hauptchat der Person
-- **Wächter:** Lern-Wächter und Wege-Wächter als unabhängige Hintergrundprüfer (siehe [Kapitel 4](04-proaktivitaet.md))
+- **Wissen:** Charakter, Nutzer, Regeln, Journal, Skills (siehe [Kapitel 3](03-agent-und-wissen.md))
+- **Event-Bus, Herzschlag, Zeitpläne, Ereignis-Auslöser & offene Arbeit:** alles, was den Agenten proaktiv macht; Antworten entstehen im Chat der Person
+- **Wächter:** Lern-Wächter, Synchronitäts-Wächter und Ereignis-Wächter als unabhängige Hintergrundprüfer (siehe [Kapitel 3](03-agent-und-wissen.md#wächter-unabhängige-prüfer-im-hintergrund))
+- **Verbindungen:** Zugänge zu Konten bei Google, Microsoft und iCloud; der Core holt alle 5 Minuten Neues ab (siehe [Kapitel 4](04-proaktivitaet.md#verbindungen-und-ereignis-wächter))
 - **Sprachdienst:** lokale Spracherkennung und Sprachausgabe (siehe [Kapitel 5](05-oberflaeche-und-sync.md#sprache-zuhören-und-vorlesen)); kann als eigener Container laufen
 
 Der Core hat **keinen** direkten Zugriff auf Incus/Podman, den Host oder das Claude-Token. Er spricht mit dem Supervisor über eine schmale, typisierte API, etwa `workspace.exec`, `workspace.snapshot`, `workspace.create_bench` oder `vault.get(name)`.
@@ -128,10 +129,11 @@ Die Grenze zum Kern ist trotzdem hart: unprivilegierte Container (User-Namespace
 
 Solange es kein OS-Image gibt, läuft das Zuhause als **eigener Docker-Container** neben dem Core (`docker compose up`). Darin arbeitet der **Arbeitsplatz-Dienst** (`workspace/`, Paket `@jarvos/workspace`):
 
-- **Debian mit Shell und Werkzeugen** (bash, git, curl, Python, Node, jq, ripgrep …). Der Dienst läuft als Nutzer `jarv` ohne Root-Rechte. Programme installiert der Agent mit pip oder npm in sein Zuhause, das in einem eigenen Volume liegt.
-- **Eine kleine HTTP-API** im internen Compose-Netz: Befehle ausführen (mit Zeitlimit; bei Ablauf wird die ganze Prozessgruppe beendet), Dateien auflisten, lesen, schreiben, anlegen und löschen, außerdem ein Terminal per WebSocket (echtes PTY). Alle Pfade bleiben im Zuhause.
+- **Debian mit Shell und Werkzeugen** (bash, git, curl, Python, Node, jq, ripgrep, Tesseract für Texterkennung, poppler-utils für PDFs, Chromium …). Der Dienst läuft als Nutzer `jarv` ohne Root-Rechte. Programme installiert der Agent mit pip oder npm in sein Zuhause, das in einem eigenen Volume liegt.
+- **Eine kleine HTTP-API** im internen Compose-Netz: Befehle ausführen (mit Zeitlimit; bei Ablauf wird die ganze Prozessgruppe beendet), Dateien auflisten, lesen, schreiben, anlegen und löschen, den Browser steuern, außerdem Beobachter per WebSocket. Alle Pfade bleiben im Zuhause.
 - **Ein gemeinsamer Schlüssel:** Der Core legt ihn beim Start in einem Volume an, das nur Core und Arbeitsplatz einbinden. Ohne ihn lehnt der Dienst jede Anfrage ab. Der Arbeitsplatz sieht weder die Daten noch die Zugangsdaten des Cores.
-- **Der Core als einziger Weg hinein:** Der Agent bekommt die Werkzeuge `run_command`, `start_background_process`, `stop_background_process`, `list_files`, `read_file` und `write_file`. Die Web-GUI zeigt Dateien und Terminal und reicht beides über den Core durch, nach Prüfung der Sitzung.
+- **Ein Browser ohne Fenster:** Chromium, gesteuert mit `playwright-core`. Er startet bei der ersten Aktion, behält Anmeldungen und Cookies im Zuhause (`~/.jarvos/browser`) und schließt nach zehn Minuten Ruhe. Nach jeder Aktion meldet er Adresse, Titel, die Seite als Baum der Bedienelemente (ARIA-Snapshot, gekürzt) und ein Bildschirmfoto.
+- **Der Core als einziger Weg hinein:** Der Agent bekommt die Werkzeuge `run_command`, `start_background_process`, `stop_background_process`, `list_files`, `read_file` und `write_file`, für den Browser `browser_open`, `browser_click`, `browser_type`, `browser_press`, `browser_back`, `browser_read` und `browser_close`, dazu die Werkzeug-Sammlung (siehe [Kapitel 3](03-agent-und-wissen.md#fähigkeiten-skills-und-werkzeuge)). Der Core merkt sich, was der Browser zuletzt gezeigt hat, für den Reiter „Desktop“. Der Core führt die letzten Befehle mit Ausgabe als Verlauf, den die Web-GUI live im Terminal zeigt. Dateien und die eigene Shell (im erweiterten Modus) reicht er nach Prüfung der Sitzung durch.
 
 Im OS-Image tritt ein Incus-System-Container an die Stelle des Docker-Containers. Die API bleibt dieselbe, nur der Supervisor übernimmt das Starten, die Snapshots und die Werkbänke.
 
@@ -208,15 +210,15 @@ Einfache Regel: **Der Agent nutzt von sich aus die Werkzeuge von Jarv-OS**, also
 
 **Will der Nutzer es ausdrücklich anders, macht der Agent es so.** Es gibt keine Sperren, keine Umleitungen und keine Belehrungen.
 
-Ein unabhängiger **Wege-Wächter** beobachtet im Hintergrund, ob Aufgaben auf dem vorgesehenen Weg gelöst werden, und weist den Hauptagenten auf Abweichungen hin. Der Hauptagent entscheidet, ob er korrigiert, den Nutzer informiert oder es verwirft, weil der Nutzer schon ein generelles Okay gegeben hat (siehe [Kapitel 3](03-agent-und-wissen.md#der-wege-wächter)).
+Ein unabhängiger **Synchronitäts-Wächter** beobachtet im Hintergrund, ob Aufgaben auf dem vorgesehenen Weg gelöst werden, und weist den Hauptagenten auf Abweichungen hin. Der Hauptagent entscheidet, ob er korrigiert, den Nutzer informiert oder es verwirft, weil der Nutzer schon ein generelles Okay gegeben hat (siehe [Kapitel 3](03-agent-und-wissen.md#der-synchronitäts-wächter)).
 
 **Kaputtmachen kann man dabei nichts Wichtiges:** Die Jarv-OS-Dienste (Core, Browser-Dienst, Tresor, Auslöser) laufen außerhalb des Arbeitsplatzes. Was im Zuhause passiert, betrifft nur das Zuhause, und dafür gibt es Snapshots.
 
 ## Datenflüsse in Kürze
 
 1. **Nachricht kommt rein** (App, Web, Telegram) → Gateway → Kanal-Normalisierung → Event `message.received` → Runtime
-2. **Runtime** baut Kontext (Charakter + Nutzer + Lagebild (inkl. Kanalprofil und offener Arbeit) + passende Skills + Gesprächsverlauf dieses Kanals) → Modell-Aufruf
+2. **Runtime** baut Kontext (Charakter + Nutzer + Regeln + Lagebild (inkl. Kanalprofil und offener Arbeit) + passende Skills + Gesprächsverlauf dieses Kanals) → Modell-Aufruf
 3. **Tool-Aufrufe** → Berechtigungsprüfung → nativ / MCP / Arbeitsplatz (über Supervisor)
 4. **Ergebnisse** ändern Objekte im Store → Event-Log → **alle** Clients bekommen Patches
 5. **Antwort** geht in den Kanal, aus dem die Frage kam: in Web/App mit Widgets und Inline-Elementen, in Telegram als Text, im Sprachmodus gesprochen
-6. **Nachbereitung** durch das System: Journal-Eintrag, Lern-Wächter
+6. **Nachbereitung** durch das System: Lern-Wächter mit Zusammenfassung fürs Journal

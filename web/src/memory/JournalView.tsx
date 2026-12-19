@@ -1,4 +1,5 @@
-import type { JournalEntry } from '@jarvos/schema';
+import type { JarvObject, JournalEntry } from '@jarvos/schema';
+import { Bot, MessageSquare } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { ErrorNote } from '@/components/error-note';
 import { EmptyState } from '@/components/page';
@@ -9,6 +10,7 @@ import { formatDay, formatTime, groupByDay } from '@/format';
 import { useI18n } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { useClient, useJarvState, useRemote, useTopic } from '@/jarv';
+import { JOB_ICONS } from '@/jobs/jobs';
 import { routeHref } from '@/router';
 
 const PAGE_SIZE = 50;
@@ -26,36 +28,70 @@ function useDebounced<T>(value: T, delayMs: number): T {
   return debounced;
 }
 
+/** Der Titel eines Eintrags: das Gespräch, der Wächter oder der Helfer bzw. Prozess. */
+function useEntryTitle(entry: JournalEntry): string {
+  const { t } = useI18n();
+  const { objects } = useJarvState();
+  const { kind, subject, conversationId } = entry;
+  if (kind === 'conversation') {
+    if (subject) return subject;
+    const conversation = conversationId
+      ? (objects[conversationId] as JarvObject<'conversation'> | undefined)
+      : undefined;
+    if (!conversation) return t('memory.journal.conversation');
+    return conversation.data.kind === 'main'
+      ? t('chat.main')
+      : conversation.data.title || t('chat.untitled');
+  }
+  if (kind === 'agent' || kind === 'process') return subject || t(`jobs.type.${kind}`);
+  return t(`jobs.watcher.${kind}`);
+}
+
 function Entry({ entry }: { entry: JournalEntry }) {
   const { t, locale } = useI18n();
   const { objects } = useJarvState();
   const [expanded, setExpanded] = useState(false);
+  const title = useEntryTitle(entry);
   const conversation = entry.conversationId ? objects[entry.conversationId] : undefined;
+  const Icon = entry.kind === 'conversation' ? MessageSquare : (JOB_ICONS[entry.kind] ?? Bot);
   return (
-    <li className="grid grid-cols-[3rem_1fr] gap-3 py-3">
+    <li className="grid grid-cols-[3rem_minmax(0,1fr)] gap-3 py-3">
       <time dateTime={entry.at} className="pt-0.5 text-sm text-muted-foreground tabular-nums">
         {formatTime(entry.at, locale)}
       </time>
       <div className="grid min-w-0 gap-1">
         <p className="flex items-start gap-2 font-medium">
-          <Badge variant="secondary" className="mt-0.5 text-muted-foreground">
-            {entry.channel}
-          </Badge>
-          <span className="min-w-0 break-words">{entry.request}</span>
-        </p>
-        <button
-          type="button"
-          className={cn(
-            'rounded-md text-left text-sm whitespace-pre-wrap text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50',
-            !expanded && 'line-clamp-3',
+          <Icon className="mt-1 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <span className="min-w-0 flex-1 wrap-anywhere">{title}</span>
+          {entry.state && entry.state !== 'done' && (
+            <Badge
+              variant="secondary"
+              className={cn('mt-0.5', entry.state === 'failed' && 'text-destructive')}
+            >
+              {t(`jobs.state.${entry.state}`)}
+            </Badge>
           )}
-          aria-expanded={expanded}
-          onClick={() => {
-            setExpanded(!expanded);
-          }}
-        >
-          {entry.response}
-        </button>
+        </p>
+        {entry.summary && (
+          <button
+            type="button"
+            className={cn(
+              'rounded-md text-left text-sm wrap-anywhere whitespace-pre-wrap text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50',
+              !expanded && 'line-clamp-3',
+            )}
+            aria-expanded={expanded}
+            onClick={() => {
+              setExpanded(!expanded);
+            }}
+          >
+            {entry.summary}
+          </button>
+        )}
+        {entry.excerpt && (
+          <p className="rounded-lg bg-muted px-2.5 py-1.5 text-xs wrap-anywhere text-muted-foreground">
+            {entry.excerpt}
+          </p>
+        )}
         {conversation && (
           <a
             href={routeHref('chat', conversation.id)}
@@ -87,7 +123,10 @@ function EntryList({ entries }: { entries: JournalEntry[] }) {
   );
 }
 
-/** Das Journal: neueste Einträge zuerst, ältere nachladbar, mit Volltextsuche. */
+/**
+ * Das Journal, die gemeinsame Chronik des Haushalts: neueste Einträge zuerst, ältere
+ * nachladbar, mit Volltextsuche auch über den Wortlaut der Gespräche.
+ */
 export function JournalView() {
   const { t } = useI18n();
   const client = useClient();

@@ -1,15 +1,36 @@
 import type { JarvObject, ObjectMap } from '@jarvos/schema';
 import { objectsOfKind } from '@jarvos/sdk';
+import {
+  Activity,
+  Bot,
+  Plug,
+  RefreshCw,
+  Sparkles,
+  SquareTerminal,
+  type LucideIcon,
+} from 'lucide-react';
 
 export type Job = JarvObject<'job'>;
 
-/** Die Jobs eines Gesprächs: was läuft zuerst, sonst das Neueste oben. */
-export function jobsOf(objects: ObjectMap, conversationId: string): Job[] {
-  return objectsOfKind(objects, 'job')
-    .filter((job) => job.data.conversationId === conversationId)
-    .sort(
-      (a, b) =>
-        Number(b.data.state === 'running') - Number(a.data.state === 'running') ||
-        b.createdAt.localeCompare(a.createdAt),
-    );
+/** Was läuft zuerst, sonst das Neueste oben. */
+function byState(a: Job, b: Job): number {
+  return (
+    Number(b.data.state === 'running') - Number(a.data.state === 'running') ||
+    b.createdAt.localeCompare(a.createdAt)
+  );
 }
+
+/** Die Jobs aller Gespräche, auch die der Wächter, z. B. für den Arbeitsplatz. */
+export function allJobs(objects: ObjectMap): Job[] {
+  return objectsOfKind(objects, 'job').sort(byState);
+}
+
+/** Das Bild je Art eines Jobs oder Wächters. */
+export const JOB_ICONS: Record<string, LucideIcon | undefined> = {
+  agent: Bot,
+  process: SquareTerminal,
+  learning: Sparkles,
+  sync: RefreshCw,
+  heartbeat: Activity,
+  event: Plug,
+};

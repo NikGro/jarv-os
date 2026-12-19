@@ -13,6 +13,7 @@ import {
   useSyncExternalStore,
 } from 'react';
 import { ConnectForm, needsConnection, useAccount } from '@/account';
+import { LimitBanner } from '@/chat/LimitBanner';
 import { Composer } from '@/chat/Composer';
 import { ConversationList } from '@/chat/ConversationList';
 import { MessageView } from '@/chat/MessageView';
@@ -22,11 +23,12 @@ import { IconButton } from '@/components/icon-button';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { Creature } from '@/creature/Creature';
+import { useCreaturePlace } from '@/creature/place';
 import { useGesture, useMood } from '@/creature/useMood';
 import { formatDay, groupByDay } from '@/format';
 import { useI18n } from '@/i18n';
+import { InstallHint } from '@/install/InstallHint';
 import { useJarvState } from '@/jarv';
-import { Jobs } from '@/jobs/Jobs';
 import { Plan } from '@/plan/Plan';
 import { navigate } from '@/router';
 import { useAutoRead } from '@/speech/ReadAloud';
@@ -58,22 +60,27 @@ function useNarrow(): boolean {
 }
 
 /**
- * Das Wesen wacht oben über das Gespräch: Es zeigt allein durch seine Bewegung, ob es
- * nachdenkt, arbeitet oder schreibt, und reagiert mit Gesten auf Wendepunkte.
+ * Das Wesen wacht über das Gespräch: Es zeigt allein durch seine Bewegung, ob es nachdenkt,
+ * arbeitet oder schreibt, und reagiert mit Gesten auf Wendepunkte. Oben über dem Verlauf
+ * steht es groß mit Namen, neben dem Eingabefeld klein.
  */
-function Watcher({ name }: { name: string }) {
+function Watcher({ name, beside = false }: { name: string; beside?: boolean }) {
   const { t } = useI18n();
   const mood = useMood();
   const cue = useGesture();
   const narrow = useNarrow();
+  const creature = (
+    <Creature
+      size={beside ? (narrow ? 48 : 64) : narrow ? 80 : 128}
+      mood={mood}
+      cue={cue}
+      label={t('creature.label', { name, mood: t(`creature.mood.${mood}`) })}
+    />
+  );
+  if (beside) return <div className="shrink-0 self-end">{creature}</div>;
   return (
     <div className="flex shrink-0 flex-col items-center pt-1">
-      <Creature
-        size={narrow ? 80 : 128}
-        mood={mood}
-        cue={cue}
-        label={t('creature.label', { name, mood: t(`creature.mood.${mood}`) })}
-      />
+      {creature}
       <p className="text-sm font-semibold" aria-hidden="true">
         {name}
       </p>
@@ -96,6 +103,7 @@ export function Chat({ creatureName, param }: { creatureName: string; param: str
   const account = useAccount();
   const { run, attempt, error, client } = useAction();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const place = useCreaturePlace();
   const scroller = useRef<HTMLDivElement>(null);
   // Ob der Verlauf unten steht, gilt immer für ein bestimmtes Gespräch.
   const [scrollState, setScrollState] = useState({ conversationId: '', atBottom: true });
@@ -182,7 +190,6 @@ export function Chat({ creatureName, param }: { creatureName: string; param: str
             ? t('chat.main')
             : conversation?.data.title || t('chat.untitled')}
         </h1>
-        {conversation && <Jobs conversationId={conversation.id} creatureName={creatureName} />}
         <Plan creatureName={creatureName} />
         <ConnectionBadge className="md:hidden" />
       </header>
@@ -200,11 +207,11 @@ export function Chat({ creatureName, param }: { creatureName: string; param: str
         </SheetContent>
       </Sheet>
 
-      <Watcher name={creatureName} />
+      {place === 'top' && <Watcher name={creatureName} />}
 
       <div
         ref={scroller}
-        className="min-h-0 flex-1 overflow-y-auto mask-t-from-[2.5rem] [scrollbar-gutter:stable]"
+        className="min-h-0 flex-1 overflow-y-auto [mask-image:linear-gradient(to_bottom,transparent,black_1.5rem)] [scrollbar-gutter:stable]"
         onScroll={(e) => {
           const el = e.currentTarget;
           const bottom = el.scrollHeight - el.scrollTop - el.clientHeight < BOTTOM_THRESHOLD;
@@ -216,7 +223,7 @@ export function Chat({ creatureName, param }: { creatureName: string; param: str
           if (bottom !== atBottom) setAtBottom(bottom);
         }}
       >
-        <div ref={content} className="mx-auto w-full max-w-3xl px-4 pt-10 pb-6 md:px-6">
+        <div ref={content} className="mx-auto w-full max-w-3xl px-4 pt-6 pb-6 md:px-6">
           {messages.length === 0 ? (
             <div className="grid justify-items-center gap-3 pt-6 text-center">
               <h2 className="text-2xl font-semibold tracking-tight">
@@ -303,19 +310,28 @@ export function Chat({ creatureName, param }: { creatureName: string; param: str
             {t('chat.jump')}
           </Button>
         )}
+        <InstallHint />
+        <LimitBanner />
         <ErrorNote error={error} className="px-2" />
-        <Composer
-          placeholder={t('chat.placeholder', { name: creatureName })}
-          busy={busy}
-          disabled={status !== 'online'}
-          focusKey={conversation?.id ?? null}
-          onSend={(text) => void send(text)}
-          onStop={() => {
-            if (conversation) {
-              void attempt(() => client.request('chat.stop', { conversationId: conversation.id }));
-            }
-          }}
-        />
+        <div className="flex items-end gap-2">
+          {place === 'composer' && <Watcher name={creatureName} beside />}
+          <div className="grid min-w-0 flex-1 gap-1.5">
+            <Composer
+              placeholder={t('chat.placeholder', { name: creatureName })}
+              busy={busy}
+              disabled={status !== 'online'}
+              conversationId={conversation?.id ?? null}
+              onSend={(text) => void send(text)}
+              onStop={() => {
+                if (conversation) {
+                  void attempt(() =>
+                    client.request('chat.stop', { conversationId: conversation.id }),
+                  );
+                }
+              }}
+            />
+          </div>
+        </div>
         <p className="hidden text-center text-xs text-muted-foreground md:block">
           {t('chat.hint')}
         </p>

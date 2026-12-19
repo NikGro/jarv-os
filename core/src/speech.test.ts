@@ -69,6 +69,8 @@ describe('Sprach-Pipeline', () => {
     expect(audio.readUInt32LE(24)).toBe(22050);
     expect(audio.subarray(44).toString('utf8', 0, 21)).toBe('de_DE-thorsten-medium');
     expect(audio.length).toBe(44 + 21 + 10);
+    const deep = await speech.synthesize('Hello', 'en-GB', 'deep');
+    expect(deep.subarray(44).toString('utf8', 0, 17)).toBe('en_GB-alan-medium');
   });
 
   it('meldet fehlende und nicht erreichbare Dienste', async () => {
@@ -117,7 +119,7 @@ describe('Sprach-Pipeline', () => {
     const spoken = await fetch(`${origin}${SPEECH_SYNTHESIZE_PATH}`, {
       method: 'POST',
       headers: { ...auth, 'content-type': 'application/json' },
-      body: JSON.stringify({ text: 'Hello', language: 'en' }),
+      body: JSON.stringify({ text: 'Hello', language: 'en', voice: 'clear' }),
     });
     expect(spoken.headers.get('content-type')).toBe('audio/wav');
     expect((await spoken.arrayBuffer()).byteLength).toBe(44 + 'en_US-lessac-medium'.length + 10);

@@ -74,6 +74,44 @@
     );
   }
 
+  /*
+   * Scrollleisten im Stil der Oberfläche: ein schmaler, runder Griff in der Akzentfarbe auf
+   * einer Spur aus feinen Punkten. Firefox kennt nur Farbe und Breite.
+   */
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: radial-gradient(circle, var(--border) 1px, transparent 1.5px) center / 10px 8px
+      repeat-y;
+  }
+  ::-webkit-scrollbar-thumb {
+    border: 3px solid transparent;
+    border-radius: 9999px;
+    background: color-mix(in oklab, var(--primary) 45%, transparent) padding-box;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: color-mix(in oklab, var(--primary) 70%, transparent) padding-box;
+  }
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+  @supports (-moz-appearance: none) {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: color-mix(in oklab, var(--primary) 45%, transparent) transparent;
+    }
+  }
+
+  /* Datumsfelder auf iOS haben sonst eine feste Mindestbreite und ragen über den Rand. */
+  input[type='date'] {
+    @apply min-w-0 appearance-none;
+  }
+  input::-webkit-date-and-time-value {
+    text-align: start;
+  }
+
   /* SVG-Icons drehen sich um ihre Mitte. */
   svg {
     transform-box: fill-box;
@@ -87,6 +125,14 @@
       animation-duration: 0.01ms !important;
       transition-duration: 0.01ms !important;
     }
+  }
+}
+
+/* Waagerecht scrollende Leisten wie Reiter zeigen keine Scrollleiste. */
+@utility scrollbar-none {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
   }
 }
 

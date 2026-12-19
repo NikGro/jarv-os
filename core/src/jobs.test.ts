@@ -1,5 +1,6 @@
 import type { JarvObject, WatchStart } from '@jarvos/schema';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Journal } from './journal.js';
 import { Jobs, KEEP_ENDED_MS, OUTPUT_INTERVAL_MS, TAIL_LINES } from './jobs.js';
 import { Store } from './store.js';
 import type { WatchHandlers } from './watchers.js';
@@ -48,7 +49,10 @@ afterEach(() => {
 describe('Hintergrundprozesse', () => {
   it('laufen ohne Filter, zeigen ihre letzten Zeilen und wecken den Agenten am Ende', () => {
     const { id } = jobs.startProcess(conversationId, 'Build', 'make all');
-    expect(runs[0]?.start).toEqual({ command: 'make all', pattern: '', ignoreCase: false });
+    expect(runs[0]?.start).toEqual({
+      command: 'make all',
+      env: {},
+    });
     expect(job(id).data).toMatchObject({ type: 'process', state: 'running', detail: 'make all' });
 
     for (let i = 0; i < TAIL_LINES + 5; i += 1) runs[0]?.on.line(`Zeile ${String(i)}`);
@@ -65,6 +69,17 @@ describe('Hintergrundprozesse', () => {
     expect(event?.data.text).toContain('Exit code 0.');
     expect(event?.data.event).toMatchObject({ source: 'process', title: 'Build', sourceId: id });
     expect(event?.data.event?.payload).toContain(`Zeile ${String(TAIL_LINES + 4)}`);
+  });
+
+  it('bekommen Passwörter als Umgebungsvariablen und zeigen statt des Werts den Namen', () => {
+    const { id } = jobs.startProcess(conversationId, 'Sync', 'rsync', {
+      NAS_PASSWORD: 'geheim-123',
+    });
+    expect(runs[0]?.start.env).toEqual({ NAS_PASSWORD: 'geheim-123' });
+    runs[0]?.on.line('Anmeldung mit geheim-123');
+    runs[0]?.on.exit(1, '');
+    expect(job(id).data.output).toBe('Anmeldung mit [NAS_PASSWORD]');
+    expect(events()[0]?.data.event?.payload).not.toContain('geheim-123');
   });
 
   it('melden einen Fehler mit dem Grund, wenn nichts ausgegeben wurde', () => {
@@ -153,5 +168,33 @@ describe('Neustart', () => {
     );
     expect(left.map((o) => [o.data.title, o.data.state])).toEqual([['Läuft', 'stopped']]);
     restarted.close();
+  });
+});
+
+describe('Journal', () => {
+  it('hält fest, was beendete Jobs getan haben; stille Wächter-Durchgänge nicht', () => {
+    const journal = new Journal(':memory:');
+    const noted = new Jobs({ store, open, journal });
+    const { id } = noted.startProcess(conversationId, 'Build', 'make all');
+    runs.at(-1)?.on.exit(2, '');
+    noted.watcherEnded(noted.watcherStarted(conversationId, 'sync', 'ls'), 'done', 'Alles gut.', {
+      quiet: true,
+    });
+    noted.watcherEnded(noted.watcherStarted(conversationId, 'sync', 'crontab'), 'failed', '', {
+      quiet: true,
+    });
+    expect(job(id).data.state).toBe('failed');
+    expect(journal.recent(5)).toMatchObject([
+      {
+        kind: 'process',
+        state: 'failed',
+        channel: 'web',
+        conversationId,
+        subject: 'Build',
+        summary: 'Exit code 2.',
+      },
+      { kind: 'sync', state: 'failed', subject: '' },
+    ]);
+    noted.close();
   });
 });

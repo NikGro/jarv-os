@@ -6,7 +6,9 @@ type Message = JarvObject<'message'>;
 /** Was der Agent zu jedem Punkt herausfinden soll. */
 const topicBriefs: Record<HatchingTopic, string> = {
   address:
-    'what to call them: their real name (save it with set_name) and, if they have one, a nickname or a wish for how to be addressed (save that in the user memory)',
+    'what to call them: their real first and last name (save both with update_profile) and, if they have one, a nickname or a wish for how to be addressed (save that in the user memory)',
+  details:
+    'their birthday and where they live, for birthday wishes, weather and routes (save both with update_profile; mention that the place is looked up on OpenStreetMap). Ask once in a light way; if they would rather not say, accept it and move on',
   life: 'a bit about their life: what they do, who and what matters to them',
   help: 'what they want your help with',
   character:
@@ -17,6 +19,7 @@ const topicBriefs: Record<HatchingTopic, string> = {
 export function hatchingAgenda(first: boolean): AgendaItem[] {
   const topics: HatchingTopic[] = [
     'address',
+    'details',
     'life',
     'help',
     ...(first ? ['character' as const] : []),

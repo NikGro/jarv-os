@@ -1,34 +1,64 @@
 import { z } from 'zod';
-import { Profile, Username, type Person, type SessionInfo } from './access.js';
-import type { WorkspaceEntry, WorkspaceFile, WorkspaceStatus } from './workspace.js';
+import { Profile, Role, Username, type Invite, type Person, type SessionInfo } from './access.js';
+import type {
+  BrowserView,
+  CommandRecord,
+  WorkspaceEntry,
+  WorkspaceFile,
+  WorkspaceStatus,
+} from './workspace.js';
 import { WORKSPACE_TEXT_LIMIT } from './workspace.js';
 import type { SpeechStatus } from './speech.js';
-import type { PairingInvite, RemoteStatus } from './remote.js';
-import { ApprovalScope, Channel, ObjectId } from './objects.js';
+import { VaultInput, type VaultEntry } from './vault.js';
+import {
+  ApprovalScope,
+  Channel,
+  ObjectId,
+  type ConnectorProvider,
+  type JobState,
+  type JobType,
+  type WatcherKind,
+} from './objects.js';
 import {
   SKILL_BODY_LIMIT,
   SkillDescription,
+  CatalogSource,
   SkillName,
   type Skill,
   type SkillSummary,
+  type CatalogSkill,
   type ToolInfo,
 } from './skills.js';
 
-/** Die festen Wissensbereiche, die in jedem Gespräch mitgeladen werden. */
-export const Pillar = z.enum(['character', 'user']);
+/**
+ * Die festen Wissensbereiche, die in jedem Gespräch mitgeladen werden: der Charakter für
+ * alle, Wissen über die Person und ihre Regeln je Person.
+ */
+export const Pillar = z.enum(['character', 'user', 'rules']);
 export type Pillar = z.infer<typeof Pillar>;
 
-/** Ein Eintrag im Journal, der Chronik über alle Kanäle. */
+/**
+ * Wovon ein Journal-Eintrag erzählt: einem Gespräch (zusammengefasst, sobald es still wird)
+ * oder dem Durchgang eines Helfers, Prozesses oder Wächters.
+ */
+export type JournalKind = 'conversation' | Exclude<JobType, 'watcher'> | WatcherKind;
+
+/** Ein Eintrag im Journal, der gemeinsamen Chronik des Haushalts. */
 export interface JournalEntry {
   id: number;
   at: string;
-  channel: Channel;
+  kind: JournalKind;
+  /** Wie ein Helfer, Prozess oder Wächter geendet hat; bei Gesprächen `null`. */
+  state: JobState | null;
+  channel: Channel | null;
   /** Das Gespräch, aus dem der Eintrag stammt; `null` bei alten Einträgen. */
   conversationId: string | null;
-  /** Worum der Nutzer gebeten hat, gekürzt; bei Suchtreffern der passende Ausschnitt. */
-  request: string;
-  /** Was der Agent geantwortet hat, gekürzt; bei Suchtreffern der passende Ausschnitt. */
-  response: string;
+  /** Titel des Gesprächs (leer beim Chat) oder des Helfers und Prozesses. */
+  subject: string;
+  /** Die kurze Zusammenfassung oder das Ergebnis. */
+  summary: string;
+  /** Nur bei Suchtreffern: der Ausschnitt rund um die Fundstelle; sonst leer. */
+  excerpt: string;
 }
 
 /**
@@ -44,12 +74,31 @@ export interface AccountStatus {
   source: 'stored' | 'env' | null;
   /** Zeitpunkt der letzten erfolgreichen Anfrage. */
   lastOkAt: string | null;
+  /**
+   * Ist das Kontingent des Abos erschöpft, bis wann (ISO; `until` ist `null`, wenn Claude es
+   * nicht sagt). Sonst `null`.
+   */
+  limit: { until: string | null } | null;
+}
+
+/**
+ * Ein Zeitfenster des Abo-Kontingents: `five_hour`, `seven_day` oder ein Modell mit eigenem
+ * Wochenfenster (`model`, dann mit `label`). `utilization` in Prozent.
+ */
+export interface UsageWindow {
+  kind: 'five_hour' | 'seven_day' | 'model';
+  label: string | null;
+  utilization: number;
+  resetsAt: string | null;
 }
 
 /**
  * Anfragen, die keine Objekte verändern: Gedächtnis und Skills lesen und pflegen, Läufe steuern.
  * Jede Methode hat ein Schema für ihre Parameter; die Ergebnistypen stehen in `RpcResults`.
  */
+/** So lang darf der Export eines früheren Assistenten beim Umzug höchstens sein. */
+export const MIGRATION_TEXT_LIMIT = 200_000;
+
 export const rpcMethods = {
   'memory.read': z.object({ pillar: Pillar }),
   'memory.write': z.object({ pillar: Pillar, content: z.string() }),
@@ -68,6 +117,20 @@ export const rpcMethods = {
     body: z.string().max(SKILL_BODY_LIMIT),
   }),
   'skills.delete': z.object({ name: SkillName }),
+  /** Die Skills der Kataloge, mit ihrem Zustand hier. */
+  'skills.catalog': z.object({}),
+  /** Die Anleitung eines Skills im Katalog, zum Lesen vor dem Übernehmen. */
+  'skills.catalogRead': z.object({ source: CatalogSource, name: SkillName }),
+  /** Übernimmt einen Skill aus dem Katalog mit allen Dateien. */
+  'skills.adopt': z.object({ source: CatalogSource, name: SkillName }),
+  /**
+   * Umzug von einem früheren Assistenten: Ein Helfer sortiert dessen Export in Gedächtnis,
+   * Charakter, Skills und, mit `chats`, frühere Gespräche ins Journal.
+   */
+  'migration.import': z.object({
+    text: z.string().trim().min(1).max(MIGRATION_TEXT_LIMIT),
+    chats: z.boolean(),
+  }),
   /** Die Werkzeuge, die der Agent gerade hat. */
   'tools.list': z.object({}),
   'chat.stop': z.object({ conversationId: ObjectId }),
@@ -83,11 +146,25 @@ export const rpcMethods = {
   'account.login.pending': z.object({}),
   'account.check': z.object({}),
   'account.disconnect': z.object({}),
-  /** Alle Konten; jede angemeldete Person darf weitere anlegen und entfernen. */
+  /** Die Kontingente des Abos; `null`, wenn Claude sie gerade nicht nennt. */
+  'account.usage': z.object({}),
+  /** Alle Konten. Anlegen, Rollen und Einladungen nur für Administratoren. */
   'people.list': z.object({}),
-  'people.create': z.object({ username: Username, password: z.string().min(1).max(200) }),
-  /** Entfernt ein Konto mit seinen Gesprächen und dem Wissen über die Person. */
+  'people.create': z.object({
+    username: Username,
+    password: z.string().min(1).max(200),
+    role: Role.default('user'),
+  }),
+  /**
+   * Entfernt ein Konto mit seinen Gesprächen und dem Wissen über die Person: das eigene
+   * oder, als Administrator, ein fremdes. Das letzte Konto zu entfernen setzt Jarv-OS zurück.
+   */
   'people.remove': z.object({ id: z.string().min(1).max(100) }),
+  'people.setRole': z.object({ id: z.string().min(1).max(100), role: Role }),
+  /** Erzeugt einen Einladungslink für ein neues Konto mit dieser Rolle. */
+  'people.invite': z.object({ role: Role }),
+  /** Setzt Jarv-OS auf Werkseinstellungen zurück und startet neu; nur für Administratoren. */
+  'system.reset': z.object({}),
   /** Speichert das eigene Profil. */
   'profile.write': Profile,
   'onboarding.finish': z.object({}),
@@ -108,11 +185,35 @@ export const rpcMethods = {
     id: ObjectId,
     decision: z.union([ApprovalScope, z.literal('deny')]),
   }),
+  'vault.list': z.object({}),
+  /** Legt einen Eintrag an oder ändert ihn. */
+  'vault.save': VaultInput,
+  'vault.delete': z.object({ id: z.string().min(1).max(100) }),
+  /** Zeigt das Passwort eines Eintrags; nur für die Person, der er gehört. */
+  'vault.reveal': z.object({ id: z.string().min(1).max(100) }),
+  /** Beantwortet die Bitte des Agenten um ein Passwort; `null` lehnt ab. */
+  'vault.answer': z.object({
+    id: ObjectId,
+    secret: z.string().min(1).max(4000).nullable(),
+    username: z.string().trim().max(200).optional(),
+  }),
+  /** Welche Anbieter sich verbinden lassen. */
+  'connectors.available': z.object({}),
+  /** Beginnt die Anmeldung bei Google; `origin` ist die Adresse, unter der Jarv-OS offen ist. */
+  'connectors.google': z.object({ origin: z.url({ protocol: /^https?$/ }) }),
+  /** Beginnt die Anmeldung bei Microsoft mit Gerätecode. */
+  'connectors.microsoft': z.object({}),
+  /** Verbindet iCloud mit Apple-ID und app-spezifischem Passwort. */
+  'connectors.icloud': z.object({
+    username: z.string().trim().min(3).max(200),
+    password: z.string().trim().min(1).max(200),
+  }),
+  'connectors.remove': z.object({ id: ObjectId }),
   'speech.status': z.object({}),
-  'remote.status': z.object({}),
-  /** Erzeugt einen Kopplungs-Link für die App; `local` ist die Adresse im Heimnetz. */
-  'remote.invite': z.object({ local: z.url({ protocol: /^https?$/ }).nullable() }),
   'workspace.status': z.object({}),
+  /** Was der Browser im Arbeitsplatz zuletzt gezeigt hat. */
+  'workspace.browser': z.object({}),
+  'workspace.history': z.object({}),
   'workspace.list': z.object({ path: z.string().max(1000).default('') }),
   'workspace.read': z.object({ path: z.string().min(1).max(1000) }),
   'workspace.write': z.object({
@@ -133,10 +234,19 @@ export interface RpcResults {
   'journal.search': JournalEntry[];
   'approvals.decide': null;
   'jobs.stop': null;
+  'vault.list': VaultEntry[];
+  'vault.save': VaultEntry;
+  'vault.delete': null;
+  'vault.reveal': { secret: string };
+  'vault.answer': null;
   'skills.list': SkillSummary[];
   'skills.read': Skill;
   'skills.write': null;
   'skills.delete': null;
+  'skills.catalog': CatalogSkill[];
+  'skills.catalogRead': string;
+  'skills.adopt': null;
+  'migration.import': null;
   'tools.list': ToolInfo[];
   'chat.stop': null;
   'chat.retry': null;
@@ -147,19 +257,28 @@ export interface RpcResults {
   'account.login.pending': { url: string | null };
   'account.check': AccountStatus;
   'account.disconnect': AccountStatus;
+  'account.usage': UsageWindow[] | null;
   'people.list': Person[];
   'people.create': Person;
   'people.remove': null;
+  'people.setRole': Person;
+  'people.invite': Invite;
+  'system.reset': null;
   'profile.write': Person;
   'onboarding.finish': Person;
   'onboarding.hatch': { conversationId: string; started: boolean };
   'access.sessions': SessionInfo[];
   'access.revoke': null;
   'access.changePassword': null;
+  'connectors.available': Record<ConnectorProvider, boolean>;
+  'connectors.google': { url: string };
+  'connectors.microsoft': { userCode: string; verificationUri: string };
+  'connectors.icloud': null;
+  'connectors.remove': null;
   'speech.status': SpeechStatus;
-  'remote.status': RemoteStatus;
-  'remote.invite': PairingInvite;
   'workspace.status': WorkspaceStatus;
+  'workspace.browser': BrowserView | null;
+  'workspace.history': CommandRecord[];
   'workspace.list': WorkspaceEntry[];
   'workspace.read': WorkspaceFile;
   'workspace.write': null;
@@ -177,6 +296,8 @@ export const Topic = z.enum([
   'account',
   'access',
   'workspace',
-  'remote',
+  'commands',
+  'vault',
+  'browser',
 ]);
 export type Topic = z.infer<typeof Topic>;

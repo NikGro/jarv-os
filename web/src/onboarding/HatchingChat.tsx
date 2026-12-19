@@ -21,7 +21,6 @@ export function HatchingChat({ name }: { name: string }) {
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [startError, setStartError] = useState<string | null>(null);
   const log = useRef<HTMLOListElement>(null);
-  const input = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (status !== 'online' || conversationId) return;
@@ -51,23 +50,17 @@ export function HatchingChat({ name }: { name: string }) {
     if (follow.current) log.current?.scrollTo({ top: log.current.scrollHeight });
   }, [last?.data.text, messages.length]);
 
-  // Bei einer neuen Nachricht rutscht das Eingabefeld wieder über die Leiste, nicht bei jedem Wort.
-  useEffect(() => {
-    if (messages.length > 0)
-      input.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-  }, [messages.length]);
-
   const send = (text: string) => {
     follow.current = true;
     if (conversationId) void run(sendAction(conversationId, text));
   };
 
   return (
-    <div className="grid gap-3">
+    <div className="flex min-h-0 flex-1 flex-col gap-3">
       <ol
         ref={log}
         aria-live="polite"
-        className="grid h-[max(16rem,calc(100dvh-28rem))] grid-cols-[minmax(0,1fr)] content-start gap-5 overflow-y-auto rounded-3xl border bg-background/60 p-4"
+        className="grid min-h-40 flex-1 grid-cols-[minmax(0,1fr)] content-start gap-5 overflow-y-auto rounded-3xl border bg-background/60 p-4"
         onScroll={(e) => {
           const el = e.currentTarget;
           follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48;
@@ -92,8 +85,7 @@ export function HatchingChat({ name }: { name: string }) {
         ))}
       </ol>
       <ErrorNote error={startError ?? error} />
-      {/* Der Abstand unten hält das Feld beim Mitlaufen über der Leiste mit Zurück und Weiter */}
-      <div ref={input} className="scroll-mb-28">
+      <div className="shrink-0">
         {done ? (
           <div className="flex items-center gap-3 rounded-3xl border border-primary/30 bg-primary/8 p-4">
             <span className="grid size-10 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground">
@@ -109,7 +101,7 @@ export function HatchingChat({ name }: { name: string }) {
             placeholder={t('chat.placeholder', { name })}
             busy={busy}
             disabled={status !== 'online' || !conversationId}
-            focusKey={conversationId}
+            conversationId={conversationId}
             onSend={send}
             onStop={() => {
               if (conversationId) {

@@ -1,6 +1,13 @@
-import { createSdkMcpServer, query, tool, type SDKMessage } from '@anthropic-ai/claude-agent-sdk';
+import {
+  createSdkMcpServer,
+  query,
+  tool,
+  type SDKControlGetUsageResponse,
+  type SDKMessage,
+  type SDKUserMessage,
+} from '@anthropic-ai/claude-agent-sdk';
+import { DEFAULT_MODELS, type ModelChoice, type UsageWindow } from '@jarvos/schema';
 import { TOKEN_ENV, type Credentials, type Verdict } from '../account.js';
-import { models } from './models.js';
 import type {
   AgentOutput,
   AgentProvider,
@@ -13,24 +20,26 @@ const SERVER_NAME = 'jarvos';
 const TOOL_PREFIX = `mcp__${SERVER_NAME}__`;
 /** Das eingebaute Werkzeug von Claude Code, mit dem der Agent Subagenten startet. */
 const AGENT_TOOL = 'Agent';
+/** Eingebaute Werkzeuge von Claude Code für das Web: suchen und Seiten lesen. */
+export const WEB_TOOLS = ['WebSearch', 'WebFetch'] as const;
 
 const toolName = (name: string) =>
   name.startsWith(TOOL_PREFIX) ? name.slice(TOOL_PREFIX.length) : name;
 
 /**
- * Der Helfer, an den der Agent Teilaufgaben abgibt. Er arbeitet mit dem Arbeitsmodell und
- * denselben Jarv-OS-Werkzeugen, startet aber selbst keine weiteren Subagenten.
+ * Der Helfer, an den der Agent Teilaufgaben abgibt. Er arbeitet mit dem Modell für Subagenten
+ * und denselben Jarv-OS-Werkzeugen, startet aber selbst keine weiteren Subagenten.
  */
-const subagents = {
+const subagents = (model: string) => ({
   helper: {
     description:
       'A helper for a self-contained part of the work: research, reading or processing files, or a step that can run in parallel with others. Give it everything it needs in the prompt; it reports back a summary.',
     prompt:
       'You are a helper of a personal assistant. Do the task you are given with the tools you have, then reply with a short summary of what you did and found. You do not talk to the user directly.',
-    model: models.worker,
+    model,
     disallowedTools: [AGENT_TOOL],
   },
-};
+});
 
 const taskStates = { completed: 'done', failed: 'failed', stopped: 'stopped' } as const;
 
@@ -63,6 +72,25 @@ function claudeEnv(token: string, configDir: string): NodeJS.ProcessEnv {
   };
   for (const name of foreignAuth) env[name] = undefined;
   return env;
+}
+
+/** Unix-Sekunden als ISO-Zeit; ohne Angabe `null`. */
+const isoFromSeconds = (seconds: number | undefined): string | null =>
+  seconds === undefined ? null : new Date(seconds * 1000).toISOString();
+
+/**
+ * Was eine Nachricht des SDK über das Kontingent des Abos sagt: erschöpft bis wann, wieder
+ * frei (`false`) oder nichts (`undefined`).
+ */
+export function limitOf(message: SDKMessage): string | null | false | undefined {
+  if (message.type === 'rate_limit_event') {
+    const { status, resetsAt } = message.rate_limit_info;
+    return status === 'rejected' ? isoFromSeconds(resetsAt) : false;
+  }
+  if (message.type === 'system' && message.subtype === 'api_retry' && message.usage_limit) {
+    return isoFromSeconds(message.usage_limit.resets_at);
+  }
+  return undefined;
 }
 
 /** Übersetzt eine Nachricht des SDK in das, was Jarv-OS braucht. Alles andere wird ignoriert. */
@@ -102,6 +130,9 @@ export function mapSdkMessage(message: SDKMessage): AgentOutput | null {
     case 'assistant':
       if (message.error && authErrors.has(message.error)) {
         return { type: 'error', reason: 'not_connected', detail: message.error };
+      }
+      if (message.error === 'rate_limit') {
+        return { type: 'error', reason: 'limited', detail: message.error };
       }
       return null;
     case 'system':
@@ -160,6 +191,8 @@ export interface ClaudeProviderOptions {
   workDir: string;
   configDir: string;
   credentials: Credentials;
+  /** Die Modelle, die gerade gelten; wird bei jedem Lauf neu gelesen. */
+  models: () => ModelChoice;
 }
 
 /** Wie lange eine Prüfanfrage höchstens dauern darf. */
@@ -178,7 +211,7 @@ export async function verifyClaudeToken(
     const messages = query({
       prompt: 'Reply with OK.',
       options: {
-        model: models.fast,
+        model: DEFAULT_MODELS.fast,
         tools: [],
         maxTurns: 1,
         settingSources: [],
@@ -202,11 +235,83 @@ export async function verifyClaudeToken(
   }
 }
 
+type RateLimits = NonNullable<SDKControlGetUsageResponse['rate_limits']>;
+interface RateWindow {
+  utilization: number | null;
+  resets_at: string | null;
+}
+
+/** Bringt die Kontingente, wie Claude Code sie meldet, in die Form von Jarv-OS. */
+export function usageWindows(limits: RateLimits): UsageWindow[] {
+  const windows: UsageWindow[] = [];
+  const add = (kind: UsageWindow['kind'], label: string | null, window?: RateWindow | null) => {
+    if (window?.utilization == null) return;
+    windows.push({ kind, label, utilization: window.utilization, resetsAt: window.resets_at });
+  };
+  add('five_hour', null, limits.five_hour);
+  add('seven_day', null, limits.seven_day);
+  add('model', 'Opus', limits.seven_day_opus);
+  add('model', 'Sonnet', limits.seven_day_sonnet);
+  for (const window of limits.model_scoped ?? []) add('model', window.display_name, window);
+  return windows;
+}
+
+/** Wie lange das Abfragen der Kontingente höchstens dauern darf. */
+const USAGE_TIMEOUT_MS = 20_000;
+
+/**
+ * Fragt die Kontingente des Abos ab. Das SDK bietet dafür nur eine ausdrücklich
+ * experimentelle Abfrage; sie bleibt deshalb hier gekapselt, und jeder Fehler ergibt `null`.
+ */
+export async function readClaudeUsage(
+  token: string,
+  options: Pick<ClaudeProviderOptions, 'workDir' | 'configDir'>,
+): Promise<UsageWindow[] | null> {
+  const abortController = new AbortController();
+  const timer = setTimeout(() => {
+    abortController.abort();
+  }, USAGE_TIMEOUT_MS);
+  // Die Abfrage braucht eine offene Sitzung; dieser Eingang schickt nie eine Nachricht.
+  const idle: AsyncIterable<SDKUserMessage> = {
+    [Symbol.asyncIterator]: () => ({
+      next: () =>
+        new Promise<IteratorResult<SDKUserMessage>>((resolve) => {
+          abortController.signal.addEventListener('abort', () => {
+            resolve({ done: true, value: undefined });
+          });
+        }),
+    }),
+  };
+  try {
+    const session = query({
+      prompt: idle,
+      options: {
+        model: DEFAULT_MODELS.fast,
+        tools: [],
+        settingSources: [],
+        persistSession: false,
+        cwd: options.workDir,
+        env: claudeEnv(token, options.configDir),
+        abortController,
+      },
+    });
+    const usage = await session.usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET({
+      skipBehaviors: true,
+    });
+    return usage.rate_limits ? usageWindows(usage.rate_limits) : null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+    abortController.abort();
+  }
+}
+
 /**
  * Claude über Claude Code im Hintergrund, gesteuert vom Agent SDK.
  * Der Zugang kommt aus dem verbundenen Claude-Konto des Nutzers.
- * Von den eingebauten Werkzeugen ist nur das Starten von Subagenten an; sonst arbeitet der
- * Agent mit Jarv-OS-Werkzeugen.
+ * Von den eingebauten Werkzeugen ist nur das Starten von Subagenten an (nicht in
+ * eigenständigen Läufen); sonst arbeitet der Agent mit Jarv-OS-Werkzeugen.
  */
 export class ClaudeProvider implements AgentProvider {
   constructor(private readonly options: ClaudeProviderOptions) {}
@@ -227,15 +332,20 @@ export class ClaudeProvider implements AgentProvider {
       abortController.abort();
     });
 
+    const models = this.options.models();
     const messages = query({
       prompt: input.prompt,
       options: {
-        model: models.main,
+        model: models[input.model ?? 'main'],
         systemPrompt: input.systemPrompt,
-        tools: [AGENT_TOOL],
-        agents: subagents,
+        ...(input.standalone
+          ? { tools: [], persistSession: false }
+          : { tools: [AGENT_TOOL, ...WEB_TOOLS], agents: subagents(models.worker) }),
         mcpServers: { [SERVER_NAME]: server },
-        allowedTools: [AGENT_TOOL, ...input.tools.map((t) => `${TOOL_PREFIX}${t.name}`)],
+        allowedTools: [
+          ...(input.standalone ? [] : [AGENT_TOOL, ...WEB_TOOLS]),
+          ...input.tools.map((t) => `${TOOL_PREFIX}${t.name}`),
+        ],
         permissionMode: 'dontAsk',
         settingSources: [],
         includePartialMessages: true,
@@ -248,6 +358,8 @@ export class ClaudeProvider implements AgentProvider {
 
     try {
       for await (const message of messages) {
+        const limit = limitOf(message);
+        if (limit !== undefined) credentials.limit(limit);
         const output = mapSdkMessage(message);
         if (!output) continue;
         if (output.type === 'done') credentials.report(true);

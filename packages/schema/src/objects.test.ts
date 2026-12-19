@@ -6,14 +6,13 @@ describe('parseObjectData', () => {
     expect(parseObjectData('task', { title: '  Zählerstand melden ' })).toEqual({
       title: 'Zählerstand melden',
       done: false,
-      due: null,
-      assignee: 'user',
       notes: '',
+      mode: 'together',
       owner: null,
     });
   });
 
-  it('gibt dem Wesen ein Standard-Aussehen und erlaubt ein Accessoire pro Stelle', () => {
+  it('gibt dem Wesen ein Standard-Aussehen und eine Stimme und erlaubt genau ein optionales Accessoire', () => {
     const base = { name: 'Nova', color: '#f2780c' };
     expect(parseObjectData('creature', base)).toEqual({
       ...base,
@@ -22,12 +21,16 @@ describe('parseObjectData', () => {
       glasses: 'none',
       texture: 'fluffy',
       accessories: [],
+      voice: 'warm',
     });
     const parse = (accessories: string[]) =>
       parseObjectData('creature', { ...base, accessories }).accessories;
-    expect(parse(['beanie', 'bow', 'scarf', 'blush'])).toEqual(['beanie', 'bow', 'scarf', 'blush']);
-    // Zwei Hüte gehen nicht; ungültige Listen fallen auf „keine“ zurück
-    expect(parse(['beanie', 'crown'])).toEqual([]);
+    expect(parse(['beanie', 'bow', 'scarf', 'blush'])).toEqual(['beanie']);
+    // Auch bei älteren Kombinationen bleibt das erste Extra erhalten.
+    expect(parse(['beanie', 'crown'])).toEqual(['beanie']);
+    expect(
+      parseObjectData('creature', { ...base, glassesColor: '#abcdef', accessoryColor: 'red' }),
+    ).toMatchObject({ glassesColor: '#abcdef', accessoryColor: undefined });
   });
 
   it('ersetzt unbekannte Werte älterer Versionen durch den Standard', () => {
@@ -36,17 +39,28 @@ describe('parseObjectData', () => {
     expect(parseObjectData('creature', old)).not.toHaveProperty('ears');
   });
 
+  it('liest Wächter-Jobs älterer Versionen unter dem neuen Namen', () => {
+    const job = {
+      conversationId: 'c1',
+      type: 'watcher',
+      title: 'Prüfung',
+      detail: '',
+      watcher: 'ways',
+    };
+    expect(parseObjectData('job', job).watcher).toBe('sync');
+  });
+
   it('lehnt ungültige Farben des Wesens ab', () => {
     expect(() => parseObjectData('creature', { name: 'Nova', color: 'orange' })).toThrow();
   });
 });
 
 describe('toggleAccessory', () => {
-  it('legt an, legt ab und tauscht an derselben Stelle', () => {
+  it('legt an, legt ab und ersetzt auch an anderer Stelle', () => {
     expect(toggleAccessory([], 'beanie')).toEqual(['beanie']);
-    expect(toggleAccessory(['beanie', 'scarf'], 'beanie')).toEqual(['scarf']);
-    expect(toggleAccessory(['beanie', 'scarf'], 'crown')).toEqual(['scarf', 'crown']);
-    expect(toggleAccessory(['bow'], 'bowtie')).toEqual(['bow', 'bowtie']);
+    expect(toggleAccessory(['beanie', 'scarf'], 'beanie')).toEqual([]);
+    expect(toggleAccessory(['beanie', 'scarf'], 'crown')).toEqual(['crown']);
+    expect(toggleAccessory(['bow'], 'bowtie')).toEqual(['bowtie']);
     expect(toggleAccessory(['headphones'], 'halo')).toEqual(['halo']);
   });
 });

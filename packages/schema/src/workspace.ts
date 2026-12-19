@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { TRIGGER_RUN_LIMIT } from './objects.js';
+import { SecretEnvName } from './vault.js';
 /** Ein Eintrag im Zuhause des Arbeitsplatzes. `path` ist relativ zum Zuhause. */
 export interface WorkspaceEntry {
   name: string;
@@ -28,6 +30,21 @@ export interface CommandResult {
   durationMs: number;
 }
 
+/** So viele Befehle des Agenten zeigt der Verlauf im Terminal höchstens. */
+export const COMMAND_HISTORY_LIMIT = 50;
+/** So viele Zeichen je Ausgabe hält der Verlauf, die letzten. */
+export const COMMAND_HISTORY_OUTPUT = 4000;
+
+/** Ein Befehl, den der Agent im Arbeitsplatz ausgeführt hat, für den Verlauf im Terminal. */
+export interface CommandRecord {
+  id: string;
+  command: string;
+  cwd: string | null;
+  startedAt: string;
+  /** `null`, solange er läuft. */
+  result: CommandResult | null;
+}
+
 /**
  * Zustand des Arbeitsplatzes: `missing` ohne eingerichteten Arbeitsplatz (z. B. in der
  * Entwicklung), `offline`, wenn der Container nicht antwortet.
@@ -41,37 +58,60 @@ export interface WorkspaceStatus {
 /** Größte Datei, die Arbeitsplatz und Oberfläche als Text lesen und schreiben. */
 export const WORKSPACE_TEXT_LIMIT = 1024 * 1024;
 
-/** Pfad des Terminals: im Core für Browser, im Arbeitsplatz für den Core. */
-export const TERMINAL_PATH = '/terminal';
-
-/** Nachrichten vom Terminal-Client; die Ausgabe kommt als rohe Bytes zurück. */
-export const TerminalInput = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('input'), data: z.string().max(65_536) }),
-  z.object({
-    type: z.literal('resize'),
-    cols: z.number().int().min(10).max(500),
-    rows: z.number().int().min(5).max(500),
-  }),
-]);
-export type TerminalInput = z.infer<typeof TerminalInput>;
-
-/** Pfad, unter dem der Core im Arbeitsplatz einen Beobachter startet. */
+/** Pfad, unter dem der Core im Arbeitsplatz einen laufenden Befehl startet. */
 export const WATCH_PATH = '/watch';
 
 /**
- * Erste Nachricht an `WATCH_PATH`: welcher Befehl durch welchen Filter läuft. Ohne Filter kommt
- * jede Zeile an, so laufen auch Hintergrundprozesse.
+ * Erste Nachricht an `WATCH_PATH`: welcher Befehl läuft. Jede Zeile seiner Ausgabe kommt an;
+ * so laufen Hintergrundprozesse, Skript-Auslöser und die Abläufe von Auslösern.
  */
 export const WatchStart = z.object({
-  command: z.string().min(1).max(2000),
-  pattern: z.string().max(500).default(''),
-  ignoreCase: z.boolean().default(false),
+  command: z.string().min(1).max(TRIGGER_RUN_LIMIT),
+  /** Zusätzliche Umgebungsvariablen für den Befehl, etwa Passwörter aus dem Tresor. */
+  env: z.record(SecretEnvName, z.string()).optional(),
+  /**
+   * Ob der Befehl mit `jarvos-prompt` den Agenten wecken und mit `jarvos-event` dem
+   * Ereignis-Wächter Neues geben darf (Ablauf eines Auslösers).
+   */
+  prompts: z.boolean().optional(),
 });
 export type WatchStart = z.infer<typeof WatchStart>;
 
-/** Was der Arbeitsplatz von einem Beobachter meldet: passende Zeilen und das Ende. */
+/** Was der Arbeitsplatz von einem laufenden Befehl meldet: Zeilen, Weckrufe, Neues und das Ende. */
 export const WatchOutput = z.discriminatedUnion('type', [
   z.object({ type: z.literal('line'), text: z.string() }),
   z.object({ type: z.literal('exit'), code: z.number().int().nullable(), error: z.string() }),
+  /** Der Befehl hat mit `jarvos-prompt` einen Auftrag (und auf Wunsch Daten) geschickt. */
+  z.object({ type: z.literal('prompt'), text: z.string(), data: z.string().nullable() }),
+  /** Der Befehl hat mit `jarvos-event` Neues für den Ereignis-Wächter geschickt. */
+  z.object({ type: z.literal('event'), data: z.string() }),
 ]);
 export type WatchOutput = z.infer<typeof WatchOutput>;
+
+/** Was der Browser im Arbeitsplatz tun soll. Selektoren sind Playwright-Selektoren. */
+export const BrowserAction = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('open'), url: z.url({ protocol: /^https?$/ }) }),
+  z.object({ type: z.literal('click'), selector: z.string().min(1).max(1000) }),
+  z.object({
+    type: z.literal('type'),
+    selector: z.string().min(1).max(1000),
+    text: z.string().max(10_000),
+    submit: z.boolean().default(false),
+  }),
+  z.object({ type: z.literal('press'), key: z.string().min(1).max(50) }),
+  z.object({ type: z.literal('back') }),
+  z.object({ type: z.literal('read') }),
+  z.object({ type: z.literal('close') }),
+]);
+export type BrowserAction = z.input<typeof BrowserAction>;
+
+/** Was der Browser nach einer Aktion zeigt; ohne offene Seite `null`. */
+export interface BrowserView {
+  url: string;
+  title: string;
+  /** Die Seite als Baum der Bedienelemente (Playwright-ARIA-Snapshot), gekürzt. */
+  snapshot: string;
+  /** Bildschirmfoto als JPEG in Base64. */
+  screenshot: string;
+  at: string;
+}

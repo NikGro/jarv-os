@@ -1,11 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { parseLocale, parseThemePreference } from '@/preferences';
+import { parseCreaturePlace, parseLocale, parseThemePreference } from '@/preferences';
 
 describe('parseThemePreference', () => {
   it('fällt bei unbekannten Werten auf „system“ zurück', () => {
     expect(parseThemePreference('light')).toBe('light');
     expect(parseThemePreference('neon')).toBe('system');
     expect(parseThemePreference(null)).toBe('system');
+  });
+});
+
+describe('parseCreaturePlace', () => {
+  it('setzt das Wesen ohne gültige Wahl nach oben', () => {
+    expect(parseCreaturePlace('composer')).toBe('composer');
+    expect(parseCreaturePlace('links')).toBe('top');
+    expect(parseCreaturePlace(null)).toBe('top');
   });
 });
 

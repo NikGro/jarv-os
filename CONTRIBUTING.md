@@ -12,11 +12,12 @@ Diese Regeln gelten für alle Beiträge, von Menschen wie von KI-Agenten.
 ## Checkliste für jeden Schritt (Definition of Done)
 
 1. Die Änderung ist an der richtigen Stelle umgesetzt, nicht daneben angehängt.
-2. Alle betroffenen Stellen sind angepasst: [Entscheidungen](docs/00-entscheidungen.md), Kapitel, Roadmap, [offene Fragen](docs/08-offene-fragen.md) (entschiedene Fragen werden gelöscht), README.
+2. Alle betroffenen Stellen sind angepasst: [Entscheidungen](docs/00-entscheidungen.md), Kapitel, Roadmap, [offene Fragen](docs/08-offene-fragen.md) (entschiedene Fragen werden gelöscht), [Ideen](docs/09-ideen.md) (Umgesetztes wird gestrichen), README.
 3. Begriffe sind überall einheitlich (siehe Glossar unten).
 4. Keine Reste: nichts Veraltetes, nichts Doppeltes, keine TODOs ohne Eintrag in den offenen Fragen.
-5. Alle Prüfungen laufen grün: `pnpm check` (Format, Lint, Typen, Tests, Doku-Links).
-6. Ein Commit pro abgeschlossenem Schritt mit aussagekräftiger Nachricht.
+5. Der Agent kennt sein Umfeld: Kommt in Jarv-OS etwas dazu oder ändert sich, steht es im System-Prompt (`JARV_OS_GUIDE` in `core/src/agent/prompt.ts`), damit er es von sich aus anbietet.
+6. Alle Prüfungen laufen grün: `pnpm check` (Format, Lint, Typen, Tests, Doku-Links).
+7. Ein Commit pro abgeschlossenem Schritt mit aussagekräftiger Nachricht.
 
 ## Best Practices für den Code
 
@@ -41,6 +42,6 @@ Werden in der CI erzwungen (`pnpm check`):
 | **Auslöser** | Herzschlag, Zeitpläne, Webhooks, Beobachter |
 | **Hauptchat** | der feste Chat je Person, in dem alle Auslöser antworten |
 | **Offene Arbeit** | übernommene Aufgabe, bis ein Prüfer sie schließt |
-| **Lern-Wächter / Wege-Wächter** | unabhängige Prüfer im Hintergrund |
+| **Lern-Wächter / Synchronitäts-Wächter** | unabhängige Prüfer im Hintergrund |
 | **Zuhause / Werkbank** | Haupt-Arbeitsplatz des Agenten / zusätzliche Arbeitsplätze |
 | **Projekt-Server** | Weiterleitung, Push und Katalog |

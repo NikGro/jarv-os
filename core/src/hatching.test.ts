@@ -41,7 +41,8 @@ describe('Hatching', () => {
   it('hakt Punkte ab, bis nichts mehr offen ist', () => {
     const { store, main, events } = setup();
     startHatching(store, main, { agenda: hatchingAgenda(false), language: 'de' });
-    expect(checkHatchingTopic(store, 'anna', 'address')).toEqual(['life', 'help']);
+    expect(checkHatchingTopic(store, 'anna', 'address')).toEqual(['details', 'life', 'help']);
+    expect(checkHatchingTopic(store, 'anna', 'details')).toEqual(['life', 'help']);
     expect(checkHatchingTopic(store, 'anna', 'life')).toEqual(['help']);
     expect(checkHatchingTopic(store, 'anna', 'help')).toEqual([]);
     expect(events()[0]?.data.event?.agenda.every((i) => i.done)).toBe(true);

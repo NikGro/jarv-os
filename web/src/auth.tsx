@@ -1,7 +1,9 @@
 import {
+  INVITE_ROUTE,
   PASSWORD_MIN_LENGTH,
   type AuthStatus,
   type LoginRequest,
+  type RegisterRequest,
   type SessionInfo,
 } from '@jarvos/schema';
 import { useEffect, useState, type SubmitEvent } from 'react';
@@ -18,7 +20,10 @@ import { useI18n } from '@/i18n';
 import { useClient, useRemote } from '@/jarv';
 
 /** Schickt eine Anfrage an `/auth/*` und wirft den Fehlertext des Cores. */
-async function authPost(path: 'setup' | 'login' | 'logout', body: object): Promise<void> {
+async function authPost(
+  path: 'setup' | 'login' | 'register' | 'logout',
+  body: object,
+): Promise<void> {
   const response = await fetch(`/auth/${path}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
@@ -62,8 +67,15 @@ export function PasswordField({
   );
 }
 
+/** Der Code eines Einladungslinks (`#einladung/<code>`), falls die Seite über einen geöffnet wurde. */
+function inviteCode(): string | null {
+  const [route, code] = window.location.hash.replace(/^#\/?/, '').split('/');
+  return route === INVITE_ROUTE && code ? decodeURIComponent(code) : null;
+}
+
 /**
- * Erster Start: erstes Konto anlegen. Danach: mit Benutzername und Passwort anmelden. Nach Erfolg setzt der Core das
+ * Erster Start: erstes Konto anlegen. Über einen Einladungslink: ein eigenes Konto anlegen.
+ * Sonst mit Benutzername und Passwort anmelden. Nach Erfolg setzt der Core das
  * Sitzungs-Cookie, und der Client verbindet sich neu.
  */
 export function AuthScreen() {
@@ -94,7 +106,10 @@ export function AuthScreen() {
     };
   }, [jarv, t]);
 
-  const setup = status?.configured === false;
+  const [invite] = useState(inviteCode);
+  const mode = status?.configured === false ? 'setup' : invite ? 'register' : 'login';
+  // Wer ein neues Konto anlegt, wiederholt das Passwort
+  const setup = mode !== 'login';
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (setup && password !== repeat) {
@@ -103,8 +118,10 @@ export function AuthScreen() {
     }
     setPending(true);
     setError(null);
-    authPost(setup ? 'setup' : 'login', { username, password } satisfies LoginRequest)
+    authPost(mode, { username, password, ...(mode === 'register' ? { invite } : {}) } satisfies
+      LoginRequest | RegisterRequest)
       .then(() => {
+        if (mode === 'register') window.history.replaceState(null, '', '#');
         jarv.reconnect();
       })
       .catch((e: unknown) => {
@@ -123,12 +140,8 @@ export function AuthScreen() {
         {status && (
           <>
             <div className="grid gap-1 text-center">
-              <h1 className="text-2xl font-semibold tracking-tight">
-                {t(setup ? 'auth.setup.title' : 'auth.login.title')}
-              </h1>
-              <p className="text-muted-foreground">
-                {t(setup ? 'auth.setup.text' : 'auth.login.text')}
-              </p>
+              <h1 className="text-2xl font-semibold tracking-tight">{t(`auth.${mode}.title`)}</h1>
+              <p className="text-muted-foreground">{t(`auth.${mode}.text`)}</p>
             </div>
             <div className="grid w-full gap-3">
               <Field label={t('auth.username')}>
@@ -166,7 +179,7 @@ export function AuthScreen() {
               className="w-full"
               disabled={pending || !username || !password}
             >
-              {pending ? t('auth.pending') : t(setup ? 'auth.setup.submit' : 'auth.login.submit')}
+              {pending ? t('auth.pending') : t(`auth.${mode}.submit`)}
             </Button>
           </>
         )}

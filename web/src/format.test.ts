@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { daysFromToday, formatDue, groupByDay, isoDate } from '@/format';
+import { daysFromToday, groupByDay, isoDate } from '@/format';
 
 const today = new Date(2026, 11, 16, 15, 30);
 
@@ -9,13 +9,6 @@ describe('Datumshilfen', () => {
     expect(daysFromToday('2026-12-17', today)).toBe(1);
     expect(daysFromToday('2026-12-01', today)).toBe(-15);
     expect(daysFromToday('2027-01-01', today)).toBe(16);
-  });
-
-  it('beschreibt Fälligkeiten verständlich', () => {
-    expect(formatDue('2026-12-16', 'de', today)).toBe('heute');
-    expect(formatDue('2026-12-17', 'de', today)).toBe('morgen');
-    expect(formatDue('2026-12-17', 'en', today)).toBe('tomorrow');
-    expect(formatDue('2027-03-05', 'de', today)).toBe('5. März');
   });
 
   it('gruppiert nach Kalendertag', () => {

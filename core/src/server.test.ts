@@ -2,32 +2,28 @@ import { mkdtempSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { Server } from 'node:http';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import WebSocket from 'ws';
 import { SESSION_COOKIE, SYNC_PATH, UNAUTHORIZED_CLOSE_CODE } from '@jarvos/schema';
-import { createRelayServer } from '@jarvos/relay/server';
 import { JarvClient, objectsOfKind, type ClientState } from '@jarvos/sdk';
-import {
-  createDeviceKey,
-  decodeInvite,
-  pairThroughTunnel,
-  TUNNEL_FAILED_CODE,
-  TunnelSocket,
-} from '@jarvos/tunnel';
 import { Access } from './access.js';
 import { ClaudeAccount } from './account.js';
 import { ChatService } from './agent/chat.js';
 import { ClaudeLogin } from './claude-login.js';
+import { Connectors } from './connectors/connectors.js';
 import { Journal } from './journal.js';
 import { Knowledge } from './knowledge.js';
+import { Migration } from './agent/migration.js';
+import { SkillCatalog } from './skill-catalog.js';
 import { Skills } from './skills.js';
 import { Approvals } from './approvals.js';
 import { Jobs } from './jobs.js';
 import { Proactive } from './proactive.js';
-import { RemoteLink } from './remote.js';
 import { createRpcHandler } from './rpc.js';
 import { createCoreServer, ensureCreature } from './server.js';
 import { Store } from './store.js';
+import { Vault } from './vault.js';
 
 const cleanups: (() => Promise<void> | void)[] = [];
 afterEach(async () => {
@@ -45,13 +41,16 @@ interface TestCore {
   access: Access;
   /** Token einer bereits angemeldeten App-Sitzung. */
   token: string;
-  remote: RemoteLink;
   chat: ChatService;
+  /** Wie oft Jarv-OS zurückgesetzt wurde. */
+  reset: ReturnType<typeof vi.fn>;
+  server: Server;
 }
 
-async function startCore(relayUrl?: string): Promise<TestCore> {
+async function startCore(): Promise<TestCore> {
   const store = new Store(':memory:');
   ensureCreature(store);
+  const reset = vi.fn(() => Promise.resolve());
   const dir = mkdtempSync(join(tmpdir(), 'jarvos-'));
   const context = {
     store,
@@ -60,6 +59,14 @@ async function startCore(relayUrl?: string): Promise<TestCore> {
     skills: new Skills(join(dir, 'skills')),
     approvals: new Approvals({ store, timeZone: () => 'Europe/Berlin' }),
     jobs: new Jobs({ store, open: null }),
+    vault: new Vault({ dir: join(dir, 'geheim'), store }),
+    connectors: new Connectors({
+      store,
+      dir: join(dir, 'geheim'),
+      oauth: {},
+      timeZone: () => 'Europe/Berlin',
+      onNews: () => undefined,
+    }),
   };
   const account = new ClaudeAccount(
     join(dir, 'geheim'),
@@ -68,39 +75,44 @@ async function startCore(relayUrl?: string): Promise<TestCore> {
   );
   const access = new Access(join(dir, 'geheim'));
   const token = await access.setup(USERNAME, PASSWORD, { kind: 'app', name: 'Test' });
-  const chat = new ChatService({
-    ...context,
-    tools: [],
-    provider: {
-      // eslint-disable-next-line require-yield -- dieser Anbieter antwortet nie
-      async *run() {
-        await Promise.resolve();
-      },
+  const provider = {
+    // eslint-disable-next-line require-yield -- dieser Anbieter antwortet nie
+    async *run() {
+      await Promise.resolve();
     },
-  });
+  };
+  const chat = new ChatService({ ...context, tools: [], provider });
   const proactive = new Proactive({
     store,
+    jobs: context.jobs,
     ready: () => true,
     mainConversation: (owner) => (owner ? chat.ensureMain(owner) : null),
-    runScript: null,
-  });
-  let syncUrl = '';
-  const remote = new RemoteLink({
-    relayUrl,
-    key: createDeviceKey(),
-    access,
-    syncUrl: () => syncUrl,
+    report: () => undefined,
+    // Ein Arbeitsplatz, in dem jeder Ablauf den Agenten sofort weckt.
+    open: (_start, on) => {
+      on.prompt?.('Melde das Paket.', null);
+      on.exit(0, '');
+      return () => undefined;
+    },
   });
   const server = createCoreServer(store, access, {
     webhook: (id, key, payload) => proactive.webhook(id, key, payload),
     rpc: createRpcHandler({
       ...context,
+      catalog: new SkillCatalog(context.skills, []),
+      migration: new Migration({
+        ...context,
+        tools: [],
+        provider,
+        mainConversation: (person) => chat.ensureMain(person),
+      }),
       tools: [],
       chat,
       account,
+      usage: () => Promise.resolve(null),
+      reset,
       login: new ClaudeLogin(account),
       access,
-      remote,
     }),
     topics: {
       memory: context.knowledge.changes,
@@ -124,18 +136,14 @@ async function startCore(relayUrl?: string): Promise<TestCore> {
     },
   );
   const { port } = server.address() as AddressInfo;
-  syncUrl = `ws://127.0.0.1:${String(port)}${SYNC_PATH}`;
-  remote.start();
-  cleanups.push(() => {
-    remote.close();
-  });
   return {
-    remote,
     chat,
+    reset,
     url: `ws://127.0.0.1:${String(port)}${SYNC_PATH}`,
     origin: `http://127.0.0.1:${String(port)}`,
     access,
     token,
+    server,
   };
 }
 
@@ -167,6 +175,16 @@ function waitFor(
 }
 
 describe('Sync zwischen Core und Clients', () => {
+  it('beendet beim Schließen auch offene Verbindungen', async () => {
+    const core = await startCore();
+    await waitFor(connect(core), (s) => s.status === 'online');
+    await new Promise<void>((resolve) => {
+      core.server.close(() => {
+        resolve();
+      });
+    });
+  });
+
   it('liefert beim Verbinden einen Snapshot mit dem Wesen', async () => {
     const client = connect(await startCore());
     const state = await waitFor(client, (s) => s.status === 'online');
@@ -404,7 +422,7 @@ describe('Konten', () => {
     });
     const state = await waitFor(anna, (s) => s.objects[task] !== undefined);
     // Wer etwas anlegt, dem gehört es, egal was mitgeschickt wird
-    expect(state.objects[own]?.data).toMatchObject({ owner: annaId, kind: 'sub' });
+    expect(state.objects[own]?.data).toMatchObject({ owner: annaId, kind: 'project' });
     expect(state.objects[task]?.data).toMatchObject({ owner: annaId });
 
     // Was allen gehört (das Wesen), sieht Ben; Annas Gespräch und Aufgabe nicht
@@ -428,7 +446,9 @@ describe('Konten', () => {
 
     await anna.request('people.remove', { id: ben.id });
     await waitFor(benClient, (s) => s.status === 'unauthorized');
-    await expect(anna.request('people.remove', { id: annaId })).rejects.toThrow('letzte Konto');
+    // Das letzte Konto zu entfernen setzt Jarv-OS zurück
+    expect(await anna.request('people.remove', { id: annaId })).toBeNull();
+    expect(core.reset).toHaveBeenCalledOnce();
   });
 });
 
@@ -440,7 +460,7 @@ describe('Webhooks', () => {
     const id = await client.dispatch({
       type: 'object.create',
       kind: 'webhook',
-      data: { title: 'Paket', instruction: 'Melde das Paket.' },
+      data: { title: 'Paket', run: "jarvos-prompt 'Melde das Paket.'" },
     });
     const { key } = (await waitFor(client, (s) => s.objects[id] !== undefined)).objects[id]
       ?.data as { key: string };
@@ -458,86 +478,5 @@ describe('Webhooks', () => {
     const event = Object.values(state.objects).find((o) => o.kind === 'message');
     expect(event?.data).toMatchObject({ event: { source: 'webhook', title: 'Paket' } });
     expect((await call(`?key=${key}`)).status).toBe(429);
-  });
-});
-
-/** Startet einen Projekt-Server auf einem freien Port und gibt seine Adresse zurück. */
-async function startRelay(): Promise<string> {
-  const relay = createRelayServer();
-  await new Promise<void>((resolve) => relay.listen(0, '127.0.0.1', resolve));
-  cleanups.push(
-    () =>
-      new Promise<void>((resolve) =>
-        relay.close(() => {
-          resolve();
-        }),
-      ),
-  );
-  return `ws://127.0.0.1:${String((relay.address() as AddressInfo).port)}`;
-}
-
-describe('Fernzugriff über den Projekt-Server', () => {
-  it('koppelt eine App per Einladung und verbindet sie Ende-zu-Ende mit dem Sync', async () => {
-    const relay = await startRelay();
-    const core = await startCore(relay);
-    await vi.waitFor(() => {
-      expect(core.remote.status().state).toBe('online');
-    });
-    const admin = connect(core);
-    await waitFor(admin, (s) => s.status === 'online');
-    const { link } = await admin.request('remote.invite', { local: null });
-    const invite = decodeInvite(link);
-    expect(invite?.relay).toBe(relay);
-    if (!invite) return;
-
-    const target = { relay, deviceId: core.remote.deviceId, publicKey: invite.publicKey };
-    const token = await pairThroughTunnel(target, invite.code, 'iPhone');
-    expect(await admin.request('access.sessions', {})).toEqual(
-      expect.arrayContaining([expect.objectContaining({ kind: 'app', name: 'iPhone' })]),
-    );
-    // Der Code gilt nur einmal.
-    await expect(pairThroughTunnel(target, invite.code, 'Dieb')).rejects.toThrow('ungültig');
-
-    // Die App benutzt denselben Client wie die Web-GUI, nur durch den Tunnel.
-    const app = new JarvClient(relay, {
-      connect: () => new TunnelSocket(target, { type: 'sync', token }),
-    });
-    cleanups.push(() => {
-      app.close();
-    });
-    const state = await waitFor(app, (s) => s.status === 'online');
-    expect(objectsOfKind(state.objects, 'creature')).toHaveLength(1);
-    expect(await app.request('remote.status', {})).toMatchObject({ state: 'online' });
-
-    const stranger = new JarvClient(relay, {
-      connect: () => new TunnelSocket(target, { type: 'sync', token: 'falsch' }),
-    });
-    cleanups.push(() => {
-      stranger.close();
-    });
-    await waitFor(stranger, (s) => s.status === 'unauthorized');
-
-    // Ein falscher Geräteschlüssel fällt beim Handschlag auf.
-    const impostor = new TunnelSocket(
-      { ...target, publicKey: createDeviceKey().publicKey },
-      { type: 'sync', token },
-    );
-    const code = await new Promise<number>((resolve) => {
-      impostor.addEventListener('close', (event) => {
-        resolve(event.code);
-      });
-    });
-    expect(code).toBe(TUNNEL_FAILED_CODE);
-  });
-
-  it('koppelt im Heimnetz direkt über /auth/pair', async () => {
-    const core = await startCore();
-    const [person] = core.access.people();
-    const { code } = core.access.createPairingCode(person?.id ?? '');
-    expect((await post(core, '/pair', { code: 'falsch', name: 'iPad' })).status).toBe(400);
-    const response = await post(core, '/pair', { code, name: 'iPad' });
-    expect(response.status).toBe(200);
-    expect(await response.json()).toHaveProperty('token');
-    expect((await post(core, '/pair', { code, name: 'iPad' })).status).toBe(400);
   });
 });

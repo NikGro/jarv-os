@@ -2,9 +2,11 @@ import type { CommandResult } from '@jarvos/schema';
 import { z } from 'zod';
 import type { Approvals } from '../approvals.js';
 import type { Jobs } from '../jobs.js';
+import type { Vault } from '../vault.js';
 import type { Workspace } from '../workspace.js';
 import { approve } from './approve.js';
 import { defineTool, type AgentTool } from './provider.js';
+import { resolveSecrets, SecretsInput } from './vault-tools.js';
 
 /** Fasst das Ergebnis eines Befehls so zusammen, wie das Modell es lesen soll. */
 export function formatCommandResult(result: CommandResult): string {
@@ -22,12 +24,14 @@ export function formatCommandResult(result: CommandResult): string {
 /**
  * Werkzeuge für den Arbeitsplatz: Shell, Hintergrundprozesse und Dateien in einem eigenen
  * Linux-Container. Was dort passiert, betrifft nur den Arbeitsplatz, nie den Core. Befehle
- * laufen erst nach der Freigabe, die der eingestellte Modus verlangt.
+ * laufen erst nach der Freigabe, die der eingestellte Modus verlangt; Passwörter aus dem
+ * Tresor bekommen sie als Umgebungsvariablen.
  */
 export function createWorkspaceTools(
   workspace: Workspace,
   approvals: Approvals,
   jobs: Jobs,
+  vault: Vault,
 ): AgentTool[] {
   return [
     defineTool({
@@ -38,13 +42,15 @@ export function createWorkspaceTools(
         command: z.string().min(1),
         cwd: z.string().optional().describe('Folder relative to your home'),
         timeoutSeconds: z.number().int().min(1).max(1800).optional().describe('Default 120'),
+        secrets: SecretsInput,
       },
-      run: async ({ command, cwd, timeoutSeconds }, context) =>
+      run: async ({ command, cwd, timeoutSeconds, secrets }, context) =>
         (await approve(approvals, command, context)) ??
         formatCommandResult(
           await workspace.exec(command, {
             ...(cwd ? { cwd } : {}),
             ...(timeoutSeconds ? { timeoutMs: timeoutSeconds * 1000 } : {}),
+            secrets: resolveSecrets(vault, context, secrets, command),
           }),
         ),
     }),
@@ -55,11 +61,17 @@ export function createWorkspaceTools(
       input: {
         title: z.string().trim().min(1).max(200).describe('Short name the user sees'),
         command: z.string().min(1).max(2000),
+        secrets: SecretsInput,
       },
-      run: async ({ title, command }, context) => {
+      run: async ({ title, command, secrets }, context) => {
         const refusal = await approve(approvals, command, context);
         if (refusal) return refusal;
-        const job = jobs.startProcess(context.conversationId, title, command);
+        const job = jobs.startProcess(
+          context.conversationId,
+          title,
+          command,
+          resolveSecrets(vault, context, secrets, command),
+        );
         return `Started background process ${job.id}.`;
       },
     }),

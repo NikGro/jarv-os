@@ -1,7 +1,12 @@
-import type { CommandResult, JarvObject } from '@jarvos/schema';
+import { DEFAULT_HEARTBEAT_INTERVAL, type JarvObject, type WatchStart } from '@jarvos/schema';
 import { afterEach, describe, expect, it } from 'vitest';
-import { ensureSettings, HEARTBEAT_MS, Proactive } from './proactive.js';
+import { Jobs } from './jobs.js';
+import { MAX_RUNS, Proactive } from './proactive.js';
+import { ensureSettings } from './settings.js';
 import { Store } from './store.js';
+import type { OpenWatch, WatchHandlers } from './watchers.js';
+
+const HEARTBEAT_MS = DEFAULT_HEARTBEAT_INTERVAL * 60_000;
 
 const stores: Store[] = [];
 const runs: Proactive[] = [];
@@ -10,28 +15,37 @@ afterEach(() => {
   for (const s of stores.splice(0)) s.close();
 });
 
-/** Ein Arbeitsplatz, der für jedes Skript das nächste vorbereitete Ergebnis liefert. */
-function scripts(...results: Partial<CommandResult>[]) {
-  const ran: string[] = [];
-  const run = (script: string) => {
-    ran.push(script);
-    return Promise.resolve({
-      exitCode: 0,
-      stdout: '',
-      stderr: '',
-      timedOut: false,
-      truncated: false,
-      durationMs: 5,
-      ...results.shift(),
-    });
+interface Opened {
+  start: WatchStart;
+  on: WatchHandlers;
+  stopped: boolean;
+}
+
+/**
+ * Ein Arbeitsplatz für Abläufe. Mit `auto` arbeitet er Abläufe der Form
+ * `jarvos-prompt 'Auftrag'` sofort ab; alle anderen steuert der Test über `opened`.
+ */
+function fakeWorkspace({ auto = true } = {}) {
+  const opened: Opened[] = [];
+  const open: OpenWatch = (start, on) => {
+    const entry: Opened = { start, on, stopped: false };
+    opened.push(entry);
+    const simple = /^jarvos-prompt '([^']*)'$/.exec(start.command);
+    if (auto && simple?.[1] !== undefined) {
+      on.prompt?.(simple[1], null);
+      on.exit(0, '');
+    }
+    return () => {
+      entry.stopped = true;
+    };
   };
-  return { ran, run };
+  return { opened, open };
 }
 
 function setup(
   start = '2026-12-16T09:00:00Z',
   ready = true,
-  runScript: ((script: string) => Promise<CommandResult>) | null = null,
+  open: OpenWatch | null = fakeWorkspace().open,
 ) {
   let now = new Date(start);
   const store = new Store(':memory:', () => now);
@@ -55,11 +69,14 @@ function setup(
     mains.set(person, id);
     return id;
   };
+  const reported: { owner: string | null; label: string; data: string }[] = [];
   const proactive = new Proactive({
     store,
+    jobs: new Jobs({ store, open: null }),
     ready: () => ready,
     mainConversation: main,
-    runScript,
+    open,
+    report: (owner, label, data) => reported.push({ owner, label, data }),
     now: () => now,
   });
   runs.push(proactive);
@@ -67,6 +84,7 @@ function setup(
     store,
     proactive,
     main,
+    reported,
     advance: (ms: number) => {
       now = new Date(now.getTime() + ms);
     },
@@ -93,7 +111,7 @@ describe('Proaktivität', () => {
         kind: 'schedule',
         data: {
           title: 'Zählerstand',
-          instruction: 'Erinnere an den Zählerstand.',
+          run: "jarvos-prompt 'Erinnere an den Zählerstand.'",
           repeat: { type: 'once', at: '2026-12-16T11:00:00+01:00' },
           owner: 'ben',
         },
@@ -120,73 +138,6 @@ describe('Proaktivität', () => {
     expect(events()).toHaveLength(1);
   });
 
-  it('weckt mit Vorab-Skript nur, wenn das Skript etwas ausgibt, und merkt sich Fehler', async () => {
-    const workspace = scripts(
-      { stdout: '' },
-      { stdout: 'Paket ist da\n' },
-      { exitCode: 2, stderr: 'curl: not found' },
-    );
-    const { store, proactive, advance, events } = setup(undefined, true, workspace.run);
-    proactive.start();
-    const id = store.dispatch(
-      {
-        type: 'object.create',
-        kind: 'schedule',
-        data: {
-          title: 'Sendung',
-          instruction: 'Sag Bescheid, wenn das Paket da ist.',
-          repeat: { type: 'interval', minutes: 30 },
-          script: 'check-paket',
-        },
-      },
-      'agent',
-    ).id;
-    await flush();
-    const schedule = () => store.get(id) as JarvObject<'schedule'>;
-    const run = async () => {
-      advance(30 * 60_000);
-      proactive.tick();
-      await flush();
-    };
-
-    await run();
-    expect(workspace.ran).toEqual(['check-paket']);
-    expect(events()).toHaveLength(0);
-
-    await run();
-    expect(events()[0]?.data.event).toMatchObject({ source: 'schedule', payload: 'Paket ist da' });
-
-    await run();
-    expect(events()).toHaveLength(1);
-    expect(schedule().data.error).toBe('Exit-Code 2: curl: not found');
-  });
-
-  it('meldet ein Vorab-Skript ohne Arbeitsplatz als Fehler', async () => {
-    const { store, proactive, advance, events } = setup();
-    proactive.start();
-    const id = store.dispatch(
-      {
-        type: 'object.create',
-        kind: 'schedule',
-        data: {
-          title: 'Sendung',
-          instruction: 'Prüfen.',
-          repeat: { type: 'interval', minutes: 30 },
-          script: 'check-paket',
-        },
-      },
-      'agent',
-    ).id;
-    await flush();
-    advance(30 * 60_000);
-    proactive.tick();
-    await flush();
-    expect(events()).toHaveLength(0);
-    expect((store.get(id) as JarvObject<'schedule'>).data.error).toBe(
-      'Kein Arbeitsplatz eingerichtet.',
-    );
-  });
-
   it('wiederholt tägliche Zeitpläne und überspringt lange verpasste Läufe', async () => {
     const { store, proactive, advance, events } = setup('2026-12-16T05:00:00Z');
     proactive.start();
@@ -196,7 +147,7 @@ describe('Proaktivität', () => {
         kind: 'schedule',
         data: {
           title: 'Briefing',
-          instruction: 'Morgenbriefing',
+          run: "jarvos-prompt 'Morgenbriefing'",
           repeat: { type: 'daily', time: '07:00' },
         },
       },
@@ -224,7 +175,7 @@ describe('Proaktivität', () => {
     expect(settings().data.heartbeat.lastRunAt).toBe('2026-12-16T09:00:00.000Z');
 
     store.dispatch(
-      { type: 'object.create', kind: 'task', data: { title: 'Fahrrad finden', assignee: 'agent' } },
+      { type: 'object.create', kind: 'task', data: { title: 'Fahrrad finden' } },
       'agent',
     );
     advance(HEARTBEAT_MS - 1000);
@@ -234,21 +185,55 @@ describe('Proaktivität', () => {
     proactive.tick();
     expect(events()).toHaveLength(1);
     expect(events()[0]?.data.text).toContain('Fahrrad finden');
+    // Im Arbeitsplatz steht der Durchgang als Wächter.
+    const jobs = Object.values(store.objects).filter((o) => o.kind === 'job');
+    expect(jobs.map((job) => job.data)).toMatchObject([
+      { type: 'watcher', watcher: 'heartbeat', state: 'done' },
+    ]);
 
     // Unverändert: still.
     advance(HEARTBEAT_MS);
     proactive.tick();
     expect(events()).toHaveLength(1);
 
-    // Neue fällige Aufgabe nachts (00:30 Berlin): Der Herzschlag arbeitet trotzdem.
-    store.dispatch(
-      { type: 'object.create', kind: 'task', data: { title: 'Müll', due: '2026-12-17' } },
-      'user',
-    );
+    // Neue Aufgabe nachts (00:30 Berlin): Der Herzschlag arbeitet trotzdem.
+    store.dispatch({ type: 'object.create', kind: 'task', data: { title: 'Müll' } }, 'user');
     advance(14 * 60 * 60_000);
     proactive.tick();
     expect(events()).toHaveLength(2);
     expect(events()[1]?.data.text).toContain('Müll');
+  });
+
+  it('schlägt im erweiterten Modus im eingestellten Abstand', () => {
+    const { store, proactive, advance, settings } = setup('2026-12-16T09:00:00Z');
+    proactive.tick();
+    const configure = (advanced: boolean) => {
+      const { id, data } = settings();
+      store.dispatch(
+        {
+          type: 'object.update',
+          id,
+          changes: { advanced, heartbeat: { ...data.heartbeat, intervalMinutes: 60 } },
+        },
+        'user',
+      );
+    };
+    const lastRun = () => settings().data.heartbeat.lastRunAt;
+
+    // Im empfohlenen Modus gilt der Standard, auch wenn ein anderer Abstand gespeichert ist.
+    configure(false);
+    advance(HEARTBEAT_MS);
+    proactive.tick();
+    expect(lastRun()).toBe('2026-12-16T09:30:00.000Z');
+    expect(settings().data.heartbeat.intervalMinutes).toBe(60);
+
+    configure(true);
+    advance(HEARTBEAT_MS);
+    proactive.tick();
+    expect(lastRun()).toBe('2026-12-16T09:30:00.000Z');
+    advance(HEARTBEAT_MS);
+    proactive.tick();
+    expect(lastRun()).toBe('2026-12-16T10:30:00.000Z');
   });
 
   it('weckt den Agenten je Person in ihrem Hauptchat, nur mit ihrer Arbeit', () => {
@@ -257,10 +242,7 @@ describe('Proaktivität', () => {
       ['anna', 'Steuer'],
       ['ben', 'Fahrrad'],
     ] as const) {
-      store.dispatch(
-        { type: 'object.create', kind: 'task', data: { title, assignee: 'agent', owner } },
-        'agent',
-      );
+      store.dispatch({ type: 'object.create', kind: 'task', data: { title, owner } }, 'agent');
     }
     proactive.tick();
     const byChat = Object.fromEntries(events().map((e) => [e.data.conversationId, e.data.text]));
@@ -271,10 +253,7 @@ describe('Proaktivität', () => {
 
   it('schweigt beim Herzschlag, solange Claude nicht verbunden ist', () => {
     const { store, proactive, events } = setup('2026-12-16T09:00:00Z', false);
-    store.dispatch(
-      { type: 'object.create', kind: 'task', data: { title: 'x', assignee: 'agent' } },
-      'agent',
-    );
+    store.dispatch({ type: 'object.create', kind: 'task', data: { title: 'x' } }, 'agent');
     proactive.tick();
     expect(events()).toHaveLength(0);
   });
@@ -285,7 +264,7 @@ describe('Proaktivität', () => {
       {
         type: 'object.create',
         kind: 'webhook',
-        data: { title: 'Paket', instruction: 'Sag Bescheid, wenn das Paket da ist.' },
+        data: { title: 'Paket', run: "jarvos-prompt 'Sag Bescheid, wenn das Paket da ist.'" },
       },
       'user',
     ).id;
@@ -305,8 +284,96 @@ describe('Proaktivität', () => {
   });
 });
 
-describe('Beobachter-Treffer', () => {
-  it('wecken den Agenten im Hauptchat des Besitzers mit den Zeilen als Daten', () => {
+describe('Ablauf eines Auslösers', () => {
+  const webhook = (store: Store, run: string) => {
+    const { id } = store.dispatch(
+      { type: 'object.create', kind: 'webhook', data: { title: 'Paket', run, owner: 'ben' } },
+      'agent',
+    );
+    return { id, key: (store.get(id) as JarvObject<'webhook'>).data.key };
+  };
+
+  it('läuft mit dem Inhalt als Umgebungsvariable und weckt nur über jarvos-prompt', () => {
+    const workspace = fakeWorkspace({ auto: false });
+    const { store, proactive, main, events, reported } = setup(undefined, true, workspace.open);
+    const { id, key } = webhook(store, 'mein-ablauf');
+
+    proactive.webhook(id, key, '{"status":"zugestellt"}');
+    const [run] = workspace.opened;
+    expect(run?.start).toEqual({
+      command: 'mein-ablauf',
+      env: { JARVOS_PAYLOAD: '{"status":"zugestellt"}' },
+      prompts: true,
+    });
+    run?.on.line('nur im Arbeitsplatz');
+    expect(events()).toHaveLength(0);
+
+    run?.on.prompt?.('Sag Bescheid.', null);
+    run?.on.prompt?.('Und das hier.', 'eigene Daten');
+    expect(events().map((e) => e.data)).toMatchObject([
+      {
+        conversationId: main('ben'),
+        text: 'Sag Bescheid.',
+        event: {
+          source: 'webhook',
+          title: 'Paket',
+          sourceId: id,
+          payload: '{"status":"zugestellt"}',
+        },
+      },
+      { text: 'Und das hier.', event: { payload: 'eigene Daten' } },
+    ]);
+
+    run?.on.event?.('Neue Mail von der Bank');
+    expect(events()).toHaveLength(2);
+    expect(reported).toEqual([{ owner: 'ben', label: 'Paket', data: 'Neue Mail von der Bank' }]);
+  });
+
+  it('zeigt Fehler am Auslöser, bis ein Lauf gelingt', () => {
+    const workspace = fakeWorkspace({ auto: false });
+    const { store, proactive, advance } = setup(undefined, true, workspace.open);
+    const { id, key } = webhook(store, 'x');
+    const runError = () => (store.get(id) as JarvObject<'webhook'>).data.runError;
+
+    proactive.webhook(id, key, '');
+    workspace.opened[0]?.on.exit(2, 'curl: not found');
+    expect(runError()).toBe('curl: not found');
+    advance(60_000);
+    proactive.webhook(id, key, '');
+    workspace.opened[1]?.on.exit(0, '');
+    expect(runError()).toBeNull();
+  });
+
+  it('meldet einen Ablauf ohne Arbeitsplatz als Fehler', () => {
+    const { store, proactive, events } = setup(undefined, true, null);
+    const { id, key } = webhook(store, "jarvos-prompt 'x'");
+    proactive.webhook(id, key, '');
+    expect(events()).toHaveLength(0);
+    expect((store.get(id) as JarvObject<'webhook'>).data.runError).toBe(
+      'Kein Arbeitsplatz eingerichtet.',
+    );
+  });
+
+  it('begrenzt gleichzeitige Abläufe und beendet sie mit dem Auslöser', () => {
+    const workspace = fakeWorkspace({ auto: false });
+    const { store, proactive, advance } = setup(undefined, true, workspace.open);
+    proactive.start();
+    const { id, key } = webhook(store, 'sleep 1200; jarvos-prompt x');
+    for (let i = 0; i <= MAX_RUNS; i += 1) {
+      proactive.webhook(id, key, '');
+      advance(60_000);
+    }
+    expect(workspace.opened).toHaveLength(MAX_RUNS);
+    expect((store.get(id) as JarvObject<'webhook'>).data.runError).toMatch(/gleichzeitig/);
+
+    // Ausgeschaltet enden alle laufenden Abläufe.
+    store.dispatch({ type: 'object.update', id, changes: { enabled: false } }, 'user');
+    expect(workspace.opened.every((run) => run.stopped)).toBe(true);
+  });
+});
+
+describe('Skript-Auslöser', () => {
+  it('starten den Ablauf mit den neuen Zeilen als Inhalt', () => {
     const { store, proactive, main, events } = setup();
     const id = store.dispatch(
       {
@@ -314,9 +381,8 @@ describe('Beobachter-Treffer', () => {
         kind: 'watcher',
         data: {
           title: 'Container',
-          instruction: 'Prüf, was los ist.',
           command: 'docker events',
-          pattern: 'die',
+          run: "jarvos-prompt 'Prüf, was los ist.'",
           owner: 'ben',
         },
       },
@@ -328,7 +394,7 @@ describe('Beobachter-Treffer', () => {
       text: 'Prüf, was los ist.',
       event: { source: 'watcher', title: 'Container', sourceId: id },
     });
-    expect(events()[0]?.data.event?.payload).toBe('web die\ndb die\n… 2 more matching lines');
+    expect(events()[0]?.data.event?.payload).toBe('web die\ndb die\n… 2 more lines');
     expect((store.get(id) as JarvObject<'watcher'>).data.lastMatchAt).not.toBeNull();
 
     store.dispatch({ type: 'object.update', id, changes: { enabled: false } }, 'user');

@@ -35,13 +35,9 @@ interface Entry {
 
 const FRAME_MS = 1000 / 30;
 
-/** Handys und Tablets: weniger Fell-Schichten, der Unterschied ist dort kaum zu sehen. */
-const TOUCH_SHELLS = 24;
-const touch = window.matchMedia('(pointer: coarse)').matches;
-
 /** Wie viele Fell-Schichten bei welcher Größe (CSS-Pixel). */
 function shellsFor(size: number): number {
-  if (size >= 96) return touch ? TOUCH_SHELLS : MAX_SHELLS;
+  if (size >= 96) return MAX_SHELLS;
   if (size >= 48) return 22;
   return 12;
 }
@@ -63,7 +59,6 @@ class Stage {
   #frame = 0;
   #pointer: { x: number; y: number } | null = null;
   #color = '';
-  #dark = false;
   #lastFrame = 0;
 
   constructor() {
@@ -108,16 +103,30 @@ class Stage {
     });
   }
 
+  /**
+   * Meldet eine Leinwand an und zeichnet sie gleich, wenn sie zu sehen ist. Aus einem
+   * Layout-Effekt aufgerufen steht das Wesen so schon im ersten Bild, statt kurz zu fehlen,
+   * bis der Beobachter die Sichtbarkeit meldet.
+   */
   add(view: CreatureView): void {
     const now = performance.now();
-    this.#entries.set(view.canvas, {
+    const rect = view.canvas.getBoundingClientRect();
+    const entry: Entry = {
       view,
       pose: createPoseState(view.mood, now),
-      visible: false,
+      visible:
+        rect.width > 0 &&
+        rect.bottom > 0 &&
+        rect.right > 0 &&
+        rect.top < window.innerHeight &&
+        rect.left < window.innerWidth,
       dirty: true,
       last: now,
-    });
+    };
+    this.#entries.set(view.canvas, entry);
     this.#observer.observe(view.canvas);
+    if (entry.visible && !document.hidden) this.#draw(entry, now);
+    this.#schedule();
   }
 
   update(view: CreatureView): void {
@@ -150,7 +159,6 @@ class Stage {
     this.#rig.dispose();
     this.#rig = rig;
     if (this.#color) this.#rig.setColor(this.#color);
-    this.#rig.setGround(this.#dark);
     this.#scene.add(this.#rig.root);
     for (const entry of this.#entries.values()) entry.dirty = true;
     this.#schedule();
@@ -160,14 +168,6 @@ class Stage {
     if (color === this.#color) return;
     this.#color = color;
     this.#rig.setColor(color);
-    for (const entry of this.#entries.values()) entry.dirty = true;
-    this.#schedule();
-  }
-
-  setDark(dark: boolean): void {
-    if (dark === this.#dark) return;
-    this.#dark = dark;
-    this.#rig.setGround(dark);
     for (const entry of this.#entries.values()) entry.dirty = true;
     this.#schedule();
   }

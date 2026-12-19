@@ -1,5 +1,12 @@
 import type { MessageKey } from '@jarvos/i18n';
-import type { EventSource, JarvObject, MessageError } from '@jarvos/schema';
+import {
+  BACKGROUND_EVENT_SOURCES,
+  uiBlocksToText,
+  type EventSource,
+  type JarvObject,
+  type Learned,
+  type MessageError,
+} from '@jarvos/schema';
 import type { Message } from '@jarvos/sdk';
 import {
   Activity,
@@ -9,7 +16,9 @@ import {
   Egg,
   Link,
   LoaderCircle,
+  Plug,
   RotateCcw,
+  Sparkles,
   SquareTerminal,
   Wrench,
   type LucideIcon,
@@ -18,19 +27,20 @@ import { CopyButton } from '@/components/copy-button';
 import { IconButton } from '@/components/icon-button';
 import { Button } from '@/components/ui/button';
 import { formatTime } from '@/format';
+import { SecretRequestCard } from '@/vault/SecretRequestCard';
 import { useI18n } from '@/i18n';
 import { useJarvState } from '@/jarv';
 import { cn } from '@/lib/utils';
 import { Markdown } from '@/markdown';
 import { routeHref } from '@/router';
-import { ReadAloudButton } from '@/speech/ReadAloud';
-import { Timeline } from '@/plan/Plan';
+import { ReadAloudButton, useSpeaking } from '@/speech/ReadAloud';
 import { ApprovalCard } from '@/widgets/ApprovalCard';
-import { SubchatCard } from '@/widgets/SubchatCard';
+import { ProjectCard } from '@/widgets/ProjectCard';
 import { TaskItem } from '@/widgets/TaskItem';
 
 const errorKeys = {
   not_connected: 'chat.error.not_connected',
+  limited: 'chat.error.limited',
   failed: 'chat.error.failed',
 } as const satisfies Record<MessageError, MessageKey>;
 
@@ -41,13 +51,14 @@ const eventIcons: Record<EventSource, LucideIcon> = {
   watcher: Eye,
   process: SquareTerminal,
   hatching: Egg,
+  connector: Plug,
 };
 
 /** Ereigniskarte: Ein Auslöser hat den Agenten geweckt. */
 function EventCard({ message }: { message: Message }) {
   const { t, locale } = useI18n();
   const { event, text } = message.data;
-  if (!event) return null;
+  if (!event || BACKGROUND_EVENT_SOURCES.has(event.source)) return null;
   const label = t(`chat.event.${event.source}`);
   const Icon = eventIcons[event.source];
   return (
@@ -92,11 +103,16 @@ const toolKeys: Record<string, MessageKey | null> = {
   update_schedule: 'chat.tool.schedule',
   write_user_memory: 'chat.tool.write_user_memory',
   write_character: 'chat.tool.write_character',
-  set_name: 'chat.tool.set_name',
-  suggest_subchat: 'chat.tool.suggest_subchat',
+  update_profile: 'chat.tool.update_profile',
+  list_vault: 'chat.tool.vault',
+  request_secret: 'chat.tool.vault',
+  save_secret: 'chat.tool.vault',
+  suggest_project: 'chat.tool.suggest_project',
   search_journal: 'chat.tool.search_journal',
-  create_watcher: 'chat.tool.watcher',
-  update_watcher: 'chat.tool.watcher',
+  create_webhook: 'chat.tool.webhook',
+  update_webhook: 'chat.tool.webhook',
+  create_script_trigger: 'chat.tool.watcher',
+  update_script_trigger: 'chat.tool.watcher',
   read_skill: 'chat.tool.read_skill',
   write_skill: 'chat.tool.write_skill',
   delete_skill: 'chat.tool.write_skill',
@@ -125,44 +141,65 @@ function Attachment({ id, creatureName }: { id: string; creatureName: string }) 
   const { t } = useI18n();
   const { objects } = useJarvState();
   const object = objects[id];
-  if (object?.kind === 'task') {
-    return (
-      <ul className="max-w-xl">
-        <TaskItem task={object as JarvObject<'task'>} creatureName={creatureName} />
-      </ul>
-    );
-  }
   if (object?.kind === 'conversation') {
-    return <SubchatCard conversation={object as JarvObject<'conversation'>} />;
+    return <ProjectCard conversation={object as JarvObject<'conversation'>} />;
   }
   if (object?.kind === 'approval') {
     return <ApprovalCard approval={object as JarvObject<'approval'>} creatureName={creatureName} />;
   }
+  if (object?.kind === 'secret_request') {
+    return (
+      <SecretRequestCard
+        request={object as JarvObject<'secret_request'>}
+        creatureName={creatureName}
+      />
+    );
+  }
   return <p className="text-sm text-muted-foreground">{t('chat.attachment.gone')}</p>;
 }
 
-/**
- * Was der Agent an seine Antwort hängt. Eine einzelne Aufgabe erscheint als Karte zum
- * Aufklappen; mehrere werden zu einer kleinen Zeitleiste wie im Plan.
- */
+/** Was der Agent an seine Antwort hängt: Aufgaben als Liste aufklappbarer Karten, dann den Rest. */
 function Attachments({ ids, creatureName }: { ids: readonly string[]; creatureName: string }) {
   const { objects } = useJarvState();
   const tasks = ids
     .map((id) => objects[id])
     .filter((o): o is JarvObject<'task'> => o?.kind === 'task');
-  const grouped = tasks.length > 1;
-  const rest = grouped ? ids.filter((id) => objects[id]?.kind !== 'task') : ids;
+  const rest = ids.filter((id) => objects[id]?.kind !== 'task');
   return (
     <div className="grid gap-2.5">
-      {grouped && (
-        <div className="max-w-xl rounded-2xl border bg-card px-3 py-2">
-          <Timeline tasks={tasks} />
-        </div>
+      {tasks.length > 0 && (
+        <ul className="grid max-w-xl gap-2">
+          {tasks.map((task) => (
+            <TaskItem key={task.id} task={task} />
+          ))}
+        </ul>
       )}
       {rest.map((id) => (
         <Attachment key={id} id={id} creatureName={creatureName} />
       ))}
     </div>
+  );
+}
+
+/** Was der Lern-Wächter nach der Antwort abgelegt hat, mit Link zum Nachsehen und Ändern. */
+function LearnedNote({ learned }: { learned: readonly Learned[] }) {
+  const { t } = useI18n();
+  return (
+    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+      <Sparkles className="size-3.5 text-primary" aria-hidden="true" />
+      {t('chat.learned')}
+      {learned.map(({ kind, name }) => (
+        <a
+          key={`${kind}:${name}`}
+          href={
+            kind === 'user' ? routeHref('memory', 'user') : routeHref('skills', `library/${name}`)
+          }
+          className="rounded-full bg-muted px-2 py-0.5 transition-colors hover:text-foreground"
+        >
+          {kind === 'user' ? t('chat.learned.user') : t('chat.learned.skill', { name })}
+        </a>
+      ))}
+    </p>
   );
 }
 
@@ -200,8 +237,9 @@ export function MessageView({
   onRetry: () => void;
 }) {
   const { t, locale } = useI18n();
-  const { role, text, status, error, tools, attachments, choices } = message.data;
+  const { role, text, status, error, tools, attachments, choices, learned } = message.data;
   const time = formatTime(message.createdAt, locale);
+  const reading = useSpeaking(message.id) !== null;
 
   if (role === 'event') return <EventCard message={message} />;
 
@@ -259,7 +297,7 @@ export function MessageView({
           </span>
         </p>
       )}
-      {text && <Markdown text={text} />}
+      {text && <Markdown text={text} streaming={streaming} />}
       {streaming && text && (
         <span
           className="-mt-1.5 inline-block h-[1.1em] w-2 animate-pulse rounded-sm bg-primary"
@@ -267,6 +305,7 @@ export function MessageView({
         />
       )}
       {attachments.length > 0 && <Attachments ids={attachments} creatureName={creatureName} />}
+      {learned.length > 0 && <LearnedNote learned={learned} />}
       {status === 'stopped' && <p className="text-sm text-muted-foreground">{t('chat.stopped')}</p>}
       {error && (
         <p className="text-sm text-destructive" role="alert">
@@ -299,11 +338,11 @@ export function MessageView({
         </div>
       )}
       {!streaming && (
-        <MessageActions className={cn(status !== 'done' && 'md:opacity-100')}>
+        <MessageActions className={cn((status !== 'done' || reading) && 'md:opacity-100')}>
           <time dateTime={message.createdAt} className="mr-1.5">
             {time}
           </time>
-          {text && <CopyButton text={text} label={t('common.copy')} />}
+          {text && <CopyButton text={uiBlocksToText(text)} label={t('common.copy')} />}
           {text && <ReadAloudButton id={message.id} text={text} />}
           {(isLast || status !== 'done') && (
             <IconButton icon={RotateCcw} size="icon-sm" label={t('chat.retry')} onClick={onRetry} />

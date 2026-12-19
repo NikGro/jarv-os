@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from '@/App';
 import { AuthScreen } from '@/auth';
+import { DeviceScreen, isDeviceScreen } from '@/device/DeviceScreen';
 import { I18nProvider } from '@/i18n';
 import { JarvProvider, useJarvState, useRemote } from '@/jarv';
 import { Onboarding } from '@/onboarding/Onboarding';
@@ -41,7 +42,8 @@ createRoot(root).render(
       <I18nProvider>
         <ThemeProvider>
           <TooltipProvider delayDuration={400}>
-            <Gate />
+            {/* Der Bildschirm am Gerät braucht keine Anmeldung. */}
+            {isDeviceScreen(location.hash) ? <DeviceScreen /> : <Gate />}
           </TooltipProvider>
         </ThemeProvider>
       </I18nProvider>

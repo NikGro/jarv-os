@@ -5,16 +5,13 @@ import { join } from 'node:path';
 import type { Server } from 'node:http';
 import { createWorkspaceServer } from '@jarvos/workspace/server';
 import { afterEach, describe, expect, it } from 'vitest';
-import WebSocket from 'ws';
-import { TERMINAL_PATH, TOKEN_PROTOCOL_PREFIX, SYNC_PROTOCOL } from '@jarvos/schema';
-import { Access } from './access.js';
 import type { RunContext } from './agent/provider.js';
 import { createWorkspaceTools } from './agent/workspace-tools.js';
 import { Approvals } from './approvals.js';
 import { Jobs } from './jobs.js';
-import { ensureSettings } from './proactive.js';
-import { createCoreServer } from './server.js';
+import { ensureSettings } from './settings.js';
 import { Store } from './store.js';
+import { Vault } from './vault.js';
 import { ensureWorkspaceKey, Workspace, WorkspaceError } from './workspace.js';
 
 const cleanups: (() => Promise<void> | void)[] = [];
@@ -53,6 +50,20 @@ describe('Arbeitsplatz', () => {
     expect(ensureWorkspaceKey(file)).toBe(key);
   });
 
+  it('führt Befehle im Verlauf, schon während sie laufen', async () => {
+    const { workspace } = await startWorkspace();
+    let events = 0;
+    workspace.commands.subscribe(() => {
+      events += 1;
+      if (events === 1) expect(workspace.history()[0]?.result).toBeNull();
+    });
+    await workspace.exec('echo hallo');
+    expect(events).toBe(2);
+    expect(workspace.history()).toMatchObject([
+      { command: 'echo hallo', cwd: null, result: { exitCode: 0, stdout: 'hallo\n' } },
+    ]);
+  });
+
   it('meldet einen nicht erreichbaren Arbeitsplatz', async () => {
     const workspace = new Workspace('http://127.0.0.1:9', 'x');
     expect((await workspace.status()).state).toBe('offline');
@@ -65,14 +76,14 @@ describe('Arbeitsplatz', () => {
     const store = new Store(':memory:');
     ensureSettings(store);
     const approvals = new Approvals({ store, timeZone: () => 'Europe/Berlin' });
+    const vault = new Vault({ dir: mkdtempSync(join(tmpdir(), 'jarvos-')), store });
+    vault.save('anna', { name: 'NAS', secret: 'sehr-geheim' });
+    const jobs = new Jobs({ store, open: null });
     const tools = Object.fromEntries(
-      createWorkspaceTools(workspace, approvals, new Jobs({ store, open: null })).map((t) => [
-        t.name,
-        t,
-      ]),
+      createWorkspaceTools(workspace, approvals, jobs, vault).map((t) => [t.name, t]),
     );
     const context: RunContext = {
-      person: null,
+      person: 'anna',
       conversationId: 'c1',
       signal: new AbortController().signal,
       attach: () => undefined,
@@ -94,51 +105,18 @@ describe('Arbeitsplatz', () => {
     expect(await run('run_command', { command: 'cat a.txt; exit 3', cwd: 'notizen' })).toBe(
       'Exit code 3.\nstdout:\nhallo',
     );
+    expect(await run('run_command', { command: 'echo "$PW"', secrets: { PW: 'NAS' } })).toBe(
+      'Exit code 0.\nstdout:\n[PW]\n',
+    );
+    expect(workspace.history().at(-1)).toMatchObject({
+      command: 'echo "$PW"',
+      result: { stdout: '[PW]\n' },
+    });
+    expect(vault.list('anna')[0]?.uses).toMatchObject([{ purpose: 'echo "$PW"' }]);
     expect(JSON.parse(await run('list_files', {}))).toMatchObject([
       { name: 'notizen', type: 'folder' },
     ]);
-    expect(changes).toBe(2);
+    expect(changes).toBe(3);
     await expect(workspace.read('../ausbruch')).rejects.toBeInstanceOf(WorkspaceError);
-  });
-
-  it('reicht das Terminal nur angemeldeten Sitzungen durch', async () => {
-    const { workspace } = await startWorkspace();
-    const dir = mkdtempSync(join(tmpdir(), 'jarvos-'));
-    const access = new Access(join(dir, 'geheim'));
-    const token = await access.setup('anna', 'richtig-geheim', { kind: 'app', name: 'Test' });
-    const store = new Store(':memory:');
-    cleanups.push(() => {
-      store.close();
-    });
-    const address = await listen(createCoreServer(store, access, { workspace }));
-    const url = `ws://${address}${TERMINAL_PATH}?cols=80&rows=24`;
-
-    const refused = new WebSocket(url, [SYNC_PROTOCOL]);
-    const status = await new Promise<number | undefined>((resolve) => {
-      refused.on('unexpected-response', (_request, response) => {
-        resolve(response.statusCode);
-      });
-      refused.on('open', () => {
-        resolve(undefined);
-      });
-    });
-    expect(status).toBe(401);
-
-    const terminal = new WebSocket(url, [SYNC_PROTOCOL, `${TOKEN_PROTOCOL_PREFIX}${token}`]);
-    cleanups.push(() => {
-      terminal.close();
-    });
-    let output = '';
-    const seen = new Promise<void>((resolve) => {
-      terminal.on('message', (data: Buffer) => {
-        output += data.toString('utf8');
-        if (output.includes('jarvos-42')) resolve();
-      });
-    });
-    terminal.on('open', () => {
-      terminal.send(JSON.stringify({ type: 'input', data: 'echo jarvos-$((40+2))\n' }));
-    });
-    await seen;
-    expect(output).toContain('jarvos-42');
   });
 });

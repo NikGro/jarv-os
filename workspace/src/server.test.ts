@@ -78,38 +78,7 @@ describe('Arbeitsplatz', () => {
     expect((await call('/files/list', { path: '' })).body.result).toHaveLength(1);
   });
 
-  it('öffnet ein echtes Terminal mit der gewünschten Größe', async () => {
-    const socket = new WebSocket(`ws://${origin}/terminal?cols=100&rows=30`, {
-      headers: { authorization: `Bearer ${KEY}` },
-    });
-    let output = '';
-    socket.on('message', (data: Buffer) => {
-      output += data.toString('utf8');
-    });
-    await new Promise((resolve) => socket.on('open', resolve));
-    socket.send(JSON.stringify({ type: 'input', data: 'stty size; echo fertig-$((40+2))\n' }));
-    await expect.poll(() => output, { timeout: 5000 }).toMatch(/30 100[\s\S]*fertig-42/);
-    socket.send(JSON.stringify({ type: 'resize', cols: 120, rows: 40 }));
-    await new Promise((resolve) => setTimeout(resolve, 100));
-    socket.send(JSON.stringify({ type: 'input', data: 'stty size\n' }));
-    await expect.poll(() => output, { timeout: 5000 }).toContain('40 120');
-    socket.close();
-  });
-
-  it('lässt kein Terminal ohne Schlüssel zu', async () => {
-    const socket = new WebSocket(`ws://${origin}/terminal`);
-    const failed = await new Promise<boolean>((resolve) => {
-      socket.on('open', () => {
-        resolve(false);
-      });
-      socket.on('error', () => {
-        resolve(true);
-      });
-    });
-    expect(failed).toBe(true);
-  });
-
-  it('meldet von einem Beobachter nur die passenden Zeilen und das Ende', async () => {
+  const openWatch = async (start: unknown) => {
     const socket = new WebSocket(`ws://${origin}/watch`, {
       headers: { authorization: `Bearer ${KEY}` },
     });
@@ -118,58 +87,54 @@ describe('Arbeitsplatz', () => {
       messages.push(JSON.parse(data.toString('utf8')));
     });
     await new Promise((resolve) => socket.on('open', resolve));
-    socket.send(
-      JSON.stringify({
-        command: 'echo "web läuft"; echo "db STOPPED" >&2; sleep 0.2; echo "zuletzt"; exit 4',
-        pattern: 'stopped|died',
-        ignoreCase: true,
-      }),
-    );
-    await expect.poll(() => messages.length, { timeout: 5000 }).toBe(2);
-    expect(messages).toEqual([
-      { type: 'line', text: 'db STOPPED' },
-      { type: 'exit', code: 4, error: expect.stringMatching(/STOPPED\nzuletzt$/) as unknown },
-    ]);
-  });
+    socket.send(JSON.stringify(start));
+    return { socket, messages };
+  };
 
-  it('meldet ohne Filter jede Zeile, wie bei einem Hintergrundprozess', async () => {
-    const socket = new WebSocket(`ws://${origin}/watch`, {
-      headers: { authorization: `Bearer ${KEY}` },
+  it('meldet jede Zeile eines Befehls und bei Fehlern die letzten Zeilen', async () => {
+    const { messages } = await openWatch({
+      command: 'echo eins; echo zwei >&2; sleep 0.2; echo zuletzt; exit 4',
     });
-    const messages: unknown[] = [];
-    socket.on('message', (data: Buffer) => {
-      messages.push(JSON.parse(data.toString('utf8')));
-    });
-    await new Promise((resolve) => socket.on('open', resolve));
-    socket.send(JSON.stringify({ command: 'echo eins; echo zwei >&2' }));
-    await expect.poll(() => messages.length, { timeout: 5000 }).toBe(3);
+    await expect.poll(() => messages.length, { timeout: 5000 }).toBe(4);
     expect(messages).toEqual(
       expect.arrayContaining([
         { type: 'line', text: 'eins' },
         { type: 'line', text: 'zwei' },
-        { type: 'exit', code: 0, error: '' },
+        { type: 'line', text: 'zuletzt' },
+        { type: 'exit', code: 4, error: expect.stringMatching(/zuletzt$/) as unknown },
       ]),
     );
   });
 
-  it('beendet einen Beobachter mit der Verbindung und meldet kaputte Filter', async () => {
-    const open = async (start: unknown) => {
-      const socket = new WebSocket(`ws://${origin}/watch`, {
-        headers: { authorization: `Bearer ${KEY}` },
-      });
-      const messages: { type: string; error?: string }[] = [];
-      socket.on('message', (data: Buffer) => {
-        messages.push(JSON.parse(data.toString('utf8')) as { type: string });
-      });
-      await new Promise((resolve) => socket.on('open', resolve));
-      socket.send(JSON.stringify(start));
-      return { socket, messages };
-    };
-    const broken = await open({ command: 'echo a', pattern: '(' });
-    await expect.poll(() => broken.messages.at(-1)?.error ?? '', { timeout: 5000 }).toMatch(/\(/);
+  it('weckt mit jarvos-prompt den Agenten und gibt mit jarvos-event Neues weiter, nur im Ablauf eines Auslösers', async () => {
+    const run = await openWatch({
+      command:
+        'jarvos-prompt "Sag Bescheid" "$JARVOS_PAYLOAD"; jarvos-prompt "Nur Auftrag"; jarvos-event; jarvos-event "Neue Mail"',
+      env: { JARVOS_PAYLOAD: '{"a":1}' },
+      prompts: true,
+    });
+    await expect.poll(() => run.messages.length, { timeout: 5000 }).toBe(5);
+    expect(run.messages).toEqual([
+      { type: 'prompt', text: 'Sag Bescheid', data: '{"a":1}' },
+      { type: 'prompt', text: 'Nur Auftrag', data: null },
+      { type: 'event', data: '{"a":1}' },
+      { type: 'event', data: 'Neue Mail' },
+      { type: 'exit', code: 0, error: '' },
+    ]);
 
+    const plain = await openWatch({ command: 'jarvos-prompt "Hallo"' });
+    await expect
+      .poll(() => plain.messages.at(-1), { timeout: 5000 })
+      .toMatchObject({
+        type: 'exit',
+        code: 1,
+        error: expect.stringContaining('Auslöser') as unknown,
+      });
+  });
+
+  it('beendet einen Befehl mit der Verbindung', async () => {
     const marker = join(home, 'beobachter.pid');
-    const { socket } = await open({ command: `echo $$ > ${marker}; sleep 60`, pattern: 'x' });
+    const { socket } = await openWatch({ command: `echo $$ > ${marker}; sleep 60` });
     await expect.poll(() => existsSync(marker), { timeout: 5000 }).toBe(true);
     const pid = Number(readFileSync(marker, 'utf8'));
     socket.close();

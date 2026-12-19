@@ -11,6 +11,7 @@ import { buildSystemPrompt } from './prompt.js';
 const anna: Person = {
   id: 'anna-id',
   username: 'anna',
+  role: 'admin',
   createdAt: '2026-01-01T00:00:00.000Z',
   onboarded: true,
   current: false,
@@ -28,13 +29,17 @@ const ben: Person = {
   profile: { ...anna.profile, firstName: '' },
 };
 
+type Context = Parameters<typeof buildSystemPrompt>[0];
+
 function prompt(
   person: string | null,
-  conversation: Parameters<typeof buildSystemPrompt>[0]['conversation'] = {
-    kind: 'main',
-    title: '',
-    brief: '',
-  },
+  conversation: Context['conversation'] = { kind: 'main', title: '', brief: '' },
+  {
+    projects = [],
+    mainContext = [],
+    connectors = [],
+    proactivity = 'medium',
+  }: Partial<Pick<Context, 'projects' | 'mainContext' | 'connectors' | 'proactivity'>> = {},
 ) {
   const dir = join(mkdtempSync(join(tmpdir(), 'jarvos-')), 'wissen');
   const knowledge = new Knowledge(dir);
@@ -55,6 +60,10 @@ function prompt(
     people: [anna, ben],
     person,
     conversation,
+    projects,
+    mainContext,
+    connectors,
+    proactivity,
   });
 }
 
@@ -81,10 +90,53 @@ describe('buildSystemPrompt', () => {
     expect(text).not.toContain('Trinkt keinen Kaffee.');
   });
 
-  it('unterscheidet Hauptchat und Unterchat mit Auftrag', () => {
-    expect(prompt(anna.id)).toContain('This is the main conversation');
-    const sub = prompt(anna.id, { kind: 'sub', title: 'Umzug', brief: 'Plant den Umzug im März.' });
-    expect(sub).toContain('subchat titled "Umzug"');
-    expect(sub).toContain('Brief: Plant den Umzug im März.');
+  it('zeigt im Chat die Projekte der Person', () => {
+    const text = prompt(anna.id, undefined, {
+      projects: [
+        {
+          id: 'p1',
+          title: 'Umzug',
+          brief: 'Plant den Umzug im März.',
+          lastActivity: '2026-04-01T10:00:00Z',
+          messageCount: 12,
+        },
+      ],
+    });
+    expect(text).toContain('This is the chat');
+    expect(text).toContain(
+      '- "Umzug" (p1): Plant den Umzug im März.; 12 messages, last activity 2026-04-01',
+    );
+  });
+
+  it('gibt Projekten Auftrag und den Kontext aus dem Chat', () => {
+    const text = prompt(
+      anna.id,
+      { kind: 'project', title: 'Umzug', brief: 'Plant den Umzug im März.' },
+      { mainContext: ['- 2026-04-30 08:00 user: Der Umzug ist doch erst im April.'] },
+    );
+    expect(text).toContain('project titled "Umzug"');
+    expect(text).toContain('Brief: Plant den Umzug im März.');
+    expect(text).toContain('Der Umzug ist doch erst im April.');
+  });
+
+  it('nennt die verbundenen Konten und die Proaktivität', () => {
+    const text = prompt(anna.id, undefined, {
+      connectors: [
+        {
+          provider: 'google',
+          account: 'anna@example.org',
+          services: ['mail', 'calendar'],
+          state: 'failed',
+        },
+      ],
+      proactivity: 'high',
+    });
+    expect(text).toContain('- google anna@example.org: mail, calendar (currently failing');
+    expect(text).toContain('Proactivity is high');
+  });
+
+  it('verlinkt ohne Konten auf die Verbindungen', () => {
+    expect(prompt(anna.id)).toContain('(#skills/tools)');
+    expect(prompt(null)).not.toContain('Connected accounts');
   });
 });

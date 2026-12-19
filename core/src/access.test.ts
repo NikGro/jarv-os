@@ -47,8 +47,8 @@ describe('Access', () => {
     const first = await access.setup('anna', 'passwort anna', browser);
     const anna = access.authenticate(first);
     if (!anna) throw new Error('nicht angemeldet');
-    await access.createAccount('ben', 'passwort ben', anna.accountId);
-    await expect(access.createAccount('Ben', 'egal egal', anna.accountId)).rejects.toThrow(
+    await access.createAccount('ben', 'passwort ben', 'user', anna.accountId);
+    await expect(access.createAccount('Ben', 'egal egal', 'user', anna.accountId)).rejects.toThrow(
       'gibt es schon',
     );
     await expect(access.login('ben', 'passwort anna', browser, 'a')).rejects.toThrow(
@@ -69,7 +69,7 @@ describe('Access', () => {
     const { access } = setup();
     const anna = access.authenticate(await access.setup('anna', 'passwort anna', browser));
     if (!anna) throw new Error('nicht angemeldet');
-    const benId = (await access.createAccount('ben', 'passwort ben', anna.accountId)).id;
+    const benId = (await access.createAccount('ben', 'passwort ben', 'user', anna.accountId)).id;
     const ben = access.authenticate(await access.login('ben', 'passwort ben', browser, 'a'));
     if (!ben) throw new Error('nicht angemeldet');
     expect(access.sessions(anna.accountId, anna.id)).toHaveLength(1);
@@ -78,11 +78,60 @@ describe('Access', () => {
     }).toThrow('gibt es nicht');
     await access.changePassword(anna.accountId, 'passwort anna', 'neu und lang', anna.id);
     expect(access.isActive(ben.id)).toBe(true);
-    access.removeAccount(benId);
+    access.removeAccount(benId, anna.accountId);
     expect(access.isActive(ben.id)).toBe(false);
     expect(() => {
-      access.removeAccount(anna.accountId);
+      access.removeAccount(anna.accountId, anna.accountId);
     }).toThrow('letzte Konto');
+  });
+
+  it('kennt Rollen: nur Administratoren verwalten, einer bleibt immer', async () => {
+    const { access } = setup();
+    const anna = access.authenticate(await access.setup('anna', 'passwort anna', browser));
+    if (!anna) throw new Error('nicht angemeldet');
+    const ben = await access.createAccount('ben', 'passwort ben', 'user', anna.accountId);
+    expect(ben.role).toBe('user');
+    expect(access.isAdmin(anna.accountId)).toBe(true);
+    await expect(access.createAccount('cara', 'passwort cara', 'user', ben.id)).rejects.toThrow(
+      'Administratoren',
+    );
+    expect(() => access.createInvite('user', ben.id)).toThrow('Administratoren');
+    expect(() => access.setRole(anna.accountId, 'user', anna.accountId)).toThrow(
+      'mindestens einen',
+    );
+    // Wer kein Administrator ist, darf nur das eigene Konto entfernen
+    expect(() => {
+      access.removeAccount(anna.accountId, ben.id);
+    }).toThrow('Administratoren');
+    access.setRole(ben.id, 'admin', anna.accountId);
+    access.removeAccount(anna.accountId, anna.accountId);
+    expect(access.people().map((p) => p.username)).toEqual(['ben']);
+  });
+
+  it('erneuert die Einladung am Gerät ab der Hälfte ihrer Zeit', () => {
+    const { access, clock } = setup();
+    const first = access.deviceInvite();
+    clock.advance(7 * 60 * 1000);
+    expect(access.deviceInvite().code).toBe(first.code);
+    clock.advance(60 * 1000);
+    expect(access.deviceInvite().code).not.toBe(first.code);
+  });
+
+  it('legt über Einladungslinks Konten an, jeden Link nur einmal', async () => {
+    const { access } = setup();
+    const anna = access.authenticate(await access.setup('anna', 'passwort anna', browser));
+    if (!anna) throw new Error('nicht angemeldet');
+    const invite = access.createInvite('user', anna.accountId);
+    const token = await access.register(invite.code, 'ben', 'passwort ben', browser, 'a');
+    expect(access.authenticate(token)).toBeDefined();
+    await expect(
+      access.register(invite.code, 'cara', 'passwort cara', browser, 'a'),
+    ).rejects.toThrow('ungültig');
+    const device = access.deviceInvite();
+    expect(device.role).toBe('admin');
+    expect(access.deviceInvite().code).toBe(device.code);
+    await access.register(device.code, 'notfall', 'passwort notfall', browser, 'a');
+    expect(access.people().find((p) => p.username === 'notfall')?.role).toBe('admin');
   });
 
   it('speichert das Profil', async () => {

@@ -5,15 +5,19 @@ import { Emitter } from './emitter.js';
 
 /**
  * Die festen Wissensbereiche, die in jedem Gespräch komplett mitgeladen werden. Den
- * Charakter gibt es einmal für alle, das Wissen über den Nutzer je Person.
+ * Charakter gibt es einmal für alle als Datei; Wissen über den Nutzer und seine Regeln je
+ * Person als eine Datei in ihrem Ordner.
  */
 export const pillars = {
   character: { file: 'charakter.md', limit: 2000 },
-  user: { file: 'nutzer.md', limit: 3000 },
-} as const satisfies Record<Pillar, { file: string; limit: number }>;
+  user: { dir: 'nutzer', limit: 3000 },
+  rules: { dir: 'regeln', limit: 2000 },
+} as const satisfies Record<Pillar, ({ file: string } | { dir: string }) & { limit: number }>;
 
-/** Ordner mit einer Datei je Person für den Bereich `user`. */
-const PEOPLE_DIR = 'nutzer';
+/** Die Bereiche, die es je Person gibt. */
+const PERSONAL = ['user', 'rules'] as const;
+/** Wo das Nutzerwissen aus der Zeit vor den Konten lag. */
+const LEGACY_USER_FILE = 'nutzer.md';
 const PERSON_ID = /^[\w-]{1,64}$/;
 
 export class LimitError extends Error {}
@@ -25,7 +29,7 @@ const defaultCharacter = [
 ].join('\n');
 
 /**
- * Charakter und Nutzer als Markdown-Dateien mit festen Zeichenlimits.
+ * Charakter, Nutzer und Regeln als Markdown-Dateien mit festen Zeichenlimits.
  * Ist ein Limit erreicht, schlägt das Schreiben fehl. Es wird nie still gekürzt.
  */
 export class Knowledge {
@@ -35,12 +39,12 @@ export class Knowledge {
 
   constructor(dir: string) {
     this.#dir = dir;
-    mkdirSync(join(dir, PEOPLE_DIR), { recursive: true });
+    for (const pillar of PERSONAL) mkdirSync(join(dir, pillars[pillar].dir), { recursive: true });
     const character = join(dir, pillars.character.file);
     if (!existsSync(character)) writeFileSync(character, defaultCharacter);
   }
 
-  /** Liest einen Bereich; `user` gehört zu `person` und ist ohne Person leer. */
+  /** Liest einen Bereich; `user` und `rules` gehören zu `person` und sind ohne Person leer. */
   read(pillar: Pillar, person: string | null = null): string {
     const path = this.#path(pillar, person);
     return path && existsSync(path) ? readFileSync(path, 'utf8') : '';
@@ -48,7 +52,7 @@ export class Knowledge {
 
   write(pillar: Pillar, content: string, person: string | null = null): void {
     const path = this.#path(pillar, person);
-    if (!path) throw new LimitError('Ohne Person gibt es kein Wissen über den Nutzer.');
+    if (!path) throw new LimitError('Ohne Person gibt es diesen Bereich nicht.');
     const { limit } = pillars[pillar];
     const text = content.trim();
     if (text.length > limit) {
@@ -67,14 +71,16 @@ export class Knowledge {
 
   /** Vergisst alles über eine Person, deren Konto entfernt wurde. */
   forget(person: string): void {
-    const path = this.#path('user', person);
-    if (path) rmSync(path, { force: true });
+    for (const pillar of PERSONAL) {
+      const path = this.#path(pillar, person);
+      if (path) rmSync(path, { force: true });
+    }
     this.changes.emit();
   }
 
   /** Übernimmt das Nutzerwissen aus der Zeit vor den Konten für die erste Person. */
   adoptLegacy(person: string): void {
-    const legacy = join(this.#dir, pillars.user.file);
+    const legacy = join(this.#dir, LEGACY_USER_FILE);
     const path = this.#path('user', person);
     if (path && existsSync(legacy) && !existsSync(path)) renameSync(legacy, path);
   }
@@ -82,6 +88,6 @@ export class Knowledge {
   #path(pillar: Pillar, person: string | null): string | null {
     if (pillar === 'character') return join(this.#dir, pillars.character.file);
     if (!person || !PERSON_ID.test(person)) return null;
-    return join(this.#dir, PEOPLE_DIR, `${person}.md`);
+    return join(this.#dir, pillars[pillar].dir, `${person}.md`);
   }
 }

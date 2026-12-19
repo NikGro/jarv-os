@@ -27,7 +27,7 @@ function Activity({ summary }: { summary: ConversationSummary }) {
 }
 
 /**
- * Die Gespräche: oben fest der Hauptchat, darunter die Unterchats mit „Neuer Unterchat“,
+ * Die Gespräche: oben fest der Chat, darunter die Projekte mit „Neues Projekt“,
  * Umbenennen und Löschen.
  */
 export function ConversationList({
@@ -44,10 +44,10 @@ export function ConversationList({
   const { run, error } = useAction();
   const summaries = summarizeConversations(objects);
   const main = summaries.find((s) => s.conversation.data.kind === 'main');
-  const subs = summaries.filter((s) => s !== main);
+  const projects = summaries.filter((s) => s !== main);
 
   const startNew = async () => {
-    const empty = subs.find((s) => s.messageCount === 0);
+    const empty = projects.find((s) => s.messageCount === 0);
     const id = empty?.conversation.id ?? (await run(newConversationAction));
     if (id) navigate('chat', id);
     onNavigate?.();
@@ -68,12 +68,12 @@ export function ConversationList({
         </a>
       )}
       <div className="flex items-center justify-between gap-2 px-2.5">
-        <h2 className="text-xs font-medium text-muted-foreground">{t('chat.subchats')}</h2>
+        <h2 className="text-xs font-medium text-muted-foreground">{t('chat.projects')}</h2>
         <Button
           variant="ghost"
           size="icon-sm"
-          aria-label={t('chat.new_sub')}
-          title={t('chat.new_sub')}
+          aria-label={t('chat.new_project')}
+          title={t('chat.new_project')}
           disabled={status !== 'online'}
           onClick={() => void startNew()}
         >
@@ -81,16 +81,16 @@ export function ConversationList({
         </Button>
       </div>
       <ErrorNote error={error} />
-      {subs.length === 0 && (
+      {projects.length === 0 && (
         <p className="px-2.5 text-xs text-muted-foreground">
-          {t('chat.no_subchats', { name: creatureName })}
+          {t('chat.no_projects', { name: creatureName })}
         </p>
       )}
       <ul
-        aria-label={t('chat.subchats')}
+        aria-label={t('chat.projects')}
         className="grid min-h-0 grid-cols-[minmax(0,1fr)] gap-0.5 overflow-y-auto"
       >
-        {subs.map((summary) => {
+        {projects.map((summary) => {
           const { conversation } = summary;
           const active = conversation.id === activeId;
           return (

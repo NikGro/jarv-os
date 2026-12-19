@@ -1,6 +1,6 @@
 import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk';
 import { describe, expect, it } from 'vitest';
-import { mapSdkMessage } from './claude.js';
+import { limitOf, mapSdkMessage, usageWindows } from './claude.js';
 
 const as = (value: unknown) => value as SDKMessage;
 
@@ -112,6 +112,24 @@ describe('mapSdkMessage', () => {
     });
   });
 
+  it('erkennt ein erschöpftes Kontingent und wann es zurückgesetzt wird', () => {
+    expect(mapSdkMessage(as({ type: 'assistant', error: 'rate_limit' }))).toMatchObject({
+      type: 'error',
+      reason: 'limited',
+    });
+    const event = (status: string, resetsAt?: number) =>
+      as({ type: 'rate_limit_event', rate_limit_info: { status, resetsAt } });
+    expect(limitOf(event('rejected', 1_797_588_000))).toBe('2026-12-18T10:00:00.000Z');
+    expect(limitOf(event('rejected'))).toBeNull();
+    expect(limitOf(event('allowed'))).toBe(false);
+    expect(
+      limitOf(
+        as({ type: 'system', subtype: 'api_retry', usage_limit: { resets_at: 1_797_588_000 } }),
+      ),
+    ).toBe('2026-12-18T10:00:00.000Z');
+    expect(limitOf(as({ type: 'system', subtype: 'api_retry' }))).toBeUndefined();
+  });
+
   it('meldet Abschluss mit Sitzung und Fehler mit Grund', () => {
     expect(
       mapSdkMessage(
@@ -123,5 +141,23 @@ describe('mapSdkMessage', () => {
         as({ type: 'result', subtype: 'error_max_turns', errors: ['zu viele'], session_id: 's1' }),
       ),
     ).toEqual({ type: 'error', reason: 'failed', detail: 'zu viele' });
+  });
+});
+
+describe('usageWindows', () => {
+  it('nimmt bekannte Fenster und Modell-Fenster, lässt leere weg', () => {
+    expect(
+      usageWindows({
+        five_hour: { utilization: 42, resets_at: '2026-12-18T15:00:00Z' },
+        seven_day: { utilization: null, resets_at: null },
+        seven_day_opus: null,
+        seven_day_sonnet: { utilization: 10, resets_at: '2026-12-21T08:00:00Z' },
+        model_scoped: [{ display_name: 'Fable', utilization: 95, resets_at: null }],
+      }),
+    ).toEqual([
+      { kind: 'five_hour', label: null, utilization: 42, resetsAt: '2026-12-18T15:00:00Z' },
+      { kind: 'model', label: 'Sonnet', utilization: 10, resetsAt: '2026-12-21T08:00:00Z' },
+      { kind: 'model', label: 'Fable', utilization: 95, resetsAt: null },
+    ]);
   });
 });

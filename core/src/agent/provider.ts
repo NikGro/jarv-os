@@ -1,4 +1,4 @@
-import type { Gesture, MessageError } from '@jarvos/schema';
+import type { Gesture, MessageError, ModelRole } from '@jarvos/schema';
 import type { z } from 'zod';
 
 /** Was ein Werkzeug während eines Laufs an der Antwort ergänzen kann. */
@@ -35,6 +35,10 @@ export interface AgentRunInput {
   tools: readonly AgentTool[];
   context: RunContext;
   signal?: AbortSignal;
+  /** Welches Modell arbeitet; ohne Angabe der Hauptagent. */
+  model?: ModelRole;
+  /** Ein einzelner Lauf ohne Sitzung zum Fortsetzen und ohne Helfer, z. B. für Wächter. */
+  standalone?: boolean;
 }
 
 /** Was ein Lauf des Agenten liefert, während er arbeitet. */

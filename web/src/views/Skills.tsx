@@ -2,20 +2,17 @@ import { Page, PageHeader } from '@/components/page';
 import { TabLinks } from '@/components/tab-links';
 import { useI18n } from '@/i18n';
 import { routeHref } from '@/router';
+import { CatalogView } from '@/skills/CatalogView';
 import { SkillsView } from '@/skills/SkillsView';
-import { ToolsView } from '@/skills/ToolsView';
+import { Connections } from '@/skills/Connections';
 
-/** Unterpfad: `tools` für die Werkzeuge, sonst `library/<name>` für einen Skill. */
-function parseParam(param: string | null): { tab: 'library' | 'tools'; skill: string | null } {
-  const [first = '', name = ''] = (param ?? '').split('/');
-  if (first === 'tools') return { tab: 'tools', skill: null };
-  return { tab: 'library', skill: first === 'library' && name ? name : null };
-}
-
-/** Was der Agent kann: seine Skills und seine Werkzeuge. */
+/** Was der Agent kann: seine Skills, der Katalog zum Übernehmen und seine Werkzeuge. */
 export function Skills({ param, creatureName }: { param: string | null; creatureName: string }) {
   const { t } = useI18n();
-  const { tab, skill } = parseParam(param);
+  const [section, name] = (param ?? '').split('/');
+  const tools = section === 'tools';
+  const catalog = section === 'catalog' || (tools && name === 'catalog');
+  const skill = section === 'library' && name ? name : null;
   return (
     <Page wide>
       <PageHeader title={t('skills.title')} />
@@ -25,19 +22,30 @@ export function Skills({ param, creatureName }: { param: string | null; creature
           {
             href: routeHref('skills'),
             label: t('skills.tab.skills'),
-            active: tab === 'library',
+            active: !tools,
           },
           {
             href: routeHref('skills', 'tools'),
             label: t('skills.tab.tools'),
-            active: tab === 'tools',
+            active: tools,
           },
         ]}
       />
-      {tab === 'library' ? (
-        <SkillsView selected={skill} creatureName={creatureName} />
+      <a
+        className="inline-flex w-fit items-center gap-2 rounded-xl bg-secondary px-4 py-2 text-sm font-medium hover:bg-muted"
+        href={routeHref(
+          'skills',
+          tools ? (catalog ? 'tools' : 'tools/catalog') : catalog ? null : 'catalog',
+        )}
+      >
+        {catalog ? t('common.back') : t('skills.tab.catalog')}
+      </a>
+      {tools ? (
+        <Connections creatureName={creatureName} catalog={catalog} />
+      ) : catalog ? (
+        <CatalogView creatureName={creatureName} />
       ) : (
-        <ToolsView creatureName={creatureName} />
+        <SkillsView selected={skill} creatureName={creatureName} />
       )}
     </Page>
   );

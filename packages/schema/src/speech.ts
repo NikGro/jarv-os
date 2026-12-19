@@ -18,10 +18,20 @@ export const SPEECH_TEXT_LIMIT = 5000;
 export const SpeechEngine = z.enum(['local', 'device']);
 export type SpeechEngine = z.infer<typeof SpeechEngine>;
 
+/**
+ * Die Stimme des Wesens beim Vorlesen über Jarv-OS, je Sprache eine passende Piper-Stimme:
+ * `warm` und `deep` männlich, `clear` und `bright` weiblich.
+ */
+export const CREATURE_VOICES = ['warm', 'clear', 'bright', 'deep'] as const;
+export const CreatureVoice = z.enum(CREATURE_VOICES);
+export type CreatureVoice = z.infer<typeof CreatureVoice>;
+
 export const SynthesizeRequest = z.object({
   text: z.string().min(1).max(SPEECH_TEXT_LIMIT),
   /** Sprache des Textes als BCP-47-Kürzel, z. B. `de`. */
   language: z.string().min(2).max(20),
+  /** Die Stimme des Wesens; ohne Angabe die Standardstimme. */
+  voice: CreatureVoice.optional(),
 });
 export type SynthesizeRequest = z.infer<typeof SynthesizeRequest>;
 

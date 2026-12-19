@@ -118,36 +118,28 @@ function TileChoice<T extends string>({
 const pick = <T,>(options: readonly T[]): T =>
   options[Math.floor(Math.random() * options.length)] as T;
 
-/** Ein zufälliges, aber stimmiges Aussehen: höchstens zwei Extras, selten eine Brille. */
+/** Ein zufälliges, aber stimmiges Aussehen: höchstens ein Extra, selten eine Brille. */
 export function surprise(): Partial<CreatureData> {
-  let accessories: Accessory[] = [];
-  for (const item of Accessory.options) {
-    if (Math.random() < 0.16) accessories = toggleAccessory(accessories, item);
-  }
   return {
     color: pick(swatches),
     shape: pick(CreatureShape.options),
     eyes: pick(CreatureEyes.options),
     glasses: Math.random() < 0.3 ? pick(CreatureGlasses.options) : 'none',
     texture: pick(CreatureTexture.options),
-    accessories: accessories.slice(0, 2),
+    accessories: Math.random() < 0.6 ? [pick(Accessory.options)] : [],
   };
 }
 
 function ColorPicker({ value, onChange }: { value: string; onChange: (color: string) => void }) {
   const { t } = useI18n();
   return (
-    <div
-      className="grid max-w-md grid-cols-8 gap-2.5"
-      role="group"
-      aria-label={t('settings.creature.color')}
-    >
+    <div className="flex flex-wrap gap-2.5" role="group" aria-label={t('settings.creature.color')}>
       {swatches.map((color) => (
         <button
           key={color}
           type="button"
           className={cn(
-            'aspect-square w-full cursor-pointer rounded-full shadow-[inset_0_0_0_1px_rgb(0_0_0/0.08)] ring-offset-2 ring-offset-card outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
+            'size-11 cursor-pointer rounded-full shadow-[inset_0_0_0_1px_rgb(0_0_0/0.08)] ring-offset-2 ring-offset-card outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
             value === color && 'ring-2 ring-foreground',
           )}
           style={{ background: color }}
@@ -161,7 +153,7 @@ function ColorPicker({ value, onChange }: { value: string; onChange: (color: str
       {/* Eigene Farbe: ein unsichtbarer Farbwähler über einem runden Feld, damit es überall rund bleibt */}
       <label
         className={cn(
-          'relative grid aspect-square w-full cursor-pointer place-items-center rounded-full border-2 border-dashed text-muted-foreground focus-within:ring-[3px] focus-within:ring-ring/50',
+          'relative grid size-11 cursor-pointer place-items-center rounded-full border-2 border-dashed text-muted-foreground focus-within:ring-[3px] focus-within:ring-ring/50',
           !swatches.includes(value) && 'border-solid border-foreground text-white',
         )}
         style={swatches.includes(value) ? undefined : { background: value }}
@@ -254,11 +246,8 @@ export function CreatureLookEditor({ creature }: { creature: JarvObject<'creatur
       </Section>
 
       <Card>
-        <Tabs defaultValue="shape" className="gap-4">
-          <TabsList
-            aria-label={t('settings.creature.title')}
-            className="max-w-full overflow-x-auto"
-          >
+        <Tabs defaultValue="shape">
+          <TabsList aria-label={t('settings.creature.title')}>
             {tabs.map((value) => (
               <TabsTrigger key={value} value={value}>
                 {t(tabLabels[value])}
@@ -289,7 +278,13 @@ export function CreatureLookEditor({ creature }: { creature: JarvObject<'creatur
               }}
             />
           </TabsContent>
-          <TabsContent value="glasses">
+          <TabsContent value="glasses" className="grid gap-3">
+            <ColorPicker
+              value={look.glassesColor ?? '#222222'}
+              onChange={(glassesColor) => {
+                update({ glassesColor });
+              }}
+            />
             <TileChoice
               label={t('settings.creature.glasses')}
               value={look.glasses}
@@ -302,6 +297,12 @@ export function CreatureLookEditor({ creature }: { creature: JarvObject<'creatur
             />
           </TabsContent>
           <TabsContent value="accessories" className="grid gap-3">
+            <ColorPicker
+              value={look.accessoryColor ?? '#4f7bd9'}
+              onChange={(accessoryColor) => {
+                update({ accessoryColor });
+              }}
+            />
             <div className={tileGrid} role="group" aria-label={t('settings.creature.accessories')}>
               <Tile
                 role="toggle"

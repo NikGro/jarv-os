@@ -1,6 +1,6 @@
 import { CanvasTexture } from 'three';
 
-// Kleine Bilder für Begleitzeichen und Schatten, zur Laufzeit auf eine Leinwand gezeichnet.
+// Kleine Bilder für Begleitzeichen, zur Laufzeit auf eine Leinwand gezeichnet.
 
 function spriteTexture(draw: (ctx: CanvasRenderingContext2D, size: number) => void): CanvasTexture {
   const canvas = document.createElement('canvas');
@@ -8,17 +8,6 @@ function spriteTexture(draw: (ctx: CanvasRenderingContext2D, size: number) => vo
   const ctx = canvas.getContext('2d');
   if (ctx) draw(ctx, 128);
   return new CanvasTexture(canvas);
-}
-
-export function shadowTexture() {
-  return spriteTexture((ctx, size) => {
-    const gradient = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
-    // Weiß, damit die Farbe des Materials den Ton bestimmt (dunkel bei Tag, hell bei Nacht)
-    gradient.addColorStop(0, 'rgba(255,255,255,1)');
-    gradient.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.fillStyle = gradient;
-    ctx.fillRect(0, 0, size, size);
-  });
 }
 
 export function letterTexture(letter: string) {

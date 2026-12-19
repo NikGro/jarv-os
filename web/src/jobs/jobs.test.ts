@@ -1,8 +1,14 @@
 import type { JarvObject, JobState, ObjectMap } from '@jarvos/schema';
 import { describe, expect, it } from 'vitest';
-import { jobsOf } from './jobs';
+import { allJobs } from './jobs';
 
-function job(id: string, conversationId: string, state: JobState, createdAt: string) {
+function job(
+  id: string,
+  conversationId: string,
+  state: JobState,
+  createdAt: string,
+  type: 'process' | 'watcher' = 'process',
+) {
   return {
     id,
     kind: 'job',
@@ -11,7 +17,8 @@ function job(id: string, conversationId: string, state: JobState, createdAt: str
     updatedAt: createdAt,
     data: {
       conversationId,
-      type: 'process',
+      type,
+      watcher: type === 'watcher' ? ('learning' as const) : null,
       title: id,
       detail: '',
       state,
@@ -21,16 +28,17 @@ function job(id: string, conversationId: string, state: JobState, createdAt: str
   } satisfies JarvObject<'job'>;
 }
 
-describe('jobsOf', () => {
-  it('zeigt die Jobs eines Gesprächs, laufende zuerst, sonst das Neueste oben', () => {
+describe('allJobs', () => {
+  it('zeigt laufende Jobs zuerst, sonst das Neueste oben', () => {
     const objects: ObjectMap = Object.fromEntries(
       [
         job('alt', 'c1', 'done', '2026-01-01T10:00:00Z'),
         job('läuft', 'c1', 'running', '2026-01-01T09:00:00Z'),
         job('neu', 'c1', 'failed', '2026-01-01T11:00:00Z'),
         job('fremd', 'c2', 'running', '2026-01-01T12:00:00Z'),
+        job('wächter', 'c1', 'done', '2026-01-01T13:00:00Z', 'watcher'),
       ].map((j) => [j.id, j]),
     );
-    expect(jobsOf(objects, 'c1').map((j) => j.id)).toEqual(['läuft', 'neu', 'alt']);
+    expect(allJobs(objects).map((j) => j.id)).toEqual(['fremd', 'läuft', 'wächter', 'neu', 'alt']);
   });
 });

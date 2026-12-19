@@ -11,34 +11,53 @@ import {
   PawPrint,
   ShieldAlert,
   ShieldCheck,
+  LockKeyhole,
   UserRound,
   UsersRound,
-  Smartphone,
   SunMoon,
   type LucideIcon,
+  Truck,
 } from 'lucide-react';
+import { useState } from 'react';
 import { AccountSettings } from '@/account';
 import { ApprovalSettings } from '@/approvals/ApprovalSettings';
+import { VaultSettings } from '@/vault/VaultSettings';
+import { MigrationSettings } from '@/migration/MigrationSettings';
 import { AccessSettings } from '@/auth';
 import { PeopleSettings } from '@/profile/PeopleSettings';
 import { ProfileSettings } from '@/profile/ProfileSettings';
 import { Page } from '@/components/page';
+import { ErrorNote } from '@/components/error-note';
 import { Section } from '@/components/section';
 import { Segmented } from '@/components/segmented';
 import { SettingRow } from '@/components/setting-row';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { useCreaturePlace } from '@/creature/place';
 import { Creature } from '@/creature/Creature';
 import { CreatureLookEditor, CreatureNameRow } from '@/creature/CreatureBuilder';
 import { useMood } from '@/creature/useMood';
 import { useI18n } from '@/i18n';
 import { cn } from '@/lib/utils';
+import { ModelSettings } from '@/models/ModelSettings';
 import { NotificationSettings } from '@/notifications/NotificationSettings';
-import { PairingSettings } from '@/pairing/PairingSettings';
+import { CREATURE_PLACES, saveCreaturePlace } from '@/preferences';
 import { routeHref } from '@/router';
+import { useAdvancedMode, useSettings } from '@/settings';
 import { SpeechSettings } from '@/speech/SpeechSettings';
+import { VoiceSettings } from '@/speech/VoiceSettings';
 import { useThemePreference } from '@/theme';
 import { TimeSettings } from '@/time';
+import { useAction } from '@/useAction';
 
 const themeKeys: Record<ThemePreference, MessageKey> = {
   system: 'settings.appearance.system',
@@ -58,6 +77,7 @@ function CreatureSettings({ creature }: { creature: JarvObject<'creature'> }) {
       </Card>
 
       <CreatureLookEditor creature={creature} />
+      <VoiceSettings creature={creature} />
     </>
   );
 }
@@ -65,6 +85,7 @@ function CreatureSettings({ creature }: { creature: JarvObject<'creature'> }) {
 export function AppearanceSettings() {
   const { t, locale, setLocale } = useI18n();
   const { preference, setPreference } = useThemePreference();
+  const place = useCreaturePlace();
   return (
     <Section>
       <SettingRow label={t('settings.appearance.title')}>
@@ -89,6 +110,70 @@ export function AppearanceSettings() {
           onChange={setLocale}
         />
       </SettingRow>
+      <SettingRow
+        label={t('settings.creature_place.title')}
+        hint={t('settings.creature_place.hint')}
+      >
+        <Segmented
+          label={t('settings.creature_place.title')}
+          value={place}
+          options={CREATURE_PLACES.map((value) => ({
+            value,
+            label: t(`settings.creature_place.${value}`),
+          }))}
+          onChange={saveCreaturePlace}
+        />
+      </SettingRow>
+    </Section>
+  );
+}
+
+/**
+ * Empfohlener oder erweiterter Modus für den ganzen Haushalt (siehe `effectiveSettings`).
+ * Den erweiterten Modus bestätigt man erst nach einem Hinweis.
+ */
+export function ModeSettings() {
+  const { t } = useI18n();
+  const settings = useSettings();
+  const { run, error } = useAction();
+  const [confirming, setConfirming] = useState(false);
+  if (!settings) return null;
+  const mode = settings.data.advanced ? 'advanced' : 'recommended';
+  const choose = (advanced: boolean) => {
+    void run({ type: 'object.update', id: settings.id, changes: { advanced } });
+  };
+  return (
+    <Section title={t('settings.mode.title')} description={t('settings.mode.hint')}>
+      <Segmented<typeof mode>
+        label={t('settings.mode.title')}
+        value={mode}
+        options={[
+          { value: 'recommended', label: t('settings.mode.recommended') },
+          { value: 'advanced', label: t('settings.mode.advanced') },
+        ]}
+        onChange={(value) => {
+          if (value === 'advanced') setConfirming(true);
+          else choose(false);
+        }}
+      />
+      <p className="text-sm text-muted-foreground">{t(`settings.mode.${mode}.hint`)}</p>
+      <ErrorNote error={error} />
+      <AlertDialog open={confirming} onOpenChange={setConfirming}>
+        <AlertDialogContent>
+          <AlertDialogTitle>{t('settings.mode.confirm.title')}</AlertDialogTitle>
+          <AlertDialogDescription>{t('settings.mode.confirm.text')}</AlertDialogDescription>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                choose(true);
+              }}
+            >
+              {t('settings.mode.confirm.action')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Section>
   );
 }
@@ -101,10 +186,11 @@ const sections = [
   'approvals',
   'people',
   'access',
-  'pairing',
+  'vault',
   'notifications',
   'speech',
   'time',
+  'migration',
 ] as const;
 type SettingsSection = (typeof sections)[number];
 
@@ -116,14 +202,21 @@ const sectionIcons: Record<SettingsSection, LucideIcon> = {
   approvals: ShieldAlert,
   people: UsersRound,
   access: ShieldCheck,
-  pairing: Smartphone,
+  vault: LockKeyhole,
   notifications: Bell,
   speech: Mic,
   time: Clock,
+  migration: Truck,
 };
 
 /** Untermenü der Einstellungen: am Desktop links daneben, am Handy als eigene Liste. */
-function SectionNav({ active }: { active: SettingsSection | null }) {
+function SectionNav({
+  sections,
+  active,
+}: {
+  sections: readonly SettingsSection[];
+  active: SettingsSection | null;
+}) {
   const { t } = useI18n();
   return (
     <nav aria-label={t('settings.title')}>
@@ -164,7 +257,10 @@ export function Settings({
   param: string | null;
 }) {
   const { t } = useI18n();
-  const chosen = sections.find((section) => section === param) ?? null;
+  // Freigaben stehen im empfohlenen Modus fest auf „bei Gefährlichem fragen“.
+  const advanced = useAdvancedMode();
+  const shown = advanced ? sections : sections.filter((section) => section !== 'approvals');
+  const chosen = shown.find((section) => section === param) ?? null;
   // Am Desktop ist immer ein Bereich offen; am Handy zeigt `#settings` die Liste.
   const active = chosen ?? 'profile';
 
@@ -172,7 +268,7 @@ export function Settings({
     <Page wide className="md:grid-cols-[15rem_minmax(0,1fr)] md:items-start md:gap-8">
       <div className={cn('grid gap-4 md:sticky md:top-0', chosen && 'max-md:hidden')}>
         <h1 className="text-2xl font-semibold tracking-tight">{t('settings.title')}</h1>
-        <SectionNav active={active} />
+        <SectionNav sections={shown} active={active} />
       </div>
       <div
         className={cn('grid max-w-3xl grid-cols-[minmax(0,1fr)] gap-4', !chosen && 'max-md:hidden')}
@@ -189,19 +285,34 @@ export function Settings({
         </header>
         {active === 'profile' && <ProfileSettings />}
         {active === 'creature' && creature && <CreatureSettings creature={creature} />}
-        {active === 'appearance' && <AppearanceSettings />}
-        {active === 'claude' && <AccountSettings />}
+        {active === 'appearance' && (
+          <>
+            <AppearanceSettings />
+            <ModeSettings />
+          </>
+        )}
+        {active === 'claude' && (
+          <>
+            <AccountSettings />
+            <ModelSettings />
+          </>
+        )}
         {active === 'approvals' && (
           <ApprovalSettings creatureName={creature?.data.name ?? t('app.name')} />
         )}
         {active === 'people' && <PeopleSettings />}
         {active === 'access' && <AccessSettings />}
-        {active === 'pairing' && <PairingSettings />}
+        {active === 'vault' && (
+          <VaultSettings creatureName={creature?.data.name ?? t('app.name')} />
+        )}
         {active === 'notifications' && (
           <NotificationSettings creatureName={creature?.data.name ?? t('app.name')} />
         )}
         {active === 'speech' && <SpeechSettings />}
         {active === 'time' && <TimeSettings />}
+        {active === 'migration' && (
+          <MigrationSettings creatureName={creature?.data.name ?? t('app.name')} />
+        )}
       </div>
     </Page>
   );

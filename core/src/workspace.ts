@@ -1,10 +1,14 @@
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import {
-  TERMINAL_PATH,
+  type BrowserAction,
+  type BrowserView,
+  COMMAND_HISTORY_LIMIT,
+  COMMAND_HISTORY_OUTPUT,
   WATCH_PATH,
   WatchOutput,
+  type CommandRecord,
   type CommandResult,
   type WatchStart,
   type WorkspaceEntry,
@@ -15,11 +19,22 @@ import WebSocket from 'ws';
 import { Emitter } from './emitter.js';
 import type { WatchHandlers } from './watchers.js';
 
+/** Ersetzt Passwörter in einer Ausgabe durch den Namen ihrer Variablen. */
+export function redact(text: string, secrets: Record<string, string>): string {
+  let result = text;
+  for (const [name, value] of Object.entries(secrets)) {
+    if (value) result = result.split(value).join(`[${name}]`);
+  }
+  return result;
+}
+
 /** Fehler des Arbeitsplatzes, deren Text der Nutzer sehen darf. */
 export class WorkspaceError extends Error {}
 
 /** Wie lange eine Anfrage an den Arbeitsplatz höchstens dauert (Befehle bringen ihr eigenes Limit mit). */
 const REQUEST_TIMEOUT_MS = 30_000;
+/** Ein Browser-Schritt darf länger dauern: Start, Laden und Bildschirmfoto. */
+const BROWSER_TIMEOUT_MS = 60_000;
 
 /**
  * Liest den gemeinsamen Schlüssel mit dem Arbeitsplatz oder legt ihn an. Er liegt in einem
@@ -45,7 +60,13 @@ export function ensureWorkspaceKey(file: string): string {
 export class Workspace {
   /** Meldet Änderungen an Dateien, damit offene Dateiansichten neu laden. */
   readonly changes = new Emitter();
+  /** Meldet, wenn ein Befehl beginnt oder endet. */
+  readonly commands = new Emitter();
+  /** Meldet, wenn der Browser etwas Neues zeigt. */
+  readonly browserViews = new Emitter();
   #home: string | null = null;
+  #browserView: BrowserView | null = null;
+  readonly #history: CommandRecord[] = [];
 
   constructor(
     private readonly url: string,
@@ -82,14 +103,70 @@ export class Workspace {
     return result.result as T;
   }
 
-  async exec(command: string, options: { cwd?: string; timeoutMs?: number } = {}) {
-    const result = await this.#call<CommandResult>(
-      '/exec',
-      { command, ...options },
-      (options.timeoutMs ?? 120_000) + 10_000,
-    );
-    this.changes.emit();
-    return result;
+  /**
+   * Führt einen Befehl aus. Er erscheint im Verlauf, schon während er läuft. `env` und
+   * `secrets` kommen als Umgebungsvariablen dazu; die Werte der `secrets` sind in der Ausgabe
+   * durch ihren Namen ersetzt.
+   */
+  async exec(
+    command: string,
+    {
+      env = {},
+      secrets = {},
+      ...options
+    }: {
+      cwd?: string;
+      timeoutMs?: number;
+      env?: Record<string, string>;
+      secrets?: Record<string, string>;
+    } = {},
+  ): Promise<CommandResult> {
+    const record: CommandRecord = {
+      id: randomUUID(),
+      command,
+      cwd: options.cwd ?? null,
+      startedAt: new Date().toISOString(),
+      result: null,
+    };
+    this.#history.push(record);
+    this.#history.splice(0, this.#history.length - COMMAND_HISTORY_LIMIT);
+    this.commands.emit();
+    try {
+      const raw = await this.#call<CommandResult>(
+        '/exec',
+        { command, ...options, env: { ...env, ...secrets } },
+        (options.timeoutMs ?? 120_000) + 10_000,
+      );
+      const result = {
+        ...raw,
+        stdout: redact(raw.stdout, secrets),
+        stderr: redact(raw.stderr, secrets),
+      };
+      record.result = {
+        ...result,
+        stdout: result.stdout.slice(-COMMAND_HISTORY_OUTPUT),
+        stderr: result.stderr.slice(-COMMAND_HISTORY_OUTPUT),
+      };
+      this.changes.emit();
+      return result;
+    } catch (error) {
+      record.result = {
+        exitCode: null,
+        stdout: '',
+        stderr: error instanceof Error ? error.message : String(error),
+        timedOut: false,
+        truncated: false,
+        durationMs: Date.now() - Date.parse(record.startedAt),
+      };
+      throw error;
+    } finally {
+      this.commands.emit();
+    }
+  }
+
+  /** Die letzten Befehle, ältester zuerst. */
+  history(): CommandRecord[] {
+    return [...this.#history];
   }
 
   list(path = ''): Promise<WorkspaceEntry[]> {
@@ -115,18 +192,35 @@ export class Workspace {
     this.changes.emit();
   }
 
-  /** Öffnet ein Terminal im Arbeitsplatz. */
-  terminal(cols: number, rows: number): WebSocket {
-    const url = new URL(TERMINAL_PATH, this.url);
-    url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
-    url.searchParams.set('cols', String(cols));
-    url.searchParams.set('rows', String(rows));
-    return new WebSocket(url, { headers: { authorization: `Bearer ${this.key}` } });
+  /**
+   * Steuert den Browser im Arbeitsplatz. Die Werte der `secrets` sind im Seitenbaum durch
+   * ihren Namen ersetzt.
+   */
+  async browser(
+    action: BrowserAction,
+    secrets: Record<string, string> = {},
+  ): Promise<BrowserView | null> {
+    const view = await this.#call<BrowserView | null>('/browser', action, BROWSER_TIMEOUT_MS);
+    this.#browserView = view && { ...view, snapshot: redact(view.snapshot, secrets) };
+    this.browserViews.emit();
+    return this.#browserView;
+  }
+
+  /** Was der Browser zuletzt gezeigt hat. */
+  browserView(): BrowserView | null {
+    return this.#browserView;
+  }
+
+  /** Leert das Zuhause des Arbeitsplatzes. */
+  async clear(): Promise<void> {
+    await this.#call('/clear', {});
+    this.changes.emit();
   }
 
   /**
-   * Startet einen Beobachter im Arbeitsplatz. Bricht die Verbindung ab, meldet er das als
-   * Ende mit Fehler. Gibt zurück, wie man ihn beendet.
+   * Startet einen Befehl im Arbeitsplatz, der jede Zeile meldet: Skript-Auslöser,
+   * Hintergrundprozesse und Abläufe von Auslösern. Bricht die Verbindung ab, meldet er das
+   * als Ende mit Fehler. Gibt zurück, wie man ihn beendet.
    */
   watch(start: WatchStart, on: WatchHandlers): () => void {
     const url = new URL(WATCH_PATH, this.url);
@@ -150,6 +244,8 @@ export class Workspace {
         return;
       }
       if (output.type === 'line') on.line(output.text);
+      else if (output.type === 'prompt') on.prompt?.(output.text, output.data);
+      else if (output.type === 'event') on.event?.(output.data);
       else end(output.code, output.error);
     });
     socket.on('error', () => {

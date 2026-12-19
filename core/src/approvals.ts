@@ -1,4 +1,5 @@
 import {
+  effectiveSettings,
   APPROVAL_TIMEOUT_MS,
   type ApprovalGrant,
   type ApprovalRisk,
@@ -6,6 +7,7 @@ import {
   type ApprovalState,
   type JarvObject,
 } from '@jarvos/schema';
+import { findSettings, type Settings } from './settings.js';
 import type { Store } from './store.js';
 import { fromWallClock, wallClock } from './time.js';
 
@@ -105,7 +107,7 @@ export class Approvals {
     attach,
     signal,
   }: ApprovalRequest): Promise<ApprovalVerdict> {
-    const { mode, grants } = this.#settings().data.approvals;
+    const { mode, grants } = effectiveSettings(this.#settings().data).approvals;
     if (mode === 'open') return { ok: true };
     const risk = riskOf(command) ?? (mode === 'strict' ? 'command' : null);
     if (!risk) return { ok: true };
@@ -202,10 +204,8 @@ export class Approvals {
     return fromWallClock(year, month, day + 1, 0, 0, timeZone).toISOString();
   }
 
-  #settings(): JarvObject<'settings'> {
-    const settings = Object.values(this.#store.objects).find(
-      (o): o is JarvObject<'settings'> => o.kind === 'settings',
-    );
+  #settings(): Settings {
+    const settings = findSettings(this.#store);
     if (!settings) throw new Error('Einstellungen fehlen');
     return settings;
   }

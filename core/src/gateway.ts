@@ -14,9 +14,12 @@ import type { Emitter } from './emitter.js';
 import { LimitError } from './knowledge.js';
 import { SkillsError } from './skills.js';
 import { RpcError, type RpcHandler } from './rpc.js';
+import { ConnectorError } from './connectors/http.js';
 import { ActionError, type Store } from './store.js';
 import { SpeechError } from './speech.js';
 import { isVisible, ownAction, visibleOps } from './visibility.js';
+import { CatalogError } from './skill-catalog.js';
+import { VaultError } from './vault.js';
 import { WorkspaceError } from './workspace.js';
 
 /** Nimmt das Sync-Protokoll an; der Anmelde-Token kann als zweites Protokoll mitkommen. */
@@ -40,7 +43,10 @@ const userErrors = [
   AccountError,
   AccessError,
   WorkspaceError,
+  VaultError,
   SpeechError,
+  ConnectorError,
+  CatalogError,
 ];
 
 function errorMessage(error: unknown): string {

@@ -25,9 +25,8 @@ describe('Store', () => {
     expect(task?.data).toEqual({
       title: 'Alt',
       done: false,
-      due: null,
-      assignee: 'user',
       notes: '',
+      mode: 'together',
       owner: null,
     });
   });

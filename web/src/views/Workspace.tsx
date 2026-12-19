@@ -1,5 +1,4 @@
 import { SquareTerminal } from 'lucide-react';
-import { lazy, Suspense } from 'react';
 import { Page, PageHeader } from '@/components/page';
 import { Section } from '@/components/section';
 import { TabLinks } from '@/components/tab-links';
@@ -7,24 +6,41 @@ import { Button } from '@/components/ui/button';
 import { useI18n } from '@/i18n';
 import { useRemote } from '@/jarv';
 import { routeHref } from '@/router';
+import { CommandLog } from '@/workspace/CommandLog';
+import { Desktop } from '@/workspace/Desktop';
 import { FileView, FolderView } from '@/workspace/Files';
-import { parseWorkspaceParam } from '@/workspace/paths';
+import { parseWorkspaceParam, WORKSPACE_TABS } from '@/workspace/paths';
+import { Watchers } from '@/workspace/Watchers';
 
-// xterm.js lädt erst, wenn jemand das Terminal öffnet.
-const Terminal = lazy(() => import('@/workspace/Terminal'));
-
-/** Der Arbeitsplatz des Agenten: seine Dateien und ein Terminal. */
+/**
+ * Der Arbeitsplatz des Agenten: seine Dateien, im Terminal, was er gerade ausführt, unter
+ * „Desktop“, was sein Browser zeigt, und unter „Wächter“ die Wächter von Jarv-OS und die
+ * Helfer und Prozesse des Agenten. Eine eigene Shell gibt es bewusst nicht: Alles läuft über
+ * den Agenten, damit es auf den Wegen von Jarv-OS bleibt.
+ */
 export function Workspace({ param, creatureName }: { param: string | null; creatureName: string }) {
   const { t } = useI18n();
-  const { tab, folder, file } = parseWorkspaceParam(param);
+  const parsed = parseWorkspaceParam(param);
+  const { tab, folder, file } = parsed;
   const status = useRemote('workspace.status', {}, null);
   const state = status.data?.state;
+
+  // Ohne Arbeitsplatz gibt es keine Dateien und Befehle; Helfer und Wächter gibt es trotzdem.
+  const unavailable = (state === 'missing' || state === 'offline') && tab !== 'watchers';
 
   return (
     <Page wide>
       <PageHeader title={t('workspace.title')} />
       <p className="-mt-2 text-muted-foreground">{t('workspace.hint', { name: creatureName })}</p>
-      {state === 'missing' || state === 'offline' ? (
+      <TabLinks
+        label={t('workspace.title')}
+        tabs={WORKSPACE_TABS.map((id) => ({
+          href: routeHref('workspace', id),
+          label: t(`workspace.tab.${id}`),
+          active: tab === id,
+        }))}
+      />
+      {unavailable ? (
         <Section
           icon={SquareTerminal}
           title={t(`workspace.${state}.title`)}
@@ -37,33 +53,16 @@ export function Workspace({ param, creatureName }: { param: string | null; creat
             )
           }
         />
+      ) : tab === 'watchers' ? (
+        <Watchers creatureName={creatureName} />
+      ) : tab === 'desktop' ? (
+        <Desktop creatureName={creatureName} />
+      ) : tab === 'terminal' ? (
+        <CommandLog creatureName={creatureName} />
+      ) : file ? (
+        <FileView key={file} path={file} />
       ) : (
-        <>
-          <TabLinks
-            label={t('workspace.title')}
-            tabs={[
-              {
-                href: routeHref('workspace', 'files'),
-                label: t('workspace.tab.files'),
-                active: tab === 'files',
-              },
-              {
-                href: routeHref('workspace', 'terminal'),
-                label: t('workspace.tab.terminal'),
-                active: tab === 'terminal',
-              },
-            ]}
-          />
-          {tab === 'terminal' ? (
-            <Suspense fallback={<p className="text-muted-foreground">{t('common.loading')}</p>}>
-              <Terminal />
-            </Suspense>
-          ) : file ? (
-            <FileView key={file} path={file} />
-          ) : (
-            <FolderView path={folder} />
-          )}
-        </>
+        <FolderView path={folder} />
       )}
     </Page>
   );
