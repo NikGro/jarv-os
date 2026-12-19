@@ -28,13 +28,20 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. **Jet
 
 ### Gedächtnis und Entscheidungen
 
-- **Entscheidungen statt Regeln:** Heute gibt es zwei Reiter für dasselbe: „Regeln“ ist eine Freitextdatei je Person mit 2000 Zeichen Limit, „Entscheidungen“ zeigt dieselbe Datei Zeile für Zeile (zum Löschen) und dazu die Freigaben für Befehle. Künftig hat das Gedächtnis nur noch „Charakter“ (wer Jarv ist), „Über dich“ (wer die Person ist) und „Entscheidungen“: eine echte Liste einzelner Entscheidungen der Person, jede als kurzer Text, ohne Zeichenlimit, einzeln löschbar. Der Reiter „Regeln“ entfällt. Abläufe und Organisatorisches gehören in Skills und den Arbeitsplatz, nicht ins Gedächtnis.
+- **Aufbau des Gedächtnisses:** Heute gibt es zwei Reiter für dasselbe: „Regeln“ ist eine Freitextdatei mit 2000 Zeichen Limit, „Entscheidungen“ zeigt dieselbe Datei Zeile für Zeile (zum Löschen) und dazu die Freigaben für Befehle. Künftig gibt es, ähnlich wie bei Hermes:
+  - **Charakter:** wer Jarv ist, Ton und Persönlichkeit. Zeichenlimit wie bisher.
+  - **Über dich:** wer die Person ist, auch Name, Geburtstag und Wohnort (siehe „Konto“) und wie sie Jarvs Verhalten mag. Zeichenlimit wie bisher.
+  - **Memory:** Jarvs eigene Notizen, wie `MEMORY.md` bei Hermes: Wissen über die Umgebung, Konventionen und Lektionen, die weder etwas über die Person sind noch ein ganzer Ablauf („auf diesem NAS gibt es kein `sudo`“).
+  - **Entscheidungen:** eine echte Liste einzelner Entscheidungen, jede als kurzer Text, ohne Zeichenlimit, einzeln löschbar, mit eigener Ansicht in der Oberfläche. Der Reiter „Regeln“ entfällt.
+  - **Skills:** Abläufe und Stolperfallen, wie bisher.
+- **In Abschnitten arbeiten:** Jarv schreibt Charakter, Über dich und Memory nicht jedes Mal als ganzen Text neu, sondern ergänzt, ändert oder löscht einzelne Abschnitte bzw. Einträge, wie Hermes. Ist das Limit erreicht, fasst er zusammen oder räumt Veraltetes weg.
+- **Was wohin gehört:** Im Prompt von Jarv und vom Lern-Wächter steht eine klare Zuordnung: Etwas über die Person, auch abgeleitet („mag kurze Antworten“), kommt in Über dich; Ton und Persönlichkeit in den Charakter; Umgebungswissen und Lektionen ins Memory; wie man etwas erledigt in Skills. Eine Entscheidung entsteht nur, wenn die Person sie selbst ausgesprochen hat, meist als Antwort auf Jarvs Frage oder Meldung („nie wieder melden“, „bis Jahresende nicht“, „Befehl für immer erlauben“). Jarv leitet nie eine aus ihrem Verhalten ab, und der Lern-Wächter schreibt keine.
 - **Kategorien:** Jarv ordnet die Entscheidungen in wenige, grobe Kategorien ein, die er selbst anlegt. Bei einer neuen Entscheidung prüft er zuerst, ob eine vorhandene Kategorie grob passt, und legt nur dann eine neue an. Im Prompt stehen dafür keine festen Zahlen.
 - **Ablaufdatum:** Eine Entscheidung kann bis zu einem festen Zeitpunkt gelten („keine Werbung für Autos bis Jahresende“); sagt die Person „für einen Tag“, rechnet Jarv den Zeitpunkt aus. Zeiträume wie „nur im September“ gibt es vorerst nicht. Abgelaufene Entscheidungen verschwinden.
 - **Freigaben als Entscheidungen:** Die Freigaben für Befehle („für heute“, „für immer“) werden echte Entscheidungen mit Ablaufdatum statt einer eigenen Liste in den Einstellungen.
 - **Wer sie liest:** Der Synchronitäts-Wächter, der Ereignis-Wächter und der Herzschlag lesen die Entscheidungen, wie heute die Regeln.
 - **Suche statt Journal, wie bei Hermes:** Der Reiter „Journal“ fällt weg, ebenso die Zusammenfassung jedes Gesprächs durch den Lern-Wächter, die bei jedem Gespräch Tokens kostet. Gespeichert bleibt der volle Wortlaut aller Gespräche und dessen, was Helfer, Prozesse und Wächter getan haben, mit Volltextsuche.
-  - **Für die Person:** eine Suche in der Übersicht mit dem Chat und den Projekten; ein Treffer öffnet das Gespräch an der Stelle.
+  - **In der Oberfläche:** eine Suche in der Übersicht mit dem Chat und den Projekten; ein Treffer öffnet das Gespräch an der Stelle.
   - **Für Jarv:** wie die Sitzungssuche von Hermes. Sein Suchwerkzeug durchsucht alle Gespräche und die Hintergrundarbeit; erst bei einer Suche fasst ein günstiges Modell die Treffer zusammen, statt jedes Gespräch vorab.
   - **Lagebild:** Statt der zehn neuesten Journal-Einträge stehen im Prompt die zuletzt aktiven Gespräche und Hintergrundaufgaben mit Titel und Zeit.
 - **Reiterleiste ohne Scrollleiste:** Wischt man auf dem Handy durch die Reiter des Gedächtnisses, erscheint eine Scrollleiste. Sie soll dort nicht erscheinen.
@@ -44,9 +51,10 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. **Jet
 - **Ohne feste Typen:** Auslöser haben keinen festen Typ mehr (Zeit, Webhook, Skript). Ein Auslöser ist eine Kombination aus Code-Bausteinen, und es werden Arten dazukommen, die es heute nicht gibt. Angelegt werden Auslöser nur noch im Gespräch mit Jarv, nicht mehr in der Oberfläche.
 - **Kategorien:** Wie bei den Entscheidungen ordnet Jarv die Auslöser in wenige, grobe Kategorien ein, die er selbst anlegt und nur ergänzt, wenn keine vorhandene passt. Die Seite „Auslöser“ zeigt sie nach diesen Kategorien.
 
-### Konten und KI-Anbieter
+### Konto und KI-Anbieter
 
-- **Ein Kontotyp:** Die Rolle „Administrator“ und die Verwaltung der Rollen fallen weg. Es gibt nur einen Kontotyp; jede Person kann weiterhin Konten anlegen und Einladungslinks verschicken. Damit verschwindet auch der Schalter Person/Administrator, der die Seite „Personen“ heute unruhig macht.
+- **Nur ein Konto pro Jarv-OS:** Jarv-OS gehört einer Person, wie Hermes. Personen, Einladungslinks, Rollen und alle Besitzerfelder (an Gesprächen, Aufgaben, Auslösern, Verbindungen, Gedächtnis, Tresor) fallen weg; es bleibt ein Konto mit Passwort und angemeldeten Geräten. Die Suche durchsucht alles, und Jarv darf alles wissen. Wer Jarv-OS mit jemandem teilt, teilt damit alles.
+- **Kein Profilformular:** Die Seite zur Person fragt nicht mehr nach Vor- und Nachname, Geburtsdatum und Adresse. Das schreibt Jarv in „Über dich“, wenn er es erfährt.
 - **KI-Anbieter:** „Claude-Konto“ heißt künftig „KI-Anbieter“. Neben Claude kommen eine Verbindung zu ChatGPT und eine zu Google für Gemini dazu.
 
 ## Zukunft
@@ -68,6 +76,10 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. **Jet
 ### GitHub
 
 - Mehr Screenshots und Bilder in README und Doku, dazu ein Logo.
+
+### Mehrere Personen
+
+- **Ein Jarv pro Person:** Für einen Haushalt bekommt jede Person ihren eigenen Jarv, auf einem eigenen Gerät oder als zweiter Container auf demselben. Später können sich zwei Jarvs austauschen, etwa für gemeinsame Aufgaben.
 
 ### Apps
 
