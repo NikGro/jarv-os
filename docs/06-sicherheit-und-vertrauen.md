@@ -67,11 +67,9 @@ Bis zum ersten Öffnen kann jeder im Netz das erste Konto anlegen. Deshalb gehö
 
 Die gefährliche Kombination ist bekannt: **Zugriff auf private Daten + Kontakt mit nicht vertrauenswürdigen Inhalten + Möglichkeit, nach außen zu kommunizieren**. Jarv-OS macht diese Kombination sichtbar und kontrolliert:
 
-1. **Quellen markieren:** Inhalte aus Web, E-Mail, Webhooks, Dateien Dritter und Kanälen fremder Personen sind `untrusted`. Sie werden im Kontext klar umrahmt.
-2. **Lauf-Markierung:** Sobald ein Lauf `untrusted`-Inhalte gelesen hat, gilt er als **befleckt**.
-3. **Befleckte Läufe** dürfen keine Aktionen mit Außenwirkung ohne Freigabe ausführen (senden, posten, kaufen, an neue Domains schreiben) und weder Charakter noch Nutzer-Einträge noch Skills ohne Freigabe ändern.
-4. **Quarantäne-Muster für Massenverarbeitung:** E-Mails/Webseiten werden zuerst von einem **werkzeuglosen** Subagenten zusammengefasst bzw. strukturiert extrahiert. Nur das strukturierte Ergebnis geht an den handelnden Agenten.
-5. **Trigger-Payloads** sind immer `untrusted`.
+1. **Quellen markieren.** Der Core behandelt externe Ereignisse und die Ausgabe von Web-, Datei-, Connector- und Arbeitsplatzwerkzeugen vorsorglich als Fremdinhalte. Trigger-Payloads sind im Modellkontext ausdrücklich als Daten gekennzeichnet.
+2. **Gesprächsherkunft speichern.** Der Core speichert das Merkmal vor der Ausführung eines Werkzeugs, das Fremdinhalte liefern kann. Folgeaktionen mit Außenwirkung und Änderungen an Regeln, Gedächtnis oder Skills brauchen in diesem Gespräch Einzelzustimmung.
+3. **Ereignisse vorfiltern.** Der Ereignis-Wächter hat ein Werkzeug zum Melden. Er hat keinen Zugriff auf Werkzeuge mit Außenwirkung. Relevante Meldungen gehen zusammen mit den Rohdaten an den Hauptagenten.
 
 Das ersetzt nicht die Robustheit der Modelle, begrenzt aber den Schaden deutlich.
 
@@ -104,6 +102,7 @@ Die Zugänge der Verbindungen (OAuth-Tokens, das app-spezifische Passwort für i
 - **Netzwerk:** Jeder Container hat eigene Egress-Regeln. Arbeitsplätze dürfen standardmäßig ins Internet (das muss ein Agent können), aber nicht ins Heimnetz, außer zu freigegebenen Zielen (z. B. HA nur über die Integration). Das ist wichtig gegen „Agent scannt das LAN“.
 - **Ressourcen-Limits** (CPU, RAM, Disk) pro Arbeitsplatz, damit der Core immer reaktionsfähig bleibt
 - **Heute im Compose-Betrieb:** Der Arbeitsplatz ist ein eigener Container ohne Root-Rechte, ohne veröffentlichten Port und ohne Zugriff auf die Daten des Cores. Er nimmt nur Anfragen mit dem gemeinsamen Schlüssel an. Eine eigene Shell bietet die Web-GUI bewusst nicht an; Befehle laufen nur über den Agenten und damit über die Freigabe.
+- **Vorgesehen für Compose:** Core und Arbeitsplatz behalten ihren internen Kanal. Der Arbeitsplatz soll öffentliche Ziele für Browser, DNS und Paketquellen erreichen können. Private Adressen und Host-Dienste brauchen explizite Freigaben pro Integration. Die Filterung muss auch Weiterleitungen und bei der Auflösung wechselnde Zieladressen berücksichtigen. Vor einem Rollout auf DSM müssen Browser, Paketinstallation, Sprachdienste und konfigurierte Integrationen unter den Regeln geprüft werden.
 
 ## Umkehrbarkeit
 
@@ -122,3 +121,11 @@ Die Zugänge der Verbindungen (OAuth-Tokens, das app-spezifische Passwort für i
 - Alles bleibt lokal **außer** den Modell-Aufrufen an Claude (Anthropic). Sprache wird lokal verarbeitet. Das wird im Onboarding ehrlich gesagt.
 - Optional: **Privat-Markierungen** für Bereiche (z. B. Gesundheit), die nur mit ausdrücklicher Zustimmung in Prompts gelangen
 - Telemetrie standardmäßig aus; wenn an, nur anonymisierte Qualitätsmetriken (z. B. Widget-Fehler)
+
+## Stand der Umsetzung im Dezember 2026
+
+**Aktiv** sind die Trennung von Core und Arbeitsplatz, unprivilegierte Benutzer, ein schreibgeschütztes Root-Dateisystem, der Verzicht auf zusätzliche Linux-Rechte sowie Speichergrenzen. Schreibbar bleiben Daten, Schlüssel im Core, das Benutzerverzeichnis im Arbeitsplatz und temporäre Verzeichnisse. Eine Freigabe für heute oder dauerhaft gilt für den Haushalt. Der Umzug erfordert vor jeder Übernahme vorgeschlagener Änderungen eine bewusste Auswahl. Ohne JARVOS_RELAY_URL bleibt er inaktiv.
+
+**Teilweise umgesetzt** ist die Herkunftsprüfung. Im Chat markieren Ereignisse mit Fremddaten, Hinweise des Synchronitäts-Wächters und Werkzeuge mit potenziellen Fremddaten das Gespräch. Das Merkmal bleibt über Abbrüche und Neustarts hinweg erhalten. Ältere Claude-Sitzungen ohne Herkunftsmerkmal beginnen vorsorglich im geschützten Zustand. Folgeaktionen mit Außenwirkung brauchen Einzelzustimmung. Der Lern-Wächter schreibt dann keine Erinnerungen oder Skills. Die Herkunft einzelner Einträge aus Journal, Wissen, Skills und Gesprächsauszügen ist noch nicht lückenlos nachverfolgbar. Ein Terminalbefehl ist eine Einheit und kann mehrere Aktionen umfassen.
+
+**Geplant** sind weitergehende Netzwerkregeln außerhalb des Compose-Netzes und die gesonderte Abnahme des öffentlichen Projektservers. CPU- und Prozessgrenzen hängen vom Kernel des Hosts ab. Vor dem öffentlichen Betrieb müssen Transport, Erreichbarkeit, Aufbewahrung und Wiederherstellung am tatsächlichen Standort geprüft werden.

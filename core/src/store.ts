@@ -24,6 +24,8 @@ export interface DispatchResult {
   id: string;
 }
 
+type ConnectorDispatch = { id: string; conversationId: string } | { requestId: string };
+
 const SCHEMA = `
   CREATE TABLE IF NOT EXISTS events (
     seq INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -33,6 +35,7 @@ const SCHEMA = `
     object_id TEXT NOT NULL,
     payload TEXT NOT NULL
   );
+  CREATE TABLE IF NOT EXISTS stream_checkpoints (id TEXT PRIMARY KEY, seq INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS objects (
     id TEXT PRIMARY KEY,
     kind TEXT NOT NULL,
@@ -41,6 +44,14 @@ const SCHEMA = `
     updated_at TEXT NOT NULL,
     data TEXT NOT NULL
   );
+  CREATE TABLE IF NOT EXISTS connector_deliveries (
+    id TEXT PRIMARY KEY,
+    conversation_id TEXT NOT NULL REFERENCES objects(id) ON DELETE CASCADE,
+    message_id TEXT UNIQUE,
+    started INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE INDEX IF NOT EXISTS connector_deliveries_pending ON connector_deliveries(started)
+    WHERE started=0;
 `;
 
 interface ObjectRow {
@@ -88,6 +99,9 @@ export class Store {
     this.#db = new DatabaseSync(path);
     this.#db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
     this.#db.exec(SCHEMA);
+    this.#db.exec(
+      "CREATE INDEX IF NOT EXISTS idx_kind ON objects(kind); CREATE INDEX IF NOT EXISTS idx_messages_chat ON objects(json_extract(data,'$.conversationId'),created_at) WHERE kind='message';",
+    );
     this.#dropRetiredKinds();
     this.#now = now;
   }
@@ -102,6 +116,43 @@ export class Store {
   get objects(): ObjectMap {
     const rows = this.#db.prepare('SELECT * FROM objects').all() as unknown as ObjectRow[];
     return Object.fromEntries(rows.map((row) => [row.id, toObject(row)]));
+  }
+
+  byKind<K extends ObjectKind>(kind: K): JarvObject<K>[] {
+    const rows = this.#db
+      .prepare('SELECT * FROM objects WHERE kind=?')
+      .all(kind) as unknown as ObjectRow[];
+    return rows.map(toObject) as JarvObject<K>[];
+  }
+
+  messages(conversationId: string): JarvObject<'message'>[] {
+    const rows = this.#db
+      .prepare(
+        "SELECT * FROM objects WHERE kind='message' AND json_extract(data,'$.conversationId')=? ORDER BY created_at,rowid",
+      )
+      .all(conversationId) as unknown as ObjectRow[];
+    return rows.map(toObject) as JarvObject<'message'>[];
+  }
+
+  messageStats(conversationId: string): { count: number; latest: string | null } {
+    return this.#db
+      .prepare(
+        "SELECT COUNT(*) AS count, MAX(created_at) AS latest FROM objects WHERE kind='message' AND json_extract(data,'$.conversationId')=?",
+      )
+      .get(conversationId) as { count: number; latest: string | null };
+  }
+
+  recentChatMessages(conversationId: string, limit: number): JarvObject<'message'>[] {
+    const rows = this.#db
+      .prepare(
+        `SELECT * FROM objects WHERE kind='message' AND json_extract(data,'$.conversationId')=?
+         AND json_extract(data,'$.role')<>'event'
+         AND COALESCE(json_extract(data,'$.status'),'done')<>'streaming'
+         AND json_extract(data,'$.text')<>''
+         ORDER BY created_at DESC,rowid DESC LIMIT ?`,
+      )
+      .all(conversationId, limit) as unknown as ObjectRow[];
+    return rows.reverse().map(toObject) as JarvObject<'message'>[];
   }
 
   get(id: string): JarvObject | undefined {
@@ -119,20 +170,67 @@ export class Store {
   }
 
   /** Prüft und führt eine Aktion aus. Wirft `ActionError`, wenn sie ungültig ist. */
-  dispatch(input: unknown, actor: Actor): DispatchResult {
+  dispatch(input: unknown, actor: Actor): DispatchResult;
+  dispatch(input: unknown, actor: Actor, delivery: ConnectorDispatch): DispatchResult | null;
+  dispatch(input: unknown, actor: Actor, delivery?: ConnectorDispatch): DispatchResult | null {
     const parsed = Action.safeParse(input);
     if (!parsed.success) throw new ActionError(parsed.error.issues[0]?.message ?? 'Ungültig');
     const action = parsed.data;
     this.#db.exec('BEGIN IMMEDIATE');
+    let result: DispatchResult;
     try {
-      const result = this.#apply(action, actor);
+      if (delivery && !this.#claimConnectorDispatch(delivery)) {
+        this.#db.exec('COMMIT');
+        return null;
+      }
+      result = this.#apply(action, actor);
+      if (delivery && 'id' in delivery)
+        this.#db
+          .prepare('UPDATE connector_deliveries SET message_id=? WHERE id=?')
+          .run(result.id, delivery.id);
       this.#db.exec('COMMIT');
-      for (const listener of this.#listeners) listener(result);
-      return result;
     } catch (error) {
       this.#db.exec('ROLLBACK');
       throw error;
     }
+    for (const listener of this.#listeners) {
+      try {
+        listener(result);
+      } catch (error) {
+        console.error('Fehler im Store-Beobachter', error);
+      }
+    }
+    return result;
+  }
+
+  #claimConnectorDispatch(delivery: ConnectorDispatch): boolean {
+    if ('id' in delivery) {
+      return (
+        this.#db
+          .prepare(
+            'INSERT INTO connector_deliveries (id, conversation_id) VALUES (?, ?) ON CONFLICT(id) DO NOTHING',
+          )
+          .run(delivery.id, delivery.conversationId).changes > 0
+      );
+    }
+    const receipt = this.#db
+      .prepare('SELECT started FROM connector_deliveries WHERE message_id=?')
+      .get(delivery.requestId);
+    if (!receipt) return true;
+    if (receipt.started === 1) return false;
+    this.#db
+      .prepare('UPDATE connector_deliveries SET started=1 WHERE message_id=?')
+      .run(delivery.requestId);
+    return true;
+  }
+
+  pendingConnectorMessages(): JarvObject<'message'>[] {
+    const rows = this.#db
+      .prepare(
+        'SELECT o.* FROM connector_deliveries d JOIN objects o ON o.id=d.message_id WHERE d.started=0 ORDER BY d.rowid',
+      )
+      .all() as unknown as ObjectRow[];
+    return rows.map(toObject) as JarvObject<'message'>[];
   }
 
   /** Meldet jede erfolgreiche Änderung, egal ob von einem Client, dem Agenten oder dem System. */
@@ -198,7 +296,10 @@ export class Store {
             : [];
         const ids = [...dependents, object.id];
         const remove = this.#db.prepare('DELETE FROM objects WHERE id = ?');
-        for (const id of ids) remove.run(id);
+        for (const id of ids) {
+          this.#clearCheckpoint(id);
+          remove.run(id);
+        }
         const event = this.#log({ at, actor, type: 'object.deleted', id: object.id });
         return {
           event,
@@ -207,6 +308,13 @@ export class Store {
         };
       }
     }
+  }
+
+  #clearCheckpoint(id: string) {
+    this.#db
+      .prepare('DELETE FROM events WHERE seq=(SELECT seq FROM stream_checkpoints WHERE id=?)')
+      .run(id);
+    this.#db.prepare('DELETE FROM stream_checkpoints WHERE id=?').run(id);
   }
 
   #update(current: JarvObject, data: unknown, at: string, actor: Actor): DispatchResult {
@@ -218,6 +326,15 @@ export class Store {
     };
     this.#write(object);
     const event = this.#log({ at, actor, type: 'object.updated', object });
+    // Nur der jüngste Zwischenstand bleibt neben Anlage und endgültiger Antwort.
+    if (
+      object.kind === 'message' &&
+      (current as JarvObject<'message'>).data.status === 'streaming'
+    ) {
+      this.#clearCheckpoint(object.id);
+      if ((object as JarvObject<'message'>).data.status === 'streaming')
+        this.#db.prepare('INSERT INTO stream_checkpoints VALUES(?,?)').run(object.id, event.seq);
+    }
     return { event, id: object.id, ops: diff(current, object, [object.id]) };
   }
 

@@ -212,7 +212,7 @@ export class Jobs {
   }
 
   #jobs(): Job[] {
-    return Object.values(this.#store.objects).filter((o): o is Job => o.kind === 'job');
+    return this.#store.byKind('job');
   }
 
   #prune(): void {

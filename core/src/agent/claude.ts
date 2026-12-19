@@ -1,3 +1,5 @@
+import type { Approvals } from '../approvals.js';
+import { RunPolicy } from './policy.js';
 import {
   createSdkMcpServer,
   query,
@@ -174,10 +176,24 @@ export function mapSdkMessage(message: SDKMessage): AgentOutput | null {
   }
 }
 
-function toSdkTool(agentTool: AgentTool, context: RunContext) {
+function toSdkTool(agentTool: AgentTool, context: RunContext, policy: RunPolicy | null) {
   return tool(agentTool.name, agentTool.description, agentTool.input, async (args) => {
     try {
-      const text = await agentTool.run(args, context);
+      const consent = policy?.needsConsent(agentTool.name);
+      if (policy && !(await policy.allow(agentTool.name, args, agentTool.external)))
+        throw new Error('Action not approved. Do not retry.');
+      context.signal.throwIfAborted();
+      const scoped = consent
+        ? {
+            ...context,
+            approvedCommands: new Set(
+              Object.entries(args).flatMap(([k, v]) =>
+                (k === 'command' || k === 'run') && typeof v === 'string' ? [v] : [],
+              ),
+            ),
+          }
+        : context;
+      const text = await agentTool.run(args, scoped);
       return { content: [{ type: 'text' as const, text }] };
     } catch (error) {
       const text = error instanceof Error ? error.message : String(error);
@@ -187,6 +203,7 @@ function toSdkTool(agentTool: AgentTool, context: RunContext) {
 }
 
 export interface ClaudeProviderOptions {
+  approvals?: Approvals;
   /** Arbeitsverzeichnis und Ablage der Sitzungen von Claude Code. */
   workDir: string;
   configDir: string;
@@ -323,9 +340,10 @@ export class ClaudeProvider implements AgentProvider {
       yield { type: 'error', reason: 'not_connected', detail: 'Kein Claude-Konto verbunden' };
       return;
     }
+    const policy = input.standalone ? null : new RunPolicy(input.context, this.options.approvals);
     const server = createSdkMcpServer({
       name: SERVER_NAME,
-      tools: input.tools.map((t) => toSdkTool(t, input.context)),
+      tools: input.tools.map((t) => toSdkTool(t, input.context, policy)),
     });
     const abortController = new AbortController();
     input.signal?.addEventListener('abort', () => {
@@ -342,6 +360,30 @@ export class ClaudeProvider implements AgentProvider {
           ? { tools: [], persistSession: false }
           : { tools: [AGENT_TOOL, ...WEB_TOOLS], agents: subagents(models.worker) }),
         mcpServers: { [SERVER_NAME]: server },
+        hooks: {
+          PreToolUse: [
+            {
+              hooks: [
+                async (event) => {
+                  if (
+                    policy &&
+                    event.hook_event_name === 'PreToolUse' &&
+                    [AGENT_TOOL, ...WEB_TOOLS].some((name) => name === event.tool_name) &&
+                    !(await policy.allow(event.tool_name, event.tool_input))
+                  )
+                    return {
+                      hookSpecificOutput: {
+                        hookEventName: 'PreToolUse',
+                        permissionDecision: 'deny',
+                        permissionDecisionReason: 'Action not approved.',
+                      },
+                    };
+                  return {};
+                },
+              ],
+            },
+          ],
+        },
         allowedTools: [
           ...(input.standalone ? [] : [AGENT_TOOL, ...WEB_TOOLS]),
           ...input.tools.map((t) => `${TOOL_PREFIX}${t.name}`),

@@ -72,6 +72,14 @@ export class Vault {
     }
   }
 
+  forget(owner: string) {
+    for (const req of this.#requests())
+      if (req.data.owner === owner && req.data.state === 'pending') this.#settle(req.id, 'expired');
+    for (let i = this.#entries.length - 1; i >= 0; i--)
+      if (this.#entries[i]?.owner === owner) this.#entries.splice(i, 1);
+    this.#save();
+  }
+
   /** Die Einträge einer Person, nach Namen sortiert, ohne Passwörter. */
   list(owner: string): VaultEntry[] {
     return this.#entries

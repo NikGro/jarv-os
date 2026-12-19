@@ -72,7 +72,7 @@ export type CreatureGlasses = z.infer<typeof CreatureGlasses>;
 export const CreatureTexture = z.enum(['fluffy', 'shaggy', 'plush', 'smooth', 'clay']);
 export type CreatureTexture = z.infer<typeof CreatureTexture>;
 
-/** Accessoires. Jedes sitzt an einer Stelle; pro Stelle passt eines. */
+/** Accessoires. Das Wesen trägt höchstens eines davon. */
 export const Accessory = z.enum([
   'beanie',
   'beret',
@@ -90,28 +90,14 @@ export const Accessory = z.enum([
 ]);
 export type Accessory = z.infer<typeof Accessory>;
 
-export const accessorySlots = {
-  beanie: 'head',
-  beret: 'head',
-  crown: 'head',
-  partyhat: 'head',
-  headphones: 'head',
-  sprout: 'head',
-  halo: 'head',
-  bow: 'side',
-  flower: 'side',
-  scarf: 'neck',
-  bowtie: 'neck',
-  blush: 'face',
-  freckles: 'face',
-} as const satisfies Record<Accessory, string>;
-export type AccessorySlot = (typeof accessorySlots)[Accessory];
-export const ACCESSORY_SLOTS = 4;
+const detailColor = z
+  .string()
+  .regex(/^#[0-9a-f]{6}$/i)
+  .optional()
+  .catch(undefined);
 
-/** Legt ein Accessoire an oder ab. Ein neues ersetzt, was an derselben Stelle sitzt. */
 export function toggleAccessory(list: readonly Accessory[], item: Accessory): Accessory[] {
-  if (list.includes(item)) return list.filter((other) => other !== item);
-  return [...list.filter((other) => accessorySlots[other] !== accessorySlots[item]), item];
+  return list.includes(item) ? [] : [item];
 }
 
 /**
@@ -126,14 +112,14 @@ export const CreatureData = z.object({
   eyes: CreatureEyes.catch('bean'),
   glasses: CreatureGlasses.catch('none'),
   texture: CreatureTexture.catch('fluffy'),
+  glassesColor: detailColor,
+  accessoryColor: detailColor,
+  // Ältere Geräte konnten bis zu vier Extras speichern.
   accessories: z
     .array(Accessory)
-    .max(ACCESSORY_SLOTS)
-    .refine(
-      (list) => new Set(list.map((item) => accessorySlots[item])).size === list.length,
-      'Pro Stelle passt nur ein Accessoire',
-    )
-    .catch([]),
+    .max(4)
+    .catch([])
+    .transform((items) => items.slice(0, 1)),
   voice: CreatureVoice.catch('warm'),
 });
 
@@ -193,7 +179,7 @@ const triggerRun = {
 
 /**
  * Ein Zeitplan: Zur geplanten Zeit läuft sein Ablauf. `nextRunAt` berechnet der Core; ein
- * einmaliger Zeitplan schaltet sich danach ab.
+ * einmaliger Zeitplan wird nach Ende des Ablaufs gelöscht.
  */
 export const ScheduleData = z.object({
   title: z.string().trim().min(1).max(200),
@@ -298,6 +284,7 @@ export type ApprovalState = z.infer<typeof ApprovalState>;
  * entschieden wird über `approvals.decide`, nie über eine Aktion.
  */
 export const ApprovalData = z.object({
+  external: z.boolean().optional(),
   conversationId: ObjectId,
   command: z.string().min(1).max(4000),
   risk: ApprovalRisk,
@@ -465,6 +452,7 @@ export const SettingsData = z.object({
       agendas: z.record(z.string(), z.string().max(200)).default({}),
     })
     .default({ intervalMinutes: DEFAULT_HEARTBEAT_INTERVAL, lastRunAt: null, agendas: {} }),
+  syncCheckedAt: z.iso.datetime({ offset: true }).optional(),
   sync: z
     .object({ intervalMinutes: WatcherInterval.default(DEFAULT_SYNC_INTERVAL) })
     .default({ intervalMinutes: DEFAULT_SYNC_INTERVAL }),
@@ -530,6 +518,8 @@ export const ConversationData = z.object({
   suggested: z.boolean().default(false),
   channel: Channel.default('web'),
   sessionId: z.string().nullable().default(null),
+  /** Bei Sitzungen aus der Zeit vor der Herkunftsprüfung fehlt das Merkmal. */
+  sessionExternal: z.boolean().optional(),
   /** Das Konto, dem das Gespräch gehört; nur diese Person sieht es. Ohne: für alle. */
   owner: z.string().nullable().default(null),
 });

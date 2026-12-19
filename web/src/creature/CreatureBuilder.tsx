@@ -118,19 +118,15 @@ function TileChoice<T extends string>({
 const pick = <T,>(options: readonly T[]): T =>
   options[Math.floor(Math.random() * options.length)] as T;
 
-/** Ein zufälliges, aber stimmiges Aussehen: höchstens zwei Extras, selten eine Brille. */
+/** Ein zufälliges, aber stimmiges Aussehen: höchstens ein Extra, selten eine Brille. */
 export function surprise(): Partial<CreatureData> {
-  let accessories: Accessory[] = [];
-  for (const item of Accessory.options) {
-    if (Math.random() < 0.16) accessories = toggleAccessory(accessories, item);
-  }
   return {
     color: pick(swatches),
     shape: pick(CreatureShape.options),
     eyes: pick(CreatureEyes.options),
     glasses: Math.random() < 0.3 ? pick(CreatureGlasses.options) : 'none',
     texture: pick(CreatureTexture.options),
-    accessories: accessories.slice(0, 2),
+    accessories: Math.random() < 0.6 ? [pick(Accessory.options)] : [],
   };
 }
 
@@ -282,7 +278,13 @@ export function CreatureLookEditor({ creature }: { creature: JarvObject<'creatur
               }}
             />
           </TabsContent>
-          <TabsContent value="glasses">
+          <TabsContent value="glasses" className="grid gap-3">
+            <ColorPicker
+              value={look.glassesColor ?? '#222222'}
+              onChange={(glassesColor) => {
+                update({ glassesColor });
+              }}
+            />
             <TileChoice
               label={t('settings.creature.glasses')}
               value={look.glasses}
@@ -295,6 +297,12 @@ export function CreatureLookEditor({ creature }: { creature: JarvObject<'creatur
             />
           </TabsContent>
           <TabsContent value="accessories" className="grid gap-3">
+            <ColorPicker
+              value={look.accessoryColor ?? '#4f7bd9'}
+              onChange={(accessoryColor) => {
+                update({ accessoryColor });
+              }}
+            />
             <div className={tileGrid} role="group" aria-label={t('settings.creature.accessories')}>
               <Tile
                 role="toggle"

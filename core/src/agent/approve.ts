@@ -10,6 +10,8 @@ export async function approve(
   command: string,
   context: RunContext,
 ): Promise<string | null> {
+  context.signal.throwIfAborted();
+  if (context.approvedCommands?.has(command)) return null;
   const verdict = await approvals.check({
     command,
     conversationId: context.conversationId,

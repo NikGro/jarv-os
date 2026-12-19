@@ -12,6 +12,7 @@ describe('stepsFor', () => {
       'appearance',
       'permissions',
       'hatching',
+      'migration',
       'done',
     ]);
   });

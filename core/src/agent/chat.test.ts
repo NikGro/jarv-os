@@ -12,6 +12,7 @@ import { Jobs } from '../jobs.js';
 import { ensureSettings } from '../settings.js';
 import { ChatService, TITLE_LENGTH, type EventReply } from './chat.js';
 import { SILENT_REPLY } from './prompt.js';
+import { RunPolicy } from './policy.js';
 import type { AgentOutput, AgentProvider, AgentRunInput } from './provider.js';
 import { createTools } from './tools.js';
 
@@ -56,9 +57,12 @@ function until(store: Store, predicate: () => boolean): Promise<void> {
   });
 }
 
-function setup(script: (input: AgentRunInput) => Step[], flushIntervalMs = 0) {
+function setup(
+  script: (input: AgentRunInput) => Step[],
+  flushIntervalMs = 0,
+  store = new Store(':memory:'),
+) {
   const dir = join(mkdtempSync(join(tmpdir(), 'jarvos-')), 'wissen');
-  const store = new Store(':memory:');
   ensureSettings(store);
   const context = {
     store,
@@ -124,6 +128,72 @@ function setup(script: (input: AgentRunInput) => Step[], flushIntervalMs = 0) {
 }
 
 describe('ChatService', () => {
+  it('holt eine offene Connector-Meldung nach und startet sie nur einmal automatisch', async () => {
+    const script = (): Step[] => [
+      { type: 'text', delta: 'Gelesen' },
+      { type: 'done', sessionId: 's' },
+    ];
+    const { store, chat, conversationId } = setup(script);
+    chat.close();
+    store.dispatch(
+      {
+        type: 'object.create',
+        kind: 'message',
+        data: {
+          conversationId,
+          role: 'event',
+          text: 'Neue Post',
+          event: { source: 'connector', title: 'Post' },
+        },
+      },
+      'system',
+      { id: 'delivery-1', conversationId },
+    );
+    const restarted = setup(script, 0, store);
+    await restarted.chat.idle();
+    expect(restarted.provider.runs).toHaveLength(1);
+    expect(restarted.messages().filter((message) => message.role === 'agent')).toMatchObject([
+      { text: 'Gelesen', status: 'done' },
+    ]);
+    restarted.chat.close();
+    const again = setup(script, 0, store);
+    await again.chat.idle();
+    expect(again.provider.runs).toHaveLength(0);
+    again.chat.close();
+    store.close();
+  });
+
+  it('behält Fremdinhalte nach einem abgebrochenen Lauf bei einer fortgesetzten Sitzung', async () => {
+    let runs = 0;
+    const { conversationId, provider, send, store } = setup((input) => {
+      runs++;
+      if (runs === 2) {
+        void new RunPolicy(input.context).allow('WebFetch', {});
+        return [{ type: 'error', reason: 'failed', detail: 'Unterbrochen' }];
+      }
+      return [{ type: 'done', sessionId: 'sitzung' }];
+    });
+    await send('Start');
+    expect(store.get(conversationId)?.data).toMatchObject({ sessionExternal: false });
+    await send('Schau nach');
+    expect(store.get(conversationId)?.data).toMatchObject({ sessionExternal: true });
+    await send('Weiter');
+    expect(provider.runs[2]?.sessionId).toBe('sitzung');
+    expect(provider.runs[2]?.context.external).toBe(true);
+  });
+
+  it('behandelt eine ältere Claude-Sitzung ohne Herkunftsmerkmal als extern', async () => {
+    const { conversationId, provider, send, store } = setup(() => [
+      { type: 'done', sessionId: 'alte-sitzung' },
+    ]);
+    store.dispatch(
+      { type: 'object.update', id: conversationId, changes: { sessionId: 'alte-sitzung' } },
+      'system',
+    );
+    await send('Weiter');
+    expect(provider.runs[0]?.context.external).toBe(true);
+    expect(store.get(conversationId)?.data).toMatchObject({ sessionExternal: true });
+  });
   it('beantwortet Ereignisse im Gespräch und kennzeichnet sie für den Agenten', async () => {
     const { emit, messages, provider, store, conversationId, eventReplies } = setup(() => [
       { type: 'text', delta: 'Guten Morgen!' },
@@ -327,6 +397,19 @@ describe('ChatService', () => {
     expect(chat.ensureMain('ben')).toBe(older);
     expect(store.get(newer ?? '')?.data).toMatchObject({ kind: 'project' });
     expect(chat.ensureMain('ben')).toBe(older);
+  });
+
+  it('trennt eine frühe Begrüßung vom Ergebnis, nicht die Textfragmente', async () => {
+    const { send, messages } = setup(() => [
+      { type: 'text', delta: 'Hallo! Ich sehe nach.' },
+      { type: 'tool', name: 'read_objects' },
+      { type: 'tool_result', ok: true },
+      { type: 'text', delta: 'Ein ' },
+      { type: 'text', delta: 'Termin.' },
+      { type: 'done', sessionId: 's' },
+    ]);
+    await send('Hallo');
+    expect(messages()[1]?.text).toBe('Hallo! Ich sehe nach.\n\nEin Termin.');
   });
 
   it('zeigt benutzte Werkzeuge, angehängte Objekte und Auswahlknöpfe an der Antwort', async () => {

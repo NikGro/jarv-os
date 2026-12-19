@@ -109,6 +109,21 @@ export class Journal {
     this.#now = now;
   }
 
+  /** Quittung und Journalzeile sind auch bei einem Neustart untrennbar. */
+  importOnce(id: string, entry: NewJournalEntry) {
+    this.#db.exec(
+      'CREATE TABLE IF NOT EXISTS imported_entries(id TEXT PRIMARY KEY);BEGIN IMMEDIATE',
+    );
+    try {
+      const inserted = this.#db.prepare('INSERT OR IGNORE INTO imported_entries VALUES(?)').run(id);
+      if (inserted.changes) this.add(entry);
+      this.#db.exec('COMMIT');
+    } catch (error) {
+      this.#db.exec('ROLLBACK');
+      throw error;
+    }
+  }
+
   add(entry: NewJournalEntry): JournalEntry {
     const row = {
       at: this.#now().toISOString(),

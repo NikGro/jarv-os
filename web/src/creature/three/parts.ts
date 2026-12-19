@@ -316,11 +316,12 @@ export function createGlasses(
   kind: CreatureGlasses,
   surface: Surface,
   centers: [number, number][],
+  color?: string,
 ) {
   if (kind === 'none') return null;
   const design = glassesDesigns[kind];
   const group = new Group();
-  const frameMaterial = material(design.frame, 0.35, 0.25);
+  const frameMaterial = material(color ?? design.frame, 0.35, 0.25);
   const lensMaterial = new MeshPhysicalMaterial({
     color: design.lens.color,
     roughness: 0.1,
@@ -377,6 +378,7 @@ export function createGlasses(
 // ---------- Extras ----------
 
 export interface AccessoryMaterials {
+  color: string | undefined;
   /** Stoff in der Gegenfarbe des Wesens (Mützen, Schal). */
   trim: MeshStandardMaterial;
 }
@@ -420,8 +422,8 @@ function beret(surface: Surface, { trim }: AccessoryMaterials): Object3D {
   return onTop(group, surface, 0.0, 0.3);
 }
 
-function crown(surface: Surface): Object3D {
-  const gold = material('#f2c230', 0.3, 0.55);
+function crown(surface: Surface, color?: string): Object3D {
+  const gold = material(color ?? '#f2c230', 0.3, 0.55);
   const gem = material('#e0335d', 0.2);
   const group = new Group();
   const band = new Mesh(new CylinderGeometry(0.24, 0.27, 0.13, 28, 1, true), gold);
@@ -459,8 +461,8 @@ function partyhat(surface: Surface, { trim }: AccessoryMaterials): Object3D {
   return onTop(group, surface, -0.04, -0.22);
 }
 
-function headphones(surface: Surface): Object3D {
-  const dark = material('#2b2b33', 0.45, 0.2);
+function headphones(surface: Surface, color?: string): Object3D {
+  const dark = material(color ?? '#2b2b33', 0.45, 0.2);
   const cushion = material('#4a4a55', 0.9);
   const { outline } = surface;
   const lift = surface.furLength * 0.85 + 0.05;
@@ -493,8 +495,8 @@ function headphones(surface: Surface): Object3D {
   return group;
 }
 
-function sprout(surface: Surface): Object3D {
-  const green = material('#4caf50', 0.6);
+function sprout(surface: Surface, color?: string): Object3D {
+  const green = material(color ?? '#4caf50', 0.6);
   const group = new Group();
   const stem = new Mesh(new CylinderGeometry(0.018, 0.024, 0.2, 10), green);
   stem.position.y = 0.1;
@@ -509,10 +511,14 @@ function sprout(surface: Surface): Object3D {
   return onTop(group, surface, -0.03, 0.08);
 }
 
-function halo(surface: Surface): Object3D {
+function halo(surface: Surface, color?: string): Object3D {
   const ring = new Mesh(
     new TorusGeometry(0.3, 0.032, 12, 48),
-    new MeshStandardMaterial({ color: '#ffd84d', emissive: '#ffb800', emissiveIntensity: 0.6 }),
+    new MeshStandardMaterial({
+      color: color ?? '#ffd84d',
+      emissive: color ?? '#ffb800',
+      emissiveIntensity: 0.6,
+    }),
   );
   ring.rotation.x = Math.PI / 2 - 0.3;
   ring.position.set(0, surface.peak + surface.furLength + 0.2, 0.05);
@@ -527,8 +533,8 @@ function sidePiece(object: Object3D, surface: Surface): Object3D {
   return object;
 }
 
-function bow(surface: Surface): Object3D {
-  const ribbon = material('#ff5d8f', 0.55);
+function bow(surface: Surface, color?: string): Object3D {
+  const ribbon = material(color ?? '#ff5d8f', 0.55);
   const group = new Group();
   for (const side of [-1, 1]) {
     const loop = new Mesh(new SphereGeometry(0.11, 20, 14), ribbon);
@@ -543,8 +549,8 @@ function bow(surface: Surface): Object3D {
   return sidePiece(group, surface);
 }
 
-function flower(surface: Surface): Object3D {
-  const petal = material('#fff7f0', 0.6);
+function flower(surface: Surface, color?: string): Object3D {
+  const petal = material(color ?? '#fff7f0', 0.6);
   const group = new Group();
   for (let i = 0; i < 5; i++) {
     const angle = (i / 5) * Math.PI * 2;
@@ -583,8 +589,8 @@ function scarf(surface: Surface, { trim }: AccessoryMaterials): Object3D {
   return group;
 }
 
-function bowtie(surface: Surface): Object3D {
-  const cloth = material('#d23a5e', 0.6);
+function bowtie(surface: Surface, color?: string): Object3D {
+  const cloth = material(color ?? '#d23a5e', 0.6);
   const group = new Group();
   for (const side of [-1, 1]) {
     const wing = new Mesh(new ConeGeometry(0.09, 0.18, 16), cloth);
@@ -598,10 +604,10 @@ function bowtie(surface: Surface): Object3D {
   return placeFacing(group, position, normal);
 }
 
-function blush(surface: Surface): Object3D {
+function blush(surface: Surface, color?: string): Object3D {
   const group = new Group();
   const pink = new MeshBasicMaterial({
-    color: '#ff6f91',
+    color: color ?? '#ff6f91',
     transparent: true,
     opacity: 0.45,
     depthWrite: false,
@@ -616,9 +622,13 @@ function blush(surface: Surface): Object3D {
   return group;
 }
 
-function freckles(surface: Surface): Object3D {
+function freckles(surface: Surface, color?: string): Object3D {
   const group = new Group();
-  const brown = new MeshBasicMaterial({ color: '#7a4a32', transparent: true, opacity: 0.7 });
+  const brown = new MeshBasicMaterial({
+    color: color ?? '#7a4a32',
+    transparent: true,
+    opacity: 0.7,
+  });
   const { y, spread } = surface.face;
   for (const side of [-1, 1]) {
     for (const [dx, dy] of [
@@ -645,27 +655,27 @@ export function createAccessory(
     case 'beret':
       return beret(surface, materials);
     case 'crown':
-      return crown(surface);
+      return crown(surface, materials.color);
     case 'partyhat':
       return partyhat(surface, materials);
     case 'headphones':
-      return headphones(surface);
+      return headphones(surface, materials.color);
     case 'sprout':
-      return sprout(surface);
+      return sprout(surface, materials.color);
     case 'halo':
-      return halo(surface);
+      return halo(surface, materials.color);
     case 'bow':
-      return bow(surface);
+      return bow(surface, materials.color);
     case 'flower':
-      return flower(surface);
+      return flower(surface, materials.color);
     case 'scarf':
       return scarf(surface, materials);
     case 'bowtie':
-      return bowtie(surface);
+      return bowtie(surface, materials.color);
     case 'blush':
-      return blush(surface);
+      return blush(surface, materials.color);
     case 'freckles':
-      return freckles(surface);
+      return freckles(surface, materials.color);
   }
 }
 

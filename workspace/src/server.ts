@@ -92,7 +92,11 @@ export function createWorkspaceServer({ home, key, chromium }: WorkspaceServerOp
     '/files/list': (body) => files.list(typeof body.path === 'string' ? body.path : ''),
     '/files/read': (body) => files.read(text(body.path, 'path')),
     '/files/write': async (body) => {
-      await files.write(text(body.path, 'path'), text(body.content, 'content'));
+      await files.write(
+        text(body.path, 'path'),
+        text(body.content, 'content'),
+        body.expected === undefined ? undefined : text(body.expected, 'expected'),
+      );
       return null;
     },
     '/files/mkdir': async (body) => {
@@ -109,6 +113,7 @@ export function createWorkspaceServer({ home, key, chromium }: WorkspaceServerOp
       return browser.run(action.data);
     },
     '/clear': async () => {
+      await browser.close();
       await files.clear();
       return null;
     },

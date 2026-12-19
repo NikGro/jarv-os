@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import type { JarvObject } from '@jarvos/schema';
 import { describe, expect, it } from 'vitest';
 import { Store } from './store.js';
+import { removeOwned } from './visibility.js';
 import { Vault, VaultError } from './vault.js';
 
 function setup() {
@@ -108,4 +109,30 @@ describe('Tresor', () => {
     expect(await aborted).toBe('expired');
     expect(vault.list('anna')).toEqual([]);
   });
+});
+
+it('bereinigt ein Konto mit Passwortanfrage idempotent', () => {
+  const { store, vault, conversationId, dir } = setup();
+  vault.save('anna', { name: 'Test', secret: 'a' });
+  vault.save('ben', { name: 'Test', secret: 'b' });
+  store.dispatch(
+    {
+      type: 'object.create',
+      kind: 'secret_request',
+      data: { owner: 'anna', conversationId, name: 'Test' },
+    },
+    'system',
+  );
+  const task = store.dispatch(
+    { type: 'object.create', kind: 'task', data: { owner: 'anna', title: 'Test' } },
+    'system',
+  ).id;
+  for (let i = 0; i < 2; i++) {
+    vault.forget('anna');
+    removeOwned(store, 'anna');
+  }
+  expect(store.get(task)).toBeUndefined();
+  const again = new Vault({ store, dir });
+  expect(again.list('anna')).toEqual([]);
+  expect(again.list('ben')).toHaveLength(1);
 });

@@ -50,9 +50,9 @@ export function HatchingChat({ name }: { name: string }) {
     if (follow.current) log.current?.scrollTo({ top: log.current.scrollHeight });
   }, [last?.data.text, messages.length]);
 
-  const send = (text: string) => {
+  const send = async (text: string) => {
     follow.current = true;
-    if (conversationId) void run(sendAction(conversationId, text));
+    return conversationId ? await run(sendAction(conversationId, text)) : undefined;
   };
 
   return (
@@ -77,7 +77,7 @@ export function HatchingChat({ name }: { name: string }) {
             message={message}
             creatureName={name}
             isLast={message.id === last?.id}
-            onChoice={send}
+            onChoice={(text) => void send(text)}
             onRetry={() =>
               void attempt(() => client.request('chat.retry', { messageId: message.id }))
             }

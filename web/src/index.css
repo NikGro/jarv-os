@@ -230,3 +230,19 @@
     filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.9);
   }
 }
+
+.chat-history {
+  --history-padding: 1.5rem;
+  mask-image: linear-gradient(to bottom, transparent, black var(--history-padding));
+}
+.chat-history[data-top='true'] {
+  --history-padding: 2rem;
+  mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    #0002 0.6rem,
+    #0008 1.25rem,
+    #000e 1.9rem,
+    black 2.5rem
+  );
+}

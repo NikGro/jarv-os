@@ -1,11 +1,12 @@
+import { FOLLOW_SIZE, observeGaze } from '@/creature/gaze';
 import type { CreatureEyes, CreatureLook, Gesture } from '@jarvos/schema';
 import { useEffect, useId, useRef } from 'react';
 import '@/creature/creature.css';
 import type { Mood } from '@/creature/mood';
 import { path, silhouette, silhouettePath } from '@/creature/silhouette';
 
-/** Ab dieser Größe bekommt das Wesen Fell-Kante, Blickverfolgung und Begleitzeichen (Zz, Funken). */
-const DETAIL_SIZE = 56;
+/** Ab dieser Größe bekommt das Wesen Fell-Kante und Begleitzeichen (Zz, Funken). */
+const DETAIL_SIZE = 48;
 /** Wie weit die Augen dem Zeiger folgen (in Einheiten der 100er-Zeichenfläche). */
 const LOOK_RANGE = 3.2;
 
@@ -17,22 +18,21 @@ function useLookAtPointer(enabled: boolean) {
     if (!enabled || !svg) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     let frame = 0;
-    const move = (event: PointerEvent) => {
+    const unsubscribe = observeGaze((point) => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
         const box = svg.getBoundingClientRect();
-        const dx = event.clientX - (box.left + box.width / 2);
-        const dy = event.clientY - (box.top + box.height * 0.45);
+        const dx = point.caret ? point.x * 300 : point.x - (box.left + box.width / 2);
+        const dy = point.caret ? point.y * 300 : point.y - (box.top + box.height * 0.45);
         const distance = Math.hypot(dx, dy) || 1;
         const reach = Math.min(distance / 300, 1) * LOOK_RANGE;
         svg.style.setProperty('--look-x', `${((dx / distance) * reach).toFixed(2)}px`);
         svg.style.setProperty('--look-y', `${((dy / distance) * reach).toFixed(2)}px`);
       });
-    };
-    window.addEventListener('pointermove', move, { passive: true });
+    });
     return () => {
       cancelAnimationFrame(frame);
-      window.removeEventListener('pointermove', move);
+      unsubscribe();
     };
   }, [enabled]);
   return ref;
@@ -85,7 +85,7 @@ export function Creature2D({
 }) {
   const id = useId().replace(/:/g, '');
   const detailed = size >= DETAIL_SIZE;
-  const ref = useLookAtPointer(detailed);
+  const ref = useLookAtPointer(size >= FOLLOW_SIZE && !still);
   const a11y = label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true };
   const { face } = silhouette(look.shape);
   const spread = (face.spread + (eyeSpread[look.eyes] ?? 0)) * UNIT;

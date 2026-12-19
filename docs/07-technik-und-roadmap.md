@@ -107,7 +107,7 @@ Stand: ✅ erledigt · ⏸ auf Halde · ⬜ offen
 - ⏸ iOS-App (React Native/Expo) über SideStore: gebaut, liegt auf Halde in `parked/`
 - ✅ Web-App fürs Handy: installierbar, auf Android mit Knopf, auf dem iPhone mit Anleitung
 - ✅ Skill-Katalog: Skills von Anthropic und OpenAI lesen und bewusst übernehmen (mit Quelle, aktualisierbar), Suche für den Agenten
-- ✅ Umzug von einem früheren Assistenten: Text für den Export, Antwort einfügen oder als Datei wählen, ein Helfer sortiert sie in Gedächtnis, Charakter, Skills und auf Wunsch frühere Gespräche ins Journal
+- ✅ Umzugsdienst mit Einmalpasswort, Dateiübertragung und automatischem oder manuellem Abschluss. Öffentlicher Betrieb erst mit konfiguriertem Projektserver.
 - ⬜ Weitere Widgets im Chat (Tabelle, Kacheln, Freigabe, Callout) als eigener Katalog in `@jarvos/widgets`
 
 ### Phase 1 · Der Agent wird nützlich (MVP)

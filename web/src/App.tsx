@@ -1,3 +1,4 @@
+import { Activity, useState } from 'react';
 import type { MessageKey } from '@jarvos/i18n';
 import { objectsOfKind } from '@jarvos/sdk';
 import {
@@ -89,6 +90,9 @@ export function App() {
   const { t } = useI18n();
   const { objects } = useJarvState();
   const route = useRoute();
+  // Besuchte Ansichten behalten ihren Zustand. Unsichtbare Ansichten pausieren ihre Effekte.
+  const [visited, setVisited] = useState<Partial<Record<View, string | null>>>({});
+  if (visited[route.view] !== route.param) setVisited({ ...visited, [route.view]: route.param });
   const creature = objectsOfKind(objects, 'creature')[0];
   const name = creature?.data.name ?? t('app.name');
   const mood = useMood();
@@ -129,12 +133,36 @@ export function App() {
         )}
 
         <main className={cn('min-h-0 flex-1', inChat ? 'overflow-hidden' : 'overflow-y-auto')}>
-          {route.view === 'chat' && <Chat creatureName={name} param={route.param} />}
-          {route.view === 'triggers' && <Triggers creatureName={name} />}
-          {route.view === 'workspace' && <Workspace param={route.param} creatureName={name} />}
-          {route.view === 'skills' && <Skills param={route.param} creatureName={name} />}
-          {route.view === 'memory' && <Memory param={route.param} />}
-          {route.view === 'settings' && <Settings creature={creature} param={route.param} />}
+          {visited.chat !== undefined && (
+            <Activity mode={route.view === 'chat' ? 'visible' : 'hidden'}>
+              <Chat creatureName={name} param={visited.chat} />
+            </Activity>
+          )}
+          {visited.triggers !== undefined && (
+            <Activity mode={route.view === 'triggers' ? 'visible' : 'hidden'}>
+              <Triggers creatureName={name} />
+            </Activity>
+          )}
+          {visited.workspace !== undefined && (
+            <Activity mode={route.view === 'workspace' ? 'visible' : 'hidden'}>
+              <Workspace param={visited.workspace} creatureName={name} />
+            </Activity>
+          )}
+          {visited.skills !== undefined && (
+            <Activity mode={route.view === 'skills' ? 'visible' : 'hidden'}>
+              <Skills param={visited.skills} creatureName={name} />
+            </Activity>
+          )}
+          {visited.memory !== undefined && (
+            <Activity mode={route.view === 'memory' ? 'visible' : 'hidden'}>
+              <Memory param={visited.memory} />
+            </Activity>
+          )}
+          {visited.settings !== undefined && (
+            <Activity mode={route.view === 'settings' ? 'visible' : 'hidden'}>
+              <Settings creature={creature} param={visited.settings} />
+            </Activity>
+          )}
         </main>
 
         <nav

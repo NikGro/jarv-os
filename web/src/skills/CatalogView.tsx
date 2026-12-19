@@ -35,7 +35,7 @@ function CatalogEntry({ skill }: { skill: CatalogSkill }) {
   };
 
   return (
-    <li className="grid gap-2 rounded-2xl border p-4">
+    <li className="grid min-w-0 content-start gap-2 rounded-2xl border p-4 [overflow-wrap:anywhere]">
       <div className="flex flex-wrap items-start gap-3">
         <div className="grid min-w-0 flex-1 basis-60 gap-1">
           <span className="font-mono text-sm">{name}</span>
@@ -131,7 +131,7 @@ export function CatalogView({ creatureName }: { creatureName: string }) {
               {source}
               <ExternalLink className="size-3.5 text-muted-foreground" aria-hidden="true" />
             </a>
-            <ul className="grid gap-2">
+            <ul className="grid items-stretch gap-3 lg:grid-cols-2">
               {skills
                 .filter((skill) => skill.source === source)
                 .map((skill) => (

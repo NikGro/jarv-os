@@ -104,7 +104,7 @@ export function createRig(look: RigLook = defaultLook): Rig {
   const { eyes, centers, iris, dark } = createEyes(look.eyes, surface);
   const eyeColor = dark.color.clone();
   gaze.add(...eyes);
-  const glasses = createGlasses(look.glasses, surface, centers);
+  const glasses = createGlasses(look.glasses, surface, centers, look.glassesColor);
   if (glasses) body.add(glasses);
 
   const ink = new MeshStandardMaterial({ color: '#160f0c', roughness: 0.5 });
@@ -139,7 +139,8 @@ export function createRig(look: RigLook = defaultLook): Rig {
 
   // Extras
   const trim = new MeshStandardMaterial({ color: '#4f7bd9', roughness: 0.95 });
-  for (const item of look.accessories) body.add(createAccessory(item, surface, { trim }));
+  for (const item of look.accessories)
+    body.add(createAccessory(item, surface, { trim, color: look.accessoryColor }));
 
   // Begleitzeichen über und neben dem Kopf
   const peak = surface.peak + surface.furLength;
@@ -248,7 +249,8 @@ export function createRig(look: RigLook = defaultLook): Rig {
       const light = seen.l < 0.22;
       dark.color.set(light ? '#f1ece4' : eyeColor);
       ink.color.set(light ? '#f1ece4' : '#160f0c');
-      trim.color.setHSL(opposite, 0.55, 0.55);
+      if (look.accessoryColor) trim.color.set(look.accessoryColor);
+      else trim.color.setHSL(opposite, 0.55, 0.55);
     },
     setShells(count) {
       for (const { shellGeometry, uniforms } of fur) {

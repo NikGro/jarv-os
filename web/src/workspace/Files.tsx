@@ -20,6 +20,7 @@ import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { formatDateTime } from '@/format';
 import { useI18n } from '@/i18n';
+import { useTextDraft } from '@/useTextDraft';
 import { useRemote } from '@/jarv';
 import { cn } from '@/lib/utils';
 import { navigate, routeHref } from '@/router';
@@ -235,16 +236,13 @@ export function FileView({ path }: { path: string }) {
   const editable = useAdvancedMode();
   const file = useRemote('workspace.read', { path }, 'workspace');
   const { attempt, error, client } = useAction();
-  const [draft, setDraft] = useState<string | null>(null);
+
   const content = file.data?.content ?? null;
+  const { draft, setDraft, saving, save } = useTextDraft(content ?? '', (value, expected) =>
+    attempt(() => client.request('workspace.write', { path, content: value, expected })),
+  );
   const editing = draft !== null;
   const dirty = editing && draft !== content;
-
-  const save = async () => {
-    if (draft === null) return;
-    const ok = await attempt(() => client.request('workspace.write', { path, content: draft }));
-    if (ok !== undefined) setDraft(null);
-  };
 
   return (
     <Card className="gap-0 overflow-hidden p-0">
@@ -270,7 +268,7 @@ export function FileView({ path }: { path: string }) {
             >
               {t('common.discard')}
             </Button>
-            <Button size="sm" disabled={!dirty} onClick={() => void save()}>
+            <Button size="sm" disabled={!dirty || saving} onClick={() => void save()}>
               {t('common.save')}
             </Button>
           </>

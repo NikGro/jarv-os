@@ -3,6 +3,11 @@ import type { z } from 'zod';
 
 /** Was ein Werkzeug während eines Laufs an der Antwort ergänzen kann. */
 export interface RunContext {
+  external?: boolean;
+  /** Speichert die Herkunft, bevor ein Werkzeug Fremdinhalte liefern kann. */
+  markExternal?(): void;
+  /** Nur für genau einen geprüften Werkzeugaufruf. */
+  approvedCommands?: ReadonlySet<string>;
   /** Das Konto der Person, mit der der Agent spricht; `null` in Gesprächen für alle. */
   person: string | null;
   /** Das Gespräch, in dem der Lauf antwortet. */
@@ -24,6 +29,8 @@ export interface AgentTool<Shape extends z.ZodRawShape = z.ZodRawShape> {
   input: Shape;
   /** Erscheint nicht unter den benutzten Werkzeugen der Antwort (z. B. Gesten). */
   silent?: boolean;
+  /** Die Ausgabe kann Inhalte aus dem Arbeitsplatz oder von externen Quellen enthalten. */
+  external?: boolean;
   run: (args: z.infer<z.ZodObject<Shape>>, context: RunContext) => string | Promise<string>;
 }
 

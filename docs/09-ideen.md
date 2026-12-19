@@ -6,10 +6,7 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. **Jet
 
 ### Wesen
 
-- **Ladekreis statt Platzhalter:** Bis das 3D-Wesen geladen ist, zeigt die Oberfläche einen animierten Ladekreis statt des flachen SVG-Wesens. Auch die Seite zum Bearbeiten des Wesens zeigt beim Aufbauen einen Ladekreis; der dortige Ladekreis sitzt auf dem Handy heute nicht mittig.
-- **Brille und Accessoire:** Das Wesen trägt höchstens eine Brille und ein Accessoire zugleich (heute bis zu vier Accessoires, je eins pro Stelle). „Keine“ bleibt jeweils eine eigene Kachel (bei beiden schon so). Für Brille und Accessoire gibt es je eine Farbwahl, damit sie zum Wesen passen.
-- **Fell wieder ohne Rauschen:** Die zurückgenommene Leistungsoptimierung ist vollständig zurückgedreht; die Dateien des Wesens sind wieder auf dem Stand davor. Eine frühere Änderung für flüssigeres Scrollen begrenzt auf Handys und Tablets aber weiterhin das große Wesen auf 24 statt aller Fellschichten. Das dürfte das Rauschen sein: wieder alle Schichten zeichnen und prüfen, ob das Scrollen trotzdem flüssig bleibt.
-
+- **Ladekreis mittig:** Der Ladekreis beim Öffnen der Seite zum Wesen sitzt auf dem Handy nicht mittig.
 - **Animationen:**
   - Das Zwinkern bekommt ein, zwei Bilder mehr, damit es flüssig wirkt.
   - **Schlafen:** Augen zu, „Zzz“ steigt auf; bleibt, solange Jarv nichts tut.
@@ -21,28 +18,21 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. **Jet
 
 ### Oberfläche
 
-- **Auslöser:** Lange Texte, etwa der Befehl eines Skript-Auslösers, laufen über den Rand ihres Containers hinaus. Sie sollen wieder umbrechen oder im Container seitwärts scrollen, statt die Seite seitwärts scrollen zu lassen.
-- **Web-App auf dem iPhone:** Prüfen, warum die zum Home-Bildschirm hinzugefügte Seite bei jedem Wechsel der Ansicht neu lädt und neu aufbaut, und das beheben.
-- **Skills & Tools mit eigenem Katalog:** Der Bereich hat nur noch die Reiter „Skills“ und „Werkzeuge“; der Katalog ist kein eigener Reiter mehr. Beide Reiter zeigen zuerst, was installiert ist, und haben jeweils einen eigenen Katalog, aus dem man Neues hinzufügt. Die Kacheln sind möglichst alle gleich groß. „Werkzeuge“ bekommt eine Suchleiste wie „Skills“, und die Zeile „Zuletzt abgeholt“ mit Datum und Uhrzeit fällt bei den Verbindungen weg.
-- **Systemwerkzeuge nicht unter „Werkzeuge“:** Die eingebauten Werkzeuge von Jarv-OS (Plan, Gedächtnis, Arbeitsplatz …) erscheinen dort nicht; die Liste zeigt nur, was hinzugekommen oder verbunden ist.
 - **Verlauf statt Balken oben und unten:** Im Chat und auf dem Handy in fast allen Ansichten liegt oben hinter der Leiste mit dem Wesen ein Balken in Hintergrundfarbe mit Verlauf, unten hinter dem Eingabefeld ebenso. Stattdessen gibt es dort keinen farbigen Balken mehr: Der Inhalt darunter wird mit einem Verlauf allmählich weichgezeichnet (Blur).
 - **„Mehr“ statt „Optionen“:** Gedächtnis sowie Skills & Tools wandern aus der unteren Leiste in das Menü, das bisher „Optionen“ heißt und dann „Mehr“ heißt. Das Menü wird in Gruppen gegliedert, etwa „Einstellungen“ und eine allgemeinere Gruppe für Gedächtnis, Skills & Tools und den Tresor (der Tresor ist keine Einstellung).
+- **Werkzeuge:** „Werkzeuge“ bekommt eine Suchleiste wie „Skills“. Die Zeile „Zuletzt abgeholt“ mit Datum und Uhrzeit fällt bei den Verbindungen weg. Die Kacheln sind möglichst alle gleich groß.
 - **Weniger Erklärtexte:** Überall stehen zu viele Erklärungen, etwa der lange Text unter „Auslöser“ („Jarv meldet sich auch von selbst. Jeder Auslöser hat einen Anlass …“). Auf ein Minimum kürzen.
 - **Erweiterter Modus:** Was man im erweiterten Modus einstellt, bleibt gültig, wenn man zurück in den empfohlenen Modus schaltet; der empfohlene Modus blendet die Regler nur aus. Neben dem Schalter für empfohlen/erweitert gibt es einen Knopf „Zurücksetzen“, der alles wieder auf die Empfehlung stellt. Heute setzt der empfohlene Modus etwa die Freigaben still auf „Gefährliche“ zurück.
 - **Freigabe trotz „Alles frei“:** Jarv fragte nach einer Erlaubnis für einen Befehl, obwohl im erweiterten Modus „Alles frei“ eingestellt war. Nachstellen und beheben. Wahrscheinlich steckte der empfohlene Modus dahinter (siehe oben): Ist er aktiv, gilt „Gefährliche“, egal was eingestellt ist.
 
-### Agent
-
-- **Schneller antworten durch Aufteilen:** Jarv teilt längere Antworten auf. Auf ein „Hallo“, auf das er mit Gruß und Überblick antworten will, schickt er zuerst den Gruß und „ich schaue kurz, was ansteht“ und dann den Überblick, damit niemand lange auf die erste Zeile wartet.
-- **Alle UI-Bausteine kennen:** Auf die Frage, welche UI-Elemente er zeigen kann, nannte Jarv weniger, als es gibt. Prüfen, ob der Systemprompt alle Bausteine klar genug beschreibt (einschließlich der Gruppen wie Karte, Reiter und Raster), und das nachschärfen, sodass er sie auf Nachfrage alle vorführen kann.
 
 ### Gedächtnis und Entscheidungen
 
-- **Entscheidungen statt Regeln:** Das Gedächtnis hat nur noch „Charakter“ (wer Jarv ist), „Über dich“ (wer die Person ist) und „Entscheidungen“. Entscheidungen ersetzen die Regeln: keine Freitextdatei mit Zeichenlimit mehr, sondern eine Liste einzelner Entscheidungen der Person, jede als kurzer Text. Man kann sie einzeln löschen. Abläufe und Organisatorisches gehören in Skills und den Arbeitsplatz, nicht ins Gedächtnis.
+- **Entscheidungen statt Regeln:** Heute gibt es zwei Reiter für dasselbe: „Regeln“ ist eine Freitextdatei je Person mit 2000 Zeichen Limit, „Entscheidungen“ zeigt dieselbe Datei Zeile für Zeile (zum Löschen) und dazu die Freigaben für Befehle. Künftig hat das Gedächtnis nur noch „Charakter“ (wer Jarv ist), „Über dich“ (wer die Person ist) und „Entscheidungen“: eine echte Liste einzelner Entscheidungen der Person, jede als kurzer Text, ohne Zeichenlimit, einzeln löschbar. Der Reiter „Regeln“ entfällt. Abläufe und Organisatorisches gehören in Skills und den Arbeitsplatz, nicht ins Gedächtnis.
 - **Kategorien:** Jarv ordnet die Entscheidungen in wenige, grobe Kategorien ein, die er selbst anlegt. Bei einer neuen Entscheidung prüft er zuerst, ob eine vorhandene Kategorie grob passt, und legt nur dann eine neue an. Im Prompt stehen dafür keine festen Zahlen.
 - **Ablaufdatum:** Eine Entscheidung kann bis zu einem festen Zeitpunkt gelten („keine Werbung für Autos bis Jahresende“); sagt die Person „für einen Tag“, rechnet Jarv den Zeitpunkt aus. Zeiträume wie „nur im September“ gibt es vorerst nicht. Abgelaufene Entscheidungen verschwinden.
-- **Freigaben als Entscheidungen:** Die Freigaben für Befehle („für heute“, „für immer“) werden Entscheidungen mit Ablaufdatum und stehen in derselben Liste.
-- **Wer sie liest:** Der Synchronitäts-Wächter und der Ereignis-Wächter lesen die Entscheidungen, wie heute die Regeln.
+- **Freigaben als Entscheidungen:** Die Freigaben für Befehle („für heute“, „für immer“) werden echte Entscheidungen mit Ablaufdatum statt einer eigenen Liste in den Einstellungen.
+- **Wer sie liest:** Der Synchronitäts-Wächter, der Ereignis-Wächter und der Herzschlag lesen die Entscheidungen, wie heute die Regeln.
 - **Suche statt Journal, wie bei Hermes:** Der Reiter „Journal“ fällt weg, ebenso die Zusammenfassung jedes Gesprächs durch den Lern-Wächter, die bei jedem Gespräch Tokens kostet. Gespeichert bleibt der volle Wortlaut aller Gespräche und dessen, was Helfer, Prozesse und Wächter getan haben, mit Volltextsuche.
   - **Für die Person:** eine Suche in der Übersicht mit dem Chat und den Projekten; ein Treffer öffnet das Gespräch an der Stelle.
   - **Für Jarv:** wie die Sitzungssuche von Hermes. Sein Suchwerkzeug durchsucht alle Gespräche und die Hintergrundarbeit; erst bei einer Suche fasst ein günstiges Modell die Treffer zusammen, statt jedes Gespräch vorab.

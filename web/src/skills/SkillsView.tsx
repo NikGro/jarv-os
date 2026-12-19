@@ -41,6 +41,7 @@ function SkillForm({
   const { t } = useI18n();
   const { attempt, error, client } = useAction();
   const [draft, setDraft] = useState<Draft>(initial ?? { name: '', description: '', body: '' });
+  const [saving, setSaving] = useState(false);
   const nameValid = SkillName.safeParse(draft.name).success;
   const complete = nameValid && draft.description.trim() !== '';
   const dirty =
@@ -50,8 +51,10 @@ function SkillForm({
   };
 
   const save = async () => {
-    if (!complete) return;
+    if (!complete || saving) return;
+    setSaving(true);
     const ok = await attempt(() => client.request('skills.write', draft));
+    setSaving(false);
     if (ok !== undefined) onDone(draft.name);
   };
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
@@ -61,6 +64,7 @@ function SkillForm({
 
   return (
     <form
+      aria-busy={saving}
       className="grid gap-4 p-4"
       onSubmit={submit}
       onKeyDown={(e) => {
@@ -73,6 +77,7 @@ function SkillForm({
       {!initial && (
         <Field label={t('skills.field.name')} hint={t('skills.field.name.hint')}>
           <Input
+            readOnly={saving}
             autoFocus
             value={draft.name}
             className="font-mono"
@@ -91,6 +96,7 @@ function SkillForm({
         hint={t('skills.field.description.hint', { name: creatureName })}
       >
         <Textarea
+          readOnly={saving}
           value={draft.description}
           rows={2}
           maxLength={1024}
@@ -102,6 +108,7 @@ function SkillForm({
       </Field>
       <Field label={t('skills.field.body')}>
         <Textarea
+          readOnly={saving}
           value={draft.body}
           className="min-h-[45dvh] font-mono text-sm leading-relaxed"
           maxLength={SKILL_BODY_LIMIT}
@@ -111,7 +118,7 @@ function SkillForm({
         />
       </Field>
       <div className="flex gap-2">
-        <Button type="submit" disabled={!complete || !dirty}>
+        <Button type="submit" disabled={saving || !complete || !dirty}>
           {initial ? t('common.save') : t('common.create')}
         </Button>
         <Button

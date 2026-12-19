@@ -6,6 +6,7 @@ export const ONBOARDING_STEPS = [
   'claude',
   'creature',
   'hatching',
+  'migration',
   'time',
   'done',
 ] as const;
@@ -28,4 +29,9 @@ export function stepsFor({
   return ONBOARDING_STEPS.filter(
     (step) => (first || !shared.has(step)) && !(step === 'claude' && connected),
   );
+}
+
+export function resumeStep(steps: readonly OnboardingStep[], saved: string | null): OnboardingStep {
+  const previous = ONBOARDING_STEPS.findIndex((step) => step === saved);
+  return steps.find((step) => ONBOARDING_STEPS.indexOf(step) >= previous) ?? 'welcome';
 }

@@ -8,10 +8,9 @@ import type { Mood } from '@/creature/mood';
 import { defaultLook, type RigLook } from '@/creature/three/look';
 import type { Stage } from '@/creature/three/stage';
 
-/** Ab dieser Größe folgen die Augen dem Zeiger. */
-const FOLLOW_SIZE = 56;
+import { FOLLOW_SIZE } from '@/creature/gaze';
 
-// three.js wird erst geladen, wenn das erste Wesen erscheint; bis dahin und ohne WebGL gilt 2D.
+// three.js wird erst geladen, wenn das erste Wesen erscheint; nur bei fehlendem WebGL gilt 2D.
 let loading: Promise<Stage | null> | undefined;
 let loaded: Stage | null | undefined;
 function loadStage(): Promise<Stage | null> {
@@ -66,10 +65,18 @@ function useLook(): { color: string; look: string } {
   const { objects } = useJarvState();
   const data = objectsOfKind(objects, 'creature')[0]?.data;
   if (!data) return { color: defaultCreatureColor, look: JSON.stringify(defaultLook) };
-  const { shape, eyes, glasses, texture, accessories } = data;
+  const { shape, eyes, glasses, texture, accessories, glassesColor, accessoryColor } = data;
   return {
     color: data.color,
-    look: JSON.stringify({ shape, eyes, glasses, texture, accessories } satisfies RigLook),
+    look: JSON.stringify({
+      shape,
+      eyes,
+      glasses,
+      texture,
+      accessories,
+      glassesColor,
+      accessoryColor,
+    } satisfies RigLook),
   };
 }
 
@@ -129,6 +136,18 @@ function Creature3D({
     if (stage && element) stage.update({ canvas: element, mood, still, follow, cue });
   }, [stage, mood, still, follow, cue]);
 
+  if (stage === undefined)
+    return (
+      <span
+        className="inline-grid shrink-0 place-items-center"
+        style={{ width: size, height: size }}
+        role="status"
+        aria-busy="true"
+        aria-label={label}
+      >
+        <span className="size-1/2 rounded-full border-2 border-primary border-t-transparent motion-safe:animate-spin" />
+      </span>
+    );
   if (!stage)
     return (
       <Creature2D

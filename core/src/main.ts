@@ -30,13 +30,13 @@ import { announceReply } from './announce.js';
 import { Approvals } from './approvals.js';
 import { Proactive } from './proactive.js';
 import { currentSettings, ensureSettings } from './settings.js';
-import { createRpcHandler } from './rpc.js';
+import { finishRemovals, createRpcHandler } from './rpc.js';
 import { SelfAddresses } from './device.js';
 import { createCoreServer, ensureCreature } from './server.js';
 import { SkillCatalog } from './skill-catalog.js';
 import { Speech } from './speech.js';
 import { Store } from './store.js';
-import { requestReset, resetIfRequested } from './reset.js';
+import { requestReset, completeReset } from './reset.js';
 import { TaskSweeper } from './tasks.js';
 import { claimUnowned } from './visibility.js';
 import { Vault } from './vault.js';
@@ -50,7 +50,11 @@ const dir = (name: string) => {
   return path;
 };
 
-if (resetIfRequested(config.dataDir))
+const workspace =
+  config.workspaceUrl === undefined
+    ? undefined
+    : new Workspace(config.workspaceUrl, ensureWorkspaceKey(config.workspaceKeyFile));
+if (await completeReset(config.dataDir, workspace))
   console.log('Jarv-OS wurde auf Werkseinstellungen zurückgesetzt.');
 const database = join(dir('.'), 'jarvos.db');
 const store = new Store(database);
@@ -59,10 +63,6 @@ ensureSettings(store);
 const migrated = migrateTriggers(store);
 if (migrated > 0) console.log(`${String(migrated)} Auslöser ins neue Format übernommen`);
 
-const workspace =
-  config.workspaceUrl === undefined
-    ? undefined
-    : new Workspace(config.workspaceUrl, ensureWorkspaceKey(config.workspaceKeyFile));
 const openWatch: OpenWatch | null = workspace ? (start, on) => workspace.watch(start, on) : null;
 const approvals = new Approvals({ store, timeZone: () => proactive.timeZone() });
 const journal = new Journal(database);
@@ -76,8 +76,11 @@ const connectors = new Connectors({
   dir: join(config.dataDir, 'geheim'),
   oauth: config.oauth,
   timeZone: () => proactive.timeZone(),
-  onNews: ({ data: { owner, provider, account } }, lines) => {
-    eventWatcher.news({ owner, label: `${provider} ${account}` }, lines);
+  onNews: ({ id, data: { owner, provider, account } }, lines, batchId) => {
+    eventWatcher.news({ owner, label: `${provider} ${account}` }, lines, {
+      connectorId: id,
+      id: batchId,
+    });
   },
 });
 const context = {
@@ -104,6 +107,15 @@ const login = new ClaudeLogin(account);
 /** Wem etwas gehört: der Person oder, wenn es niemandem gehört, der ersten Person. */
 const personOf = (owner: string | null): string | null => owner ?? access.people()[0]?.id ?? null;
 const proactive = new Proactive({
+  recordFailure: (title, reason) => {
+    journal.add({
+      kind: 'process',
+      state: 'failed',
+      conversationId: null,
+      subject: title,
+      summary: reason,
+    });
+  },
   store,
   jobs,
   ready: () => ['unchecked', 'working'].includes(account.status().state),
@@ -141,18 +153,22 @@ const toolInfo: ToolInfo[] = [
   ...WEB_TOOLS.map((name) => ({ name, source: 'claude' as const })),
 ];
 const provider = new ClaudeProvider({
+  approvals,
   ...claude,
   credentials: account,
   models: () => currentSettings(store).models,
 });
 const learner = new Learner({ ...context, provider, tools });
 const migration = new Migration({
+  inbox: join(config.dataDir, 'geheim', 'umzug.db'),
+  relay: process.env.JARVOS_RELAY_URL ?? '',
   ...context,
   provider,
   tools,
   mainConversation: (person) => chat.ensureMain(person),
 });
 const syncWatcher = new SyncWatcher({
+  dir: join(config.dataDir, 'geheim'),
   store,
   provider,
   jobs,
@@ -161,17 +177,19 @@ const syncWatcher = new SyncWatcher({
 });
 syncWatcher.start();
 const eventWatcher = new EventWatcher({
+  dir: join(config.dataDir, 'geheim'),
+  exists: (owner) => access.people().some((person) => person.id === owner),
+  connectorExists: (id) => store.get(id)?.kind === 'connector',
   provider,
   jobs,
   ready: () => ['unchecked', 'working'].includes(account.status().state),
   proactivity: () => currentSettings(store).proactivity,
   rules: (owner) => context.knowledge.read('rules', owner),
   mainConversation: (owner) => chat.ensureMain(owner),
-  wake: (owner, title, text, payload) => {
-    proactive.event(owner, 'connector', title, text, null, payload);
-  },
+  wake: (owner, title, text, payload, id) =>
+    proactive.event(owner, 'connector', title, text, null, payload, id) !== null,
 });
-connectors.start();
+
 const chat = new ChatService({
   ...context,
   timeZone: () => proactive.timeZone(),
@@ -201,8 +219,14 @@ const settlePeople = (): void => {
   }
   for (const person of people) chat.ensureMain(person.id);
 };
+finishRemovals({ ...context, access, migration });
+connectors.start();
 settlePeople();
-access.changes.subscribe(settlePeople);
+access.changes.subscribe(() => {
+  eventWatcher.prune();
+  syncWatcher.prune();
+  settlePeople();
+});
 proactive.start();
 const sweeper = new TaskSweeper(store);
 sweeper.start();
@@ -237,12 +261,10 @@ const server = createCoreServer(store, access, {
     chat,
     account,
     // Gelöscht wird beim nächsten Start; Docker startet den Core nach dem Beenden neu.
-    reset: async () => {
-      requestReset(config.dataDir);
-      await workspace?.clear().catch((error: unknown) => {
-        console.error('Arbeitsplatz ließ sich nicht leeren', error);
-      });
+    reset: () => {
+      requestReset(config.dataDir, Boolean(workspace));
       setTimeout(shutdown, 500);
+      return Promise.resolve();
     },
     usage: () => {
       const token = account.token();

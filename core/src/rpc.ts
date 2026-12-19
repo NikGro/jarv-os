@@ -21,6 +21,7 @@ import type { SkillCatalog } from './skill-catalog.js';
 import type { Skills } from './skills.js';
 import type { Speech } from './speech.js';
 import type { Migration } from './agent/migration.js';
+import { findSettings } from './settings.js';
 import type { Store } from './store.js';
 import { isVisible, removeOwned } from './visibility.js';
 import type { Workspace } from './workspace.js';
@@ -67,6 +68,23 @@ type Handlers = {
   ) => RpcResults[M] | Promise<RpcResults[M]>;
 };
 
+export function finishRemovals({
+  access,
+  connectors,
+  vault,
+  migration,
+  knowledge,
+  store,
+}: Pick<RpcContext, 'access' | 'connectors' | 'vault' | 'migration' | 'knowledge' | 'store'>) {
+  access.finishRemovals((id) => {
+    migration.moves.forget(id);
+    connectors.forget(id);
+    vault.forget(id);
+    knowledge.forget(id);
+    removeOwned(store, id);
+  });
+}
+
 function createHandlers({
   store,
   knowledge,
@@ -102,7 +120,9 @@ function createHandlers({
       content: knowledge.read(pillar, accountId),
       limit: pillars[pillar].limit,
     }),
-    'memory.write': ({ pillar, content }, { accountId }) => {
+    'memory.write': ({ pillar, content, expected }, { accountId }) => {
+      if (expected !== undefined && knowledge.read(pillar, accountId) !== expected)
+        throw new RpcError('Inzwischen geändert. Entwurf sichern und aktuellen Stand vergleichen.');
       knowledge.write(pillar, content, accountId);
       return null;
     },
@@ -124,10 +144,19 @@ function createHandlers({
       await catalog.adopt(source, name);
       return null;
     },
-    'migration.import': ({ text, chats }, { accountId }) => {
-      migration.start(accountId, text, chats);
-      return null;
+    'migration.open': ({ chats }, { accountId }) => {
+      if (
+        !findSettings(store)?.data.advanced &&
+        access.people().find((p) => p.id === accountId)?.onboarded !== false
+      )
+        throw new RpcError('Umzug nur beim Einrichten oder im erweiterten Modus verfügbar.');
+      return migration.moves.open(accountId, chats);
     },
+    'migration.review': ({ id, accept }, { accountId }) =>
+      migration.moves.review(accountId, id, accept),
+    'migration.status': (_, { accountId }) => migration.moves.status(accountId),
+    'migration.cancel': (_, { accountId }) => migration.moves.cancel(accountId),
+    'migration.finish': (_, { accountId }) => migration.moves.finish(accountId),
     'tools.list': () => [...tools],
     'approvals.decide': ({ id, decision }, { accountId }) => {
       requireVisible(id, accountId);
@@ -191,8 +220,7 @@ function createHandlers({
         return null;
       }
       access.removeAccount(id, accountId);
-      knowledge.forget(id);
-      removeOwned(store, id);
+      finishRemovals({ access, connectors, vault, migration, knowledge, store });
       return null;
     },
     'people.setRole': ({ id, role }, { accountId }) => access.setRole(id, role, accountId),
@@ -230,8 +258,8 @@ function createHandlers({
     'workspace.history': () => workspace?.history() ?? [],
     'workspace.list': ({ path }) => requireWorkspace().list(path),
     'workspace.read': ({ path }) => requireWorkspace().read(path),
-    'workspace.write': async ({ path, content }) => {
-      await requireWorkspace().write(path, content);
+    'workspace.write': async ({ path, content, expected }) => {
+      await requireWorkspace().write(path, content, expected);
       return null;
     },
     'workspace.mkdir': async ({ path }) => {

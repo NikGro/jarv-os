@@ -2,17 +2,19 @@ import type { MessageKey } from '@jarvos/i18n';
 import { Page, PageHeader } from '@/components/page';
 import { TabLinks } from '@/components/tab-links';
 import { useI18n } from '@/i18n';
+import { Decisions } from '@/memory/Decisions';
 import { JournalView } from '@/memory/JournalView';
 import { PillarEditor } from '@/memory/PillarEditor';
 import { routeHref } from '@/router';
 
-const tabs = ['character', 'user', 'rules', 'journal'] as const;
+const tabs = ['character', 'user', 'rules', 'journal', 'decisions'] as const;
 type Tab = (typeof tabs)[number];
 const tabKeys: Record<Tab, MessageKey> = {
   character: 'memory.tab.character',
   user: 'memory.tab.user',
   rules: 'memory.tab.rules',
   journal: 'memory.tab.journal',
+  decisions: 'memory.tab.decisions',
 };
 
 /** Das Gedächtnis des Agenten: Charakter, Nutzer, Regeln und Journal. */
@@ -35,6 +37,7 @@ export function Memory({ param }: { param: string | null }) {
       {tab === 'user' && <PillarEditor key="user" pillar="user" />}
       {tab === 'rules' && <PillarEditor key="rules" pillar="rules" />}
       {tab === 'journal' && <JournalView />}
+      {tab === 'decisions' && <Decisions />}
     </Page>
   );
 }

@@ -1,4 +1,4 @@
-import { mkdtempSync } from 'node:fs';
+import { rmSync, mkdtempSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -114,3 +114,73 @@ describe('Store', () => {
     expect(store.get(gone)).toBeUndefined();
   });
 });
+
+it('behält bei laufenden Antworten nur den jüngsten Zwischenstand', () => {
+  const store = new Store(':memory:');
+  const conversationId = store.dispatch(
+    { type: 'object.create', kind: 'conversation', data: { owner: 'test' } },
+    'system',
+  ).id;
+  const { id } = store.dispatch(
+    {
+      type: 'object.create',
+      kind: 'message',
+      data: { conversationId, role: 'agent', text: '', status: 'streaming' },
+    },
+    'agent',
+  );
+  for (let i = 1; i <= 200; i++)
+    store.dispatch({ type: 'object.update', id, changes: { text: 'A'.repeat(50 * i) } }, 'agent');
+  expect(store.eventsSince(0)).toHaveLength(3);
+  expect(store.messages(conversationId)[0]?.data.text).toHaveLength(10000);
+  store.dispatch({ type: 'object.update', id, changes: { status: 'done' } }, 'agent');
+  expect(store.eventsSince(0)).toHaveLength(3);
+  store.close();
+});
+
+it('liest ein Gespräch nach Neustart auch bei großen fremden Verläufen gezielt', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'jarv-scale-'));
+  const path = join(dir, 'scale.db');
+  let store = new Store(path);
+  try {
+    const chat = store.dispatch(
+      { type: 'object.create', kind: 'conversation', data: { title: 'Test' } },
+      'system',
+    ).id;
+    store.dispatch(
+      {
+        type: 'object.create',
+        kind: 'message',
+        data: { conversationId: chat, role: 'user', text: 'Hallo' },
+      },
+      'user',
+    );
+    store.close();
+    const db = new DatabaseSync(path);
+    const seed = db.prepare("SELECT id FROM objects WHERE kind='message'").get() as { id: string };
+    const fixture = db.prepare(
+      "INSERT INTO objects SELECT 'sample-'||?,kind,rev,created_at,updated_at,json_set(data,'$.conversationId','other','$.text',?) FROM objects WHERE id=?",
+    );
+    let count = 0;
+    for (const size of [2000, 20000]) {
+      db.exec('BEGIN');
+      while (count < size) fixture.run(++count, 'x'.repeat(1000), seed.id);
+      db.exec('COMMIT');
+      const start = performance.now();
+      store = new Store(path);
+      const opened = performance.now();
+      for (let i = 0; i < 10; i++)
+        expect(store.messages(chat).map((m) => m.data.text)).toEqual(['Hallo']);
+      console.info({
+        size,
+        startMs: opened - start,
+        readMs: (performance.now() - opened) / 10,
+        heap: process.memoryUsage().heapUsed,
+      });
+      store.close();
+    }
+    db.close();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}, 60000);

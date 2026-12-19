@@ -78,10 +78,11 @@ export function useRemote<M extends RpcMethod>(
 ): Remote<RpcResults[M]> {
   const jarv = useClient();
   const { status } = useJarvState();
-  const [data, setData] = useState<RpcResults[M]>();
+  const [resultState, setData] = useState<{ id: string; value: RpcResults[M] }>();
   const [error, setError] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
   const key = JSON.stringify(params);
+  const id = method + key;
   const reload = useCallback(() => {
     setVersion((v) => v + 1);
   }, []);
@@ -94,7 +95,7 @@ export function useRemote<M extends RpcMethod>(
       .request(method, JSON.parse(key) as RpcParams<M>)
       .then((result) => {
         if (!current) return;
-        setData(result);
+        setData({ id, value: result });
         setError(null);
       })
       .catch((e: unknown) => {
@@ -103,9 +104,9 @@ export function useRemote<M extends RpcMethod>(
     return () => {
       current = false;
     };
-  }, [jarv, method, key, status, version]);
+  }, [jarv, method, key, status, version, id]);
 
-  return { data, error, reload };
+  return { data: resultState?.id === id ? resultState.value : undefined, error, reload };
 }
 
 function noop(): void {

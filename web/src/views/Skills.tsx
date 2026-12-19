@@ -1,53 +1,60 @@
+import { Plus, X } from 'lucide-react';
+import { IconButton } from '@/components/icon-button';
 import { Page, PageHeader } from '@/components/page';
 import { TabLinks } from '@/components/tab-links';
 import { useI18n } from '@/i18n';
-import { routeHref } from '@/router';
+import { navigate, routeHref } from '@/router';
 import { CatalogView } from '@/skills/CatalogView';
 import { SkillsView } from '@/skills/SkillsView';
-import { ToolsView } from '@/skills/ToolsView';
-
-type SkillsTab = 'library' | 'catalog' | 'tools';
-
-/** Unterpfad: `catalog` oder `tools`, sonst `library/<name>` für einen Skill. */
-function parseParam(param: string | null): { tab: SkillsTab; skill: string | null } {
-  const [first = '', name = ''] = (param ?? '').split('/');
-  if (first === 'tools' || first === 'catalog') return { tab: first, skill: null };
-  return { tab: 'library', skill: first === 'library' && name ? name : null };
-}
+import { Connections } from '@/skills/Connections';
 
 /** Was der Agent kann: seine Skills, der Katalog zum Übernehmen und seine Werkzeuge. */
 export function Skills({ param, creatureName }: { param: string | null; creatureName: string }) {
   const { t } = useI18n();
-  const { tab, skill } = parseParam(param);
+  const [section, name] = (param ?? '').split('/');
+  const tools = section === 'tools';
+  const catalog = section === 'catalog' || (tools && name === 'catalog');
+  const skill = section === 'library' && name ? name : null;
   return (
     <Page wide>
       <PageHeader title={t('skills.title')} />
-      <TabLinks
-        label={t('skills.title')}
-        tabs={[
-          {
-            href: routeHref('skills'),
-            label: t('skills.tab.skills'),
-            active: tab === 'library',
-          },
-          {
-            href: routeHref('skills', 'catalog'),
-            label: t('skills.tab.catalog'),
-            active: tab === 'catalog',
-          },
-          {
-            href: routeHref('skills', 'tools'),
-            label: t('skills.tab.tools'),
-            active: tab === 'tools',
-          },
-        ]}
-      />
-      {tab === 'library' ? (
-        <SkillsView selected={skill} creatureName={creatureName} />
-      ) : tab === 'catalog' ? (
+      <div className="flex min-w-0 items-center justify-between gap-3">
+        <TabLinks
+          className="min-w-0"
+          label={t('skills.title')}
+          tabs={[
+            {
+              href: routeHref('skills'),
+              label: t('skills.tab.skills'),
+              active: !tools,
+            },
+            {
+              href: routeHref('skills', 'tools'),
+              label: t('skills.tab.tools'),
+              active: tools,
+            },
+          ]}
+        />
+        <IconButton
+          icon={catalog ? X : Plus}
+          variant="secondary"
+          className="border text-foreground"
+          label={t(catalog ? 'skills.catalog.close' : 'skills.catalog.open')}
+          aria-expanded={catalog}
+          onClick={() => {
+            navigate(
+              'skills',
+              tools ? (catalog ? 'tools' : 'tools/catalog') : catalog ? null : 'catalog',
+            );
+          }}
+        />
+      </div>
+      {tools ? (
+        <Connections catalog={catalog} />
+      ) : catalog ? (
         <CatalogView creatureName={creatureName} />
       ) : (
-        <ToolsView creatureName={creatureName} />
+        <SkillsView selected={skill} creatureName={creatureName} />
       )}
     </Page>
   );

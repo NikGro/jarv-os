@@ -11,7 +11,12 @@ export interface Route {
 
 export function parseHash(hash: string): Route {
   const [view = '', ...rest] = hash.replace(/^#\/?/, '').split('/');
-  const param = rest.length > 0 ? decodeURIComponent(rest.join('/')) : null;
+  let param: string | null = null;
+  try {
+    if (rest.length) param = decodeURIComponent(rest.join('/'));
+  } catch {
+    return { view: 'chat', param: null };
+  }
   const known = views.find((v) => v === view);
   return known ? { view: known, param } : { view: 'chat', param: null };
 }
@@ -21,7 +26,10 @@ export function routeHref(view: View, param?: string | null): string {
 }
 
 export function navigate(view: View, param?: string | null): void {
-  location.hash = routeHref(view, param);
+  const href = routeHref(view, param);
+  if (location.hash === href) return;
+  history.pushState(null, '', href);
+  window.dispatchEvent(new Event('jarvos:navigate'));
 }
 
 export function useRoute(): Route {
@@ -30,8 +38,31 @@ export function useRoute(): Route {
     const onChange = () => {
       setRoute(parseHash(location.hash));
     };
+    // Interne Links bleiben auch in der installierten Web-App im selben Dokument.
+    const follow = (event: MouseEvent) => {
+      if (
+        event.defaultPrevented ||
+        event.button !== 0 ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.altKey
+      )
+        return;
+      const link = event.target instanceof Element ? event.target.closest('a') : null;
+      const hash = link?.getAttribute('href');
+      if (!link || link.target || link.hasAttribute('download') || !hash?.startsWith('#')) return;
+      const route = parseHash(hash);
+      if (routeHref(route.view, route.param) !== hash) return;
+      event.preventDefault();
+      navigate(route.view, route.param);
+    };
+    document.addEventListener('click', follow);
+    window.addEventListener('jarvos:navigate', onChange);
     window.addEventListener('hashchange', onChange);
     return () => {
+      document.removeEventListener('click', follow);
+      window.removeEventListener('jarvos:navigate', onChange);
       window.removeEventListener('hashchange', onChange);
     };
   }, []);

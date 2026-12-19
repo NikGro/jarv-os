@@ -1,6 +1,10 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { Jobs } from '../jobs.js';
+import { ensureSettings, findSettings } from '../settings.js';
 import { Store } from '../store.js';
 import { SyncWatcher } from './sync-watcher.js';
 import {
@@ -36,18 +40,22 @@ const task = defineTool({
   run: () => 'ok',
 });
 
-function setup() {
+function setup(dir?: string) {
   const store = new Store(':memory:');
+  ensureSettings(store);
   const provider = new GuideProvider();
   let now = new Date('2026-12-18T08:00:00Z');
-  const watcher = new SyncWatcher({
-    store,
-    provider,
-    jobs: new Jobs({ store, open: null }),
-    intervalMinutes: () => 60,
-    rules: (owner) => (owner === 'anna' ? 'Keine Hinweise zu crontab.' : ''),
-    now: () => now,
-  });
+  const restart = () =>
+    new SyncWatcher({
+      ...(dir ? { dir } : {}),
+      store,
+      provider,
+      jobs: new Jobs({ store, open: null }),
+      intervalMinutes: () => 60,
+      rules: (owner) => (owner === 'anna' ? 'Keine Hinweise zu crontab.' : ''),
+      now: () => now,
+    });
+  const watcher = restart();
   /** Lässt die Uhr um so viele Minuten weiterlaufen. */
   const later = (minutes: number) => {
     now = new Date(now.getTime() + minutes * 60_000);
@@ -66,7 +74,7 @@ function setup() {
   };
   const [run, create] = watcher.watch([command, task]);
   const jobs = () => Object.values(store.objects).filter((o) => o.kind === 'job');
-  return { watcher, provider, conversationId, context, run, create, jobs, later };
+  return { store, watcher, provider, conversationId, context, run, create, jobs, later, restart };
 }
 
 describe('SyncWatcher', () => {
@@ -98,11 +106,36 @@ describe('SyncWatcher', () => {
   });
 
   it('bleibt still, wenn der Agent nichts im Arbeitsplatz getan hat', async () => {
-    const { watcher, provider, context, create, jobs, later } = setup();
+    const { store, watcher, provider, context, create, jobs, later } = setup();
     await create?.run({ title: 'Einkaufen' }, context);
     later(60);
     await watcher.tick();
     expect(provider.runs).toHaveLength(0);
     expect(jobs()).toHaveLength(0);
+    expect(findSettings(store)?.data.syncCheckedAt).toBe('2026-12-18T09:00:00.000Z');
+  });
+
+  it('stellt offene Prüfungen und Hinweise nach einem Neustart wieder her', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'jarv-sync-'));
+    const { watcher, provider, context, run, later, restart } = setup(dir);
+    try {
+      await run?.run({ command: 'crontab -l' }, context);
+      watcher.close();
+      const resumed = restart();
+      later(60);
+      await resumed.tick();
+      expect(provider.runs).toHaveLength(1);
+      resumed.close();
+      const verified = restart();
+      expect(verified.takeNotes(context.conversationId)).toEqual([
+        'crontab instead of create_schedule.',
+      ]);
+      later(60);
+      await verified.tick();
+      expect(provider.runs).toHaveLength(1);
+      verified.close();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

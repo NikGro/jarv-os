@@ -22,9 +22,10 @@ import type { Mood } from '@/creature/mood';
 import { useI18n } from '@/i18n';
 import { useClient, useJarvState } from '@/jarv';
 import { cn } from '@/lib/utils';
+import { MigrationSettings } from '@/migration/MigrationSettings';
 import { HatchingChat } from '@/onboarding/HatchingChat';
 import { Permissions } from '@/onboarding/Permissions';
-import { stepsFor, type OnboardingStep } from '@/onboarding/steps';
+import { resumeStep, stepsFor, type OnboardingStep } from '@/onboarding/steps';
 import { navigate } from '@/router';
 import { TimeSettings } from '@/time';
 import { AppearanceSettings, ModeSettings } from '@/views/Settings';
@@ -37,6 +38,7 @@ const texts: Record<Exclude<OnboardingStep, 'welcome' | 'done'>, [MessageKey, Me
   permissions: ['onboarding.permissions.title', 'onboarding.permissions.text'],
   claude: ['onboarding.claude.title', 'onboarding.claude.text'],
   creature: ['onboarding.creature.title', 'onboarding.creature.text'],
+  migration: ['settings.section.migration', 'migration.intro'],
   hatching: ['onboarding.hatching.title', 'onboarding.hatching.text'],
   time: ['onboarding.time.title', 'onboarding.time.text'],
 };
@@ -92,7 +94,14 @@ function Heading({ title, text }: { title: string; text: string }) {
 export function Onboarding({ person, people }: { person: Person; people: Person[] }) {
   const account = useAccount();
   if (!account) return null;
-  return <Flow person={person} people={people} initiallyConnected={!needsConnection(account)} />;
+  return (
+    <Flow
+      key={person.id}
+      person={person}
+      people={people}
+      initiallyConnected={!needsConnection(account)}
+    />
+  );
 }
 
 function Flow({
@@ -112,11 +121,16 @@ function Flow({
   const name = creature?.data.name ?? t('app.name');
   const others = people.filter((p) => p.id !== person.id && p.onboarded);
   const first = others.length === 0;
+  const stepKey = `${STEP_KEY}.${person.id}`;
 
   // Die Schritte stehen fest, damit sie sich nicht verschieben, sobald Claude verbunden ist.
   const [steps] = useState(() => stepsFor({ first, connected: initiallyConnected }));
-  const [step, setStep] = useState<OnboardingStep>(
-    () => (localStorage.getItem(STEP_KEY) as OnboardingStep | null) ?? 'welcome',
+  const [step, setStep] = useState(() =>
+    resumeStep(
+      steps,
+      localStorage.getItem(stepKey) ??
+        (people.length === 1 ? localStorage.getItem(STEP_KEY) : null),
+    ),
   );
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -127,7 +141,7 @@ function Flow({
   const go = (offset: number) => {
     const next = steps[index + offset];
     if (!next) return;
-    localStorage.setItem(STEP_KEY, next);
+    localStorage.setItem(stepKey, next);
     setStep(next);
     setError(null);
     page.current?.scrollTo({ top: 0 });
@@ -138,7 +152,8 @@ function Flow({
     jarv
       .request('onboarding.finish', {})
       .then(() => {
-        localStorage.removeItem(STEP_KEY);
+        localStorage.removeItem(stepKey);
+        if (people.length === 1) localStorage.removeItem(STEP_KEY);
         navigate('chat');
       })
       .catch((e: unknown) => {
@@ -152,6 +167,7 @@ function Flow({
   const hatching = main && hatchingOf(objects, main.id);
   const hatched = hatching !== undefined && agendaDone(hatching);
   // Claude verbinden und das Hatching wollen erledigt sein; überspringen geht trotzdem.
+  const [moving, setMoving] = useState(false);
   const blocked =
     (current === 'claude' && !connected) || (current === 'hatching' && connected && !hatched);
   const finished =
@@ -173,6 +189,7 @@ function Flow({
                 : t('onboarding.welcome.text')
             }
           />
+          <p className="text-sm text-muted-foreground">{t('people.retention')}</p>
           <Button
             size="lg"
             className="justify-self-center rounded-full px-8"
@@ -219,6 +236,9 @@ function Flow({
           <CreatureLookEditor creature={creature} />
         </>
       );
+      break;
+    case 'migration':
+      body = <MigrationSettings creatureName={name} onBusy={setMoving} />;
       break;
     case 'hatching':
       body = connected ? (
@@ -297,6 +317,7 @@ function Flow({
           <div className="mx-auto flex w-full max-w-2xl items-center gap-2 px-4 py-3">
             <Button
               variant="ghost"
+              disabled={current === 'migration' && moving}
               onClick={() => {
                 go(-1);
               }}
@@ -317,7 +338,7 @@ function Flow({
             )}
             <Button
               className="rounded-full px-6"
-              disabled={blocked}
+              disabled={blocked || (current === 'migration' && moving)}
               onClick={() => {
                 go(1);
               }}

@@ -57,7 +57,7 @@ function conversationVisible(store: Store, id: string, accountId: string): boole
 }
 
 /** Was nur der Core an einem Objekt festlegt, nie eine Person über eine Aktion. */
-const systemFields = ['owner', 'kind', 'state', 'error'];
+const systemFields = ['owner', 'kind', 'state', 'error', 'sessionId', 'sessionExternal'];
 
 /**
  * Prüft eine Aktion einer Person: Fremdes bleibt unberührt, Neues gehört immer der Person,
@@ -75,7 +75,10 @@ export function ownAction(store: Store, action: Action, accountId: string): Acti
   if (action.type === 'object.create') {
     if (ownable.has(action.kind)) {
       const data = typeof action.data === 'object' && action.data !== null ? action.data : {};
-      const extra = action.kind === 'conversation' ? { kind: 'project' } : {};
+      const extra =
+        action.kind === 'conversation'
+          ? { kind: 'project', sessionId: null, sessionExternal: undefined }
+          : {};
       return { ...action, data: { ...data, ...extra, owner: accountId } };
     }
     if (action.kind === 'message') {
@@ -129,7 +132,7 @@ export function claimUnowned(store: Store, accountId: string): void {
 /** Löscht alles, was einer Person gehört, deren Konto entfernt wurde. */
 export function removeOwned(store: Store, accountId: string): void {
   for (const object of Object.values(store.objects)) {
-    if (isOwned(object) && object.data.owner === accountId) {
+    if (isOwned(object) && object.data.owner === accountId && store.get(object.id)) {
       store.dispatch({ type: 'object.delete', id: object.id }, 'system');
     }
   }

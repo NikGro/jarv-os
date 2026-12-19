@@ -71,6 +71,7 @@ interface StoredInvite {
 }
 
 interface StoredAccess {
+  pendingRemoval?: string[];
   accounts: StoredAccount[];
   sessions: StoredSession[];
   /** Fehlt bei älteren Dateien. */
@@ -245,10 +246,20 @@ export class Access {
     if (roleOf(account) === 'admin' && this.#admins() === 1) {
       throw new AccessError('Ernenne zuerst eine weitere Person zum Administrator.');
     }
+    this.#data.pendingRemoval = [...(this.#data.pendingRemoval ?? []), id];
     this.#data.accounts = this.#data.accounts.filter((a) => a.id !== id);
     this.#data.sessions = this.#data.sessions.filter((s) => s.accountId !== id);
     this.#save();
     this.changes.emit();
+  }
+
+  // Konto und Löschauftrag werden in derselben Datei atomar gespeichert.
+  finishRemovals(clean: (id: string) => void): void {
+    for (const id of this.#data.pendingRemoval ?? []) {
+      clean(id);
+      this.#data.pendingRemoval = this.#data.pendingRemoval?.filter((other) => other !== id) ?? [];
+      this.#save();
+    }
   }
 
   /** Ein Administrator ändert die Rolle eines Kontos; der letzte Administrator bleibt es. */

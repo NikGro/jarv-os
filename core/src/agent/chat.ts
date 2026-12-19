@@ -1,10 +1,5 @@
-import {
-  MAX_GESTURES,
-  type JarvObject,
-  type ObjectData,
-  type Person,
-  type ReplyPhase,
-} from '@jarvos/schema';
+import { bufferedReply } from './reply.js';
+import { MAX_GESTURES, type JarvObject, type ObjectData, type Person } from '@jarvos/schema';
 import type { Jobs } from '../jobs.js';
 import type { Journal } from '../journal.js';
 import { excerpt } from '../journal.js';
@@ -80,7 +75,6 @@ function withNotes(prompt: string, notes: readonly string[]): string {
 
 type Message = JarvObject<'message'>;
 type Conversation = JarvObject<'conversation'>;
-type ReplyChanges = Partial<Pick<ObjectData<'message'>, 'status' | 'error'>>;
 
 /**
  * Verbindet Gespräche mit dem Agenten: Jede neue Nachricht des Nutzers startet einen Lauf.
@@ -108,6 +102,13 @@ export class ChatService {
       notes: () => [],
       ...options,
     };
+    for (const reply of options.store.byKind('message')) {
+      if (reply.data.role === 'agent' && reply.data.status === 'streaming')
+        options.store.dispatch(
+          { type: 'object.update', id: reply.id, changes: { status: 'stopped', phase: null } },
+          'system',
+        );
+    }
     this.#unsubscribe = this.#options.store.subscribe(({ event }) => {
       if (event.type === 'object.deleted') {
         this.#running.get(event.id)?.abort();
@@ -119,6 +120,7 @@ export class ChatService {
       if (message.data.role === 'user') this.#nameConversation(message);
       this.#enqueue(message);
     });
+    for (const message of options.store.pendingConnectorMessages()) this.#enqueue(message);
   }
 
   /**
@@ -127,10 +129,7 @@ export class ChatService {
    */
   ensureMain(person: string): string {
     const { store } = this.#options;
-    const own = Object.values(store.objects).filter(
-      (o): o is Conversation =>
-        o.kind === 'conversation' && (o as Conversation).data.owner === person,
-    );
+    const own = store.byKind('conversation').filter((o) => o.data.owner === person);
     const main = own.find((c) => c.data.kind === 'main');
     if (main) return main.id;
     const latest = own
@@ -168,7 +167,7 @@ export class ChatService {
       .at(-1);
     if (!request) throw new ActionError('Keine Nachricht zum Wiederholen gefunden');
     store.dispatch({ type: 'object.delete', id: reply.id }, 'user');
-    this.#enqueue(request);
+    this.#enqueue(request, true);
   }
 
   /** Wartet, bis alle angefangenen Läufe fertig sind. */
@@ -182,10 +181,7 @@ export class ChatService {
   }
 
   #messages(conversationId: string): Message[] {
-    return Object.values(this.#options.store.objects)
-      .filter((o): o is Message => o.kind === 'message')
-      .filter((m) => m.data.conversationId === conversationId)
-      .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+    return this.#options.store.messages(conversationId);
   }
 
   /** Ein neues Gespräch heißt wie seine erste Nachricht, bis jemand es umbenennt. */
@@ -209,17 +205,17 @@ export class ChatService {
     );
   }
 
-  #enqueue(message: Message): void {
+  #enqueue(message: Message, retry = false): void {
     const key = message.data.conversationId;
     const previous = this.#queues.get(key) ?? Promise.resolve();
-    const next = previous.then(() => this.#respond(message));
+    const next = previous.then(() => this.#respond(message, retry));
     this.#queues.set(key, next);
     void next.finally(() => {
       if (this.#queues.get(key) === next) this.#queues.delete(key);
     });
   }
 
-  async #respond(message: Message): Promise<void> {
+  async #respond(message: Message, retry: boolean): Promise<void> {
     const {
       store,
       knowledge,
@@ -237,6 +233,18 @@ export class ChatService {
     const conversation = store.get(conversationId) as Conversation | undefined;
     if (!conversation || this.#closed.signal.aborted) return;
 
+    const action = {
+      type: 'object.create',
+      kind: 'message',
+      data: { conversationId, role: 'agent', text: '', status: 'streaming', phase: 'thinking' },
+    };
+    const connector = !retry && message.data.event?.source === 'connector';
+    const created = connector
+      ? store.dispatch(action, 'agent', { requestId: message.id })
+      : store.dispatch(action, 'agent');
+    if (!created) return;
+    const replyId = created.id;
+
     const abort = new AbortController();
     const onClose = () => {
       abort.abort();
@@ -244,45 +252,30 @@ export class ChatService {
     this.#closed.signal.addEventListener('abort', onClose);
     this.#running.set(conversationId, abort);
 
-    const replyId = store.dispatch(
-      {
-        type: 'object.create',
-        kind: 'message',
-        data: {
-          conversationId,
-          role: 'agent',
-          text: '',
-          status: 'streaming',
-          phase: 'thinking',
-        },
-      },
-      'agent',
-    ).id;
-
-    const reply = {
-      text: '',
-      tools: [] as string[],
-      attachments: [] as string[],
-      choices: [] as string[],
-      gestures: [] as ObjectData<'message'>['gestures'],
-      phase: 'thinking' as ReplyPhase | null,
-    };
     const silent = new Set(tools.filter((t) => t.silent).map((t) => t.name));
-    let lastFlush = 0;
-    let pending: ReturnType<typeof setTimeout> | undefined;
-    const flush = (changes: ReplyChanges = {}) => {
-      clearTimeout(pending);
-      pending = undefined;
-      if (!store.get(replyId)) return;
-      store.dispatch(
-        { type: 'object.update', id: replyId, changes: { ...reply, ...changes } },
-        'agent',
-      );
-      lastFlush = Date.now();
-    };
+    let separateAfterTool = false;
+    const { reply, flush, setPhase, finish, schedule, cancel } = bufferedReply(
+      store,
+      replyId,
+      abort.signal,
+      flushIntervalMs,
+    );
     const { owner } = conversation.data;
     const main = conversation.data.kind === 'main';
+    let external = conversation.data.sessionExternal === true;
+    const markExternal = () => {
+      if (external) return;
+      store.dispatch(
+        { type: 'object.update', id: conversationId, changes: { sessionExternal: true } },
+        'system',
+      );
+      external = true;
+    };
     const context: RunContext = {
+      get external() {
+        return external;
+      },
+      markExternal,
       person: owner,
       conversationId,
       signal: abort.signal,
@@ -302,24 +295,27 @@ export class ChatService {
     };
     /** Die Subagenten dieses Laufs; was am Ende noch läuft, ist gestoppt. */
     const subagents = new Set<string>();
-    const setPhase = (phase: ReplyPhase) => {
-      if (reply.phase === phase) return;
-      reply.phase = phase;
-      flush();
-    };
-
-    const agentName =
-      Object.values(store.objects).find((o): o is JarvObject<'creature'> => o.kind === 'creature')
-        ?.data.name ?? 'Jarv';
-
-    const finish = (changes: ReplyChanges) => {
-      reply.phase = null;
-      flush(abort.signal.aborted ? { status: 'stopped' } : changes);
-    };
+    const agentName = store.byKind('creature')[0]?.data.name ?? 'Jarv';
 
     try {
+      const notes = this.#options.notes(conversationId);
+      const mainConversation = main
+        ? undefined
+        : store
+            .byKind('conversation')
+            .find(({ data }) => data.kind === 'main' && data.owner === owner);
+      const mainContext = mainChatExcerpt(store, mainConversation);
+      if (
+        (conversation.data.sessionId && conversation.data.sessionExternal !== false) ||
+        message.data.event?.payload ||
+        ['webhook', 'watcher', 'process', 'connector'].includes(message.data.event?.source ?? '') ||
+        notes.length ||
+        (mainContext.length && mainConversation?.data.sessionExternal !== false)
+      ) {
+        markExternal();
+      }
       for await (const output of provider.run({
-        prompt: withNotes(promptFor(message), this.#options.notes(conversation.id)),
+        prompt: withNotes(promptFor(message), notes),
         systemPrompt: buildSystemPrompt({
           agentName,
           knowledge,
@@ -330,10 +326,10 @@ export class ChatService {
           people: people(),
           person: owner,
           conversation: conversation.data,
-          projects: main ? projectsOf(store.objects, owner) : [],
-          mainContext: main ? [] : mainChatExcerpt(store.objects, owner),
-          connectors: Object.values(store.objects)
-            .filter((o): o is JarvObject<'connector'> => o.kind === 'connector')
+          projects: main ? projectsOf(store, owner) : [],
+          mainContext,
+          connectors: store
+            .byKind('connector')
             .filter((c) => c.data.owner === owner)
             .map(({ data }) => data),
           proactivity: currentSettings(store).proactivity,
@@ -349,16 +345,21 @@ export class ChatService {
             setPhase('thinking');
             break;
           case 'text':
+            if (separateAfterTool && output.delta.trim()) {
+              if (reply.text.trim() && !/\n\s*\n\s*$/.test(reply.text))
+                reply.text = reply.text.trimEnd() + '\n\n';
+              separateAfterTool = false;
+            }
             reply.text += output.delta;
             reply.phase = 'writing';
             // Ein stilles „Nichts zu melden“ soll gar nicht erst aufblitzen.
             if (message.data.role === 'event' && SILENT_REPLY.startsWith(reply.text.trim())) break;
             // Höchstens alle `flushIntervalMs` speichern, aber nie Text liegen lassen,
             // wenn das Modell danach eine Pause macht.
-            if (Date.now() - lastFlush >= flushIntervalMs) flush();
-            else pending ??= setTimeout(flush, flushIntervalMs - (Date.now() - lastFlush));
+            schedule();
             break;
           case 'tool':
+            separateAfterTool = reply.text.length > 0;
             if (silent.has(output.name)) break;
             reply.tools.push(output.name);
             reply.phase = 'working';
@@ -401,7 +402,7 @@ export class ChatService {
                 {
                   type: 'object.update',
                   id: conversationId,
-                  changes: { sessionId: output.sessionId },
+                  changes: { sessionId: output.sessionId, sessionExternal: external },
                 },
                 'agent',
               );
@@ -419,7 +420,7 @@ export class ChatService {
       if (!abort.signal.aborted) console.error('Agent-Lauf abgebrochen', error);
       finish({ status: 'error', error: 'failed' });
     } finally {
-      clearTimeout(pending);
+      cancel();
       jobs.runEnded(subagents);
       this.#closed.signal.removeEventListener('abort', onClose);
       if (this.#running.get(conversationId) === abort) this.#running.delete(conversationId);

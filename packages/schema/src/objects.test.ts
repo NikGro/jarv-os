@@ -12,7 +12,7 @@ describe('parseObjectData', () => {
     });
   });
 
-  it('gibt dem Wesen ein Standard-Aussehen und eine Stimme und erlaubt ein Accessoire pro Stelle', () => {
+  it('gibt dem Wesen ein Standard-Aussehen und eine Stimme und erlaubt genau ein optionales Accessoire', () => {
     const base = { name: 'Nova', color: '#f2780c' };
     expect(parseObjectData('creature', base)).toEqual({
       ...base,
@@ -25,9 +25,12 @@ describe('parseObjectData', () => {
     });
     const parse = (accessories: string[]) =>
       parseObjectData('creature', { ...base, accessories }).accessories;
-    expect(parse(['beanie', 'bow', 'scarf', 'blush'])).toEqual(['beanie', 'bow', 'scarf', 'blush']);
-    // Zwei Hüte gehen nicht; ungültige Listen fallen auf „keine“ zurück
-    expect(parse(['beanie', 'crown'])).toEqual([]);
+    expect(parse(['beanie', 'bow', 'scarf', 'blush'])).toEqual(['beanie']);
+    // Auch bei älteren Kombinationen bleibt das erste Extra erhalten.
+    expect(parse(['beanie', 'crown'])).toEqual(['beanie']);
+    expect(
+      parseObjectData('creature', { ...base, glassesColor: '#abcdef', accessoryColor: 'red' }),
+    ).toMatchObject({ glassesColor: '#abcdef', accessoryColor: undefined });
   });
 
   it('ersetzt unbekannte Werte älterer Versionen durch den Standard', () => {
@@ -53,11 +56,11 @@ describe('parseObjectData', () => {
 });
 
 describe('toggleAccessory', () => {
-  it('legt an, legt ab und tauscht an derselben Stelle', () => {
+  it('legt an, legt ab und ersetzt auch an anderer Stelle', () => {
     expect(toggleAccessory([], 'beanie')).toEqual(['beanie']);
-    expect(toggleAccessory(['beanie', 'scarf'], 'beanie')).toEqual(['scarf']);
-    expect(toggleAccessory(['beanie', 'scarf'], 'crown')).toEqual(['scarf', 'crown']);
-    expect(toggleAccessory(['bow'], 'bowtie')).toEqual(['bow', 'bowtie']);
+    expect(toggleAccessory(['beanie', 'scarf'], 'beanie')).toEqual([]);
+    expect(toggleAccessory(['beanie', 'scarf'], 'crown')).toEqual(['crown']);
+    expect(toggleAccessory(['bow'], 'bowtie')).toEqual(['bowtie']);
     expect(toggleAccessory(['headphones'], 'halo')).toEqual(['halo']);
   });
 });

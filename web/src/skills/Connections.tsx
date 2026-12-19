@@ -1,6 +1,6 @@
 import { ConnectorProvider, type JarvObject } from '@jarvos/schema';
 import { objectsOfKind } from '@jarvos/sdk';
-import { ExternalLink, Plug } from 'lucide-react';
+import { ExternalLink, Plus } from 'lucide-react';
 import { useState, type SubmitEvent } from 'react';
 import { PasswordField } from '@/auth';
 import { ConfirmButton } from '@/components/confirm-button';
@@ -8,7 +8,6 @@ import { CopyButton } from '@/components/copy-button';
 import { ErrorNote } from '@/components/error-note';
 import { Field } from '@/components/field';
 import { ProviderLogo } from '@/components/provider-logo';
-import { Section } from '@/components/section';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -24,12 +23,12 @@ function ConnectorRow({ connector }: { connector: Connector }) {
   const { attempt, client, error } = useAction();
   const { provider, account, services, state, lastSyncAt } = connector.data;
   return (
-    <li className="grid gap-2 border-t pt-3 first:border-t-0 first:pt-0">
+    <li className="grid min-w-0 grid-cols-1 content-start gap-2 rounded-2xl border p-4">
       <div className="flex items-center gap-2">
         <ProviderLogo provider={provider} className="size-6" />
-        <div className="grid min-w-0 flex-1 gap-0.5">
+        <div className="grid min-w-0 flex-1 grid-cols-1 gap-0.5">
           <strong className="truncate font-medium">{account}</strong>
-          <span className="truncate text-sm text-muted-foreground">
+          <span className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
             {t(`connectors.provider.${provider}`)}
             {' · '}
             {services.map((service) => t(`connectors.service.${service}`)).join(', ')}
@@ -147,7 +146,7 @@ function ICloudForm({ onDone }: { onDone: () => void }) {
  * Verbindungen zu Konten bei Google, Microsoft und iCloud: Kalender, Mail und Erinnerungen,
  * die der Agent nutzt und deren Neues der Ereignis-Wächter prüft.
  */
-export function Connections({ creatureName }: { creatureName: string }) {
+export function Connections({ catalog }: { catalog: boolean }) {
   const { t } = useI18n();
   const { objects } = useJarvState();
   const { attempt, client, error } = useAction();
@@ -197,50 +196,88 @@ export function Connections({ creatureName }: { creatureName: string }) {
     (provider) => available.data?.[provider] === false,
   );
   return (
-    <Section
-      icon={Plug}
-      title={t('connectors.title')}
-      description={t('connectors.hint', { name: creatureName })}
-    >
-      {connectors.length > 0 && (
-        <ul className="grid gap-3">
+    <>
+      {!catalog && connectors.length === 0 && (
+        <p className="text-sm text-muted-foreground">{t('connectors.empty')}</p>
+      )}
+      {!catalog && connectors.length > 0 && (
+        <ul className="grid auto-rows-fr gap-3 lg:grid-cols-2">
           {connectors.map((connector) => (
             <ConnectorRow key={connector.id} connector={connector} />
           ))}
         </ul>
       )}
-      <div className="flex flex-wrap gap-2">
-        {ConnectorProvider.options
-          .filter((provider) => available.data?.[provider])
-          .map((provider) => (
-            <Button
-              key={provider}
-              variant="secondary"
-              onClick={() => {
-                connect(provider);
+      {catalog && (
+        <>
+          <div className="grid auto-rows-fr gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {ConnectorProvider.options.map((provider) => {
+              const enabled = available.data?.[provider];
+              return (
+                <article
+                  key={provider}
+                  className="flex min-w-0 flex-col gap-3 rounded-2xl border bg-card p-4"
+                >
+                  <div className="flex items-center gap-3">
+                    <ProviderLogo provider={provider} className="size-7 shrink-0" />
+                    <h3 className="font-semibold">{t(`connectors.provider.${provider}`)}</h3>
+                  </div>
+                  <p className="text-sm leading-relaxed text-muted-foreground">
+                    {t(`connectors.about.${provider}`)}
+                  </p>
+                  <div className="mt-auto flex flex-col gap-2">
+                    {enabled === false && (
+                      <span className="text-xs text-muted-foreground">
+                        {t('connectors.registration')}
+                      </span>
+                    )}
+                    <Button
+                      type="button"
+                      className="w-full border"
+                      variant="secondary"
+                      disabled={!enabled}
+                      aria-label={t('connectors.addProvider', {
+                        provider: t(`connectors.provider.${provider}`),
+                      })}
+                      onClick={() => {
+                        connect(provider);
+                      }}
+                    >
+                      <Plus aria-hidden="true" />
+                      {t('connectors.add')}
+                    </Button>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+          {microsoft && <MicrosoftCode code={microsoft} />}
+          {icloud && (
+            <ICloudForm
+              onDone={() => {
+                setICloud(false);
               }}
-            >
-              <ProviderLogo provider={provider} />
-              {t('connectors.add', { provider: t(`connectors.provider.${provider}`) })}
-            </Button>
-          ))}
-      </div>
-      {microsoft && <MicrosoftCode code={microsoft} />}
-      {icloud && (
-        <ICloudForm
-          onDone={() => {
-            setICloud(false);
-          }}
-        />
+            />
+          )}
+          {missing.length > 0 && (
+            <p className="text-xs text-muted-foreground">
+              {t('connectors.setup', {
+                providers: missing
+                  .map((provider) => t(`connectors.provider.${provider}`))
+                  .join(', '),
+              })}{' '}
+              <a
+                href="https://github.com/NikGro/jarv-os#readme"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline underline-offset-2"
+              >
+                {t('connectors.instructions')}
+              </a>
+            </p>
+          )}
+          <ErrorNote error={error ?? available.error} />
+        </>
       )}
-      {missing.length > 0 && (
-        <p className="text-xs text-muted-foreground">
-          {t('connectors.setup', {
-            providers: missing.map((provider) => t(`connectors.provider.${provider}`)).join(', '),
-          })}
-        </p>
-      )}
-      <ErrorNote error={error ?? available.error} />
-    </Section>
+    </>
   );
 }

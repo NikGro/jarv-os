@@ -77,7 +77,16 @@ function SystemWatcher({
           : null;
   const adjustable = kind === 'heartbeat' || kind === 'sync';
   // Der Herzschlag schaut auch, wenn er niemanden weckt; das merkt er sich selbst.
-  const lastAt = kind === 'heartbeat' ? effective.heartbeat.lastRunAt : last?.createdAt;
+  const lastAt =
+    kind === 'heartbeat'
+      ? effective.heartbeat.lastRunAt
+      : kind === 'sync'
+        ? effective.syncCheckedAt
+        : last?.createdAt;
+  const checked = kind === 'sync' || kind === 'heartbeat';
+  const stamp = lastAt
+    ? t(checked ? 'watchers.checked' : 'watchers.last', { time: formatDateTime(lastAt, locale) })
+    : t('watchers.never');
   const running = last?.data.state === 'running';
   const failed = last?.data.state === 'failed';
   const label = t('watchers.interval');
@@ -152,6 +161,7 @@ function SystemWatcher({
           onChange={choose}
         />
       )}
+      {checked && <span className="text-xs text-muted-foreground">{stamp}</span>}
       {last?.data.output ? (
         <details className="group/last">
           <summary className="flex cursor-pointer list-none items-center gap-1 text-xs text-muted-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
@@ -159,18 +169,14 @@ function SystemWatcher({
               className="size-3.5 transition-transform group-open/last:rotate-90"
               aria-hidden="true"
             />
-            {t('watchers.last', { time: formatDateTime(lastAt ?? last.createdAt, locale) })}
+            {t('watchers.last', { time: formatDateTime(last.createdAt, locale) })}
           </summary>
           <pre className="mt-2 max-h-60 overflow-auto rounded-lg bg-muted px-3 py-2 font-mono text-xs break-all whitespace-pre-wrap">
             {last.data.output}
           </pre>
         </details>
       ) : (
-        <span className="text-xs text-muted-foreground">
-          {lastAt
-            ? t('watchers.last', { time: formatDateTime(lastAt, locale) })
-            : t('watchers.never')}
-        </span>
+        !checked && <span className="text-xs text-muted-foreground">{stamp}</span>
       )}
       <ErrorNote error={error} />
     </li>
@@ -179,8 +185,7 @@ function SystemWatcher({
 
 /**
  * Die Wächter: oben die von Jarv-OS, die immer da sind, darunter die temporären, also die
- * Helfer und Prozesse, die der Agent gestartet hat. Von ihnen bleibt stehen, was läuft oder
- * nicht fertig geworden ist; Fertiges verschwindet.
+ * Helfer und Prozesse, die der Agent gestartet hat. Von ihnen bleibt stehen, nur, was gerade läuft.
  */
 export function Watchers({ creatureName }: { creatureName: string }) {
   const { t } = useI18n();
@@ -190,7 +195,9 @@ export function Watchers({ creatureName }: { creatureName: string }) {
     objectsOfKind(objects, 'conversation').map((conversation) => [conversation.id, conversation]),
   );
   const name = creatureName;
-  const temporary = jobs.filter((job) => job.data.type !== 'watcher' && job.data.state !== 'done');
+  const temporary = jobs.filter(
+    (job) => job.data.type !== 'watcher' && job.data.state === 'running',
+  );
   // `allJobs` stellt Laufendes und Neues nach oben: Der erste Treffer ist der maßgebliche.
   const latest = (kind: WatcherKind) => jobs.find((job) => job.data.watcher === kind);
 

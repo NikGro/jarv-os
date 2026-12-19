@@ -61,6 +61,7 @@ export function riskOf(command: string): DangerousRisk | null {
 export const SESSION_IDLE_MS = 60 * 60_000;
 
 export interface ApprovalRequest {
+  external?: boolean;
   command: string;
   conversationId: string;
   /** Hängt die Rückfrage als Widget an die laufende Antwort. */
@@ -106,19 +107,26 @@ export class Approvals {
     conversationId,
     attach,
     signal,
+    external = false,
   }: ApprovalRequest): Promise<ApprovalVerdict> {
     const { mode, grants } = effectiveSettings(this.#settings().data).approvals;
-    if (mode === 'open') return { ok: true };
-    const risk = riskOf(command) ?? (mode === 'strict' ? 'command' : null);
+    if (signal?.aborted) return { ok: false, state: 'expired' };
+    if (!external && mode === 'open') return { ok: true };
+    const risk = riskOf(command) ?? (external || mode === 'strict' ? 'command' : null);
     if (!risk) return { ok: true };
-    if (this.#granted(risk, conversationId, grants)) return { ok: true };
+    if (!external && this.#granted(risk, conversationId, grants)) return { ok: true };
 
     const id = this.#store.dispatch(
-      { type: 'object.create', kind: 'approval', data: { conversationId, command, risk } },
+      {
+        type: 'object.create',
+        kind: 'approval',
+        data: { conversationId, command, risk, external },
+      },
       'agent',
     ).id;
+    const waiting = this.#wait(id, signal);
     attach(id);
-    const state = await this.#wait(id, signal);
+    const state = await waiting;
     return state === 'approved' ? { ok: true } : { ok: false, state };
   }
 
@@ -126,7 +134,7 @@ export class Approvals {
   decide(id: string, decision: ApprovalScope | 'deny'): void {
     const approval = this.#store.get(id) as JarvObject<'approval'> | undefined;
     if (approval?.kind !== 'approval' || approval.data.state !== 'pending') return;
-    if (decision === 'deny') {
+    if (decision === 'deny' || (approval.data.external && decision !== 'once')) {
       this.#settle(id, 'denied', null);
       return;
     }
@@ -211,8 +219,6 @@ export class Approvals {
   }
 
   #approvals(): JarvObject<'approval'>[] {
-    return Object.values(this.#store.objects).filter(
-      (o): o is JarvObject<'approval'> => o.kind === 'approval',
-    );
+    return this.#store.byKind('approval');
   }
 }

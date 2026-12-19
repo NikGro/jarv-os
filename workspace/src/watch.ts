@@ -54,7 +54,7 @@ export function watch(
   cwd: string,
   on: WatchHandlers,
 ) {
-  const child = spawn('stdbuf', ['-oL', '-eL', 'bash', '-lc', command], {
+  const child = spawn('stdbuf', ['-oL', '-eL', 'bash', '-c', command], {
     cwd,
     detached: true,
     stdio: prompts ? ['ignore', 'pipe', 'pipe', 'pipe'] : ['ignore', 'pipe', 'pipe'],

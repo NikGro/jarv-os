@@ -1,7 +1,7 @@
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { JarvObject } from '@jarvos/schema';
+import type { MoveChange, JarvObject } from '@jarvos/schema';
 import { describe, expect, it } from 'vitest';
 import { Approvals } from '../approvals.js';
 import { Jobs } from '../jobs.js';
@@ -60,10 +60,18 @@ describe('Umzug', () => {
           options.context,
         );
         yield { type: 'text', delta: 'Gedächtnis und Journal ergänzt.' };
+        yield { type: 'done', sessionId: 'test' };
       },
     };
     const { migration, knowledge, journal, job } = setup(provider);
-    await migration.run('anna', '# About me\nAnna mag Tee.', true);
+    const changes: MoveChange[] = [];
+    expect(await migration.run('anna', '# About me\nAnna mag Tee.', true, changes)).toBe(true);
+    expect(knowledge.read('user', 'anna')).toBe('');
+    for (const entry of changes) {
+      migration.apply('anna', entry, 'test');
+      migration.apply('anna', entry, 'test');
+    }
+    expect(journal.search('Umzug geplant', 10)).toHaveLength(1);
 
     expect(seen[0]?.prompt).toContain('Anna mag Tee.');
     expect(seen[0]?.tools.map((t) => t.name).sort()).toEqual([
@@ -92,8 +100,20 @@ describe('Umzug', () => {
       },
     };
     const { migration, job } = setup(provider);
-    await migration.run('anna', 'Notizen', false);
+    await migration.run('anna', 'Notizen', false, []);
     expect(seen[0]?.tools.map((t) => t.name)).not.toContain('add_journal_entry');
     expect(job()?.data).toMatchObject({ state: 'failed', output: 'Kein Kontingent' });
   });
+});
+
+it('wertet einen leeren Antwortstrom als fehlgeschlagen', async () => {
+  const { migration, job } = setup({
+    async *run() {
+      await Promise.resolve();
+      yield { type: 'thinking' };
+    },
+  });
+  expect(await migration.run('anna', 'Text', true, [])).toBe(false);
+  expect(job()?.data.state).toBe('failed');
+  migration.close();
 });
