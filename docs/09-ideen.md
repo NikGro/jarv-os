@@ -60,13 +60,16 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. **Jet
 
 ### Konnektoren, MCP-Server und Skills
 
-- **Drei Stufen, eine Regel:**
-  - **Konnektoren:** wenige, vom Projekt gepflegt (Google, Microsoft, iCloud, später Home Assistant), per Knopf verbunden. Sie werden jede Minute ohne KI abgeholt, lassen nur durch, was die Quelle selbst als neu und für die Person kennzeichnet, und melden damit sofort.
-  - **MCP-Server:** viele, von Anbietern oder der Gemeinschaft. Jarv-OS unterstützt MCP vollständig. Sie stehen im selben Katalog wie die Konnektoren und werden genauso per Knopf verbunden; für die Person gibt es keinen Unterschied außer dem Badge.
+- **Konnektoren, zwei Arten:**
+  - **Eingebaute Konnektoren:** wenige, vom Projekt gepflegt (Google, Microsoft, iCloud, später Home Assistant). Sie werden jede Minute ohne KI abgeholt und lassen nur durch, was die Quelle selbst als neu und für die Person kennzeichnet.
+  - **MCP-Server:** viele, von Anbietern oder der Gemeinschaft. Jarv-OS unterstützt MCP vollständig. Unterstützt ein Server Abonnements (er meldet von selbst, wenn sich eine Ressource ändert), nimmt Jarv-OS diese Meldungen bei der minütlichen Abfrage mit.
   - **Skills:** Anleitungen, die Jarv selbst schreibt.
-  - MCP-Server und Skills nutzt der Ereignis-Wächter in seinem stündlichen Lauf; sofort melden sie nicht.
-  - **Regel:** Ist eine Quelle so wichtig, dass sie innerhalb einer Minute ankommen muss, wird sie ein Konnektor.
-- **Ein Katalog:** Konnektoren und MCP-Server stehen gemeinsam im Katalog unter „Werkzeuge“. Was sofort meldet (die Konnektoren), trägt ein kleines Blitz-Symbol mit „Meldet sofort“, benannt nach dem Nutzen, nicht nach der Technik.
+  - MCP-Server ohne Abonnements und Skills nutzt der Ereignis-Wächter in seinem stündlichen Lauf.
+  - **Regel:** Ist eine Quelle so wichtig, dass sie innerhalb einer Minute ankommen muss, wird sie ein eingebauter Konnektor oder nutzt einen MCP-Server mit Abonnements.
+- **Eine Konnektoren-Bibliothek:** Eingebaute Konnektoren und MCP-Server stehen gemeinsam in der Konnektoren-Bibliothek unter „Werkzeuge“ und werden gleich per Knopf verbunden. Getrennt sind sie nur als Kategorien innerhalb der Bibliothek („Eingebaut“ und „MCP“).
+- **Badge „Meldet sofort“:** Was innerhalb einer Minute meldet (eingebaute Konnektoren und MCP-Server mit Abonnements), trägt ein kleines Blitz-Symbol mit „Meldet sofort“, benannt nach dem Nutzen, nicht nach der Technik. Jarv-OS erkennt die Abonnements beim Verbinden selbst; Code je Server braucht es nicht.
+- **Katalog der MCP-Server:** Die Kategorie „MCP“ speist sich aus der offiziellen MCP Registry, oben ergänzt um eine kleine kuratierte Auswahl.
+- **Eigene MCP-Server:** Im erweiterten Modus lassen sich eigene MCP-Server hinzufügen, per Adresse (entfernter Server über HTTPS, Anmeldung per OAuth oder Schlüssel aus dem Tresor) oder per Befehl (lokaler Server im Arbeitsplatz, etwa als `npx`- oder Python-Paket). Beim Hinzufügen weist ein Hinweis darauf hin, dass ein eigener Server alles tun kann, was seine Werkzeuge erlauben.
 
 ### Synchronitäts-Wächter
 
