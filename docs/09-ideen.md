@@ -35,7 +35,7 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. **Jet
   - **Entscheidungen:** eine echte Liste einzelner Entscheidungen, jede als kurzer Text, ohne Zeichenlimit, einzeln löschbar, mit eigener Ansicht in der Oberfläche. Der Reiter „Regeln“ entfällt.
   - **Skills:** Abläufe und Stolperfallen, wie bisher.
 - **In Abschnitten arbeiten:** Jarv schreibt Charakter, Über dich und Memory nicht jedes Mal als ganzen Text neu, sondern ergänzt, ändert oder löscht einzelne Abschnitte bzw. Einträge, wie Hermes. Ist das Limit erreicht, fasst er zusammen oder räumt Veraltetes weg.
-- **Was wohin gehört:** Im Prompt von Jarv und vom Lern-Wächter steht eine klare Zuordnung: Etwas über die Person, auch abgeleitet („mag kurze Antworten“), kommt in Über dich; Ton und Persönlichkeit in den Charakter; Umgebungswissen und Lektionen ins Memory; wie man etwas erledigt in Skills. Eine Entscheidung entsteht nur, wenn die Person sie selbst ausgesprochen hat, meist als Antwort auf Jarvs Frage oder Meldung („nie wieder melden“, „bis Jahresende nicht“, „Befehl für immer erlauben“). Jarv leitet nie eine aus ihrem Verhalten ab, und der Lern-Wächter schreibt keine.
+- **Was wohin gehört:** Im Prompt von Jarv und vom Lern-Wächter steht eine klare Zuordnung: Etwas über die Person, auch abgeleitet („mag kurze Antworten“), kommt in Über dich; Ton und Persönlichkeit in den Charakter; kurzes Umgebungswissen und Lektionen ins Memory; Fähigkeiten, also wie man etwas erledigt, und ausführliches Gelerntes dazu in Skills. Skills sind damit auch Jarvs Wissensspeicher. Eine Entscheidung entsteht nur, wenn die Person sie selbst ausgesprochen hat, meist als Antwort auf Jarvs Frage oder Meldung („nie wieder melden“, „bis Jahresende nicht“, „Befehl für immer erlauben“). Jarv leitet nie eine aus ihrem Verhalten ab, und der Lern-Wächter schreibt keine.
 - **Kategorien:** Jarv ordnet die Entscheidungen in wenige, grobe Kategorien ein, die er selbst anlegt. Bei einer neuen Entscheidung prüft er zuerst, ob eine vorhandene Kategorie grob passt, und legt nur dann eine neue an. Im Prompt stehen dafür keine festen Zahlen.
 - **Ablaufdatum:** Eine Entscheidung kann bis zu einem festen Zeitpunkt gelten („keine Werbung für Autos bis Jahresende“); sagt die Person „für einen Tag“, rechnet Jarv den Zeitpunkt aus. Zeiträume wie „nur im September“ gibt es vorerst nicht. Abgelaufene Entscheidungen verschwinden.
 - **Freigaben als Entscheidungen:** Die Freigaben für Befehle („für heute“, „für immer“) werden echte Entscheidungen mit Ablaufdatum statt einer eigenen Liste in den Einstellungen.
@@ -45,6 +45,15 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. **Jet
   - **Für Jarv:** wie die Sitzungssuche von Hermes. Sein Suchwerkzeug durchsucht alle Gespräche und die Hintergrundarbeit; erst bei einer Suche fasst ein günstiges Modell die Treffer zusammen, statt jedes Gespräch vorab.
   - **Lagebild:** Statt der zehn neuesten Journal-Einträge stehen im Prompt die zuletzt aktiven Gespräche und Hintergrundaufgaben mit Titel und Zeit.
 - **Reiterleiste ohne Scrollleiste:** Wischt man auf dem Handy durch die Reiter des Gedächtnisses, erscheint eine Scrollleiste. Sie soll dort nicht erscheinen.
+
+### Synchronitäts-Wächter
+
+- **Auch den Bestand prüfen:** Heute liest der Wächter nur mit, was der Agent gerade tut (Befehle, Hintergrundprozesse, geschriebene Dateien), und prüft das stündlich. Vorhandene Skills, Auslöser und Dateien sieht er nie: Ein Outlook-Skill von früher blieb liegen, obwohl es inzwischen die Outlook-Anbindung gab. Künftig bildet Jarv-OS zwei Prüfsummen:
+  - **Fähigkeiten:** vorhandene Werkzeuge, verbundene Konten, Version von Jarv-OS. Ändern sie sich, prüft der Wächter einmal den ganzen Bestand gegen die neuen Wege.
+  - **Bestand:** je Skill, je Auslöser und Zeitplan, dazu `crontab` und die Dateien im Home-Ordner. Ändert sich ein Teil, prüft er nur diesen.
+  - Ändert sich nichts, prüft er nichts und es kostet nichts. Das Mitlesen der Aufrufe bleibt zusätzlich.
+- **Wege aus dem tatsächlichen Stand:** Die Liste der vorgesehenen Wege im Prompt des Wächters entsteht aus den vorhandenen Werkzeugen und Verbindungen, statt fest im Prompt zu stehen. So kennt er jede neue Anbindung von selbst.
+- **Keine Ausnahme für Neues:** „Die Anbindung war neu“ ist kein Grund, eine Abweichung durchgehen zu lassen. Eine Ausnahme gibt es nur, wenn die Person es ausdrücklich so will (eine Entscheidung).
 
 ### Auslöser
 
