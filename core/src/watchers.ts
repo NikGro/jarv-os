@@ -90,8 +90,8 @@ export class Watchers {
   /** Bringt die laufenden Befehle mit den Skript-Auslösern in Einklang. */
   sync(): void {
     const watchers = new Map(
-      Object.values(this.#store.objects)
-        .filter((o): o is Watcher => o.kind === 'watcher')
+      this.#store
+        .byKind('watcher')
         .filter((w) => w.data.enabled)
         .map((w) => [w.id, w]),
     );

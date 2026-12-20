@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { readJson, writeJson, Sealer, type Sealed } from '../sealed.js';
-import { EVENT_COOLDOWN_MINUTES, PAYLOAD_LIMIT, type Proactivity } from '@jarvos/schema';
+import { PAYLOAD_LIMIT, type Proactivity } from '@jarvos/schema';
 import { z } from 'zod';
 import type { Jobs } from '../jobs.js';
 import { withRules } from './prompt.js';
@@ -26,6 +26,7 @@ const SYSTEM_PROMPT = (proactivity: Exclude<Proactivity, 'low'>) =>
 interface WaitingNews {
   source: NewsSource;
   lines: readonly string[];
+  dueAt?: number;
 }
 interface Delivery {
   id?: string;
@@ -39,7 +40,6 @@ interface Delivery {
 interface QueueState {
   inbox: WaitingNews[];
   deliveries: Delivery[];
-  wakes: [string, number][];
   received?: [string, string][];
 }
 export interface EventWatcherOptions {
@@ -79,15 +79,15 @@ interface Pending {
   timer: ReturnType<typeof setTimeout>;
 }
 
-const COOLDOWN_MS = EVENT_COOLDOWN_MINUTES * 60_000;
+const MINUTE_MS = 60_000;
 
 /**
  * Der Ereignis-Wächter: Was die Verbindungen an Neuem abholen (Mails, Termine, Erinnerungen)
  * und was Abläufe von Auslösern mit `jarvos-event` weitergeben, prüft er mit einem schnellen
  * Modell gegen die Regeln der Person, und nur Wichtiges weckt den Agenten im Hauptchat der
  * Person. Wie großzügig er ist, folgt der Proaktivität; auf „niedrig" schweigt er ganz.
- * Die erste Meldung kommt sofort, jede weitere frühestens 15 Minuten nach der letzten; was
- * dazwischen kommt, folgt als Sammelmeldung. Wartende Meldungen überstehen im Core einen Neustart.
+ * Einträge aus derselben Minute prüft er gemeinsam. Wartende Eingänge und Meldungen
+ * überstehen im Core einen Neustart.
  */
 export class EventWatcher {
   readonly #options: EventWatcherOptions;
@@ -102,8 +102,6 @@ export class EventWatcher {
   #draining = false;
   #retry: NodeJS.Timeout | undefined;
   readonly #pending = new Map<string, Pending>();
-  /** Wann der Agent je Person zuletzt geweckt wurde. */
-  readonly #lastWake = new Map<string, number>();
 
   constructor(options: EventWatcherOptions) {
     this.#options = options;
@@ -117,10 +115,9 @@ export class EventWatcher {
         for (const [connectorId, batchId] of state.received ?? [])
           if (options.connectorExists?.(connectorId) !== false)
             this.#received.set(connectorId, batchId);
-        for (const [owner, at] of state.wakes)
-          if (this.#exists(owner)) this.#lastWake.set(owner, at);
         this.#inbox.push(...state.inbox.filter((item) => this.#exists(item.source.owner)));
-        for (const d of state.deliveries) if (this.#exists(d.owner)) this.#schedule(d);
+        for (const d of state.deliveries)
+          if (this.#exists(d.owner)) this.#schedule({ ...d, at: this.#now() });
         queueMicrotask(() => {
           void this.#drain();
         });
@@ -134,7 +131,6 @@ export class EventWatcher {
   #save() {
     if (!this.#disk) return;
     const state: QueueState = {
-      wakes: [...this.#lastWake],
       inbox: this.#inbox,
       received: [...this.#received],
       deliveries: [...this.#pending].map(
@@ -159,8 +155,6 @@ export class EventWatcher {
         clearTimeout(item.timer);
         this.#pending.delete(owner);
       }
-    for (const owner of this.#lastWake.keys())
-      if (!this.#exists(owner)) this.#lastWake.delete(owner);
     for (const item of [...this.#inbox])
       if (!this.#exists(item.source.owner)) this.#inbox.splice(this.#inbox.indexOf(item), 1);
     this.#save();
@@ -169,21 +163,50 @@ export class EventWatcher {
   async #drain() {
     if (this.#draining || this.#stopped()) return;
     this.#draining = true;
+    const now = this.#now();
+    const minutes = new Map<number, Map<string, WaitingNews[]>>();
     try {
-      for (const item of [...this.#inbox]) {
-        if (this.#stopped()) break;
-        if (this.#exists(item.source.owner)) await this.#review(item.source, item.lines, item);
-        else this.#saveReview(item);
+      for (const item of this.#inbox) {
+        const due = item.dueAt ?? 0;
+        if (due > now) continue;
+        const owners = minutes.get(due) ?? new Map<string, WaitingNews[]>();
+        const group = owners.get(item.source.owner) ?? [];
+        group.push(item);
+        owners.set(item.source.owner, group);
+        minutes.set(due, owners);
+      }
+      for (const owners of minutes.values()) {
+        for (const [owner, items] of owners) {
+          if (this.#stopped()) return;
+          if (!this.#exists(owner)) {
+            this.#saveReview(items);
+            continue;
+          }
+          const label = [...new Set(items.map((item) => item.source.label))].join(', ');
+          const lines = items.flatMap((item) => [item.source.label, ...item.lines]);
+          await this.#review({ owner, label }, lines, items);
+        }
       }
     } catch (error) {
       console.error('Ereignisprüfung wird wiederholt', error);
     } finally {
       this.#draining = false;
       clearTimeout(this.#retry);
-      if (this.#inbox.length && !this.#stopped())
-        this.#retry = setTimeout(() => {
-          void this.#drain();
-        }, 60000);
+      this.#retry = undefined;
+      if (this.#inbox.length && !this.#stopped()) {
+        let next = Infinity;
+        for (const item of this.#inbox) {
+          const due = item.dueAt ?? 0;
+          next = Math.min(next, due <= now ? now + MINUTE_MS : due);
+        }
+        this.#retry = setTimeout(
+          () => {
+            void this.#drain();
+          },
+          Math.max(0, next - this.#now()),
+        );
+        this.#retry.unref();
+      }
     }
   }
 
@@ -196,7 +219,8 @@ export class EventWatcher {
     if (!this.#exists(source.owner) || this.#options.proactivity() === 'low') return;
     const previous = batch ? this.#received.get(batch.connectorId) : undefined;
     if (batch && previous === batch.id) return;
-    this.#inbox.push({ source, lines });
+    const dueAt = (Math.floor(this.#now() / MINUTE_MS) + 1) * MINUTE_MS;
+    this.#inbox.push({ source, lines, dueAt });
     if (batch) this.#received.set(batch.connectorId, batch.id);
     try {
       this.#save();
@@ -208,7 +232,7 @@ export class EventWatcher {
       }
       throw error;
     }
-    void this.#drain();
+    if (!this.#retry) void this.#drain();
   }
 
   review(source: NewsSource, lines: readonly string[]): Promise<boolean> {
@@ -218,12 +242,12 @@ export class EventWatcher {
   async #review(
     { owner, label }: NewsSource,
     lines: readonly string[],
-    item?: WaitingNews,
+    items: WaitingNews[] = [],
   ): Promise<boolean> {
     const { provider, jobs, ready, proactivity, rules, mainConversation } = this.#options;
     const level = proactivity();
     if (level === 'low') {
-      this.#saveReview(item);
+      this.#saveReview(items);
       return true;
     }
     if (!ready() || this.#stopped() || this.#pending.get(owner)?.attempted) return false;
@@ -278,7 +302,7 @@ export class EventWatcher {
     if (this.#stopped() || !this.#exists(owner)) return false;
     if (notes.length && this.#pending.get(owner)?.attempted) failed = true;
     if (!failed)
-      this.#saveReview(item, notes.length ? { owner, label, notes, items: listed } : undefined);
+      this.#saveReview(items, notes.length ? { owner, label, notes, items: listed } : undefined);
     jobs.watcherEnded(
       job,
       failed ? 'failed' : 'done',
@@ -294,15 +318,18 @@ export class EventWatcher {
 
   /** Bestätigt die geprüfte Eingabe und speichert ihre Meldung gemeinsam. */
   #saveReview(
-    item: WaitingNews | undefined,
+    items: WaitingNews[],
     report?: { owner: string; label: string; notes: string[]; items: string },
   ): void {
-    const index = item ? this.#inbox.indexOf(item) : -1;
-    if (item && index >= 0) this.#inbox.splice(index, 1);
+    const inbox = [...this.#inbox];
+    if (items.length) {
+      const completed = new Set(items);
+      this.#inbox.splice(0, inbox.length, ...inbox.filter((item) => !completed.has(item)));
+    }
     const previous = report ? this.#pending.get(report.owner) : undefined;
     if (report) {
       const { owner, label, notes, items } = report;
-      const at = previous?.at ?? this.#nextDelivery(owner, this.#now());
+      const at = previous?.at ?? this.#now();
       const sources = [...new Set([...(previous?.sources ?? []), label])];
       const content = [...(previous?.notes ?? []), ...notes.map((note) => `${label}: ${note}`)];
       const payload = [...(previous?.items ?? []), `${label}:\n${items}`];
@@ -318,7 +345,7 @@ export class EventWatcher {
     try {
       this.#save();
     } catch (error) {
-      if (item && index >= 0) this.#inbox.splice(index, 0, item);
+      this.#inbox.splice(0, this.#inbox.length, ...inbox);
       if (report) {
         if (previous) this.#pending.set(report.owner, previous);
         else {
@@ -356,12 +383,6 @@ export class EventWatcher {
     });
   }
 
-  /** Frühester Zeitpunkt der nächsten Meldung an die Person, in Millisekunden. */
-  #nextDelivery(owner: string, now: number): number {
-    const last = this.#lastWake.get(owner);
-    return last === undefined ? now : Math.max(now, last + COOLDOWN_MS);
-  }
-
   #flush(owner: string): void {
     const pending = this.#pending.get(owner);
     if (!pending) return;
@@ -375,23 +396,20 @@ export class EventWatcher {
         pending.attempted = true;
         this.#save();
         if (this.#wake(owner, pending)) {
-          const previous = this.#lastWake.get(owner);
-          this.#lastWake.set(owner, this.#now());
           this.#pending.delete(owner);
-          try {
-            this.#save();
-            return;
-          } catch (error) {
-            if (previous === undefined) this.#lastWake.delete(owner);
-            else this.#lastWake.set(owner, previous);
-            throw error;
-          }
+          this.#save();
+          return;
         }
       }
     } catch (error) {
       console.error('Ereignismeldung wird erneut zugestellt', error);
     }
-    this.#schedule({ ...pending, owner, at: this.#now() + 60000, sources: [...pending.sources] });
+    this.#schedule({
+      ...pending,
+      owner,
+      at: this.#now() + MINUTE_MS,
+      sources: [...pending.sources],
+    });
   }
 
   #wake(owner: string, { sources, notes, items, id }: Pending): boolean {

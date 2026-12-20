@@ -11,7 +11,7 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. **Jet
 
 ### Oberfläche
 
-- **Weniger Erklärtexte:** Überall stehen zu viele Erklärungen, etwa der lange Text unter „Auslöser“ („Jarv meldet sich auch von selbst. Jeder Auslöser hat einen Anlass …“). Auf ein Minimum kürzen.
+- **Weniger Erklärtexte:** Die übrigen Ansichten auf überflüssige Erklärtexte prüfen und diese kürzen.
 
 ### Gedächtnis und Entscheidungen
 
@@ -29,7 +29,6 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. **Jet
 - **Ereignis-Wächter mit Eigeninitiative:**
   - **Stündlich** (im erweiterten Modus einstellbar) schaut er mit einem günstigen Modell selbst nach, was es Neues oder bald Anstehendes gibt: in den verbundenen Konten und über Skills, aus denen Neuigkeiten kommen können. Er entscheidet selbst, was er nachsieht; es gibt keine Liste dafür und keine Auslöser im Hintergrund. Was er schon gesehen hat, merkt er sich, damit er nichts doppelt meldet.
   - **Abholen jede Minute statt Push:** Die eingebauten Verbindungen werden bereits minütlich ohne KI abgeholt. Push ist bewusst nicht vorgesehen, auch künftig nicht: Abholen funktioniert mit jeder Quelle gleich, braucht keinen zentralen Server und keine öffentliche Adresse. Jeder Konnektor filtert schon an der Quelle ohne KI (bei Mail nur neue Mails im Posteingang, bei Home Assistant nur Benachrichtigungen und Alarme) und meldet Neues in den gemeinsamen Eingang des Ereignis-Wächters. Konnektoren ohne Neuigkeiten (Texterkennung, Suche …) werden nicht abgeholt.
-  - **Prüfung innerhalb derselben Minute:** Was neu ankommt, prüft der Ereignis-Wächter sofort; was in derselben Minute zusammenkommt, in einem Lauf. Das Bündeln über 15 Minuten fällt weg.
   - **Immer gegen die Entscheidungen:** Bevor er Jarv weckt, prüft er jedes Mal gegen die Entscheidungsliste.
 
 ### Konnektoren, MCP-Server und Skills
@@ -69,10 +68,9 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. **Jet
   - Ausgaben werden wie beim Webhook begrenzt und pro Minute gebündelt.
   - Jarv-OS merkt sich die zuletzt gemeldeten Zeilen und meldet nach einem Neustart nichts doppelt.
 - **Sonderfälle für alle:**
-  - Inhalte von außen bekommt Jarv immer als Daten, nie als Anweisung.
+  - Bei Auslösern, deren Skripte Fremdinhalte selbst abrufen, auch abgeleitete Texte zuverlässig als Fremddaten kennzeichnen.
   - Ist das Kontingent aufgebraucht, wird das Auslösen vermerkt und Jarv bekommt es gebündelt, sobald wieder Kontingent da ist.
   - Widerspricht ein Auslöser einer Entscheidung, gewinnt der Auslöser als ausdrücklicher Wunsch. Jarv weist einmal auf den Widerspruch hin.
-  - Wird ein Auslöser gelöscht, während er läuft, endet der Lauf sofort.
   - Bricht ein Skript, weil sich ein Skill oder Konnektor geändert hat, wird der Status rot. Der Synchronitäts-Wächter merkt es beim Abgleich des Bestands.
   - Ein Wegwerf-Auslöser einer Aufgabe verschwindet, wenn die Aufgabe geschlossen wird.
 

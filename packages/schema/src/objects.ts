@@ -372,12 +372,6 @@ export const Proactivity = z.enum(['low', 'medium', 'high']);
 export type Proactivity = z.infer<typeof Proactivity>;
 export const DEFAULT_PROACTIVITY: Proactivity = 'medium';
 
-/**
- * Der Ereignis-Wächter weckt den Agenten je Person höchstens so oft; was dazwischen wichtig
- * wird, folgt gesammelt mit der nächsten Meldung.
- */
-export const EVENT_COOLDOWN_MINUTES = 15;
-
 /** Die Anbieter, mit denen sich Jarv-OS verbindet. */
 export const ConnectorProvider = z.enum(['google', 'microsoft', 'icloud']);
 export type ConnectorProvider = z.infer<typeof ConnectorProvider>;

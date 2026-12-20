@@ -92,18 +92,23 @@ describe('Ereignis-Wächter', () => {
     expect(low.woken).toHaveLength(0);
   });
 
-  it('weckt höchstens alle 15 Minuten und sammelt dazwischen', async () => {
+  it('prüft Meldungen je Person und Minute in einem Lauf', async () => {
     vi.useFakeTimers({ now: new Date('2026-06-01T10:00:00Z') });
-    const { watcher, woken, source } = setup();
-    await watcher.review(source, ['"Rechnung" 1']);
-    await watcher.review(source, ['"Rechnung" 2']);
-    await watcher.review(source, ['"Rechnung" 3']);
-    expect(woken).toHaveLength(1);
-    vi.advanceTimersByTime(15 * 60_000);
+    const { watcher, provider, woken, source } = setup();
+    watcher.news(source, ['"Rechnung" 1']);
+    await vi.advanceTimersByTimeAsync(30_000);
+    watcher.news({ ...source, label: 'Outlook' }, ['"Rechnung" 2']);
+    watcher.news({ owner: 'paul', label: 'Outlook' }, ['"Rechnung" 3']);
+    expect(woken).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(provider.runs).toHaveLength(2);
     expect(woken).toHaveLength(2);
-    expect(woken[1]?.text.match(/An invoice is due/g)).toHaveLength(2);
-    expect(woken[1]?.payload).toContain('"Rechnung" 2');
-    expect(woken[1]?.payload).toContain('"Rechnung" 3');
+    expect(woken[0]?.payload).toContain('"Rechnung" 1');
+    expect(woken[0]?.payload).toContain('"Rechnung" 2');
+    expect(woken[0]?.payload).not.toContain('"Rechnung" 3');
+    watcher.news(source, ['"Rechnung" 4']);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(woken[2]?.payload).toContain('"Rechnung" 4');
     watcher.close();
   });
 });
@@ -113,17 +118,16 @@ it('stellt eine verschlüsselt vorgemerkte Meldung genau einmal wieder her', asy
   const dir = mkdtempSync(join(tmpdir(), 'jarv-inbox-'));
   try {
     const first = setup('medium', dir);
-    await first.watcher.review(first.source, ['Rechnung 1']);
-    await first.watcher.review(first.source, ['Rechnung 2']);
+    first.watcher.news(first.source, ['Rechnung 2']);
     first.watcher.close();
     expect(readFileSync(join(dir, 'ereignisse.json'), 'utf8')).not.toContain('Rechnung');
     const next = setup('medium', dir);
-    vi.advanceTimersByTime(900000);
+    await vi.advanceTimersByTimeAsync(60_000);
     expect(next.woken).toHaveLength(1);
     expect(next.woken[0]?.payload).toContain('Rechnung 2');
     next.watcher.close();
     const last = setup('medium', dir);
-    vi.advanceTimersByTime(900000);
+    await vi.advanceTimersByTimeAsync(60_000);
     expect(last.woken).toHaveLength(0);
     last.watcher.close();
   } finally {
@@ -132,6 +136,7 @@ it('stellt eine verschlüsselt vorgemerkte Meldung genau einmal wieder her', asy
 });
 
 it('prüft einen wiederholten Connector-Batch nach einem Neustart nur einmal', async () => {
+  vi.useFakeTimers();
   const dir = mkdtempSync(join(tmpdir(), 'jarv-replay-'));
   const batch = { connectorId: 'google-1', id: 'batch-1' };
   const first = setup('medium', dir);
@@ -140,9 +145,8 @@ it('prüft einen wiederholten Connector-Batch nach einem Neustart nur einmal', a
   const next = setup('medium', dir);
   try {
     next.watcher.news(next.source, ['Rechnung'], batch);
-    await vi.waitFor(() => {
-      expect(next.woken).toHaveLength(1);
-    });
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(next.woken).toHaveLength(1);
     next.watcher.news(next.source, ['Rechnung'], batch);
     expect(next.provider.runs).toHaveLength(1);
   } finally {
@@ -180,9 +184,8 @@ it('stellt nach einem Abbruch nach der Chatbuchung nur dieselbe Meldung erneut z
   });
   try {
     first.watcher.news(first.source, ['Rechnung']);
-    await vi.waitFor(() => {
-      expect(attempts).toHaveLength(1);
-    });
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(attempts).toHaveLength(1);
     first.watcher.close();
     chat.close();
     chat = new Store(path);

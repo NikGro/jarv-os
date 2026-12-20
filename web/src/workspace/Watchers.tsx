@@ -1,6 +1,5 @@
 import {
   CONNECTOR_POLL_MINUTES,
-  EVENT_COOLDOWN_MINUTES,
   Proactivity,
   WATCHER_INTERVALS,
   type JarvObject,
@@ -157,7 +156,7 @@ function SystemWatcher({
         </Badge>
       </div>
       <p className="text-sm text-muted-foreground">
-        {t(`watchers.${kind}.text`, { name: creatureName, minutes: EVENT_COOLDOWN_MINUTES })}
+        {t(`watchers.${kind}.text`, { name: creatureName })}
       </p>
       {checked && <span className="text-xs text-muted-foreground">{stamp}</span>}
       {last?.data.output ? (
