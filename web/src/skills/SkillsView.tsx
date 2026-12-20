@@ -244,7 +244,6 @@ export function SkillsView({
 
   return (
     <>
-      <p className="text-muted-foreground">{t('skills.hint', { name: creatureName })}</p>
       <section className="grid items-start gap-4 md:grid-cols-[19rem_minmax(0,1fr)]">
         <div className={cn('grid gap-3', open && 'max-md:hidden')}>
           <div className="flex items-center gap-2">

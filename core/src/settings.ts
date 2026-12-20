@@ -1,4 +1,4 @@
-import { effectiveSettings, SettingsData, type JarvObject } from '@jarvos/schema';
+import { SettingsData, type JarvObject } from '@jarvos/schema';
 import type { Store } from './store.js';
 
 export type Settings = JarvObject<'settings'>;
@@ -15,7 +15,7 @@ export function findSettings(store: Store): Settings | undefined {
   return store.byKind('settings')[0];
 }
 
-/** Die Einstellungen, die gerade gelten (mit den Empfehlungen des empfohlenen Modus). */
+/** Die Einstellungen, die gerade gelten. */
 export function currentSettings(store: Store): SettingsData {
-  return effectiveSettings(findSettings(store)?.data ?? SettingsData.parse({}));
+  return findSettings(store)?.data ?? SettingsData.parse({});
 }

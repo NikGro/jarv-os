@@ -1,5 +1,5 @@
 import { localeNames, locales, type Locale, type MessageKey } from '@jarvos/i18n';
-import type { JarvObject } from '@jarvos/schema';
+import { recommendedSettings, type JarvObject } from '@jarvos/schema';
 import type { ThemePreference } from '@jarvos/theme';
 import {
   LoaderCircle,
@@ -18,6 +18,9 @@ import {
   SunMoon,
   type LucideIcon,
   Truck,
+  SlidersHorizontal,
+  Workflow,
+  RotateCcw,
 } from 'lucide-react';
 import { startTransition, useEffect, useState } from 'react';
 import { AccountSettings } from '@/account';
@@ -28,6 +31,7 @@ import { AccessSettings } from '@/auth';
 import { PeopleSettings } from '@/profile/PeopleSettings';
 import { ProfileSettings } from '@/profile/ProfileSettings';
 import { Page } from '@/components/page';
+import { ConfirmButton } from '@/components/confirm-button';
 import { ErrorNote } from '@/components/error-note';
 import { Section } from '@/components/section';
 import { Segmented } from '@/components/segmented';
@@ -59,6 +63,7 @@ import { VoiceSettings } from '@/speech/VoiceSettings';
 import { useThemePreference } from '@/theme';
 import { TimeSettings } from '@/time';
 import { useAction } from '@/useAction';
+import { WatcherSettings } from '@/workspace/Watchers';
 
 const themeKeys: Record<ThemePreference, MessageKey> = {
   system: 'settings.appearance.system',
@@ -92,7 +97,11 @@ function CreatureSettings({ creature }: { creature: JarvObject<'creature'> | und
         <LoaderCircle className="size-8 motion-safe:animate-spin" />
       </div>
     );
-  return <CreatureEditor creature={creature} />;
+  return (
+    <div className="grid gap-4">
+      <CreatureEditor creature={creature} />
+    </div>
+  );
 }
 
 function CreatureEditor({ creature }: { creature: JarvObject<'creature'> }) {
@@ -159,7 +168,7 @@ export function AppearanceSettings() {
 }
 
 /**
- * Empfohlener oder erweiterter Modus für den ganzen Haushalt (siehe `effectiveSettings`).
+ * Empfohlene oder erweiterte Bedienung für den ganzen Haushalt.
  * Den erweiterten Modus bestätigt man erst nach einem Hinweis.
  */
 export function ModeSettings() {
@@ -213,16 +222,14 @@ const sections = [
   'creature',
   'appearance',
   'claude',
-  'approvals',
   'people',
   'access',
-  'vault',
   'notifications',
   'speech',
   'time',
-  'migration',
 ] as const;
-type SettingsSection = (typeof sections)[number];
+const advancedSections = ['approvals', 'models', 'watchers', 'engine', 'migration'] as const;
+type SettingsSection = (typeof sections)[number] | (typeof advancedSections)[number] | 'vault';
 
 const sectionIcons: Record<SettingsSection, LucideIcon> = {
   profile: UserRound,
@@ -237,15 +244,20 @@ const sectionIcons: Record<SettingsSection, LucideIcon> = {
   speech: Mic,
   time: Clock,
   migration: Truck,
+  models: Workflow,
+  watchers: Clock,
+  engine: Mic,
 };
 
 /** Untermenü der Einstellungen: am Desktop links daneben, am Handy als eigene Liste. */
 function SectionNav({
   sections,
   active,
+  prefix = '',
 }: {
   sections: readonly SettingsSection[];
   active: SettingsSection | null;
+  prefix?: string;
 }) {
   const { t } = useI18n();
   return (
@@ -256,7 +268,7 @@ function SectionNav({
           return (
             <li key={section} className="max-md:border-t max-md:first:border-t-0">
               <a
-                href={routeHref('settings', section)}
+                href={routeHref('settings', prefix + section)}
                 aria-current={active === section ? 'page' : undefined}
                 className="flex items-center gap-3 px-3 py-2 text-sm outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 max-md:py-3 md:rounded-xl md:aria-[current=page]:bg-accent md:aria-[current=page]:font-medium"
               >
@@ -279,6 +291,65 @@ function SectionNav({
   );
 }
 
+function MoreMenu() {
+  const { t } = useI18n();
+  return (
+    <Page>
+      <h1 className="text-2xl font-semibold tracking-tight">{t('nav.more')}</h1>
+      <Section title={t('nav.more.library')}>
+        <Button asChild variant="ghost" className="justify-start">
+          <a href={routeHref('memory')}>{t('nav.memory')}</a>
+        </Button>
+        <Button asChild variant="ghost" className="justify-start">
+          <a href={routeHref('skills')}>{t('nav.skills')}</a>
+        </Button>
+        <Button asChild variant="ghost" className="justify-start">
+          <a href={routeHref('settings', 'vault')}>{t('settings.section.vault')}</a>
+        </Button>
+      </Section>
+      <Section title={t('settings.title')}>
+        <Button asChild variant="ghost" className="justify-start">
+          <a href={routeHref('settings')}>{t('settings.title')}</a>
+        </Button>
+        <Button asChild variant="ghost" className="justify-start">
+          <a href={routeHref('settings', 'advanced')}>
+            <SlidersHorizontal /> {t('settings.advanced.title')}
+          </a>
+        </Button>
+      </Section>
+    </Page>
+  );
+}
+
+function AdvancedControls() {
+  const { t } = useI18n();
+  const settings = useSettings();
+  const { run, error } = useAction();
+  if (!settings) return null;
+  return (
+    <>
+      <p className="text-sm text-muted-foreground">{t('settings.advanced.notice')}</p>
+      <ModeSettings />
+      <ConfirmButton
+        icon={RotateCcw}
+        showLabel
+        className="justify-self-start"
+        label={t('settings.advanced.reset')}
+        confirmLabel={t('settings.advanced.resetConfirm')}
+        onConfirm={() =>
+          void run({
+            type: 'object.update',
+            id: settings.id,
+            rev: settings.rev,
+            changes: recommendedSettings(settings.data),
+          })
+        }
+      />
+      <ErrorNote error={error} />
+    </>
+  );
+}
+
 export function Settings({
   creature,
   param,
@@ -287,48 +358,69 @@ export function Settings({
   param: string | null;
 }) {
   const { t } = useI18n();
-  // Freigaben stehen im empfohlenen Modus fest auf „bei Gefährlichem fragen“.
   const advanced = useAdvancedMode();
-  const shown = advanced
-    ? sections
-    : sections.filter((section) => section !== 'approvals' && section !== 'migration');
-  const chosen = shown.find((section) => section === param) ?? null;
+  if (param === 'more') return <MoreMenu />;
+  const [route, nested] = (param ?? '').split('/');
+  const vault = route === 'vault';
+  const advancedPage = route === 'advanced' || advancedSections.some((s) => s === route);
+  const shown = advancedPage ? (advanced ? advancedSections : []) : vault ? [] : sections;
+  const chosen = vault ? 'vault' : (shown.find((section) => section === (nested ?? route)) ?? null);
   // Am Desktop ist immer ein Bereich offen; am Handy zeigt `#settings` die Liste.
-  const active = chosen ?? 'profile';
+  const active = chosen ?? (advancedPage ? null : 'profile');
+  const back = routeHref('settings', advancedPage && chosen ? 'advanced' : 'more');
 
   return (
-    <Page wide className="md:grid-cols-[15rem_minmax(0,1fr)] md:items-start md:gap-8">
+    <Page
+      wide
+      className={cn(
+        'md:grid-cols-[15rem_minmax(0,1fr)] md:items-start md:gap-8',
+        chosen === 'creature' && 'max-md:min-h-full max-md:grid-rows-[minmax(0,1fr)]',
+      )}
+    >
       <div className={cn('grid gap-4 md:sticky md:top-0', chosen && 'max-md:hidden')}>
-        <h1 className="text-2xl font-semibold tracking-tight">{t('settings.title')}</h1>
-        <SectionNav sections={shown} active={active} />
+        <Button variant="ghost" size="icon" className="-ml-2 rounded-full md:hidden" asChild>
+          <a href={routeHref('settings', 'more')} aria-label={t('common.back')}>
+            <ArrowLeft />
+          </a>
+        </Button>
+        <h1 className="text-2xl font-semibold tracking-tight">
+          {t(advancedPage ? 'settings.advanced.title' : 'settings.title')}
+        </h1>
+        {advancedPage && !chosen && <AdvancedControls />}
+        <SectionNav sections={shown} active={active} prefix={advancedPage ? 'advanced/' : ''} />
       </div>
       <div
-        className={cn('grid max-w-3xl grid-cols-[minmax(0,1fr)] gap-4', !chosen && 'max-md:hidden')}
+        className={cn(
+          'grid max-w-3xl grid-cols-[minmax(0,1fr)] gap-4',
+          !chosen && 'max-md:hidden',
+          chosen === 'creature' && 'max-md:grid-rows-[auto_minmax(0,1fr)]',
+        )}
       >
-        <header className="flex items-center gap-2">
-          <Button variant="ghost" size="icon" className="-ml-2 rounded-full md:hidden" asChild>
-            <a href={routeHref('settings')} aria-label={t('common.back')}>
-              <ArrowLeft />
-            </a>
-          </Button>
-          <h2 className="text-xl font-semibold tracking-tight">
-            {t(`settings.section.${active}`)}
-          </h2>
-        </header>
+        {active && (
+          <header className="flex items-center gap-2">
+            <Button variant="ghost" size="icon" className="-ml-2 rounded-full md:hidden" asChild>
+              <a
+                href={advancedPage || vault ? back : routeHref('settings')}
+                aria-label={t('common.back')}
+              >
+                <ArrowLeft />
+              </a>
+            </Button>
+            <h2 className="text-xl font-semibold tracking-tight">
+              {t(`settings.section.${active}`)}
+            </h2>
+          </header>
+        )}
+        {advancedPage && chosen && (
+          <p className="text-sm text-muted-foreground">{t('settings.advanced.notice')}</p>
+        )}
         {active === 'profile' && <ProfileSettings />}
         {active === 'creature' && <CreatureSettings creature={creature} />}
-        {active === 'appearance' && (
-          <>
-            <AppearanceSettings />
-            <ModeSettings />
-          </>
-        )}
-        {active === 'claude' && (
-          <>
-            <AccountSettings />
-            <ModelSettings />
-          </>
-        )}
+        {active === 'appearance' && <AppearanceSettings />}
+        {active === 'claude' && <AccountSettings />}
+        {active === 'models' && <ModelSettings />}
+        {active === 'watchers' && <WatcherSettings />}
+        {active === 'engine' && <SpeechSettings engineOnly />}
         {active === 'approvals' && (
           <ApprovalSettings creatureName={creature?.data.name ?? t('app.name')} />
         )}

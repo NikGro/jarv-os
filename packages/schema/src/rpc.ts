@@ -34,8 +34,24 @@ import {
  * Die festen Wissensbereiche, die in jedem Gespräch mitgeladen werden: der Charakter für
  * alle, Wissen über die Person und ihre Regeln je Person.
  */
-export const Pillar = z.enum(['character', 'user', 'rules']);
+export const Pillar = z.enum(['character', 'user', 'rules', 'memory']);
 export type Pillar = z.infer<typeof Pillar>;
+
+export interface Decision {
+  id: string;
+  category: string;
+  text: string;
+  until: string | null;
+}
+
+export interface HistoryHit {
+  id: string;
+  conversationId: string;
+  kind: 'message' | 'job';
+  title: string;
+  excerpt: string;
+  at: string;
+}
 
 /**
  * Wovon ein Journal-Eintrag erzählt: einem Gespräch (zusammengefasst, sobald es still wird)
@@ -127,6 +143,9 @@ export const rpcMethods = {
     content: z.string(),
     expected: z.string().optional(),
   }),
+  'decisions.list': z.object({}),
+  'decisions.delete': z.object({ id: ObjectId }),
+  'history.search': z.object({ query: z.string().max(500) }),
   'journal.list': z.object({
     /** Nur Einträge vor dieser Kennung (zum Nachladen älterer Einträge). */
     before: z.number().int().positive().optional(),
@@ -157,6 +176,8 @@ export const rpcMethods = {
   'tools.list': z.object({}),
   'chat.stop': z.object({ conversationId: ObjectId }),
   'chat.retry': z.object({ messageId: ObjectId }),
+  'triggers.run': z.object({ id: ObjectId }),
+  'triggers.rotateWebhook': z.object({ id: ObjectId }),
   'account.status': z.object({}),
   /** Prüft das Token mit einer kurzen Anfrage an Claude und speichert es nur, wenn es funktioniert. */
   'account.connect': z.object({ token: z.string().trim().min(1).max(1000) }),
@@ -253,6 +274,9 @@ export type RpcParams<M extends RpcMethod> = z.input<(typeof rpcMethods)[M]>;
 export interface RpcResults {
   'memory.read': { content: string; limit: number };
   'memory.write': null;
+  'decisions.list': Decision[];
+  'decisions.delete': null;
+  'history.search': HistoryHit[];
   'journal.list': JournalEntry[];
   'journal.search': JournalEntry[];
   'approvals.decide': null;
@@ -277,6 +301,8 @@ export interface RpcResults {
   'tools.list': ToolInfo[];
   'chat.stop': null;
   'chat.retry': null;
+  'triggers.run': null;
+  'triggers.rotateWebhook': null;
   'account.status': AccountStatus;
   'account.connect': AccountStatus;
   'account.login.start': { url: string };

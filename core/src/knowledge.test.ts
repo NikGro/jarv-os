@@ -65,4 +65,38 @@ describe('Knowledge', () => {
     knowledge.adoptLegacy('anna');
     expect(knowledge.read('user', 'anna')).toBe('Wohnt in Kiel.');
   });
+
+  it('bearbeitet genau einen Eintrag und erhält den Rest', () => {
+    const { knowledge } = createKnowledge();
+    knowledge.edit('memory', 'Erster Eintrag', undefined, 'anna');
+    knowledge.edit('memory', 'Zweiter Eintrag', undefined, 'anna');
+    knowledge.edit('memory', 'Neu', 'Erster Eintrag', 'anna');
+    expect(knowledge.read('memory', 'ben')).toBe('Neu\n\nZweiter Eintrag');
+    knowledge.edit('memory', '', 'Zweiter Eintrag', 'anna');
+    expect(knowledge.usage('memory')).toEqual({ used: 3, limit: 2500 });
+    expect(() => {
+      knowledge.edit('memory', 'x'.repeat(2501), 'Neu', 'anna');
+    }).toThrow(LimitError);
+    expect(knowledge.read('memory')).toBe('Neu');
+  });
+
+  it('übernimmt alte Regeln in einzelne Entscheidungen, behält Kategorien bei und blendet abgelaufene aus', () => {
+    const { knowledge, dir } = createKnowledge();
+    knowledge.write('rules', 'Mails der Bank ignorieren.', 'anna');
+    const legacy = knowledge.decisions('anna')[0];
+    expect(legacy?.text).toBe('Mails der Bank ignorieren.');
+    const until = new Date(Date.now() + 180_000).toISOString();
+    knowledge.addDecision('anna', { category: 'allgemein', text: 'Projekt pausieren.', until });
+    const restart = new Knowledge(dir);
+    expect(restart.decisions('ben')).toEqual([]);
+    expect(restart.decisions('anna').map(({ category }) => category)).toEqual([
+      'Allgemein',
+      'Allgemein',
+    ]);
+    expect(restart.decisions('anna', Date.parse(until)).map(({ text }) => text)).toEqual([
+      'Mails der Bank ignorieren.',
+    ]);
+    restart.deleteDecision('anna', legacy?.id ?? '');
+    expect(restart.read('rules', 'anna')).toBe('Projekt pausieren.');
+  });
 });

@@ -326,20 +326,11 @@ Hauptoberfläche unter `http://jarv-os.local` und über Fernzugriff; als **PWA**
 
 ### Empfohlener und erweiterter Modus
 
-Jarv-OS soll sich nicht verstellen lassen, wenn man nur damit leben will. Darum gibt es einen Schalter **Bedienung** für den ganzen Haushalt: Die erste Person wählt ihn im Onboarding beim Schritt „Darstellung“, später steht er unter „Darstellung und Sprache“. Wer auf „Erweitert“ umschaltet, bestätigt erst einen Hinweis: Jarv-OS ist „Tinker-free, yet powerful“, und eigene Einstellungen können vom gedachten Erlebnis abweichen.
+Auf dem Handy bündelt **Mehr** das Gedächtnis, Skills und Werkzeuge, den Tresor und beide Einstellungsmenüs. Die Leisten über den Inhalten zeichnen diese mit einem weichen Übergang unscharf. Im Chat reserviert der Verlauf die tatsächliche Höhe des Eingabefelds und der Hinweise.
 
-| | Empfohlen (Standard) | Erweitert |
-|---|---|---|
-| **Freigaben** | fest auf „nur gefährliche“, Bereich ausgeblendet | frei wählbar |
-| **Wer zuhört und vorliest** | Jarv-OS (Whisper und Piper) | Jarv-OS oder dieses Gerät |
-| **Arbeitsplatz** | zuschauen: Dateien ansehen, Terminal mitlesen | Dateien bearbeiten, anlegen, löschen |
-| **Skills** | lesen; Jarv pflegt sie selbst | anlegen, bearbeiten, löschen |
-| **Herzschlag** | alle 30 Minuten | alle 15, 30, 60 oder 120 Minuten |
-| **Synchronitäts-Wächter** | jede Stunde | alle 15, 30, 60 oder 120 Minuten |
-| **Eigeninitiative** | mittel | niedrig, mittel oder hoch |
-| **Modelle** | Opus für den Hauptagenten, Sonnet für Helfer, Haiku für Wächter | je Rolle Opus, Sonnet oder Haiku |
+Unter **Mehr → Erweiterte Einstellungen** stehen Modelle, Befehlsfreigaben, Wächterintervalle, Sprachdienste und der Umzug. Der Schalter **Bedienung** blendet diese technischen Bedienelemente ein oder aus. Die hinterlegten Werte gelten in beiden Modi. **Auf Empfehlungen zurücksetzen** stellt die technischen Standardwerte wieder her und erhält bereits erteilte Freigaben sowie persönliche Vorlieben. Die Empfehlungen sind „Gefährliche“ für Befehle, lokale Sprachdienste, 30 Minuten für den Herzschlag, 60 Minuten für den Synchronitäts-Wächter, mittlere Eigeninitiative und die empfohlenen Modelle je Rolle.
 
-Vorlieben bleiben in beiden Modi sichtbar: Mitteilungen, Antworten vorlesen, Darstellung, Sprache, Wesen, Profil, Personen und Zugang. Die Werte des erweiterten Modus bleiben gespeichert; der Core wendet im empfohlenen Modus nur die Empfehlung an (`effectiveSettings` in `packages/schema`), und beim Zurückschalten gilt wieder, was eingestellt war.
+Wesen, Profil, Zugang, Mitteilungen, Darstellung, Sprache und automatisches Vorlesen sind unabhängig von der Bedienung erreichbar. Das Bearbeiten von Dateien und Skills bleibt in der erweiterten Bedienung verfügbar.
 
 ### Aufs Handy: Web-App und später eigene Apps
 

@@ -77,6 +77,7 @@ const neutral: Record<PoseKey, number> = {
  * sie wie die Haltung weich ihrem Ziel folgen, gehen auch die Bewegungen ineinander über. */
 const poses: Record<Mood, Partial<Record<PoseKey, number>>> = {
   awake: {},
+  loading: { eyeOpen: 0 },
   listening: { tilt: 0.14, eyeScale: 1.12, lean: 0.06 },
   thinking: { yaw: 0.22, pitch: 0.16, gazeX: 0.035, gazeY: 0.045, thought: 1, tilt: -0.06 },
   working: { focus: 1, eyeOpen: 0.72, lean: 0.1, pitch: -0.08, gazeY: -0.02, workBob: 1 },
@@ -95,6 +96,7 @@ const lookKeys = new Set<PoseKey>(['gazeX', 'gazeY', 'yaw', 'pitch']);
 const FADE_S = 0.18;
 /** Hüpfen bei Freude: zwei Hüpfer. */
 const HOP_S = 1.4;
+const BLINK_MS = 180;
 
 /** Hüllkurve 0…1, die über `fade` Sekunden ein- und vor `length` ausblendet. */
 function envelope(s: number, length: number, fade = FADE_S) {
@@ -229,10 +231,13 @@ export function updatePose(
   let blink = 1;
   if (motion && mood !== 'sleeping' && mood !== 'happy' && !gesture) {
     if (now > state.nextBlink) {
-      state.blinkUntil = now + 140;
+      state.blinkUntil = now + BLINK_MS;
       state.nextBlink = now + 2500 + Math.random() * 4000;
     }
-    if (now < state.blinkUntil) blink = 0.1;
+    if (now < state.blinkUntil) {
+      const progress = 1 - (state.blinkUntil - now) / BLINK_MS;
+      blink = 0.08 + 0.92 * Math.abs(Math.cos(progress * Math.PI));
+    }
   }
 
   // Atmen, Hüpfen, Wippen, Sprechen. Wach atmet es flach und schneller, im Schlaf tief und
@@ -274,6 +279,12 @@ export function updatePose(
     eye.scale.set(values.eyeScale, values.eyeScale * Math.max(open, 0.001), values.eyeScale);
     eye.visible = open > 0.02;
   }
+  for (const eye of rig.loadingEyes) {
+    eye.visible = mood === 'loading';
+    eye.rotation.z = motion && eye.visible ? -t * 7 : 0;
+  }
+  rig.workScreen.visible = values.workBob > 0.03;
+  rig.workScreen.material.opacity = values.workBob * (motion ? 0.86 + Math.sin(t * 3) * 0.12 : 1);
   const show = (
     object: { visible: boolean; scale: { setScalar(n: number): void } },
     amount: number,

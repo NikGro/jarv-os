@@ -11,6 +11,7 @@ import {
   MeshBasicMaterial,
   MeshPhysicalMaterial,
   MeshStandardMaterial,
+  OctahedronGeometry,
   Shape,
   ShapeGeometry,
   SphereGeometry,
@@ -423,20 +424,37 @@ function beret(surface: Surface, { trim }: AccessoryMaterials): Object3D {
 }
 
 function crown(surface: Surface, color?: string): Object3D {
-  const gold = material(color ?? '#f2c230', 0.3, 0.55);
-  const gem = material('#e0335d', 0.2);
+  const gold = material(color ?? '#bd8834', 0.29, 0.68);
+  const polished = material(color ?? '#f3cf83', 0.21, 0.58);
+  const gem = new MeshPhysicalMaterial({ color: '#3e6289', roughness: 0.18, clearcoat: 1 });
   const group = new Group();
-  const band = new Mesh(new CylinderGeometry(0.24, 0.27, 0.13, 28, 1, true), gold);
+  const band = new Mesh(new CylinderGeometry(0.25, 0.28, 0.15, 48, 1, true), gold);
   band.material.side = DoubleSide;
   band.position.y = 0.06;
   group.add(band);
+  for (const [radius, y] of [
+    [0.28, 0],
+    [0.252, 0.131],
+  ] as const) {
+    const edge = new Mesh(new TorusGeometry(radius, 0.014, 10, 48), polished);
+    edge.rotation.x = Math.PI / 2;
+    edge.position.y = y;
+    group.add(edge);
+  }
   for (let i = 0; i < 5; i++) {
     const angle = (i / 5) * Math.PI * 2;
-    const spike = new Mesh(new ConeGeometry(0.06, 0.16, 12), gold);
-    spike.position.set(Math.sin(angle) * 0.24, 0.2, Math.cos(angle) * 0.24);
-    const tip = new Mesh(new SphereGeometry(0.03, 10, 8), gem);
-    tip.position.set(Math.sin(angle) * 0.24, 0.3, Math.cos(angle) * 0.24);
-    group.add(spike, tip);
+    const x = Math.sin(angle),
+      z = Math.cos(angle);
+    const spike = new Mesh(new OctahedronGeometry(0.092), polished);
+    spike.scale.set(0.62, 1.48, 0.4);
+    spike.rotation.y = angle;
+    spike.position.set(x * 0.25, 0.166, z * 0.25);
+    const setting = new Mesh(new OctahedronGeometry(0.043), polished);
+    setting.position.set(x * 0.253, 0.085, z * 0.253);
+    const stone = new Mesh(new OctahedronGeometry(0.033), gem);
+    stone.scale.y = 1.28;
+    stone.position.set(x * 0.279, 0.088, z * 0.279);
+    group.add(spike, setting, stone);
   }
   return onTop(group, surface, -0.04, -0.15);
 }

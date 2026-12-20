@@ -9,12 +9,12 @@ import { ConfirmButton } from '@/components/confirm-button';
 import { Section } from '@/components/section';
 import { ErrorNote } from '@/components/error-note';
 
-/** Bestehende Regeln und wirksame Freigaben bleiben die einzige Datenquelle. */
+/** Aktive Entscheidungen und Befehlsfreigaben mit Suche und Einzelwiderruf. */
 export function Decisions() {
   const { t, locale } = useI18n();
   const settings = useSettings();
   const { run, attempt, error, client } = useAction();
-  const rules = useRemote('memory.read', { pillar: 'rules' }, 'memory');
+  const decisions = useRemote('decisions.list', {}, 'memory');
   const [query, setQuery] = useState('');
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
@@ -25,33 +25,30 @@ export function Decisions() {
       clearInterval(timer);
     };
   }, []);
-  const text = rules.data?.content ?? '';
-  const lines = text.split('\n');
-  const personal = lines
-    .map((label, i) => ({
-      label,
-      id: String(i),
+  const byCategory = new Map<
+    string,
+    { id: string; label: string; until: string | null; remove(): void }[]
+  >();
+  for (const decision of decisions.data ?? []) {
+    if (decision.until && Date.parse(decision.until) <= now) continue;
+    const entries = byCategory.get(decision.category) ?? [];
+    entries.push({
+      id: decision.id,
+      label: decision.text,
+      until: decision.until,
       remove: () => {
-        void attempt(() =>
-          client.request('memory.write', {
-            pillar: 'rules',
-            content: lines.filter((_, index) => index !== i).join('\n'),
-            expected: text,
-          }),
-        );
+        void attempt(() => client.request('decisions.delete', { id: decision.id }));
       },
-    }))
-    .filter((item) => item.label.trim());
+    });
+    byCategory.set(decision.category, entries);
+  }
   const shared = (settings?.data.approvals.grants ?? [])
     .filter((g) => !g.until || Date.parse(g.until) > now)
     .map((g) => ({
       id: g.risk,
-      label:
-        t(`approval.risk.${g.risk}` as const) +
-        ' · ' +
-        (g.until
-          ? t('approvals.grants.until', { time: formatDateTime(g.until, locale) })
-          : t('approvals.grants.always')),
+      label: t(`approval.risk.${g.risk}` as const),
+      permanent: g.until === null,
+      until: g.until,
       remove: () => {
         if (settings)
           void run({
@@ -78,7 +75,7 @@ export function Decisions() {
         }}
       />
       {[
-        { title: t('memory.decisions.personal'), items: personal },
+        ...Array.from(byCategory, ([title, items]) => ({ title, items })),
         { title: t('memory.decisions.shared'), items: shared },
       ].map(({ title, items }) => {
         const results = items.filter((item) =>
@@ -90,10 +87,26 @@ export function Decisions() {
               <ul className="divide-y">
                 {results.map((item) => (
                   <li key={item.id} className="flex items-center justify-between gap-3 py-2">
-                    <span className="min-w-0 wrap-anywhere">{item.label}</span>
+                    <div className="grid min-w-0 gap-1">
+                      <span className="wrap-anywhere">{item.label}</span>
+                      {item.until && (
+                        <span className="text-xs text-muted-foreground">
+                          {t('approvals.grants.until', {
+                            time: formatDateTime(item.until, locale),
+                          })}
+                        </span>
+                      )}
+                      {'permanent' in item && item.permanent === true && (
+                        <span className="text-xs text-muted-foreground">
+                          {t('approvals.grants.always')}
+                        </span>
+                      )}
+                    </div>
                     <ConfirmButton
                       label={t('memory.decisions.remove') + ' ' + item.label}
-                      onConfirm={item.remove}
+                      onConfirm={() => {
+                        item.remove();
+                      }}
                     />
                   </li>
                 ))}
@@ -104,7 +117,7 @@ export function Decisions() {
           </Section>
         );
       })}
-      <ErrorNote error={error ?? rules.error} />
+      <ErrorNote error={error ?? decisions.error} />
     </>
   );
 }

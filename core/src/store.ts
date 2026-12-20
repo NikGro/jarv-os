@@ -1,4 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
+import { initializeHistory, recentActivity, searchHistory } from './history.js';
 import {
   Action,
   createId,
@@ -103,6 +104,7 @@ export class Store {
       "CREATE INDEX IF NOT EXISTS idx_kind ON objects(kind); CREATE INDEX IF NOT EXISTS idx_messages_chat ON objects(json_extract(data,'$.conversationId'),created_at) WHERE kind='message';",
     );
     this.#dropRetiredKinds();
+    initializeHistory(this.#db);
     this.#now = now;
   }
 
@@ -233,6 +235,14 @@ export class Store {
     return rows.map(toObject) as JarvObject<'message'>[];
   }
 
+  searchHistory(query: string, accountId: string) {
+    return searchHistory(this.#db, query, accountId);
+  }
+
+  recentActivity(accountId: string | null): string[] {
+    return recentActivity(this.#db, accountId);
+  }
+
   /** Meldet jede erfolgreiche Änderung, egal ob von einem Client, dem Agenten oder dem System. */
   subscribe(listener: (result: DispatchResult) => void): () => void {
     this.#listeners.add(listener);
@@ -266,6 +276,8 @@ export class Store {
           updatedAt: at,
           data: this.#validate(action.kind, action.data),
         };
+        if (actor !== 'system' && object.kind === 'schedule')
+          this.#validateScheduleDate((object as JarvObject<'schedule'>).data, at);
         this.#write(object);
         const event = this.#log({ at, actor, type: 'object.created', object });
         return {
@@ -279,7 +291,12 @@ export class Store {
         if (action.rev !== undefined && action.rev !== current.rev) {
           throw new ActionError(`Konflikt: Objekt hat Revision ${String(current.rev)}`);
         }
-        return this.#update(current, { ...current.data, ...action.changes }, at, actor);
+        const data = { ...current.data, ...action.changes };
+        if (actor !== 'system' && current.kind === 'schedule' && 'repeat' in action.changes) {
+          const schedule = this.#validate('schedule', data) as JarvObject<'schedule'>['data'];
+          this.#validateScheduleDate(schedule, at);
+        }
+        return this.#update(current, data, at, actor);
       }
       case 'object.delete': {
         const object = this.#require(action.id);
@@ -350,6 +367,11 @@ export class Store {
     const object = this.get(id);
     if (!object) throw new ActionError(`Objekt nicht gefunden: ${id}`);
     return object;
+  }
+
+  #validateScheduleDate(data: JarvObject<'schedule'>['data'], now: string): void {
+    if (data.repeat.type === 'once' && Date.parse(data.repeat.at) <= Date.parse(now))
+      throw new ActionError('Ein einmaliger Auslöser braucht einen Zeitpunkt in der Zukunft.');
   }
 
   #write(object: JarvObject): void {

@@ -60,7 +60,7 @@ export interface ConnectorsOptions {
 /**
  * Die Verbindungen zu Konten bei Google, Microsoft und iCloud. Jede ist ein Objekt der
  * Person, die sie einrichtet; Zugangsdaten und der Stand des Abholens liegen verschlüsselt
- * beim Core. Alle fünf Minuten holt er ab, was neu ist (Mails, Termine), und meldet es.
+ * beim Core. Jede Minute holt er ab, was neu ist (Mails, Termine), und meldet es.
  */
 export class Connectors {
   readonly #options: ConnectorsOptions;

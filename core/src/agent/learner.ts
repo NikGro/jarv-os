@@ -17,7 +17,7 @@ const MESSAGE_LIMIT = 2000;
 
 /** Die Werkzeuge des Wächters und was ihr Aufruf als „gelernt“ bedeutet. */
 const learning: Record<string, (args: Record<string, unknown>) => Learned | null> = {
-  write_user_memory: () => ({ kind: 'user', name: '' }),
+  edit_memory: (args) => ({ kind: args.area === 'memory' ? 'memory' : 'user', name: '' }),
   write_skill: (args) => ({ kind: 'skill', name: typeof args.name === 'string' ? args.name : '' }),
   read_skill: () => null,
 };
@@ -52,14 +52,15 @@ function systemPrompt(knowledge: Knowledge, skills: Skills, person: string | nul
   const { limit } = knowledge.usage('user', person);
   return [
     'You are the learning watcher of Jarv-OS. You review a finished exchange between the agent and a person and store what is worth keeping, so the agent knows it next time.',
-    `- Lasting facts about the person (preferences, routines, people, places, devices, how they like things done): rewrite their User memory with write_user_memory. Keep every existing fact, merge the new ones in and stay under ${String(limit)} characters.`,
-    '- A procedure that worked and will come up again, or a pitfall the agent ran into: create or improve a skill with write_skill. Read an existing skill with read_skill before improving it. Skills are shared by the household; nothing personal goes into them.',
-    '- Standing rules the person sets for the agent (stop, skip or hold back something) belong to their Rules, which the agent keeps itself: not into the User memory.',
+    `- Facts and preferences about the person belong in User. Use edit_memory with area user to change one entry and stay under ${String(limit)} characters.`,
+    '- Short facts about the environment, conventions or lessons belong in Memory (2500 characters). Use edit_memory with area memory. Put repeatable procedures and detailed lessons in skills. Read a skill with read_skill before updating it.',
+    '- The main agent records explicit decisions. Do not copy decisions into User or Memory.',
     '- Small talk, one-off questions and anything already stored: leave it. Most exchanges teach nothing; then store nothing.',
-    '- Finally, write one or two plain sentences for the household journal: what was asked or what happened, and what came of it. Use the language of the exchange, no markdown, no preamble. This summary is your only text output.',
+    '- End the review without writing a conversation summary.',
     person
       ? `## User memory (current)\n${memory || '(empty)'}`
-      : 'This conversation belongs to nobody in particular: there is no user memory, only skills.',
+      : 'This conversation belongs to nobody in particular: there is no per-person memory.',
+    `## Memory (current)\n${knowledge.read('memory') || '(empty)'}`,
     `## Skills\n${skillsOverview(skills)}`,
   ].join('\n\n');
 }
@@ -68,7 +69,7 @@ function systemPrompt(knowledge: Knowledge, skills: Skills, person: string | nul
  * Der Lern-Wächter: Ist ein Gespräch nach einer Antwort eine Weile still, liest ein schnelles
  * Modell die neuen Nachrichten und legt ab, was bleiben soll, im Nutzer-Gedächtnis der Person
  * oder als Skill. Was er abgelegt hat, steht an der letzten Antwort und erscheint dort im Chat.
- * Im selben Lauf fasst er das Gespräch fürs Journal zusammen; der volle Wortlaut kommt dort
+ * Der Wortlaut des Gesprächs kommt mit einem Auszug der Anfrage ins Journal und steht dort
  * zur Suche dazu.
  */
 export class Learner {
@@ -95,7 +96,7 @@ export class Learner {
 
   /**
    * Liest die noch ungelesenen Nachrichten eines Gesprächs, legt Gelerntes ab und schreibt
-   * die Zusammenfassung ins Journal.
+   * den Wortlaut ins Journal.
    */
   async review(conversationId: string): Promise<void> {
     const { store, knowledge, skills, journal, provider, tools, jobs } = this.#options;
@@ -137,6 +138,8 @@ export class Learner {
             {
               ...tool,
               run: async (args: Record<string, unknown>, context: RunContext) => {
+                if (tool.name === 'edit_memory' && args.area === 'character')
+                  throw new Error('The learning watcher edits User and Memory entries.');
                 const result = await tool.run(args, context);
                 const entry = describe(args);
                 if (entry && !learned.some((l) => l.kind === entry.kind && l.name === entry.name)) {
@@ -156,33 +159,34 @@ export class Learner {
       gesture: () => undefined,
     };
 
-    let failed = true;
-    let summary = '';
-    try {
-      for await (const output of provider.run({
-        prompt: `The exchange to review:\n\n${messages.map(line).join('\n\n')}`,
-        systemPrompt: systemPrompt(knowledge, skills, conversation.data.owner),
-        sessionId: null,
-        tools: watched,
-        context,
-        signal: this.#closed.signal,
-        model: 'fast',
-        standalone: true,
-      })) {
-        if (output.type === 'text') summary += output.delta;
-        if (output.type === 'done') {
-          failed = false;
-          break;
-        }
-        if (output.type === 'error') {
-          console.error(`Lern-Wächter fehlgeschlagen (${output.reason}): ${output.detail}`);
-          failed = true;
-          break;
-        }
-      }
-    } catch (error) {
-      console.error('Lern-Wächter abgebrochen', error);
+    let failed = false;
+    if (watched.length) {
       failed = true;
+      try {
+        for await (const output of provider.run({
+          prompt: `The exchange to review:\n\n${messages.map(line).join('\n\n')}`,
+          systemPrompt: systemPrompt(knowledge, skills, conversation.data.owner),
+          sessionId: null,
+          tools: watched,
+          context,
+          signal: this.#closed.signal,
+          model: 'fast',
+          standalone: true,
+        })) {
+          if (output.type === 'done') {
+            failed = false;
+            break;
+          }
+          if (output.type === 'error') {
+            console.error(`Lern-Wächter fehlgeschlagen (${output.reason}): ${output.detail}`);
+            failed = true;
+            break;
+          }
+        }
+      } catch (error) {
+        console.error('Lern-Wächter abgebrochen', error);
+        failed = true;
+      }
     }
     jobs.watcherEnded(
       job,
@@ -190,7 +194,15 @@ export class Learner {
       failed
         ? 'Review incomplete.'
         : learned.length > 0
-          ? learned.map((l) => (l.kind === 'user' ? 'User memory' : `Skill: ${l.name}`)).join('\n')
+          ? learned
+              .map((l) =>
+                l.kind === 'skill'
+                  ? `Skill: ${l.name}`
+                  : l.kind === 'memory'
+                    ? 'Memory'
+                    : 'User memory',
+              )
+              .join('\n')
           : 'Nothing new to keep.',
       { quiet: learned.length === 0 },
     );
@@ -201,9 +213,7 @@ export class Learner {
       channel: conversation.data.channel,
       conversationId,
       subject: conversation.data.kind === 'main' ? '' : conversation.data.title,
-      summary:
-        (!failed && summary.trim()) ||
-        excerpt(opener?.data.event?.title || opener?.data.text || reply.data.text),
+      summary: excerpt(opener?.data.event?.title || opener?.data.text || reply.data.text),
       detail: unread.map(line).join('\n\n'),
     });
 

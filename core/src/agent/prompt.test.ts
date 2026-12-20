@@ -3,7 +3,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Person } from '@jarvos/schema';
 import { describe, expect, it } from 'vitest';
-import { Journal } from '../journal.js';
 import { Knowledge } from '../knowledge.js';
 import { Skills } from '../skills.js';
 import { buildSystemPrompt } from './prompt.js';
@@ -53,7 +52,7 @@ function prompt(
   return buildSystemPrompt({
     agentName: 'Jarv',
     knowledge,
-    journal: new Journal(':memory:'),
+    activity: [],
     skills,
     now: new Date('2026-05-01T08:00:00Z'),
     timeZone: 'Europe/Berlin',

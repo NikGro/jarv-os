@@ -255,6 +255,7 @@ const server = createCoreServer(store, access, {
   speech,
   rpc: createRpcHandler({
     ...context,
+    proactive,
     catalog,
     migration,
     tools: toolInfo,

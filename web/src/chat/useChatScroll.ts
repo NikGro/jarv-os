@@ -3,7 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type UIEvent
 /** Ab diesem Abstand vom Ende gilt der Verlauf als „hochgescrollt“. */
 const BOTTOM_THRESHOLD = 120;
 
-export function useChatScroll(conversationId: string | undefined) {
+export function useChatScroll(conversationId: string | undefined, targetId?: string) {
   const scroller = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const follow = useRef(true);
@@ -22,19 +22,29 @@ export function useChatScroll(conversationId: string | undefined) {
 
   // Beim Gesprächswechsel ans Ende springen und wieder mitlaufen.
   useLayoutEffect(() => {
+    const target = targetId
+      ? scroller.current?.querySelector('#' + CSS.escape('message-' + targetId))
+      : null;
+    if (target) {
+      follow.current = false;
+      target.scrollIntoView({ block: 'center', inline: 'nearest' });
+      return;
+    }
     follow.current = true;
     lastScrollTop.current = 0;
     scrollToBottom('auto');
-  }, [conversationId, scrollToBottom]);
+  }, [conversationId, scrollToBottom, targetId]);
 
   // Wächst der Inhalt (Text, Widgets, Bilder), folgt der Verlauf, solange er unten stand.
   useEffect(() => {
     const element = content.current;
-    if (!element) return;
+    const viewport = scroller.current;
+    if (!element || !viewport) return;
     const observer = new ResizeObserver(() => {
       if (follow.current) scrollToBottom('auto');
     });
     observer.observe(element);
+    observer.observe(viewport);
     return () => {
       observer.disconnect();
     };

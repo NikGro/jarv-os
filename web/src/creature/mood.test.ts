@@ -79,9 +79,11 @@ describe('Stimmung des Wesens', () => {
   });
 
   it('ist besorgt bei Fehlern und ohne Verbindung zum Core', () => {
-    expect(deriveMood({ ...base, objects: reply({ status: 'error', error: 'failed' }) })).toBe(
-      'worried',
-    );
+    const objects = reply({ status: 'error', error: 'limited' }, now);
+    expect(deriveMood({ ...base, objects })).toBe('worried');
+    expect(deriveMood({ ...base, objects, now: now + HAPPY_MS })).toBe('awake');
+    expect(nextMoodChange({ ...base, objects })).toBe(now + HAPPY_MS);
+    expect(deriveMood({ ...base, online: false, connecting: true })).toBe('loading');
     expect(deriveMood({ ...base, online: false })).toBe('worried');
   });
 

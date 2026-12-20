@@ -4,6 +4,8 @@ import type { z } from 'zod';
 /** Was ein Werkzeug während eines Laufs an der Antwort ergänzen kann. */
 export interface RunContext {
   external?: boolean;
+  /** Der Wortlaut der aktuellen Nutzernachricht, falls die Person diesen Lauf begonnen hat. */
+  userMessage?: string;
   /** Speichert die Herkunft, bevor ein Werkzeug Fremdinhalte liefern kann. */
   markExternal?(): void;
   /** Nur für genau einen geprüften Werkzeugaufruf. */

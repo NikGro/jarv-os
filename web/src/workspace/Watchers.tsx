@@ -17,9 +17,8 @@ import { useI18n } from '@/i18n';
 import { useJarvState } from '@/jarv';
 import { JobIcon, JobItem } from '@/jobs/Jobs';
 import { allJobs, type Job } from '@/jobs/jobs';
-import { cn } from '@/lib/utils';
 import { routeHref } from '@/router';
-import { useAdvancedMode, useEffectiveSettings, useSettings } from '@/settings';
+import { useSettings } from '@/settings';
 import { useAction } from '@/useAction';
 
 type Conversation = JarvObject<'conversation'>;
@@ -44,11 +43,60 @@ function useIntervalText() {
   };
 }
 
+/** Technische Wächter-Einstellungen aus dem erweiterten Menü. */
+export function WatcherSettings() {
+  const { t } = useI18n();
+  const settings = useSettings();
+  const { run, error } = useAction();
+  const interval = useIntervalText();
+  if (!settings) return null;
+  const { heartbeat, sync, proactivity } = settings.data;
+  const update = (changes: Record<string, unknown>) => {
+    void run({ type: 'object.update', id: settings.id, rev: settings.rev, changes });
+  };
+  return (
+    <>
+      {(['heartbeat', 'sync'] as const).map((kind) => (
+        <Section key={kind} title={t(`jobs.watcher.${kind}`)}>
+          <Segmented
+            label={t('watchers.interval')}
+            value={String(settings.data[kind].intervalMinutes)}
+            options={WATCHER_INTERVALS.map((value) => ({
+              value: String(value),
+              label: interval.short(value),
+            }))}
+            onChange={(value) => {
+              const intervalMinutes = Number(value);
+              update(
+                kind === 'heartbeat'
+                  ? { heartbeat: { ...heartbeat, intervalMinutes } }
+                  : { sync: { ...sync, intervalMinutes } },
+              );
+            }}
+          />
+        </Section>
+      ))}
+      <Section title={t('jobs.watcher.event')}>
+        <Segmented
+          label={t('watchers.proactivity')}
+          value={proactivity}
+          options={Proactivity.options.map((value) => ({
+            value,
+            label: t(`watchers.proactivity.${value}`),
+          }))}
+          onChange={(value) => {
+            update({ proactivity: value });
+          }}
+        />
+      </Section>
+      <ErrorNote error={error} />
+    </>
+  );
+}
+
 /**
  * Ein Wächter von Jarv-OS: Er steht immer da, mit seinem Takt und seinem Zustand. Der
- * letzte Durchgang lässt sich aufklappen. Im erweiterten Modus stellt man bei Herzschlag
- * und Synchronitäts-Wächter ein, wie oft sie laufen, und beim Ereignis-Wächter, wie viel
- * Eigeninitiative der Agent zeigt.
+ * letzte Durchgang lässt sich aufklappen.
  */
 function SystemWatcher({
   kind,
@@ -61,9 +109,7 @@ function SystemWatcher({
 }) {
   const { t, locale } = useI18n();
   const settings = useSettings();
-  const effective = useEffectiveSettings();
-  const advanced = useAdvancedMode();
-  const { run, error } = useAction();
+  const effective = settings?.data;
   const interval = useIntervalText();
   if (!settings || !effective) return null;
 
@@ -75,7 +121,6 @@ function SystemWatcher({
         : kind === 'event'
           ? CONNECTOR_POLL_MINUTES
           : null;
-  const adjustable = kind === 'heartbeat' || kind === 'sync';
   // Der Herzschlag schaut auch, wenn er niemanden weckt; das merkt er sich selbst.
   const lastAt =
     kind === 'heartbeat'
@@ -89,26 +134,6 @@ function SystemWatcher({
     : t('watchers.never');
   const running = last?.data.state === 'running';
   const failed = last?.data.state === 'failed';
-  const label = t('watchers.interval');
-
-  const chooseProactivity = (value: string) => {
-    const chosen = Proactivity.safeParse(value);
-    if (chosen.success)
-      void run({ type: 'object.update', id: settings.id, changes: { proactivity: chosen.data } });
-  };
-  const choose = (value: string) => {
-    const chosen = WATCHER_INTERVALS.find((m) => String(m) === value);
-    if (!chosen) return;
-    void run({
-      type: 'object.update',
-      id: settings.id,
-      changes:
-        kind === 'heartbeat'
-          ? { heartbeat: { ...settings.data.heartbeat, intervalMinutes: chosen } }
-          : { sync: { intervalMinutes: chosen } },
-    });
-  };
-
   return (
     <li className="grid gap-3 rounded-2xl border bg-card p-3">
       <div className="flex items-center gap-3">
@@ -121,7 +146,7 @@ function SystemWatcher({
         </span>
         <Badge
           variant="secondary"
-          className={cn(failed && 'text-destructive', running && 'text-primary')}
+          className={failed ? 'text-destructive' : running ? 'text-success' : 'text-warning'}
         >
           {running && <LoaderCircle className="animate-spin" />}
           {running
@@ -134,33 +159,6 @@ function SystemWatcher({
       <p className="text-sm text-muted-foreground">
         {t(`watchers.${kind}.text`, { name: creatureName, minutes: EVENT_COOLDOWN_MINUTES })}
       </p>
-      {advanced && kind === 'event' && (
-        <div className="grid gap-2">
-          <Segmented
-            label={t('watchers.proactivity')}
-            value={effective.proactivity}
-            options={Proactivity.options.map((value) => ({
-              value,
-              label: t(`watchers.proactivity.${value}`),
-            }))}
-            onChange={chooseProactivity}
-          />
-          <p className="text-xs text-muted-foreground">
-            {t(`watchers.proactivity.${effective.proactivity}.text`, { name: creatureName })}
-          </p>
-        </div>
-      )}
-      {advanced && adjustable && minutes !== null && (
-        <Segmented
-          label={label}
-          value={String(minutes)}
-          options={WATCHER_INTERVALS.map((value) => ({
-            value: String(value),
-            label: interval.short(value),
-          }))}
-          onChange={choose}
-        />
-      )}
       {checked && <span className="text-xs text-muted-foreground">{stamp}</span>}
       {last?.data.output ? (
         <details className="group/last">
@@ -178,7 +176,6 @@ function SystemWatcher({
       ) : (
         !checked && <span className="text-xs text-muted-foreground">{stamp}</span>
       )}
-      <ErrorNote error={error} />
     </li>
   );
 }

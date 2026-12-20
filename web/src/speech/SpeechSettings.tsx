@@ -7,7 +7,7 @@ import { StatusDot } from '@/components/status-dot';
 import { Switch } from '@/components/ui/switch';
 import { useI18n } from '@/i18n';
 import { useRemote } from '@/jarv';
-import { useAdvancedMode, useSettings } from '@/settings';
+import { useSettings } from '@/settings';
 import { useAction } from '@/useAction';
 import { browserRecognition } from '@/speech/recognition';
 
@@ -23,11 +23,9 @@ function StatusLine({ label, state }: { label: string; state: 'online' | 'offlin
 }
 
 /** Einstellungen für Diktat und Vorlesen. */
-export function SpeechSettings() {
+export function SpeechSettings({ engineOnly = false }: { engineOnly?: boolean }) {
   const { t } = useI18n();
   const settings = useSettings();
-  // Wer zuhört und vorliest, wählt man nur im erweiterten Modus; sonst ist es Jarv-OS.
-  const advanced = useAdvancedMode();
   const { run, error } = useAction();
   const status = useRemote('speech.status', {}, null);
   if (!settings) return null;
@@ -46,7 +44,7 @@ export function SpeechSettings() {
 
   return (
     <>
-      {advanced && (
+      {engineOnly ? (
         <Section title={t('settings.speech.engine')} description={t('settings.speech.hint')}>
           <Segmented<SpeechEngine>
             label={t('settings.speech.engine')}
@@ -71,23 +69,25 @@ export function SpeechSettings() {
           {!window.isSecureContext && (
             <p className="text-sm text-muted-foreground">{t('speech.blocked.insecure')}</p>
           )}
+          <ErrorNote error={error} />
+        </Section>
+      ) : (
+        <Section>
+          <SettingRow
+            label={t('settings.speech.auto_read')}
+            hint={t('settings.speech.auto_read_hint')}
+          >
+            <Switch
+              checked={autoRead}
+              aria-label={t('settings.speech.auto_read')}
+              onCheckedChange={(on) => {
+                update({ autoRead: on });
+              }}
+            />
+          </SettingRow>
+          <ErrorNote error={error} />
         </Section>
       )}
-      <Section>
-        <SettingRow
-          label={t('settings.speech.auto_read')}
-          hint={t('settings.speech.auto_read_hint')}
-        >
-          <Switch
-            checked={autoRead}
-            aria-label={t('settings.speech.auto_read')}
-            onCheckedChange={(on) => {
-              update({ autoRead: on });
-            }}
-          />
-        </SettingRow>
-        <ErrorNote error={error} />
-      </Section>
     </>
   );
 }

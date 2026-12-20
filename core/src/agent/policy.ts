@@ -7,6 +7,8 @@ const reads = new Set([
   'list_reminders',
   'read_objects',
   'search_journal',
+  'search_history',
+  'list_decisions',
   'read_skill',
   'list_files',
   'read_file',

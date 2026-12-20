@@ -1,6 +1,6 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import {
-  effectiveSettings,
+  createId,
   PAYLOAD_LIMIT,
   type EventSource,
   type JarvObject,
@@ -18,7 +18,8 @@ const TICK_MS = 20_000;
 /** Ein kurz verpasster Lauf (Core war aus) wird nachgeholt, ein länger verpasster übersprungen. */
 const CATCH_UP_MS = 60 * 60_000;
 /** Mindestabstand zwischen zwei Aufrufen desselben Webhooks. */
-const WEBHOOK_COOLDOWN_MS = 10_000;
+const WEBHOOK_COOLDOWN_MS = 60_000;
+const TRUNCATED = '\n… [payload truncated]';
 /** So viele Abläufe desselben Auslösers laufen höchstens gleichzeitig. */
 export const MAX_RUNS = 3;
 /** So lange darf ein Ablauf laufen, Wartezeiten eingeschlossen. */
@@ -27,7 +28,8 @@ export const RUN_LIMIT_MS = 24 * 60 * 60_000;
 type Schedule = JarvObject<'schedule'>;
 type Trigger = Schedule | JarvObject<'webhook'> | JarvObject<'watcher'>;
 
-export type WebhookResult = 'ok' | 'not_found' | 'disabled' | 'too_soon';
+export type WebhookResult = 'ok' | 'not_found' | 'disabled';
+type Webhook = JarvObject<'webhook'>;
 
 export interface ProactiveOptions {
   store: Store;
@@ -66,7 +68,7 @@ export class Proactive {
   readonly #now: () => Date;
   /** Wofür `nextRunAt` zuletzt berechnet wurde, je Zeitplan. */
   readonly #planned = new Map<string, string>();
-  readonly #lastWebhook = new Map<string, number>();
+  readonly #webhooks = new Map<string, { payload: string; truncated: boolean }>();
   /** Laufende Abläufe je Auslöser, jeweils mit der Funktion, die ihn beendet. */
   readonly #runs = new Map<string, Set<() => void>>();
   #timer: ReturnType<typeof setInterval> | undefined;
@@ -105,10 +107,13 @@ export class Proactive {
     this.#unsubscribe = this.#store.subscribe(({ event }) => {
       if (event.type === 'object.deleted') {
         this.#planned.delete(event.id);
+        this.#webhooks.delete(event.id);
         this.#halt(event.id);
         return;
       }
       const { kind } = event.object;
+      if (kind === 'webhook' && !(event.object as Webhook).data.enabled)
+        this.#webhooks.delete(event.object.id);
       // Ein ausgeschalteter Auslöser beendet auch seine laufenden Abläufe.
       if (isTrigger(event.object) && !event.object.data.enabled) this.#halt(event.object.id);
       // Erst nach dem laufenden Event planen, damit die Clients die Änderungen in Reihenfolge sehen.
@@ -127,6 +132,7 @@ export class Proactive {
     clearInterval(this.#timer);
     this.#timer = undefined;
     this.#planned.clear();
+    this.#webhooks.clear();
     this.#unsubscribe?.();
     for (const id of [...this.#runs.keys()]) this.#halt(id);
   }
@@ -151,21 +157,71 @@ export class Proactive {
       }
       this.#run(schedule, now);
     }
+    for (const id of this.#webhooks.keys()) {
+      const hook = this.#store.get(id) as Webhook | undefined;
+      if (hook?.kind !== 'webhook' || !hook.data.enabled) this.#webhooks.delete(id);
+      else if (this.#webhookDue(hook, now)) this.#flushWebhook(id, now);
+    }
     this.#heartbeat(now);
   }
 
-  /** Ein Aufruf von außen; prüft Schlüssel, Schalter und Mindestabstand. */
+  /** Akzeptiert Aufrufe mit gültigem Schlüssel und bündelt sie bis zum nächsten Lauf. */
   webhook(id: string, key: string, payload: string): WebhookResult {
-    const hook = this.#store.get(id) as JarvObject<'webhook'> | undefined;
+    const hook = this.#store.get(id) as Webhook | undefined;
     if (hook?.kind !== 'webhook' || !sameSecret(key, hook.data.key)) return 'not_found';
     if (!hook.data.enabled) return 'disabled';
     const now = this.#now();
-    if (now.getTime() - (this.#lastWebhook.get(id) ?? 0) < WEBHOOK_COOLDOWN_MS) return 'too_soon';
-    this.#lastWebhook.set(id, now.getTime());
-
-    this.#update(id, { lastCalledAt: now.toISOString() });
-    this.#fire(id, payload.trim().slice(0, PAYLOAD_LIMIT) || null);
+    const previous = this.#webhooks.get(id);
+    const body = payload.trim();
+    const combined = [previous?.payload, body].filter(Boolean).join('\n\n');
+    this.#webhooks.set(id, {
+      payload: combined.slice(0, PAYLOAD_LIMIT),
+      truncated: previous?.truncated === true || combined.length > PAYLOAD_LIMIT,
+    });
+    if (this.#webhookDue(hook, now)) this.#flushWebhook(id, now);
     return 'ok';
+  }
+
+  #webhookDue(hook: Webhook, now: Date): boolean {
+    const last = hook.data.lastCalledAt;
+    return last === null || now.getTime() - Date.parse(last) >= WEBHOOK_COOLDOWN_MS;
+  }
+
+  #flushWebhook(id: string, now: Date): void {
+    const batch = this.#webhooks.get(id);
+    if (!batch) return;
+    this.#update(id, { lastCalledAt: now.toISOString() });
+    this.#webhooks.delete(id);
+    const payload = batch.truncated
+      ? batch.payload.slice(0, PAYLOAD_LIMIT - TRUNCATED.length) + TRUNCATED
+      : batch.payload;
+    this.#fire(id, payload || null);
+  }
+
+  rotateWebhook(id: string): void {
+    this.#update(id, { key: createId() });
+    this.#webhooks.delete(id);
+  }
+
+  runNow(id: string): boolean {
+    const trigger = this.#store.get(id);
+    if (
+      !trigger ||
+      !isTrigger(trigger) ||
+      !trigger.data.enabled ||
+      !this.#open ||
+      this.#runs.has(id)
+    )
+      return false;
+    const now = this.#now();
+    if (trigger.kind === 'schedule') this.#run(trigger, now);
+    else if (trigger.kind === 'webhook') {
+      if (!this.#webhookDue(trigger, now)) return false;
+      if (!this.#webhooks.has(trigger.id))
+        this.#webhooks.set(trigger.id, { payload: '', truncated: false });
+      this.#flushWebhook(trigger.id, now);
+    } else this.watched(trigger.id, ['Jarv-OS test event']);
+    return true;
   }
 
   /** Ein Skript-Auslöser hat Zeilen ausgegeben. */
@@ -173,7 +229,9 @@ export class Proactive {
     const watcher = this.#store.get(id) as JarvObject<'watcher'> | undefined;
     if (watcher?.kind !== 'watcher' || !watcher.data.enabled || lines.length === 0) return;
     const more = skipped > 0 ? `\n… ${String(skipped)} more lines` : '';
-    const payload = (lines.join('\n').slice(0, PAYLOAD_LIMIT) + more).trim();
+    const joined = lines.join('\n');
+    const suffix = joined.length + more.length > PAYLOAD_LIMIT ? TRUNCATED + more : more;
+    const payload = (joined.slice(0, PAYLOAD_LIMIT - suffix.length) + suffix).trim();
     this.#update(id, { lastMatchAt: this.#now().toISOString() });
     this.#fire(id, payload);
   }
@@ -232,6 +290,12 @@ export class Proactive {
       JSON.stringify([repeat, schedule.data.enabled, changes.lastRunAt, this.timeZone()]),
     );
     // Vor dem Start austragen, aber bis zur letzten Ausgabe aktiv lassen.
+    if (this.#runs.has(schedule.id)) {
+      const reason = 'Der vorherige Ablauf läuft noch. Dieser Zeitpunkt wurde übersprungen.';
+      this.#recordFailure(schedule.data.title, reason);
+      this.#update(schedule.id, { nextRunAt: changes.nextRunAt, runError: reason });
+      return;
+    }
     this.#update(schedule.id, changes);
     this.#fire(schedule.id, null);
   }
@@ -338,11 +402,7 @@ export class Proactive {
   #heartbeat(now: Date): void {
     const settings = findSettings(this.#store);
     if (!settings) return;
-    const {
-      intervalMinutes,
-      lastRunAt,
-      agendas: last,
-    } = effectiveSettings(settings.data).heartbeat;
+    const { intervalMinutes, lastRunAt, agendas: last } = settings.data.heartbeat;
     if (lastRunAt && now.getTime() - Date.parse(lastRunAt) < intervalMinutes * 60_000) return;
 
     const ready = this.#ready();

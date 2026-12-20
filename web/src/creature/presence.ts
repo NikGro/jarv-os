@@ -11,6 +11,7 @@ export type Presence =
 
 const moodTones: Record<Mood, PresenceTone> = {
   awake: 'ready',
+  loading: 'connecting',
   happy: 'ready',
   listening: 'busy',
   thinking: 'busy',

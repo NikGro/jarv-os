@@ -3,7 +3,7 @@ import { chromium } from 'playwright-core';
 import http from 'node:http';
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
-import { SettingsData } from '@jarvos/schema';
+import { MessageData, SettingsData } from '@jarvos/schema';
 const srv = http
   .createServer((req, res) => {
     const path = req.url === '/' ? '/index.html' : req.url;
@@ -42,7 +42,8 @@ try {
     let stored = 'Start',
       last = 100,
       notify,
-      wire;
+      wire,
+      limited = false;
     await p.routeWebSocket(/.*/, (ws) => {
       wire = ws;
       notify = () => {
@@ -76,7 +77,18 @@ try {
             'people.list': [
               { id: 'p', profile: { home: null }, current: true, onboarded: true, role: 'admin' },
             ],
-            'account.status': { state: 'missing' },
+            'account.status': { state: 'missing', limit: limited ? { until: null } : null },
+            'history.search': params?.query
+              ? [
+                  {
+                    id: 'm4',
+                    conversationId: 'q',
+                    kind: 'message',
+                    title: 'Chat',
+                    excerpt: 'Testnachricht 5',
+                  },
+                ]
+              : [],
             'connectors.available': { google: true, microsoft: true, icloud: true },
             'memory.read': { content: stored, limit: 5000 },
             'workspace.status': { state: 'online' },
@@ -105,7 +117,24 @@ try {
           data: { ...SettingsData.parse({}), advanced: width === 390 },
         },
       };
-      for (const o of Object.values(objects)) o.createdAt = '2026-01-01';
+      if (width === 390) {
+        for (let i = 0; i < 24; i++) {
+          const id = `m${i}`;
+          objects[id] = {
+            id,
+            kind: 'message',
+            data: MessageData.parse({
+              conversationId: 'q',
+              role: 'agent',
+              text: i === 23 ? 'Letzte Testnachricht' : `Testnachricht ${i + 1}`,
+            }),
+          };
+        }
+      }
+      for (const o of Object.values(objects)) {
+        o.createdAt = '2026-01-01T10:00:00Z';
+        o.updatedAt = o.createdAt;
+      }
       setTimeout(() => ws.send(JSON.stringify({ type: 'snapshot', seq: 1, objects })), 100);
     });
     await p.goto('http://127.0.0.1:8080/#chat');
@@ -121,6 +150,8 @@ try {
       'memory/journal',
       'memory/decisions',
       'settings',
+      'settings/more',
+      'settings/advanced',
       'settings/creature',
     ]) {
       console.log(width, route);
@@ -132,6 +163,27 @@ try {
       assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
       if (route === 'chat') {
         const t = p.locator('textarea:visible').first();
+        if (width === 390) {
+          await t.fill('Mehrzeiliger Entwurf\n'.repeat(10));
+          limited = true;
+          wire.send(JSON.stringify({ type: 'notify', topic: 'account' }));
+          await p.getByText(/Kontingent.*aufgebraucht/).waitFor();
+          await p.waitForFunction(() => {
+            const last = [...document.querySelectorAll('p')].find(
+              (line) => line.textContent === 'Letzte Testnachricht',
+            );
+            const history = last?.closest('.scroll-insets');
+            if (!last || !history) return false;
+            const composer = Number.parseFloat(
+              history.style.getPropertyValue('--scroll-bottom-inset'),
+            );
+            return (
+              composer > 100 &&
+              last.getBoundingClientRect().bottom <=
+                history.getBoundingClientRect().bottom - composer
+            );
+          });
+        }
         await t.fill('Testentwurf');
         await t.press('Enter');
         await p.waitForTimeout(300);
@@ -141,6 +193,30 @@ try {
         await status.waitFor({ state: 'visible' });
         await status.waitFor({ state: 'hidden' });
         assert.equal(await t.inputValue(), 'Testentwurf');
+        if (width === 390) {
+          await p.getByRole('button', { name: 'Gespräche' }).click();
+          const search = p.getByRole('searchbox', { name: 'Gespräche durchsuchen' });
+          await search.fill('Testnachricht 5');
+          await search.press('Enter');
+          await p.getByRole('link', { name: /Testnachricht 5/ }).click();
+          await p.waitForFunction(() => {
+            const hit = document.getElementById('message-m4');
+            const history = hit?.closest('.scroll-insets');
+            return (
+              hit &&
+              history &&
+              hit.getBoundingClientRect().top >= history.getBoundingClientRect().top &&
+              hit.getBoundingClientRect().bottom < history.getBoundingClientRect().bottom &&
+              history.scrollTop + history.clientHeight + 100 < history.scrollHeight
+            );
+          });
+        }
+      }
+      if (route === 'skills/tools/catalog') {
+        const search = p.getByRole('searchbox', { name: 'Werkzeuge suchen' });
+        await search.fill('Microsoft');
+        await p.getByRole('heading', { name: /Microsoft/ }).waitFor();
+        await p.getByRole('heading', { name: 'Google' }).waitFor({ state: 'hidden' });
       }
       if (route === 'memory/user') {
         const t = p.locator('textarea:visible').first();

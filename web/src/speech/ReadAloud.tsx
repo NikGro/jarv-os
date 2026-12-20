@@ -7,14 +7,14 @@ import { IconButton } from '@/components/icon-button';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/i18n';
 import { useJarvState } from '@/jarv';
-import { useEffectiveSettings } from '@/settings';
+import { useSettings } from '@/settings';
 import { SPEECH_RATES, speaker, type SpeakOptions, type Speaking } from '@/speech/speaker';
 
 /** Wie vorgelesen wird: wer spricht, in welcher Sprache und mit der Stimme des Wesens. */
 export function useSpeakOptions(): SpeakOptions & { autoRead: boolean } {
   const { locale } = useI18n();
   const { objects } = useJarvState();
-  const speech = useEffectiveSettings()?.speech;
+  const speech = useSettings()?.data.speech;
   return {
     engine: speech?.engine ?? 'local',
     autoRead: speech?.autoRead ?? false,

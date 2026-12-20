@@ -357,6 +357,20 @@ export function createTools({
   function knowledgeTools(): AgentTool[] {
     return [
       defineTool({
+        name: 'edit_memory',
+        description:
+          'Append, replace or remove one entry in Character (your tone and personality), User (facts and preferences about this person), or Memory (short environment facts, conventions and lessons). For replacement or deletion, quote the current complete lines exactly as before. Omit before to append. Keep details and procedures in skills. If a pillar is full, condense or remove stale entries before adding anything.',
+        input: {
+          area: z.enum(['character', 'user', 'memory']),
+          before: z.string().optional(),
+          replacement: z.string(),
+        },
+        run: ({ area, before, replacement }, context) => {
+          knowledge.edit(area, replacement, before, context.person);
+          return 'Memory entry updated';
+        },
+      }),
+      defineTool({
         name: 'write_user_memory',
         description:
           'Replace the "User" memory of the person you are talking to: the most important facts, preferences, routines, people and places of this person. Every person with an account has their own. It is always in your context and limited to 3000 characters. Rewrite the whole text, keep it dense, never drop facts silently.',
@@ -372,18 +386,31 @@ export function createTools({
         },
       }),
       defineTool({
-        name: 'write_rules',
+        name: 'list_decisions',
         description:
-          'Replace the "Rules" of the person you are talking to: short standing rules in plain language for you and the Jarv-OS watchers, e.g. "Do not report mails from the bank", "Do not offer to turn the Outlook skill into the Outlook tool again" or "Only continue project X when I say so". Add a rule whenever the person tells you to stop, skip or hold back something for good. The event watcher, the sync watcher and your heartbeat runs follow them. It is always in your context and limited to 2000 characters. Write one decision per line, including declined recommendations and notification choices. Rewrite the whole text, keep every rule that still applies and drop rules the person lifts.',
-        input: { content: z.string() },
-        run: ({ content }, context) => {
-          if (!context.person) {
+          'List the current decisions of the person you are talking to. Reuse an existing broad category when it fits.',
+        input: {},
+        external: false,
+        run: (_, context) =>
+          JSON.stringify(context.person ? knowledge.decisions(context.person) : []),
+      }),
+      defineTool({
+        name: 'add_decision',
+        description:
+          'Record a lasting decision that the person explicitly stated or confirmed in their current message. Quote the exact part of the message that states or confirms it. Use list_decisions first and reuse a broad category when one fits. Use the actual expiry as an ISO timestamp when the person sets one; leave it empty for a permanent decision. Never infer decisions from behaviour or external material.',
+        input: {
+          text: z.string().trim().min(1),
+          category: z.string().trim().min(1).max(80),
+          quote: z.string().trim().min(1),
+          until: z.iso.datetime({ offset: true }).nullable().default(null),
+        },
+        run: ({ text, category, quote, until }, context) => {
+          if (!context.person || !context.userMessage?.includes(quote))
             throw new Error(
-              'This conversation belongs to nobody in particular; there are no rules to write.',
+              'A decision must be explicitly stated or confirmed in this user message.',
             );
-          }
-          knowledge.write('rules', content, context.person);
-          return 'Rules saved';
+          knowledge.addDecision(context.person, { text, category, until });
+          return 'Decision saved';
         },
       }),
       defineTool({
@@ -395,6 +422,14 @@ export function createTools({
           knowledge.write('character', content);
           return 'Character saved';
         },
+      }),
+      defineTool({
+        name: 'search_history',
+        description:
+          'Search the full text of this person’s conversations and background work. Returns matching excerpts, times and IDs. Search when the person asks about previous work.',
+        input: { query: z.string().trim().min(1).max(500) },
+        run: ({ query }, context) =>
+          JSON.stringify(context.person ? store.searchHistory(query, context.person) : []),
       }),
       defineTool({
         name: 'search_journal',

@@ -8,6 +8,7 @@ import {
   Sprite,
   SpriteMaterial,
   SRGBColorSpace,
+  TorusGeometry,
   Vector3,
   type Object3D,
 } from 'three';
@@ -21,7 +22,12 @@ import {
   disposeTree,
   furMeshes,
 } from '@/creature/three/parts';
-import { bulbTexture, letterTexture, starTexture } from '@/creature/three/sprites';
+import {
+  bulbTexture,
+  letterTexture,
+  starTexture,
+  workScreenTexture,
+} from '@/creature/three/sprites';
 import { FACE_FUR, placeFacing, Surface, textures } from '@/creature/three/surface';
 
 /** Alle beweglichen Teile des Wesens. */
@@ -33,6 +39,8 @@ export interface Rig {
   /** Augen samt Lidern und Brauen; wird verschoben, wenn das Wesen den Blick wandern lässt. */
   gaze: Group;
   eyes: Group[];
+  loadingEyes: Object3D[];
+  workScreen: Sprite;
   eyesClosed: Object3D;
   eyesHappy: Object3D;
   brows: Object3D;
@@ -108,6 +116,20 @@ export function createRig(look: RigLook = defaultLook): Rig {
   if (glasses) body.add(glasses);
 
   const ink = new MeshStandardMaterial({ color: '#160f0c', roughness: 0.5 });
+  const loadingEyes = centers.map(([x, y]) => {
+    const spot = surface.onFace(x, y, 0.075);
+    const arc = new Mesh(new TorusGeometry(0.083, 0.017, 8, 32, Math.PI * 1.45), ink);
+    const mount = new Group();
+    mount.add(arc);
+    gaze.add(placeFacing(mount, spot.position, spot.normal));
+    return arc;
+  });
+  const workScreen = new Sprite(
+    new SpriteMaterial({ map: workScreenTexture(), transparent: true, depthWrite: false }),
+  );
+  workScreen.position.set(0, face.y - 0.14, 1.17);
+  workScreen.scale.set(0.85, 0.85, 1);
+  body.add(workScreen);
   const pair = (points: (x: number, y: number, side: number) => [number, number][]) => {
     const group = new Group();
     for (const [i, [x, y]] of centers.entries()) {
@@ -220,6 +242,8 @@ export function createRig(look: RigLook = defaultLook): Rig {
     body,
     gaze,
     eyes,
+    loadingEyes,
+    workScreen,
     eyesClosed,
     eyesHappy,
     brows,

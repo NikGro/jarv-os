@@ -20,6 +20,27 @@ export function letterTexture(letter: string) {
   });
 }
 
+export function workScreenTexture() {
+  return spriteTexture((ctx) => {
+    ctx.fillStyle = 'rgba(7, 42, 60, 0.62)';
+    ctx.strokeStyle = '#8ee6f2';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(4, 22, 120, 84, 11);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#b7f4ff';
+    for (const [y, indent, width] of [
+      [40, 0, 62],
+      [52, 8, 77],
+      [64, 8, 54],
+      [76, 15, 58],
+      [88, 0, 39],
+    ] as const)
+      ctx.fillRect(17 + indent, y, width, 3);
+  });
+}
+
 export function starTexture() {
   return spriteTexture((ctx, size) => {
     const c = size / 2;

@@ -7,7 +7,7 @@ import { setTyping } from '@/creature/typing';
 import { useI18n } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { useDraft } from '@/chat/draft';
-import { useEffectiveSettings } from '@/settings';
+import { useSettings } from '@/settings';
 import { dictationBlocker, useDictation } from '@/speech/useDictation';
 
 /** Höchste Höhe des Eingabefelds, danach scrollt es. */
@@ -39,7 +39,7 @@ export function Composer({
   const [sending, setSending] = useState(false);
   const [text, setText, acknowledge] = useDraft(conversationId);
   const area = useRef<HTMLTextAreaElement>(null);
-  const engine = useEffectiveSettings()?.speech.engine ?? 'local';
+  const engine = useSettings()?.data.speech.engine ?? 'local';
   /** Was vor dem Diktat im Feld stand; das Erkannte kommt dahinter. */
   const before = useRef('');
   const dictation = useDictation(engine, locale, (spoken) => {

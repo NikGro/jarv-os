@@ -21,6 +21,7 @@ import type { SkillCatalog } from './skill-catalog.js';
 import type { Skills } from './skills.js';
 import type { Speech } from './speech.js';
 import type { Migration } from './agent/migration.js';
+import type { Proactive } from './proactive.js';
 import { findSettings } from './settings.js';
 import type { Store } from './store.js';
 import { isVisible, removeOwned } from './visibility.js';
@@ -43,6 +44,7 @@ export interface RpcContext {
   /** Die Werkzeuge des Agenten mit ihrer Herkunft. */
   tools: readonly ToolInfo[];
   chat: ChatService;
+  proactive: Proactive;
   account: ClaudeAccount;
   /** Liest die Kontingente des Abos; `null`, wenn sie nicht zu bekommen sind. */
   usage: () => Promise<UsageWindow[] | null>;
@@ -98,6 +100,7 @@ function createHandlers({
   connectors,
   tools,
   chat,
+  proactive,
   account,
   usage,
   reset,
@@ -115,6 +118,23 @@ function createHandlers({
     return workspace;
   };
   return {
+    'history.search': ({ query }, { accountId }) => store.searchHistory(query, accountId),
+    'decisions.list': (_, { accountId }) => knowledge.decisions(accountId),
+    'decisions.delete': ({ id }, { accountId }) => {
+      knowledge.deleteDecision(accountId, id);
+      return null;
+    },
+    'triggers.run': ({ id }, { accountId }) => {
+      requireVisible(id, accountId);
+      if (!proactive.runNow(id)) throw new RpcError('Auslöser gerade nicht startbereit.');
+      return null;
+    },
+    'triggers.rotateWebhook': ({ id }, { accountId }) => {
+      requireVisible(id, accountId);
+      if (store.get(id)?.kind !== 'webhook') throw new RpcError('Webhook nicht gefunden.');
+      proactive.rotateWebhook(id);
+      return null;
+    },
     // Den Charakter teilen sich alle; das Wissen über den Nutzer gehört der fragenden Person
     'memory.read': ({ pillar }, { accountId }) => ({
       content: knowledge.read(pillar, accountId),

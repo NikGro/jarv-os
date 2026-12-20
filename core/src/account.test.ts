@@ -91,4 +91,19 @@ describe('ClaudeAccount', () => {
     await expect(account.check()).rejects.toThrow('abgelehnt');
     expect(account.status().state).toBe('rejected');
   });
+
+  it('stellt den Prüfstatus nur für dasselbe Token wieder her', async () => {
+    const { account, dir } = setup('ok', { [TOKEN_ENV]: token });
+    await account.check();
+    const verify = (): Promise<Verdict> => Promise.resolve('unreachable');
+    const restarted = new ClaudeAccount(dir, verify, { [TOKEN_ENV]: token });
+    await expect(restarted.check()).rejects.toThrow('nicht erreichbar');
+    expect(restarted.status()).toMatchObject({
+      state: 'working',
+      lastOkAt: account.status().lastOkAt,
+    });
+    const replaced = new ClaudeAccount(dir, verify, { [TOKEN_ENV]: token + 'new' });
+    replaced.report(false, token);
+    expect(replaced.status()).toMatchObject({ state: 'unchecked', lastOkAt: null });
+  });
 });

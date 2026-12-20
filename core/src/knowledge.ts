@@ -1,7 +1,8 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Pillar } from '@jarvos/schema';
+import { createId, type Decision, type Pillar } from '@jarvos/schema';
 import { Emitter } from './emitter.js';
+import { readJson, writeJson } from './sealed.js';
 
 /**
  * Die festen Wissensbereiche, die in jedem Gespräch komplett mitgeladen werden. Den
@@ -10,6 +11,7 @@ import { Emitter } from './emitter.js';
  */
 export const pillars = {
   character: { file: 'charakter.md', limit: 2000 },
+  memory: { file: 'MEMORY.md', limit: 2500 },
   user: { dir: 'nutzer', limit: 3000 },
   rules: { dir: 'regeln', limit: 2000 },
 } as const satisfies Record<Pillar, ({ file: string } | { dir: string }) & { limit: number }>;
@@ -46,11 +48,17 @@ export class Knowledge {
 
   /** Liest einen Bereich; `user` und `rules` gehören zu `person` und sind ohne Person leer. */
   read(pillar: Pillar, person: string | null = null): string {
+    if (pillar === 'rules' && person)
+      return this.decisions(person)
+        .map((decision) => decision.text)
+        .join('\n');
     const path = this.#path(pillar, person);
     return path && existsSync(path) ? readFileSync(path, 'utf8') : '';
   }
 
   write(pillar: Pillar, content: string, person: string | null = null): void {
+    if (pillar === 'rules' && person && existsSync(this.#decisionPath(person)))
+      throw new LimitError('Entscheidungen werden einzeln geändert.');
     const path = this.#path(pillar, person);
     if (!path) throw new LimitError('Ohne Person gibt es diesen Bereich nicht.');
     const { limit } = pillars[pillar];
@@ -60,8 +68,38 @@ export class Knowledge {
         `Zu lang: ${String(text.length)} von ${String(limit)} Zeichen. Bitte verdichten oder Details auslagern.`,
       );
     }
-    writeFileSync(path, text);
+    const temporary = `${path}.neu`;
+    writeFileSync(temporary, text, { mode: 0o600 });
+    renameSync(temporary, path);
     this.changes.emit();
+  }
+
+  /** Ändert einen eindeutig gefundenen Eintrag aus vollständigen Zeilen oder hängt neue Zeilen an. */
+  edit(
+    pillar: Exclude<Pillar, 'rules'>,
+    replacement: string,
+    before: string | undefined,
+    person: string | null,
+  ): void {
+    const current = this.read(pillar, person).trim();
+    const fragment = before?.trim();
+    if (before !== undefined && !fragment) throw new LimitError('Der bisherige Eintrag fehlt.');
+    if (!fragment) {
+      this.write(pillar, [current, replacement.trim()].filter(Boolean).join('\n\n'), person);
+      return;
+    }
+
+    const wrapped = '\n' + current + '\n';
+    const block = '\n' + fragment + '\n';
+    const start = wrapped.indexOf(block);
+    if (start < 0 || wrapped.indexOf(block, start + 1) >= 0)
+      throw new LimitError('Der bisherige Eintrag kommt nicht genau einmal vor.');
+    const end = start + block.length - 1;
+    const next =
+      wrapped.slice(0, start) +
+      (replacement.trim() ? '\n' + replacement.trim() : '') +
+      wrapped.slice(end);
+    this.write(pillar, next, person);
   }
 
   /** Auslastung für die Anzeige im Prompt, z. B. „2.410 / 3.000“. */
@@ -69,8 +107,61 @@ export class Knowledge {
     return { used: this.read(pillar, person).length, limit: pillars[pillar].limit };
   }
 
+  decisions(person: string, now = Date.now()): Decision[] {
+    return this.#allDecisions(person).filter(
+      ({ until }) => until === null || Date.parse(until) > now,
+    );
+  }
+
+  addDecision(person: string, decision: Omit<Decision, 'id'>): void {
+    if (decision.until && Date.parse(decision.until) <= Date.now())
+      throw new LimitError(
+        'Der Zeitpunkt für das Ende der Entscheidung liegt in der Vergangenheit.',
+      );
+    const decisions = this.#allDecisions(person);
+    const existing = decisions.find((item) => item.text === decision.text);
+    const category =
+      decisions.find(
+        (item) => item.category.toLocaleLowerCase() === decision.category.toLocaleLowerCase(),
+      )?.category ?? decision.category;
+    if (existing) Object.assign(existing, decision, { category });
+    else decisions.push({ ...decision, category, id: createId() });
+    writeJson(this.#decisionPath(person), decisions);
+    this.changes.emit();
+  }
+
+  deleteDecision(person: string, id: string): void {
+    const decisions = this.#allDecisions(person);
+    const remaining = decisions.filter((decision) => decision.id !== id);
+    if (remaining.length === decisions.length) throw new LimitError('Entscheidung nicht gefunden.');
+    writeJson(this.#decisionPath(person), remaining);
+    this.changes.emit();
+  }
+
+  #allDecisions(person: string): Decision[] {
+    const saved = readJson<Decision[] | null>(this.#decisionPath(person), null);
+    if (saved) return saved;
+    const legacy = this.#path('rules', person);
+    const text = legacy && existsSync(legacy) ? readFileSync(legacy, 'utf8') : '';
+    return text
+      .split(/\r?\n/)
+      .map((line, index) => ({
+        id: `legacy-${String(index)}`,
+        category: 'Allgemein',
+        text: line.trim(),
+        until: null,
+      }))
+      .filter((decision) => decision.text);
+  }
+
+  #decisionPath(person: string): string {
+    if (!PERSON_ID.test(person)) throw new LimitError('Ungültiges Konto.');
+    return join(this.#dir, pillars.rules.dir, `${person}.json`);
+  }
+
   /** Vergisst alles über eine Person, deren Konto entfernt wurde. */
   forget(person: string): void {
+    if (PERSON_ID.test(person)) rmSync(this.#decisionPath(person), { force: true });
     for (const pillar of PERSONAL) {
       const path = this.#path(pillar, person);
       if (path) rmSync(path, { force: true });
@@ -86,7 +177,7 @@ export class Knowledge {
   }
 
   #path(pillar: Pillar, person: string | null): string | null {
-    if (pillar === 'character') return join(this.#dir, pillars.character.file);
+    if (pillar === 'character' || pillar === 'memory') return join(this.#dir, pillars[pillar].file);
     if (!person || !PERSON_ID.test(person)) return null;
     return join(this.#dir, pillars[pillar].dir, `${person}.md`);
   }

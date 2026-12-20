@@ -171,6 +171,23 @@ export function Creature2D({
                 <path key={side} d={arc(side, 2.6)} />
               ))}
             </g>
+            {mood === 'loading' &&
+              sides.map((side) => (
+                <circle
+                  key={side}
+                  className="loading-eye"
+                  cx={eyeX(side)}
+                  cy={eyeY}
+                  r="3.5"
+                  strokeDasharray="15 7"
+                />
+              ))}
+            {mood === 'working' && detailed && (
+              <g className="working-screen">
+                <rect x="34" y={eyeY - 5} width="32" height="23" rx="4" />
+                <path d={path`M40 ${eyeY + 1}h9m3 0h8M40 ${eyeY + 6}h18m-18 5h7m3 0h5`} />
+              </g>
+            )}
             <g className="eyes-happy">
               {sides.map((side) => (
                 <path key={side} d={arc(side, -3.4)} />

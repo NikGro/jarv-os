@@ -14,7 +14,7 @@ export function TabLinks({
     <nav
       aria-label={label}
       className={cn(
-        'inline-flex w-fit max-w-full items-center gap-1 overflow-x-auto rounded-full bg-muted p-1',
+        'inline-flex w-fit max-w-full items-center gap-1 overflow-x-auto rounded-full bg-muted p-1 scrollbar-none',
         className,
       )}
     >

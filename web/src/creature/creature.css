@@ -322,12 +322,57 @@
 
 @keyframes creature-blink {
   0%,
-  92%,
+  91%,
   100% {
     transform: scaleY(1);
   }
+  93%,
+  97% {
+    transform: scaleY(0.55);
+  }
+  94%,
   95% {
     transform: scaleY(0.1);
+  }
+}
+
+.mood-loading .eyes {
+  display: none;
+}
+
+.loading-eye {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: creature-loader 900ms linear infinite;
+}
+
+.working-screen rect {
+  fill: #072a3c;
+  fill-opacity: 0.54;
+  stroke: #8ee6f2;
+  stroke-width: 0.7;
+}
+
+.working-screen path {
+  fill: none;
+  stroke: #b7f4ff;
+  stroke-width: 0.8;
+  animation: creature-work-lines 1.4s ease-in-out infinite;
+}
+
+@keyframes creature-loader {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes creature-work-lines {
+  50% {
+    transform: translateY(3px);
+    opacity: 0.55;
   }
 }
 

@@ -32,13 +32,13 @@ Jedes Tool (nativ, Integration, MCP) hat eine **Risikoklasse** und eine **Standa
 
 ### Freigabe von Befehlen
 
-Befehle im Arbeitsplatz (`run_command`, Hintergrundprozesse) und Befehle, die später unbeaufsichtigt laufen (Befehle von Skript-Auslösern und die Abläufe aller Auslöser), prüft der Core, bevor sie laufen oder abgelegt werden. Wie streng, stellt man im erweiterten Modus unter **Einstellungen → Freigaben** für die ganze Instanz ein; im empfohlenen Modus gilt immer „Gefährliche“ (siehe [Kapitel 5](05-oberflaeche-und-sync.md#empfohlener-und-erweiterter-modus)):
+Befehle im Arbeitsplatz (`run_command`, Hintergrundprozesse) und Befehle, die später unbeaufsichtigt laufen (Befehle von Skript-Auslösern und die Abläufe aller Auslöser), prüft der Core, bevor sie laufen oder abgelegt werden. Wie streng, stellt man im erweiterten Modus unter **Mehr → Erweiterte Einstellungen → Freigaben** für die ganze Instanz ein. Die gewählte Einstellung gilt auch bei ausgeblendeter erweiterter Bedienung. Die Empfehlung ist „Gefährliche“ (siehe [Kapitel 5](05-oberflaeche-und-sync.md#empfohlener-und-erweiterter-modus)):
 
 | Modus | Verhalten |
 |-------|-----------|
 | **Jeder Befehl** | Der Agent fragt vor jedem Befehl. |
 | **Gefährliche** (Standard) | Er fragt nur vor Befehlen, die viel kaputt machen können: rekursiv löschen, direkt auf Datenträger schreiben, Rechte ändern oder `sudo`, Skripte aus dem Netz in die Shell leiten, Git-Verlauf überschreiben, Prozesse beenden oder herunterfahren, Container und Volumes entfernen, Tabellen löschen, `crontab -r`. Alles andere läuft sofort. |
-| **Alles frei** | Er fragt nie. Die Einstellung warnt deutlich, dass dann auch gefährliche Befehle sofort laufen. |
+| **Alles frei** | Die Risikoprüfung einzelner Befehle fragt in diesem Modus nicht nach. Die Einzelzustimmung für Folgeaktionen nach Fremdinhalten gilt weiter. |
 
 - **Die Rückfrage** hängt als Karte an der laufenden Antwort: Was der Befehl ist, wobei er gefährlich ist, und die Knöpfe **Einmal erlauben**, **Für diese Sitzung**, **Für heute**, **Für immer** und **Ablehnen**. Bis zur Entscheidung wartet der Agent; nach 15 Minuten ohne Antwort, oder wenn die Antwort gestoppt wird, gilt der Befehl als abgelehnt, und der Agent erfährt das.
 - **Reichweite:** Freigaben gelten für die Gefahr, nicht für den genauen Befehl. **Sitzung** heißt: dieses Gespräch, bis eine Stunde lang kein Befehl mehr kam (oder Jarv-OS neu startet). **Heute** gilt bis Mitternacht in der Zeitzone von Jarv-OS. **Für immer** gilt, bis man es zurücknimmt. Freigaben für heute und für immer gelten für alle Personen und stehen unter „Freigaben“, wo man sie widerruft.

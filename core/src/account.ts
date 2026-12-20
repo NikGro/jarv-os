@@ -1,7 +1,9 @@
+import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { AccountStatus } from '@jarvos/schema';
 import { Emitter } from './emitter.js';
+import { readJson, writeJson } from './sealed.js';
 
 /** Umgebungsvariable, über die Claude Code das Token des Abos erwartet. */
 export const TOKEN_ENV = 'CLAUDE_CODE_OAUTH_TOKEN';
@@ -20,9 +22,19 @@ export type VerifyToken = (token: string) => Promise<Verdict>;
 /** Was der Agent zum Laufen braucht: das Token und eine Stelle, an die er Erfolg oder Ablehnung meldet. */
 export interface Credentials {
   token(): string | undefined;
-  report(ok: boolean): void;
+  report(ok: boolean, token?: string): void;
   /** Meldet, dass das Kontingent erschöpft ist (bis `until`), oder mit `false`, dass es wieder geht. */
   limit(until: string | null | false): void;
+}
+
+interface Verification {
+  fingerprint: string;
+  state: 'working' | 'rejected';
+  lastOkAt: string | null;
+}
+
+function fingerprint(token: string): string {
+  return createHash('sha256').update(token).digest('hex');
 }
 
 /**
@@ -33,6 +45,7 @@ export interface Credentials {
 export class ClaudeAccount implements Credentials {
   readonly changes = new Emitter();
   readonly #file: string;
+  readonly #verificationFile: string;
   #state: 'unchecked' | 'working' | 'rejected' = 'unchecked';
   #lastOkAt: string | null = null;
   #limit: AccountStatus['limit'] = null;
@@ -45,6 +58,17 @@ export class ClaudeAccount implements Credentials {
   ) {
     mkdirSync(dir, { recursive: true, mode: 0o700 });
     this.#file = join(dir, 'claude-token');
+    this.#verificationFile = join(dir, 'claude-status.json');
+    try {
+      const verified = readJson<Verification | null>(this.#verificationFile, null);
+      const token = this.token();
+      if (token && verified?.fingerprint === fingerprint(token)) {
+        this.#state = verified.state;
+        this.#lastOkAt = verified.lastOkAt;
+      }
+    } catch (error) {
+      console.warn('Claude-Prüfstatus konnte nicht geladen werden', error);
+    }
   }
 
   #stored(): string | undefined {
@@ -73,12 +97,23 @@ export class ClaudeAccount implements Credentials {
     };
   }
 
-  report(ok: boolean): void {
+  report(ok: boolean, token = this.token()): void {
+    if (!token || token !== this.token()) return;
     if (ok) {
       this.#lastOkAt = this.now().toISOString();
       this.limit(false);
     }
-    this.#setState(ok ? 'working' : 'rejected');
+    const state = ok ? 'working' : 'rejected';
+    try {
+      writeJson(this.#verificationFile, {
+        fingerprint: fingerprint(token),
+        state,
+        lastOkAt: this.#lastOkAt,
+      } satisfies Verification);
+    } catch (error) {
+      console.warn('Claude-Prüfstatus konnte nicht gespeichert werden', error);
+    }
+    this.#setState(state);
   }
 
   limit(until: string | null | false): void {
@@ -115,9 +150,9 @@ export class ClaudeAccount implements Credentials {
     if (!token) throw new AccountError('Es ist noch kein Claude-Konto verbunden.');
     try {
       await this.#verify(token);
-      this.report(true);
+      this.report(true, token);
     } catch (error) {
-      if (error instanceof RejectedError) this.report(false);
+      if (error instanceof RejectedError) this.report(false, token);
       throw error;
     }
     return this.status();
@@ -126,8 +161,10 @@ export class ClaudeAccount implements Credentials {
   /** Entfernt das gespeicherte Token. Ein Token aus der Umgebungsvariable bleibt bestehen. */
   disconnect(): AccountStatus {
     rmSync(this.#file, { force: true });
+    rmSync(this.#verificationFile, { force: true });
     this.#lastOkAt = null;
     this.#state = 'unchecked';
+    this.#limit = null;
     this.changes.emit();
     return this.status();
   }

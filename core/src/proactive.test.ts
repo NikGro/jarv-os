@@ -235,7 +235,7 @@ describe('Proaktivität', () => {
     expect(events()[1]?.data.text).toContain('Müll');
   });
 
-  it('schlägt im erweiterten Modus im eingestellten Abstand', () => {
+  it('hält den eingestellten Abstand in beiden Bedienmodi', () => {
     const { store, proactive, advance, settings } = setup('2026-12-16T09:00:00Z');
     proactive.tick();
     const configure = (advanced: boolean) => {
@@ -251,20 +251,20 @@ describe('Proaktivität', () => {
     };
     const lastRun = () => settings().data.heartbeat.lastRunAt;
 
-    // Im empfohlenen Modus gilt der Standard, auch wenn ein anderer Abstand gespeichert ist.
+    // Das Ausblenden der technischen Bedienelemente ändert den Abstand nicht.
     configure(false);
     advance(HEARTBEAT_MS);
     proactive.tick();
-    expect(lastRun()).toBe('2026-12-16T09:30:00.000Z');
+    expect(lastRun()).toBe('2026-12-16T09:00:00.000Z');
     expect(settings().data.heartbeat.intervalMinutes).toBe(60);
 
     configure(true);
     advance(HEARTBEAT_MS);
     proactive.tick();
-    expect(lastRun()).toBe('2026-12-16T09:30:00.000Z');
+    expect(lastRun()).toBe('2026-12-16T10:00:00.000Z');
     advance(HEARTBEAT_MS);
     proactive.tick();
-    expect(lastRun()).toBe('2026-12-16T10:30:00.000Z');
+    expect(lastRun()).toBe('2026-12-16T10:00:00.000Z');
   });
 
   it('weckt den Agenten je Person in ihrem Hauptchat, nur mit ihrer Arbeit', () => {
@@ -289,7 +289,7 @@ describe('Proaktivität', () => {
     expect(events()).toHaveLength(0);
   });
 
-  it('nimmt Webhooks nur mit Schlüssel an und bremst schnelle Wiederholungen', () => {
+  it('nimmt Webhooks nur mit Schlüssel an und bündelt schnelle Wiederholungen', () => {
     const { store, proactive, advance, events } = setup();
     const id = store.dispatch(
       {
@@ -304,14 +304,22 @@ describe('Proaktivität', () => {
     expect(proactive.webhook(id, 'falsch', '')).toBe('not_found');
     expect(proactive.webhook('gibt-es-nicht', key, '')).toBe('not_found');
     expect(proactive.webhook(id, key, '{"status":"zugestellt"}')).toBe('ok');
-    expect(proactive.webhook(id, key, '')).toBe('too_soon');
+    expect(proactive.webhook(id, key, 'Zweite Nachricht')).toBe('ok');
+    expect(proactive.webhook(id, key, 'Dritte Nachricht')).toBe('ok');
+    expect(events()).toHaveLength(1);
     expect(events()[0]?.data).toMatchObject({
       text: 'Sag Bescheid, wenn das Paket da ist.',
       event: { source: 'webhook', payload: '{"status":"zugestellt"}' },
     });
-    store.dispatch({ type: 'object.update', id, changes: { enabled: false } }, 'user');
     advance(60_000);
-    expect(proactive.webhook(id, key, '')).toBe('disabled');
+    proactive.tick();
+    expect(events()[1]?.data.event?.payload).toBe('Zweite Nachricht\n\nDritte Nachricht');
+    proactive.rotateWebhook(id);
+    expect(proactive.webhook(id, key, '')).toBe('not_found');
+    const replacement = (store.get(id) as JarvObject<'webhook'>).data.key;
+    expect(replacement).not.toBe(key);
+    store.dispatch({ type: 'object.update', id, changes: { enabled: false } }, 'user');
+    expect(proactive.webhook(id, replacement, '')).toBe('disabled');
   });
 });
 
@@ -427,10 +435,12 @@ describe('Skript-Auslöser', () => {
     });
     expect(events()[0]?.data.event?.payload).toBe('web die\ndb die\n… 2 more lines');
     expect((store.get(id) as JarvObject<'watcher'>).data.lastMatchAt).not.toBeNull();
+    expect(proactive.runNow(id)).toBe(true);
+    expect(events()[1]?.data.event?.payload).toBe('Jarv-OS test event');
 
     store.dispatch({ type: 'object.update', id, changes: { enabled: false } }, 'user');
     proactive.watched(id, ['noch eins']);
-    expect(events()).toHaveLength(1);
+    expect(events()).toHaveLength(2);
   });
 });
 
@@ -456,6 +466,24 @@ it.each([59, 60, 61, 120])('Nachholgrenze nach %i Minuten', async (minutes) => {
   proactive.tick();
   expect(w.opened.length).toBe(minutes <= 60 ? 1 : 0);
   expect(store.get(id)).toBeUndefined();
+});
+
+it('lehnt neue Einmalauslöser in der Vergangenheit serverseitig ab', () => {
+  const { store } = setup();
+  expect(() =>
+    store.dispatch(
+      {
+        type: 'object.create',
+        kind: 'schedule',
+        data: {
+          title: 'Vergangen',
+          run: 'printf test',
+          repeat: { type: 'once', at: '2026-12-16T08:59:00Z' },
+        },
+      },
+      'user',
+    ),
+  ).toThrow('Zeitpunkt in der Zukunft');
 });
 it('schließt unterbrochene Einmalläufe ohne Wiederholung ab', async () => {
   const w = fakeWorkspace({ auto: false });

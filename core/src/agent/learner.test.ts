@@ -69,7 +69,7 @@ afterEach(() => {
 describe('Learner', () => {
   it('legt Gelerntes ab und vermerkt es an der letzten Antwort', async () => {
     const { learner, conversationId, say, message, knowledge, skills, provider, store } = setup([
-      ['write_user_memory', { content: 'Fährt mit dem Rad zur Arbeit.' }],
+      ['edit_memory', { area: 'user', replacement: 'Fährt mit dem Rad zur Arbeit.' }],
       [
         'write_skill',
         {
@@ -93,9 +93,9 @@ describe('Learner', () => {
     const run = provider.runs[0];
     expect(run).toMatchObject({ model: 'fast', standalone: true, sessionId: null });
     expect(run?.tools.map((t) => t.name).sort()).toEqual([
+      'edit_memory',
       'read_skill',
       'write_skill',
-      'write_user_memory',
     ]);
     expect(run?.prompt).toContain('User: Ich fahr übrigens immer mit dem Rad.');
     // Der Durchgang steht als Job im Arbeitsplatz.
@@ -125,9 +125,9 @@ describe('Learner', () => {
     expect(provider.runs[1]?.prompt).not.toContain('Hallo');
   });
 
-  it('fasst das Gespräch fürs Journal zusammen, mit dem Wortlaut für die Suche', async () => {
+  it('behält den Wortlaut für die Suche ohne Modellzusammenfassung', async () => {
     const { learner, createLearner, conversationId, say, journal, provider } = setup(
-      [['write_user_memory', { content: 'Hat einen Hund namens Bello.' }]],
+      [['edit_memory', { area: 'user', replacement: 'Hat einen Hund namens Bello.' }]],
       'Anna hat von ihrem Hund Bello erzählt.',
     );
     say('user', 'Mein Hund heißt Bello.');
@@ -141,7 +141,7 @@ describe('Learner', () => {
         channel: 'web',
         conversationId,
         subject: '',
-        summary: 'Anna hat von ihrem Hund Bello erzählt.',
+        summary: 'Mein Hund heißt Bello.',
       },
     ]);
     expect(journal.search('Schöner Name')[0]?.kind).toBe('conversation');

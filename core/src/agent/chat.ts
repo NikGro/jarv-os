@@ -1,7 +1,6 @@
 import { bufferedReply } from './reply.js';
 import { MAX_GESTURES, type JarvObject, type ObjectData, type Person } from '@jarvos/schema';
 import type { Jobs } from '../jobs.js';
-import type { Journal } from '../journal.js';
 import { excerpt } from '../journal.js';
 import type { Knowledge } from '../knowledge.js';
 import type { Skills } from '../skills.js';
@@ -14,7 +13,6 @@ import type { AgentProvider, AgentTool, RunContext } from './provider.js';
 export interface ChatServiceOptions {
   store: Store;
   knowledge: Knowledge;
-  journal: Journal;
   skills: Skills;
   /** Führt Buch über die Subagenten der Läufe. */
   jobs: Jobs;
@@ -219,7 +217,6 @@ export class ChatService {
     const {
       store,
       knowledge,
-      journal,
       skills,
       jobs,
       provider,
@@ -272,6 +269,7 @@ export class ChatService {
       external = true;
     };
     const context: RunContext = {
+      ...(message.data.role === 'user' ? { userMessage: message.data.text } : {}),
       get external() {
         return external;
       },
@@ -319,7 +317,7 @@ export class ChatService {
         systemPrompt: buildSystemPrompt({
           agentName,
           knowledge,
-          journal,
+          activity: store.recentActivity(owner),
           skills,
           now: now(),
           timeZone: timeZone(),

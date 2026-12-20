@@ -11,7 +11,6 @@ const statuses: Record<WebhookResult, number> = {
   ok: 202,
   not_found: 404,
   disabled: 409,
-  too_soon: 429,
 };
 
 async function readText(request: IncomingMessage): Promise<string | null> {

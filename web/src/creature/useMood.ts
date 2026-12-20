@@ -36,6 +36,7 @@ export function useMood(): Mood {
   const input = {
     objects,
     online: status === 'online',
+    connecting: status === 'connecting',
     account: account?.state,
     typing,
     lastActivity,

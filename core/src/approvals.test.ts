@@ -106,12 +106,15 @@ describe('Freigaben', () => {
     expect(open.attached).toEqual([]);
   });
 
-  it('fragt im empfohlenen Modus nur bei gefährlichen Befehlen, egal was eingestellt ist', async () => {
+  it('behält die gewählte Befehlsfreigabe bei ausgeblendeten Einstellungen', async () => {
     const open = setup('open', false);
-    const pending = open.check('rm -rf /tmp/x');
-    expect((await open.answer('once')).data.risk).toBe('delete');
-    expect(await pending).toEqual({ ok: true });
-    expect(await setup('strict', false).check('ls')).toEqual({ ok: true });
+    expect(await open.check('rm -rf /tmp/x')).toEqual({ ok: true });
+    expect(open.attached).toEqual([]);
+
+    const strict = setup('strict', false);
+    const pending = strict.check('ls');
+    await strict.answer('deny');
+    expect(await pending).toEqual({ ok: false, state: 'denied' });
   });
 
   it('merkt sich Freigaben für die Sitzung, bis das Gespräch eine Stunde ruht', async () => {

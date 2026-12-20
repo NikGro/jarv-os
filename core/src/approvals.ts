@@ -1,5 +1,4 @@
 import {
-  effectiveSettings,
   APPROVAL_TIMEOUT_MS,
   type ApprovalGrant,
   type ApprovalRisk,
@@ -109,7 +108,7 @@ export class Approvals {
     signal,
     external = false,
   }: ApprovalRequest): Promise<ApprovalVerdict> {
-    const { mode, grants } = effectiveSettings(this.#settings().data).approvals;
+    const { mode, grants } = this.#settings().data.approvals;
     if (signal?.aborted) return { ok: false, state: 'expired' };
     if (!external && mode === 'open') return { ok: true };
     const risk = riskOf(command) ?? (external || mode === 'strict' ? 'command' : null);

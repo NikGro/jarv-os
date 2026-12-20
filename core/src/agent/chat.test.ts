@@ -72,7 +72,7 @@ function setup(
     jobs: new Jobs({ store, open: null }),
     approvals: new Approvals({ store, timeZone: () => 'Europe/Berlin' }),
   };
-  const { knowledge, journal } = context;
+  const { knowledge } = context;
   const provider = new ScriptedProvider(script);
   const eventReplies: EventReply[] = [];
   const chat = new ChatService({
@@ -116,7 +116,6 @@ function setup(
   return {
     store,
     knowledge,
-    journal,
     provider,
     chat,
     conversationId,
@@ -289,18 +288,20 @@ describe('ChatService', () => {
     expect(knowledge.read('character')).toBe('Siezt alle.');
   });
 
-  it('zeigt die jüngsten Journal-Einträge des ganzen Haushalts im Prompt', async () => {
-    const { send, journal, provider } = setup(() => [{ type: 'done', sessionId: 's' }]);
-    journal.add({
-      kind: 'conversation',
-      conversationId: null,
-      subject: 'Steuer',
-      summary: 'Ben wollte eine Aufgabe für die Steuer.',
-    });
+  it('zeigt Titel aus der eigenen jüngsten Aktivität im Prompt', async () => {
+    const { send, store, provider } = setup(() => [{ type: 'done', sessionId: 's' }]);
+    for (const [owner, title] of [
+      ['anna', 'Steuer'],
+      ['ben', 'Privates Projekt'],
+    ] as const) {
+      store.dispatch(
+        { type: 'object.create', kind: 'conversation', data: { owner, title } },
+        'user',
+      );
+    }
     await send('Danke');
-    expect(provider.runs[0]?.systemPrompt).toContain(
-      'conversation "Steuer": Ben wollte eine Aufgabe für die Steuer.',
-    );
+    expect(provider.runs[0]?.systemPrompt).toContain('conversation: Steuer');
+    expect(provider.runs[0]?.systemPrompt).not.toContain('Privates Projekt');
   });
 
   it('meldet fehlenden Zugang als eigenen Fehler', async () => {

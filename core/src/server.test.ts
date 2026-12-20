@@ -99,6 +99,7 @@ async function startCore(): Promise<TestCore> {
     webhook: (id, key, payload) => proactive.webhook(id, key, payload),
     rpc: createRpcHandler({
       ...context,
+      proactive,
       catalog: new SkillCatalog(context.skills, []),
       migration: new Migration({
         ...context,
@@ -485,6 +486,6 @@ describe('Webhooks', () => {
     );
     const event = Object.values(state.objects).find((o) => o.kind === 'message');
     expect(event?.data).toMatchObject({ event: { source: 'webhook', title: 'Paket' } });
-    expect((await call(`?key=${key}`)).status).toBe(429);
+    expect((await call(`?key=${key}`)).status).toBe(202);
   });
 });

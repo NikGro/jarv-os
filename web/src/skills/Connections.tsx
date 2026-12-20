@@ -8,10 +8,10 @@ import { CopyButton } from '@/components/copy-button';
 import { ErrorNote } from '@/components/error-note';
 import { Field } from '@/components/field';
 import { ProviderLogo } from '@/components/provider-logo';
+import { SearchInput } from '@/components/search-input';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { formatDateTime } from '@/format';
 import { useI18n } from '@/i18n';
 import { useJarvState, useRemote } from '@/jarv';
 import { useAction } from '@/useAction';
@@ -19,9 +19,9 @@ import { useAction } from '@/useAction';
 type Connector = JarvObject<'connector'>;
 
 function ConnectorRow({ connector }: { connector: Connector }) {
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   const { attempt, client, error } = useAction();
-  const { provider, account, services, state, lastSyncAt } = connector.data;
+  const { provider, account, services, state } = connector.data;
   return (
     <li className="grid min-w-0 grid-cols-1 content-start gap-2 rounded-2xl border p-4">
       <div className="flex items-center gap-2">
@@ -48,11 +48,6 @@ function ConnectorRow({ connector }: { connector: Connector }) {
       {state === 'failed' && connector.data.error && (
         <p className="text-sm break-words text-destructive">{connector.data.error}</p>
       )}
-      <p className="text-xs text-muted-foreground">
-        {lastSyncAt
-          ? t('connectors.synced', { time: formatDateTime(lastSyncAt, locale) })
-          : t('connectors.syncing')}
-      </p>
       <ErrorNote error={error} />
     </li>
   );
@@ -155,6 +150,8 @@ export function Connections({ catalog }: { catalog: boolean }) {
     null,
   );
   const [icloud, setICloud] = useState(false);
+  const [query, setQuery] = useState('');
+  const needle = query.trim().toLocaleLowerCase();
   const connectors = objectsOfKind(objects, 'connector').sort((a, b) =>
     a.data.account.localeCompare(b.data.account),
   );
@@ -195,14 +192,38 @@ export function Connections({ catalog }: { catalog: boolean }) {
   const missing = ConnectorProvider.options.filter(
     (provider) => available.data?.[provider] === false,
   );
+  const matches = (text: string) => text.toLocaleLowerCase().includes(needle);
+  const visibleConnectors = connectors.filter(({ data: { account, provider, services } }) =>
+    matches(
+      [
+        account,
+        t(`connectors.provider.${provider}`),
+        ...services.map((service) => t(`connectors.service.${service}`)),
+      ].join(' '),
+    ),
+  );
+  const visibleProviders = ConnectorProvider.options.filter((provider) =>
+    matches([t(`connectors.provider.${provider}`), t(`connectors.about.${provider}`)].join(' ')),
+  );
   return (
     <>
+      <SearchInput
+        value={query}
+        placeholder={t('tools.search')}
+        aria-label={t('tools.search')}
+        onChange={(event) => {
+          setQuery(event.target.value);
+        }}
+      />
+      {needle && (catalog ? visibleProviders.length : visibleConnectors.length) === 0 && (
+        <p className="text-sm text-muted-foreground">{t('common.no_results')}</p>
+      )}
       {!catalog && connectors.length === 0 && (
         <p className="text-sm text-muted-foreground">{t('connectors.empty')}</p>
       )}
       {!catalog && connectors.length > 0 && (
         <ul className="grid auto-rows-fr gap-3 lg:grid-cols-2">
-          {connectors.map((connector) => (
+          {visibleConnectors.map((connector) => (
             <ConnectorRow key={connector.id} connector={connector} />
           ))}
         </ul>
@@ -210,7 +231,7 @@ export function Connections({ catalog }: { catalog: boolean }) {
       {catalog && (
         <>
           <div className="grid auto-rows-fr gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {ConnectorProvider.options.map((provider) => {
+            {visibleProviders.map((provider) => {
               const enabled = available.data?.[provider];
               return (
                 <article

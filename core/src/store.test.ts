@@ -11,6 +11,49 @@ function createStore(): Store {
 }
 
 describe('Store', () => {
+  it('durchsucht Nachrichten und Jobs im eigenen Gespräch und entfernt gelöschte Treffer', () => {
+    const store = createStore();
+    const conversation = (owner: string) =>
+      store.dispatch(
+        { type: 'object.create', kind: 'conversation', data: { owner, title: owner } },
+        'user',
+      ).id;
+    const anna = conversation('anna');
+    const ben = conversation('ben');
+    const write = (conversationId: string, text: string, status = 'done') =>
+      store.dispatch(
+        {
+          type: 'object.create',
+          kind: 'message',
+          data: { conversationId, role: 'agent', text, status },
+        },
+        'agent',
+      ).id;
+    const visible = write(anna, 'Die Rechnung liegt im Ordner.');
+    const streaming = write(anna, 'Eine zweite Rechnung.', 'streaming');
+    write(ben, 'Geheime Rechnung.');
+    const job = store.dispatch(
+      {
+        type: 'object.create',
+        kind: 'job',
+        data: { conversationId: anna, type: 'process', title: 'Rechnung ablegen', detail: 'Test' },
+      },
+      'system',
+    ).id;
+    expect(
+      store
+        .searchHistory('rechnung', 'anna')
+        .map(({ id }) => id)
+        .sort(),
+    ).toEqual([job, visible].sort());
+    store.dispatch({ type: 'object.update', id: streaming, changes: { status: 'done' } }, 'agent');
+    expect(store.searchHistory('zweite Rechnung', 'anna')[0]?.id).toBe(streaming);
+    store.dispatch({ type: 'object.delete', id: anna }, 'user');
+    expect(store.searchHistory('rechnung', 'anna')).toEqual([]);
+    expect(store.searchHistory('rechnung', 'ben')).toHaveLength(1);
+    store.close();
+  });
+
   it('ergänzt beim Laden Standardwerte neuer Felder in älteren Objekten', () => {
     const path = join(mkdtempSync(join(tmpdir(), 'jarvos-')), 'jarvos.db');
     new Store(path).dispatch(

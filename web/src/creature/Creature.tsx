@@ -138,15 +138,13 @@ function Creature3D({
 
   if (stage === undefined)
     return (
-      <span
-        className="inline-grid shrink-0 place-items-center"
-        style={{ width: size, height: size }}
-        role="status"
-        aria-busy="true"
-        aria-label={label}
-      >
-        <span className="size-1/2 rounded-full border-2 border-primary border-t-transparent motion-safe:animate-spin" />
-      </span>
+      <Creature2D
+        look={flat}
+        mood="loading"
+        size={size}
+        still={still}
+        {...(label ? { label } : {})}
+      />
     );
   if (!stage)
     return (

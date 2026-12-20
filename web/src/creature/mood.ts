@@ -7,6 +7,7 @@ import { objectsOfKind } from '@jarvos/sdk';
  */
 export const moods = [
   'awake',
+  'loading',
   'listening',
   'thinking',
   'working',
@@ -26,6 +27,7 @@ export const SLEEP_AFTER_MS = 5 * 60_000;
 export interface MoodInput {
   objects: ObjectMap;
   online: boolean;
+  connecting?: boolean;
   account: AccountState | undefined;
   /** Der Nutzer schreibt gerade etwas. */
   typing: boolean;
@@ -54,22 +56,31 @@ function replyMood({ phase, text }: JarvObject<'message'>['data']): Mood {
 export function deriveMood({
   objects,
   online,
+  connecting,
   account,
   typing,
   lastActivity,
   now,
 }: MoodInput): Mood {
+  if (connecting) return 'loading';
   if (!online) return 'worried';
   const streaming = objectsOfKind(objects, 'message').find((m) => m.data.status === 'streaming');
   if (streaming) return replyMood(streaming.data);
+  if (
+    objectsOfKind(objects, 'job').some(
+      ({ data }) => data.state === 'running' && (data.type === 'agent' || data.type === 'process'),
+    )
+  )
+    return 'working';
   if (typing) return 'listening';
 
   const last = latestAgentMessage(objects);
   if (last?.data.status === 'done' && now - Date.parse(last.updatedAt) < HAPPY_MS) return 'happy';
-  if (last?.data.status === 'error') return 'worried';
+  if (last?.data.status === 'error' && now - Date.parse(last.updatedAt) < HAPPY_MS)
+    return 'worried';
   if (account === 'missing' || account === 'rejected') return 'waiting';
   if (last?.data.status === 'done' && last.data.choices.length > 0) return 'waiting';
-  if (now - lastActivity > SLEEP_AFTER_MS) return 'sleeping';
+  if (now - lastActivity >= SLEEP_AFTER_MS) return 'sleeping';
   return 'awake';
 }
 
@@ -77,6 +88,7 @@ export function deriveMood({
 export function nextMoodChange({ objects, lastActivity, now }: MoodInput): number {
   const last = latestAgentMessage(objects);
   const candidates = [lastActivity + SLEEP_AFTER_MS];
-  if (last?.data.status === 'done') candidates.push(Date.parse(last.updatedAt) + HAPPY_MS);
+  if (last?.data.status === 'done' || last?.data.status === 'error')
+    candidates.push(Date.parse(last.updatedAt) + HAPPY_MS);
   return Math.min(...candidates.filter((at) => at > now), Number.POSITIVE_INFINITY);
 }

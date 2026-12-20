@@ -39,7 +39,7 @@ Jeder Knoten lässt sich aufklappen (Tool-Aufrufe, Screenshots, Verbrauch), anha
 ```
 Ereignis → Kontext bauen → Modell → [Tool-Aufrufe → Berechtigung → Ausführen]* → Antwort (kanalgerecht)
                                                 ↘ Subagent starten (eigener Loop, eigenes Kontingent)
-→ Nachbereitung durch das System: Lern-Wächter mit Journal-Zusammenfassung (asynchron)
+→ Nachbereitung durch das System: Lern-Wächter und Volltextsuche
    parallel: Synchronitäts-Wächter beobachtet die Tool-Aufrufe
 ```
 
@@ -116,7 +116,7 @@ Der Prompt sagt dem Agenten außerdem, **wo** er spricht: im **Chat** (dem feste
 <zuhause im arbeitsplatz>/   # frei; der Agent organisiert selbst
 ```
 
-Das **Journal** liegt in der Datenbank, mit Volltextsuche (FTS5), und ist **gemeinsam für den Haushalt**: Eine Trennung je Person würde auch für Gelerntes eigene Regeln verlangen. Statt jeder Nachricht steht dort je Gespräch eine **Zusammenfassung**: Wird ein Gespräch still, schreibt sie der Lern-Wächter im selben Lauf, in dem er nach Gelerntem schaut, in ein bis zwei Sätzen (ohne Modell steht die erste Anfrage da). Dahinter liegt für die Suche der Wortlaut der Nachrichten seit der letzten Zusammenfassung (bis 20.000 Zeichen). Dazu kommen kurze Einträge, wenn Helfer und Prozesse enden, und Durchgänge der Wächter, die etwas bewirkt haben: was der Lern-Wächter abgelegt hat, Hinweise oder Fehler des Synchronitäts-Wächters, jedes Wecken durch den Herzschlag. Ruhige Durchgänge ohne Ergebnis bleiben draußen. Das Lagebild im Prompt sind die letzten zehn Einträge; die **Volltextsuche** geht über Zusammenfassung und Wortlaut und liefert Ausschnitte rund um die Fundstellen, beste Treffer zuerst (wie die Sitzungssuche bei Hermes). Der Agent sucht mit `search_journal`, wenn der Nutzer sich auf etwas bezieht, das nicht im Kontext steht; in der Oberfläche führt ein Eintrag zurück ins Gespräch, solange es noch existiert. Ein älteres Journal mit Anfrage und Antwort je Lauf übernimmt der Core beim Start.
+Die **Gesprächssuche** in der Chat- und Projektübersicht durchsucht die sichtbaren Nachrichten und Hintergrundjobs per Volltext. Treffer aus Nachrichten öffnen das Gespräch an der jeweiligen Stelle. Der Agent nutzt `search_history`; sein Lagebild enthält die Titel und Zeiten der zuletzt aktiven Gespräche und Hintergrundjobs. Das ältere Journal bleibt als Archiv durchsuchbar. Neue Archiv-Einträge enthalten einen Auszug der ersten Anfrage und den Wortlaut, ohne dafür eine Modellzusammenfassung zu erzeugen. Archivierte Umzüge und beendete Hintergrundarbeit bleiben dort auffindbar.
 
 Alles ist **menschenlesbar und versioniert**. In der GUI („🧠 Gedächtnis“) sind Charakter, Nutzer, Regeln und Journal eigene Seiten; die Skills stehen unter „Skills & Tools“, die Dateien des Zuhauses unter „Arbeitsplatz“. Ein früheres Notizbuch zieht beim Start einmalig nach `~/notizbuch/` im Zuhause.
 
@@ -143,6 +143,12 @@ docker run -d --name jarvos-moves --no-healthcheck --restart unless-stopped --re
 Der TLS-Reverse-Proxy derselben Domain leitet ausschließlich `/moves/` an diesen Dienst. WebSocket-Upgrades für `/moves/connect` zulassen, den Authorization-Header weiterreichen, Anfragen bis 3 MiB zulassen und das Protokollieren von Pfaden, Zugangsdaten und Inhalten sowie die Pufferung auf Festplatte ausschalten. Die übrigen Pfade bleiben für den App-Dienst frei. Pro Domain eine Instanz des Umzugsdienstes betreiben. Im Dienst `jarvos` der lokalen Compose-Konfiguration die Umgebungsvariable `JARVOS_RELAY_URL` auf die öffentliche HTTPS-Origin ohne Pfad setzen und den Core neu erstellen. Auf dem Heimgerät ist keine Portfreigabe erforderlich.
 
 Das Ziel ist `/moves/<id>`. Alle Aufrufe sind POST mit JSON und Bearer-Authentifizierung. `/login` liefert das Feld `token`. `/upload` akzeptiert je Anfrage einen eindeutigen relativen Namen und genau eines der Felder `text` oder `base64`. Maximal 512 Einträge, 2 MiB pro Eintrag und 32 MiB insgesamt. Ein identischer erneuter Upload wird mit 200 bestätigt, ein neuer mit 201 und ein Namenskonflikt mit 409. `/finish` bestätigt den Start der Verarbeitung mit 202.
+
+### Memory und Entscheidungen
+
+**Memory** hält auf bis zu 2500 Zeichen knappe Fakten zur Umgebung, Konventionen und kurze Lektionen fest. Der Agent liest es in jedem Gespräch. Er kann dort und in „Über dich“ sowie im Charakter einzelne Einträge ergänzen, ersetzen oder löschen. Ausführliche Verfahren und Stolperfallen gehören in Skills.
+
+Unter **Gedächtnis → Entscheidungen** stehen die ausdrücklich formulierten oder bestätigten Entscheidungen jeder Person, gruppiert nach Thema, mit optionalem Ablaufzeitpunkt. Die Wächter erhalten die aktiven Entscheidungen über denselben Kanal, der bisher die Regeln lieferte. Bestehende Regeln erscheinen als Einträge. Die ursprüngliche Regeldatei bleibt bei der Übernahme erhalten. Haushaltsweite Befehlsfreigaben werden in derselben Ansicht angezeigt und widerrufen.
 
 ## Fähigkeiten: Skills und Werkzeuge
 
@@ -243,7 +249,7 @@ Jarv-OS hat drei **Wächter**. Alle sind bewusst **losgelöst vom Hauptagenten**
 |---------|------|-------|----------|
 | **📚 Lern-Wächter** | nach jeder abgeschlossenen Aufgabe, sobald das Gespräch still ist | Wurde etwas gelernt, das abgelegt werden sollte? | legt in Nutzer, Zuhause oder Skills ab (siehe oben) |
 | **🔄 Synchronitäts-Wächter** | liest laufend mit, prüft jede Stunde | Wird die Aufgabe auf dem vorgesehenen Jarv-OS-Weg gelöst, sodass sie in der Oberfläche sichtbar ist? | Hinweis an den Hauptagenten |
-| **🔌 Ereignis-Wächter** | alle 5 Minuten, wenn verbundene Konten Neues haben | Ist an den neuen Mails und Terminen etwas, das die Person bald wissen sollte? | weckt den Hauptagenten im Chat (siehe [Kapitel 4](04-proaktivitaet.md#verbindungen-und-ereignis-wächter)) |
+| **🔌 Ereignis-Wächter** | jede Minute, wenn verbundene Konten Neues haben | Ist an den neuen Mails und Terminen etwas, das die Person bald wissen sollte? | weckt den Hauptagenten im Chat (siehe [Kapitel 4](04-proaktivitaet.md#verbindungen-und-ereignis-wächter)) |
 
 ### Der Synchronitäts-Wächter
 

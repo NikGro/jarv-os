@@ -404,8 +404,9 @@ export class ClaudeProvider implements AgentProvider {
         if (limit !== undefined) credentials.limit(limit);
         const output = mapSdkMessage(message);
         if (!output) continue;
-        if (output.type === 'done') credentials.report(true);
-        if (output.type === 'error' && output.reason === 'not_connected') credentials.report(false);
+        if (output.type === 'done') credentials.report(true, token);
+        if (output.type === 'error' && output.reason === 'not_connected')
+          credentials.report(false, token);
         yield output;
         if (output.type === 'error') return;
       }

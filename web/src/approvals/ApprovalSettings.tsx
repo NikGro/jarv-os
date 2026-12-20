@@ -1,38 +1,30 @@
-import { ApprovalMode, type ApprovalGrant } from '@jarvos/schema';
-import { TriangleAlert, X } from 'lucide-react';
-import { useState } from 'react';
+import { ApprovalMode } from '@jarvos/schema';
+import { TriangleAlert } from 'lucide-react';
 import { ErrorNote } from '@/components/error-note';
 import { Section } from '@/components/section';
 import { Segmented } from '@/components/segmented';
-import { IconButton } from '@/components/icon-button';
-import { formatDateTime } from '@/format';
+import { routeHref } from '@/router';
+import { Button } from '@/components/ui/button';
 import { useI18n } from '@/i18n';
 import { useSettings } from '@/settings';
 import { useAction } from '@/useAction';
 
 /**
  * Wie streng Befehle des Agenten freigegeben werden, für alle Personen; dazu die
- * Freigaben für heute und für immer, die sich hier zurücknehmen lassen.
+ * Freigaben für heute und für immer stehen bei den Entscheidungen.
  */
 export function ApprovalSettings({ creatureName }: { creatureName: string }) {
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   const settings = useSettings();
   const { run, error } = useAction();
-  // Abgelaufene Freigaben für heute blendet die Seite aus; der Zeitpunkt des Öffnens genügt.
-  const [now] = useState(Date.now);
   if (!settings) return null;
   const { approvals } = settings.data;
-  const grants = approvals.grants.filter((g) => g.until === null || Date.parse(g.until) > now);
   const update = (changes: Partial<typeof approvals>) =>
     void run({
       type: 'object.update',
       id: settings.id,
       changes: { approvals: { ...approvals, ...changes } },
     });
-  const revoke = (grant: ApprovalGrant) => {
-    update({ grants: approvals.grants.filter((g) => g !== grant) });
-  };
-
   return (
     <>
       <Section
@@ -62,33 +54,9 @@ export function ApprovalSettings({ creatureName }: { creatureName: string }) {
         )}
         <ErrorNote error={error} />
       </Section>
-      <Section title={t('approvals.grants')} description={t('approvals.grants.text')}>
-        {grants.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t('approvals.grants.empty')}</p>
-        ) : (
-          <ul className="divide-y">
-            {grants.map((grant) => (
-              <li key={grant.risk} className="flex items-center gap-3 py-2">
-                <div className="grid min-w-0 flex-1 gap-0.5">
-                  <span className="font-medium">{t(`approval.risk.${grant.risk}`)}</span>
-                  <span className="text-sm text-muted-foreground">
-                    {grant.until
-                      ? t('approvals.grants.until', { time: formatDateTime(grant.until, locale) })
-                      : t('approvals.grants.always')}
-                  </span>
-                </div>
-                <IconButton
-                  icon={X}
-                  label={t('approvals.grants.revoke')}
-                  onClick={() => {
-                    revoke(grant);
-                  }}
-                />
-              </li>
-            ))}
-          </ul>
-        )}
-      </Section>
+      <Button asChild variant="link" className="justify-self-start px-0">
+        <a href={routeHref('memory', 'decisions')}>{t('memory.tab.decisions')}</a>
+      </Button>
     </>
   );
 }

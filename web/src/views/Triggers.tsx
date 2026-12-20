@@ -1,6 +1,15 @@
 import { type JarvObject, type Repeat } from '@jarvos/schema';
 import { objectsOfKind } from '@jarvos/sdk';
-import { ChevronRight, CircleAlert, Clock, Link, Plus, SquareTerminal } from 'lucide-react';
+import {
+  ChevronRight,
+  CircleAlert,
+  Clock,
+  Link,
+  Play,
+  Plus,
+  RotateCw,
+  SquareTerminal,
+} from 'lucide-react';
 import { useId, useState } from 'react';
 import { ConfirmButton } from '@/components/confirm-button';
 import { CopyButton } from '@/components/copy-button';
@@ -9,12 +18,14 @@ import { Page, PageHeader } from '@/components/page';
 import { Section } from '@/components/section';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
+import { Textarea } from '@/components/ui/textarea';
 import { formatDateTime } from '@/format';
 import { useI18n } from '@/i18n';
 import { useJarvState } from '@/jarv';
 import { cn } from '@/lib/utils';
 import { useAdvancedMode } from '@/settings';
 import { useAction } from '@/useAction';
+import { useTextDraft } from '@/useTextDraft';
 
 import { WEEK, weekdayName } from './triggerTime.js';
 import { ScheduleForm, WebhookForm, WatcherForm } from './TriggerForms.js';
@@ -23,6 +34,58 @@ type Webhook = JarvObject<'webhook'>;
 type Watcher = JarvObject<'watcher'>;
 type TriggerKind = 'schedule' | 'webhook' | 'watcher';
 type Trigger = JarvObject<TriggerKind>;
+
+function TriggerScript({ trigger, advanced }: { trigger: Trigger; advanced: boolean }) {
+  const { t } = useI18n();
+  const { run, error } = useAction();
+  const current = trigger.data.run;
+  const { draft, setDraft, saving, save } = useTextDraft(
+    current,
+    (content, expected) => {
+      if (current !== expected) return Promise.resolve(undefined);
+      return run({
+        type: 'object.update',
+        id: trigger.id,
+        rev: trigger.rev,
+        changes: { run: content },
+      });
+    },
+    (text) => text.trim(),
+  );
+  return (
+    <details>
+      <summary className="cursor-pointer text-xs font-medium text-muted-foreground">
+        {t('triggers.field.run')}
+      </summary>
+      {advanced ? (
+        <div className="mt-2 grid gap-2">
+          <Textarea
+            aria-label={t('triggers.field.run')}
+            value={draft ?? current}
+            className="font-mono text-xs"
+            onChange={(event) => {
+              setDraft(event.target.value);
+            }}
+          />
+          <Button
+            variant="secondary"
+            size="sm"
+            className="justify-self-start"
+            disabled={draft === null || !draft.trim() || saving}
+            onClick={() => void save()}
+          >
+            {t('common.save')}
+          </Button>
+          <ErrorNote error={error} />
+        </div>
+      ) : (
+        <code className="mt-1 block max-h-64 overflow-auto rounded-lg bg-muted px-2.5 py-1.5 font-mono text-xs break-all whitespace-pre-wrap">
+          {current}
+        </code>
+      )}
+    </details>
+  );
+}
 
 /** Beschreibt, wann ein Zeitplan läuft, z. B. „Mo, Di, Mi um 07:00“. */
 export function describeRepeat(
@@ -78,8 +141,9 @@ function Row({
   children?: React.ReactNode;
 }) {
   const { t } = useI18n();
-  const { run, error } = useAction();
+  const { run, attempt, client, error } = useAction();
   const [open, setOpen] = useState(false);
+  const advanced = useAdvancedMode();
   const details = useId();
   const { id } = trigger;
   const { title, enabled, runError } = trigger.data;
@@ -152,14 +216,17 @@ function Row({
             </>
           )}
           {children}
-          <div className="grid gap-1">
-            <span className="text-xs font-medium text-muted-foreground">
-              {t('triggers.field.run')}
-            </span>
-            <code className="max-h-64 overflow-auto rounded-lg bg-muted px-2.5 py-1.5 font-mono text-xs break-all whitespace-pre-wrap">
-              {trigger.data.run}
-            </code>
-          </div>
+          <Button
+            variant="secondary"
+            className="justify-self-start"
+            size="sm"
+            disabled={!enabled}
+            onClick={() => void attempt(() => client.request('triggers.run', { id }))}
+          >
+            <Play />
+            {t('triggers.runNow')}
+          </Button>
+          <TriggerScript trigger={trigger} advanced={advanced} />
         </div>
       )}
       <ErrorNote error={error} />
@@ -171,7 +238,12 @@ function ScheduleRow({ schedule }: { schedule: Schedule }) {
   const { t, locale } = useI18n();
   const { repeat, enabled, nextRunAt, lastRunAt } = schedule.data;
   const status = enabled
-    ? nextRunAt && t('triggers.next', { time: formatDateTime(nextRunAt, locale) })
+    ? [
+        lastRunAt && t('triggers.ran', { time: formatDateTime(lastRunAt, locale) }),
+        nextRunAt && t('triggers.next', { time: formatDateTime(nextRunAt, locale) }),
+      ]
+        .filter(Boolean)
+        .join(' · ')
     : lastRunAt && repeat.type === 'once'
       ? t('triggers.ran', { time: formatDateTime(lastRunAt, locale) })
       : t('triggers.paused');
@@ -187,6 +259,7 @@ function ScheduleRow({ schedule }: { schedule: Schedule }) {
 
 function WebhookRow({ webhook }: { webhook: Webhook }) {
   const { t, locale } = useI18n();
+  const { attempt, client, error } = useAction();
   const { key, lastCalledAt } = webhook.data;
   const url = `${location.origin}/hooks/${webhook.id}?key=${key}`;
   return (
@@ -207,6 +280,18 @@ function WebhookRow({ webhook }: { webhook: Webhook }) {
         >{`POST ${url}`}</code>
         <CopyButton text={url} label={t('common.copy')} />
       </div>
+      <p className="text-xs text-muted-foreground">{t('triggers.webhook.local')}</p>
+      <ConfirmButton
+        icon={RotateCw}
+        showLabel
+        className="justify-self-start"
+        label={t('triggers.webhook.rotate')}
+        confirmLabel={t('triggers.webhook.rotateConfirm')}
+        onConfirm={() =>
+          void attempt(() => client.request('triggers.rotateWebhook', { id: webhook.id }))
+        }
+      />
+      <ErrorNote error={error} />
     </Row>
   );
 }
@@ -255,8 +340,6 @@ export function Triggers({ creatureName }: { creatureName: string }) {
   return (
     <Page>
       <PageHeader title={t('triggers.title')} />
-      <p className="-mt-2 text-muted-foreground">{t('triggers.hint', { name: creatureName })}</p>
-
       {sections.map(({ kind, icon, items }) => (
         <Section
           key={kind}

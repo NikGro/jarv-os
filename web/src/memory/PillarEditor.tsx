@@ -18,6 +18,7 @@ const WARN_AT = 0.9;
 const texts: Record<Pillar, { hint: MessageKey; label: MessageKey }> = {
   character: { hint: 'memory.character.hint', label: 'memory.tab.character' },
   user: { hint: 'memory.user.hint', label: 'memory.tab.user' },
+  memory: { hint: 'memory.agent.hint', label: 'memory.tab.memory' },
   rules: { hint: 'memory.rules.hint', label: 'memory.tab.rules' },
 };
 

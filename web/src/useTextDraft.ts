@@ -1,9 +1,9 @@
 import { useState } from 'react';
 
 /** Eine Bestätigung gilt nur für die abgeschickte Fassung. */
-export function useTextDraft(
+export function useTextDraft<T>(
   stored: string,
-  write: (content: string, expected: string) => Promise<null | undefined>,
+  write: (content: string, expected: string) => Promise<T | undefined>,
   normalize = (text: string) => text,
 ) {
   const [edit, setEdit] = useState<{ base: string; text: string } | null>(null);

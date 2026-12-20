@@ -394,7 +394,7 @@ export const CONNECTOR_SERVICES: Record<ConnectorProvider, readonly ConnectorSer
 };
 
 /** So oft holt der Core Neues von den verbundenen Konten ab, in Minuten. */
-export const CONNECTOR_POLL_MINUTES = 5;
+export const CONNECTOR_POLL_MINUTES = 1;
 
 /**
  * Eine Verbindung zu einem Konto bei einem Anbieter. Zugangsdaten und der Stand des
@@ -438,10 +438,7 @@ export const DEFAULT_MODELS: ModelChoice = {
  * was er zuletzt gemeldet hat, damit er nicht jede halbe Stunde dasselbe weckt.
  */
 export const SettingsData = z.object({
-  /**
-   * Erweiterter Modus für den ganzen Haushalt. Ohne ihn gelten für technische Einstellungen
-   * feste Empfehlungen (siehe `effectiveSettings`), und der Arbeitsplatz ist nur zum Zuschauen.
-   */
+  /** Schaltet die technischen Bedienelemente für den Haushalt frei. */
   advanced: z.boolean().default(false),
   timezone: z.string().min(1).max(100).nullable().default(null),
   heartbeat: z
@@ -476,23 +473,16 @@ export const SettingsData = z.object({
 
 export type SettingsData = z.output<typeof SettingsData>;
 
-/**
- * Die Einstellungen, die tatsächlich gelten: Im empfohlenen Modus fragt der Agent bei
- * gefährlichen Befehlen nach, Jarv-OS hört selbst zu und liest selbst vor, der
- * Herzschlag schaut alle 30 Minuten, der Synchronitäts-Wächter jede Stunde, die Proaktivität
- * steht auf „mittel“, und jede Rolle hat ihr empfohlenes Modell.
- */
-export function effectiveSettings(data: SettingsData): SettingsData {
-  if (data.advanced) return data;
+/** Technische Werte für das ausdrückliche Zurücksetzen auf die Empfehlungen. */
+export function recommendedSettings(data: SettingsData) {
   return {
-    ...data,
     heartbeat: { ...data.heartbeat, intervalMinutes: DEFAULT_HEARTBEAT_INTERVAL },
     sync: { intervalMinutes: DEFAULT_SYNC_INTERVAL },
     proactivity: DEFAULT_PROACTIVITY,
     models: DEFAULT_MODELS,
     speech: { ...data.speech, engine: 'local' },
     approvals: { ...data.approvals, mode: 'ask' },
-  };
+  } satisfies Partial<SettingsData>;
 }
 
 /**
@@ -600,7 +590,7 @@ export const MessageEvent = z.object({
  */
 /** Was der Lern-Wächter nach einer Antwort abgelegt hat: Wissen über die Person oder einen Skill. */
 export const Learned = z.object({
-  kind: z.enum(['user', 'skill']),
+  kind: z.enum(['user', 'memory', 'skill']),
   /** Der Name des Skills; bei `user` leer. */
   name: z.string().max(100).default(''),
 });

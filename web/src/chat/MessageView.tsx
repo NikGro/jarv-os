@@ -62,7 +62,7 @@ function EventCard({ message }: { message: Message }) {
   const label = t(`chat.event.${event.source}`);
   const Icon = eventIcons[event.source];
   return (
-    <li className="flex justify-center">
+    <li id={`message-${message.id}`} className="flex justify-center">
       <details className="group w-full max-w-md rounded-2xl border bg-card text-sm open:bg-secondary">
         <summary
           title={t('chat.event.details')}
@@ -196,7 +196,7 @@ function LearnedNote({ learned }: { learned: readonly Learned[] }) {
           }
           className="rounded-full bg-muted px-2 py-0.5 transition-colors hover:text-foreground"
         >
-          {kind === 'user' ? t('chat.learned.user') : t('chat.learned.skill', { name })}
+          {kind === 'skill' ? t('chat.learned.skill', { name }) : t(`chat.learned.${kind}`)}
         </a>
       ))}
     </p>
@@ -245,7 +245,7 @@ export function MessageView({
 
   if (role === 'user') {
     return (
-      <li className="group flex flex-col items-end gap-1">
+      <li id={`message-${message.id}`} className="group flex flex-col items-end gap-1">
         <div className="max-w-[min(85%,620px)] rounded-[20px_20px_6px_20px] border bg-secondary px-4 py-2.5 break-words whitespace-pre-wrap">
           {text}
         </div>
@@ -264,7 +264,10 @@ export function MessageView({
   const working = streaming && !text;
 
   return (
-    <li className="group grid grid-cols-[minmax(0,1fr)] content-start gap-2.5">
+    <li
+      id={`message-${message.id}`}
+      className="group grid grid-cols-[minmax(0,1fr)] content-start gap-2.5"
+    >
       {chips.length > 0 && (
         <ul className="flex flex-wrap gap-1.5" aria-label={t('chat.tools')}>
           {chips.map(([label, count], index) => (

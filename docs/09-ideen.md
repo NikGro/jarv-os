@@ -6,46 +6,18 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. **Jet
 
 ### Wesen
 
-- **Ladekreis mittig:** Der Ladekreis beim Öffnen der Seite zum Wesen sitzt auf dem Handy nicht mittig.
-- **Animationen:**
-  - Das Zwinkern bekommt ein, zwei Bilder mehr, damit es flüssig wirkt.
-  - **Schlafen:** Augen zu, „Zzz“ steigt auf; bleibt, solange Jarv nichts tut.
-  - **Arbeiten:** bleibt, bis die Arbeit fertig ist. Idee: Vor den Augen erscheint ein leuchtender, halbtransparenter Bildschirm in der Luft, über den Codezeilen laufen; oder die Augen werden zu vorbeiscrollenden Codezeichen.
-  - **Laden:** Ladekreise als Augen, solange etwas lädt.
-  - Gefühle wie fröhlich, traurig oder „Idee“ sind kurz und enden von selbst; Nachdenken darf länger dauern. Heute bleibt das Wesen etwa auf „traurig“ stehen, wenn das Kontingent des Abos aufgebraucht ist.
-- **Hochwertigere Extras:** Manche Extras haben keine Textur, die Krone wirkt billig. Die 3D-Modelle der Extras mit mehr Sorgfalt gestalten (Form, Material, Textur).
+- **Hochwertigere Extras:** Die übrigen 3D-Extras auf Form, Material und Textur prüfen. Die Krone wurde überarbeitet.
 - **Stimmen:** Die Stimmen zum Vorlesen klingen gruselig. Bessere, freundlichere Stimmen suchen und passend zum Wesen einstellen.
 
 ### Oberfläche
 
-- **Verlauf statt Balken oben und unten:** Im Chat und auf dem Handy in fast allen Ansichten liegt oben hinter der Leiste mit dem Wesen ein Balken in Hintergrundfarbe mit Verlauf, unten hinter dem Eingabefeld ebenso. Stattdessen gibt es dort keinen farbigen Balken mehr: Der Inhalt darunter wird mit einem Verlauf allmählich weichgezeichnet (Blur).
-- **„Mehr“ statt „Optionen“:** Gedächtnis sowie Skills & Tools wandern aus der unteren Leiste in das Menü, das bisher „Optionen“ heißt und dann „Mehr“ heißt. Das Menü wird in Gruppen gegliedert, etwa „Einstellungen“ und eine allgemeinere Gruppe für Gedächtnis, Skills & Tools und den Tresor (der Tresor ist keine Einstellung).
-- **Werkzeuge:** „Werkzeuge“ bekommt eine Suchleiste wie „Skills“. Die Zeile „Zuletzt abgeholt“ mit Datum und Uhrzeit fällt bei den Verbindungen weg. Die Kacheln sind möglichst alle gleich groß.
 - **Weniger Erklärtexte:** Überall stehen zu viele Erklärungen, etwa der lange Text unter „Auslöser“ („Jarv meldet sich auch von selbst. Jeder Auslöser hat einen Anlass …“). Auf ein Minimum kürzen.
-- **Erweiterte Einstellungen als eigener Menüpunkt:** Alle Einstellungen des erweiterten Modus stehen gesammelt in einem eigenen Menüpunkt mit Untermenü, statt verstreut in den Einstellungen. Dort gibt es einen Knopf „Zurücksetzen“, der alles wieder auf die Empfehlung stellt, und einen dauerhaften Hinweis, dass Jarv-OS sich mit geänderten Einstellungen anders verhalten kann als empfohlen. Was man dort einstellt, bleibt gültig; heute setzt der empfohlene Modus etwa die Freigaben still auf „Gefährliche“ zurück.
-- **Freigabe trotz „Alles frei“:** Jarv fragte nach einer Erlaubnis für einen Befehl, obwohl im erweiterten Modus „Alles frei“ eingestellt war. Nachstellen und beheben. Wahrscheinlich steckte der empfohlene Modus dahinter (siehe „Erweiterte Einstellungen“): Ist er aktiv, gilt „Gefährliche“, egal was eingestellt ist.
-- **Fehler: Unterste Nachricht verdeckt:** Wird das Eingabefeld im Chat mehrzeilig, verdeckt es irgendwann die unterste Nachricht. Ebenso verdeckt der Hinweis, dass das Kontingent aufgebraucht ist, die unterste Nachricht. Der Verlauf muss in beiden Fällen um die zusätzliche Höhe nachrücken.
-- **Fehler: Claude-Konto „nicht geprüft“:** Unter „Claude-Konto“ steht nach einiger Zeit plötzlich wieder „nicht geprüft“, obwohl die Prüfung vorher grün war. Der geprüfte Zustand muss erhalten bleiben, bis eine neue Prüfung etwas anderes ergibt.
 
 ### Gedächtnis und Entscheidungen
 
-- **Aufbau des Gedächtnisses:** Heute gibt es zwei Reiter für dasselbe: „Regeln“ ist eine Freitextdatei mit 2000 Zeichen Limit, „Entscheidungen“ zeigt dieselbe Datei Zeile für Zeile (zum Löschen) und dazu die Freigaben für Befehle. Künftig gibt es, ähnlich wie bei Hermes:
-  - **Charakter:** wer Jarv ist, Ton und Persönlichkeit. Zeichenlimit wie bisher.
-  - **Über dich:** wer die Person ist, auch Name, Geburtstag und Wohnort (siehe „Konto“) und wie sie Jarvs Verhalten mag. Zeichenlimit wie bisher.
-  - **Memory:** Jarvs eigene Notizen, wie `MEMORY.md` bei Hermes: Wissen über die Umgebung, Konventionen und Lektionen, die weder etwas über die Person sind noch ein ganzer Ablauf („auf diesem NAS gibt es kein `sudo`“) Steht immer im Prompt, mit 2500 Zeichen Limit, ähnlich wie Hermes (2200). Ist es voll, fasst Jarv zusammen und räumt Veraltetes weg; Ausführliches gehört in Skills.
-  - **Entscheidungen:** eine echte Liste einzelner Entscheidungen, jede als kurzer Text, ohne Zeichenlimit, einzeln löschbar, mit eigener Ansicht in der Oberfläche. Der Reiter „Regeln“ entfällt.
-  - **Skills:** Abläufe und Stolperfallen, wie bisher.
-- **In Abschnitten arbeiten:** Jarv schreibt Charakter, Über dich und Memory nicht jedes Mal als ganzen Text neu, sondern ergänzt, ändert oder löscht einzelne Abschnitte bzw. Einträge, wie Hermes. Ist das Limit erreicht, fasst er zusammen oder räumt Veraltetes weg.
-- **Was wohin gehört:** Im Prompt von Jarv und vom Lern-Wächter steht eine klare Zuordnung: Etwas über die Person, auch abgeleitet („mag kurze Antworten“), kommt in Über dich; Ton und Persönlichkeit in den Charakter; kurzes Umgebungswissen und Lektionen ins Memory; Fähigkeiten, also wie man etwas erledigt, und ausführliches Gelerntes dazu in Skills. Skills sind damit auch Jarvs Wissensspeicher. Eine Entscheidung entsteht nur, wenn die Person sie selbst ausgesprochen hat, meist als Antwort auf Jarvs Frage oder Meldung („nie wieder melden“, „bis Jahresende nicht“, „Befehl für immer erlauben“). Jarv leitet nie eine aus ihrem Verhalten ab, und der Lern-Wächter schreibt keine.
-- **Kategorien:** Jarv ordnet die Entscheidungen in wenige, grobe Kategorien ein, die er selbst anlegt. Bei einer neuen Entscheidung prüft er zuerst, ob eine vorhandene Kategorie grob passt, und legt nur dann eine neue an. Im Prompt stehen dafür keine festen Zahlen.
-- **Ablaufdatum:** Eine Entscheidung kann bis zu einem festen Zeitpunkt gelten („keine Werbung für Autos bis Jahresende“); sagt die Person „für einen Tag“, rechnet Jarv den Zeitpunkt aus. Zeiträume wie „nur im September“ gibt es vorerst nicht. Abgelaufene Entscheidungen verschwinden.
-- **Freigaben als Entscheidungen:** Die Freigaben für Befehle („für heute“, „für immer“) werden echte Entscheidungen mit Ablaufdatum statt einer eigenen Liste in den Einstellungen.
-- **Wer sie liest:** Der Ereignis-Wächter, der Aufgaben-Wächter und der Synchronitäts-Wächter lesen die Entscheidungen, wie heute die Regeln.
-- **Suche statt Journal, wie bei Hermes:** Der Reiter „Journal“ fällt weg, ebenso die Zusammenfassung jedes Gesprächs durch den Lern-Wächter, die bei jedem Gespräch Tokens kostet. Gespeichert bleibt der volle Wortlaut aller Gespräche und dessen, was Helfer, Prozesse und Wächter getan haben, mit Volltextsuche.
-  - **In der Oberfläche:** eine Suche in der Übersicht mit dem Chat und den Projekten; ein Treffer öffnet das Gespräch an der Stelle.
-  - **Für Jarv:** wie die Sitzungssuche von Hermes. Sein Suchwerkzeug durchsucht alle Gespräche und die Hintergrundarbeit; erst bei einer Suche fasst ein günstiges Modell die Treffer zusammen, statt jedes Gespräch vorab.
-  - **Lagebild:** Statt der zehn neuesten Journal-Einträge stehen im Prompt die zuletzt aktiven Gespräche und Hintergrundaufgaben mit Titel und Zeit.
-- **Reiterleiste ohne Scrollleiste:** Wischt man auf dem Handy durch die Reiter des Gedächtnisses, erscheint eine Scrollleiste. Sie soll dort nicht erscheinen.
+- **Freigaben als Entscheidungen:** Freigaben für Befehle erscheinen bereits bei den Entscheidungen. Die Datenquelle für Freigaben und ausdrückliche Nutzerentscheidungen vereinheitlichen.
+- **Wer sie liest:** Der künftige Aufgaben-Wächter soll dieselben Entscheidungen lesen wie der Ereignis- und der Synchronitäts-Wächter.
+- **Suche statt Journal, wie bei Hermes:** Die Volltextsuche in der Gesprächsübersicht, das Springen zur Nachricht, das Werkzeug für Jarv und das Lagebild aus Titeln und Zeiten sind vorhanden. Der Lern-Wächter erstellt keine Modellzusammenfassungen mehr. Das historische Journal bleibt vorerst als Archiv zugänglich. Archivtreffer in die neue Suche integrieren und Suchtreffer bei Bedarf durch ein günstiges Modell zusammenfassen.
 
 ### Wächter
 
@@ -56,10 +28,9 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. **Jet
 - **Aufgaben vereinfachen:** Eine Aufgabe hat nur noch Titel, Inhalt und einen Status. **Offen** heißt: wird gerade bearbeitet oder steht an. **Pausiert** heißt: wurde angehalten, Jarv fragt nicht laufend nach und der Aufgaben-Wächter lässt sie liegen. Soll es zu einer bestimmten Zeit weitergehen, legt Jarv dafür einen einmaligen Auslöser an, der sich danach selbst löscht. **Geschlossen** heißt erledigt. Der Inhalt ist Freitext und wird laufend aktualisiert: Fortschritt, Stand, Begründungen, woran es hängt; daraus liest man den Fortschritt ab (keine geschätzten Prozent), und darin stehen auch die Abnahmekriterien für den Richter. Der Status ersetzt die heutigen Felder `done` und `mode`, die sich widersprechen können; `owner` fällt mit dem einen Konto weg. Unteraufgaben, Fälligkeit und Priorität gibt es bewusst nicht: Termine gehören in den Kalender, Erinnerungen in die Erinnerungen. Dabei den veralteten Doku-Kommentar über `TaskData` entfernen.
 - **Ereignis-Wächter mit Eigeninitiative:**
   - **Stündlich** (im erweiterten Modus einstellbar) schaut er mit einem günstigen Modell selbst nach, was es Neues oder bald Anstehendes gibt: in den verbundenen Konten und über Skills, aus denen Neuigkeiten kommen können. Er entscheidet selbst, was er nachsieht; es gibt keine Liste dafür und keine Auslöser im Hintergrund. Was er schon gesehen hat, merkt er sich, damit er nichts doppelt meldet.
-  - **Abholen jede Minute statt Push:** Die eingebauten Verbindungen werden jede Minute statt alle 5 Minuten abgeholt, ohne KI. Push ist bewusst nicht vorgesehen, auch künftig nicht: Abholen funktioniert mit jeder Quelle gleich, braucht keinen zentralen Server und keine öffentliche Adresse. Jeder Konnektor filtert schon an der Quelle ohne KI (bei Mail nur neue Mails im Posteingang, bei Home Assistant nur Benachrichtigungen und Alarme) und meldet Neues in den gemeinsamen Eingang des Ereignis-Wächters. Konnektoren ohne Neuigkeiten (Texterkennung, Suche …) werden nicht abgeholt.
+  - **Abholen jede Minute statt Push:** Die eingebauten Verbindungen werden bereits minütlich ohne KI abgeholt. Push ist bewusst nicht vorgesehen, auch künftig nicht: Abholen funktioniert mit jeder Quelle gleich, braucht keinen zentralen Server und keine öffentliche Adresse. Jeder Konnektor filtert schon an der Quelle ohne KI (bei Mail nur neue Mails im Posteingang, bei Home Assistant nur Benachrichtigungen und Alarme) und meldet Neues in den gemeinsamen Eingang des Ereignis-Wächters. Konnektoren ohne Neuigkeiten (Texterkennung, Suche …) werden nicht abgeholt.
   - **Prüfung innerhalb derselben Minute:** Was neu ankommt, prüft der Ereignis-Wächter sofort; was in derselben Minute zusammenkommt, in einem Lauf. Das Bündeln über 15 Minuten fällt weg.
   - **Immer gegen die Entscheidungen:** Bevor er Jarv weckt, prüft er jedes Mal gegen die Entscheidungsliste.
-- **Statusfarben:** In der Ansicht der Wächter zeigt jeder Wächter seinen Zustand als Farbe: Grün läuft, Gelb schläft, Rot ist unerwartet gestoppt.
 
 ### Konnektoren, MCP-Server und Skills
 
@@ -87,16 +58,11 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. **Jet
 ### Auslöser
 
 - **Drei Arten bleiben:** Zeit, Webhook und Ereignis. Sie unterscheiden sich danach, wer wacht: Bei Zeit hält Jarv-OS die Uhr, beim Webhook hält Jarv-OS eine Adresse bereit, beim Ereignis wacht ein Skript selbst (etwa `tail` auf eine Datei). Die Vorhaben „ohne feste Typen“ und „von Jarv gepflegte Kategorien“ entfallen.
-- **Aufbau einer Karte:** oben, wann ausgelöst wird (bei Zeit Schalter für die üblichen Fälle und ein lesbarer Satz, das rohe Cron-Feld nur im erweiterten Modus), darunter, was dann passiert. Das ist immer ein Skript, das Jarv bei Bedarf mit `jarvos-prompt` weckt. Das Skript ist eingeklappt und nur im erweiterten Modus bearbeitbar. Als lesbare Beschreibung dient der vorhandene Pflichttitel, damit auch von Hand angelegte Auslöser verständlich sind. Jede Karte hat einen Ein-Aus-Schalter, „Zuletzt ausgelöst“ und „Jetzt ausführen“.
+- **Aufbau einer Karte:** oben, wann ausgelöst wird (bei Zeit Schalter für die üblichen Fälle und ein lesbarer Satz, das rohe Cron-Feld nur im erweiterten Modus), darunter, was dann passiert. Das ist immer ein Skript, das Jarv bei Bedarf mit `jarvos-prompt` weckt. Das Skript ist eingeklappt und nur im erweiterten Modus bearbeitbar. Als lesbare Beschreibung dient der vorhandene Pflichttitel, damit auch von Hand angelegte Auslöser verständlich sind. Ein-Aus-Schalter, „Zuletzt ausgelöst“, manuelle Ausführung und ein eingeklappter Skriptbereich sind vorhanden. Das rohe Cron-Feld ist offen.
 - **Sonderfälle bei Zeit:**
   - War Jarv-OS zur Startzeit aus, wird einmal nachgeholt, wenn es höchstens wenige Stunden her ist, sonst ausgelassen. Nie mehrfach nachholen.
-  - Bei der Zeitumstellung läuft ein Auslöser genau einmal.
-  - Läuft der vorige Lauf noch, wird der nächste ausgelassen und vermerkt.
   - Mehrere Auslöser in derselben Minute bekommt Jarv gebündelt in einem Lauf.
-  - Einmalige Auslöser in der Vergangenheit werden beim Anlegen abgelehnt.
 - **Sonderfälle beim Webhook:**
-  - Knopf „Neue Adresse“, die alte wird ungültig.
-  - Höchstens ein Lauf pro Minute, weitere Aufrufe werden gebündelt. Die Größe ist begrenzt, Überlanges wird mit Vermerk abgeschnitten.
   - Die Karte zeigt, ob die Adresse nur im Heimnetz gilt. Aus dem Internet erreichbar wird sie später über den zentralen Server (siehe Zukunft).
 - **Sonderfälle beim Ereignis:**
   - Stürzt das Skript ab, startet Jarv-OS es mit wachsender Pause neu, Status rot. Nach mehreren Fehlschlägen hört es auf und sagt Jarv Bescheid.
@@ -109,7 +75,6 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. **Jet
   - Wird ein Auslöser gelöscht, während er läuft, endet der Lauf sofort.
   - Bricht ein Skript, weil sich ein Skill oder Konnektor geändert hat, wird der Status rot. Der Synchronitäts-Wächter merkt es beim Abgleich des Bestands.
   - Ein Wegwerf-Auslöser einer Aufgabe verschwindet, wenn die Aufgabe geschlossen wird.
-  - „Jetzt ausführen“ startet bei einem Ereignis-Auslöser den Ablauf einmal mit einer Testzeile.
 
 ### Konto und KI-Anbieter
 
