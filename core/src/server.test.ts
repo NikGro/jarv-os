@@ -99,6 +99,7 @@ async function startCore(): Promise<TestCore> {
     webhook: (id, key, payload) => proactive.webhook(id, key, payload),
     rpc: createRpcHandler({
       ...context,
+      provider,
       proactive,
       catalog: new SkillCatalog(context.skills, []),
       migration: new Migration({
@@ -405,58 +406,53 @@ describe('Anmeldung', () => {
   });
 });
 
-describe('Konten', () => {
-  it('zeigt jeder Person nur ihre eigenen Gespräche und Aufgaben', async () => {
+describe('Ein Konto pro Installation', () => {
+  it('erlaubt weitere Geräte für dasselbe Konto und sperrt neue Personen', async () => {
     const core = await startCore();
-    const anna = connect(core);
-    await waitFor(anna, (s) => s.status === 'online');
-    const annaId = (await anna.request('people.list', {}))[0]?.id ?? '';
-    const ben = await anna.request('people.create', { username: 'Ben', password: 'passwort ben' });
-    expect(ben.username).toBe('ben');
-    const benClient = connect(
-      core,
-      await core.access.login('ben', 'passwort ben', { kind: 'app', name: 'Handy' }, 'x'),
-    );
-    await waitFor(benClient, (s) => s.status === 'online');
-
-    const own = await anna.dispatch({
-      type: 'object.create',
-      kind: 'conversation',
-      data: { owner: ben.id },
-    });
-    const task = await anna.dispatch({
+    const client = connect(core);
+    await waitFor(client, (state) => state.status === 'online');
+    const [person] = await client.request('people.list', {});
+    expect(person?.current).toBe(true);
+    await expect(
+      client.request('people.create', { username: 'Ben', password: 'passwort ben' }),
+    ).rejects.toThrow('ein Konto');
+    expect(
+      (await post(core, '/register', { username: 'Ben', password: 'passwort ben' })).status,
+    ).toBe(410);
+    const task = await client.dispatch({
       type: 'object.create',
       kind: 'task',
       data: { title: 'Müll' },
     });
-    const state = await waitFor(anna, (s) => s.objects[task] !== undefined);
-    // Wer etwas anlegt, dem gehört es, egal was mitgeschickt wird
-    expect(state.objects[own]?.data).toMatchObject({ owner: annaId, kind: 'project' });
-    expect(state.objects[task]?.data).toMatchObject({ owner: annaId });
+    const state = await waitFor(client, (current) => current.objects[task] !== undefined);
+    expect(state.objects[task]?.data).toMatchObject({ owner: person?.id });
+    expect(core.reset).not.toHaveBeenCalled();
+  });
 
-    // Was allen gehört (das Wesen), sieht Ben; Annas Gespräch und Aufgabe nicht
-    await waitFor(benClient, (s) => Object.values(s.objects).some((o) => o.kind === 'creature'));
-    expect(benClient.state.objects[own]).toBeUndefined();
-    expect(benClient.state.objects[task]).toBeUndefined();
+  it('sperrt den Betrieb mit mehreren Alt-Konten bis zur ausdrücklichen Admin-Bestätigung', async () => {
+    const core = await startCore();
+    const adminId = core.access.authenticate(core.token)?.accountId ?? '';
+    await core.access.createAccount('ben', 'passwort ben', 'user', adminId);
+    const admin = connect(core);
+    const ben = connect(
+      core,
+      await core.access.login('ben', 'passwort ben', { kind: 'app', name: 'Handy' }, 'x'),
+    );
+    await Promise.all(
+      [admin, ben].map((client) => waitFor(client, (state) => state.status === 'online')),
+    );
+    expect(admin.state.objects).toEqual({});
+    expect(ben.state.objects).toEqual({});
+    expect(await admin.request('people.list', {})).toHaveLength(2);
+    await expect(admin.request('account.status', {})).rejects.toThrow('Werksreset');
     await expect(
-      benClient.dispatch({
-        type: 'object.create',
-        kind: 'message',
-        data: { conversationId: own, role: 'user', text: 'Hallo' },
-      }),
-    ).rejects.toThrow('Gespräch nicht gefunden');
-    await expect(benClient.dispatch({ type: 'object.delete', id: own })).rejects.toThrow(
-      'nicht gefunden',
+      admin.dispatch({ type: 'object.create', kind: 'task', data: { title: 'Müll' } }),
+    ).rejects.toThrow('Werksreset');
+    await expect(ben.request('system.reset', { confirmation: 'reset' })).rejects.toThrow(
+      'Administratoren',
     );
-    const main = core.chat.ensureMain(annaId);
-    await expect(anna.dispatch({ type: 'object.delete', id: main })).rejects.toThrow(
-      'Hauptchat bleibt',
-    );
-
-    await anna.request('people.remove', { id: ben.id });
-    await waitFor(benClient, (s) => s.status === 'unauthorized');
-    // Das letzte Konto zu entfernen setzt Jarv-OS zurück
-    expect(await anna.request('people.remove', { id: annaId })).toBeNull();
+    expect(core.reset).not.toHaveBeenCalled();
+    expect(await admin.request('system.reset', { confirmation: 'reset' })).toBeNull();
     expect(core.reset).toHaveBeenCalledOnce();
   });
 });

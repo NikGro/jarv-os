@@ -1,9 +1,7 @@
 import {
-  INVITE_ROUTE,
   PASSWORD_MIN_LENGTH,
   type AuthStatus,
   type LoginRequest,
-  type RegisterRequest,
   type SessionInfo,
 } from '@jarvos/schema';
 import { useEffect, useState, type SubmitEvent } from 'react';
@@ -67,17 +65,7 @@ export function PasswordField({
   );
 }
 
-/** Der Code eines Einladungslinks (`#einladung/<code>`), falls die Seite über einen geöffnet wurde. */
-function inviteCode(): string | null {
-  const [route, code] = window.location.hash.replace(/^#\/?/, '').split('/');
-  return route === INVITE_ROUTE && code ? decodeURIComponent(code) : null;
-}
-
-/**
- * Erster Start: erstes Konto anlegen. Über einen Einladungslink: ein eigenes Konto anlegen.
- * Sonst mit Benutzername und Passwort anmelden. Nach Erfolg setzt der Core das
- * Sitzungs-Cookie, und der Client verbindet sich neu.
- */
+/** Richtet beim ersten Start das Konto ein und meldet anschließend jedes Gerät damit an. */
 export function AuthScreen() {
   const { t } = useI18n();
   const jarv = useClient();
@@ -106,8 +94,7 @@ export function AuthScreen() {
     };
   }, [jarv, t]);
 
-  const [invite] = useState(inviteCode);
-  const mode = status?.configured === false ? 'setup' : invite ? 'register' : 'login';
+  const mode = status?.configured === false ? 'setup' : 'login';
   // Wer ein neues Konto anlegt, wiederholt das Passwort
   const setup = mode !== 'login';
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
@@ -118,10 +105,8 @@ export function AuthScreen() {
     }
     setPending(true);
     setError(null);
-    authPost(mode, { username, password, ...(mode === 'register' ? { invite } : {}) } satisfies
-      LoginRequest | RegisterRequest)
+    authPost(mode, { username, password } satisfies LoginRequest)
       .then(() => {
-        if (mode === 'register') window.history.replaceState(null, '', '#');
         jarv.reconnect();
       })
       .catch((e: unknown) => {
@@ -313,6 +298,72 @@ export function AccessSettings() {
       <Section title={t('access.change')}>
         <ChangePassword />
       </Section>
+      <Section title={t('people.reset.title')} description={t('people.reset.hint')}>
+        <FactoryReset />
+      </Section>
     </>
+  );
+}
+
+function FactoryReset() {
+  const { t } = useI18n();
+  const jarv = useClient();
+  const [error, setError] = useState<string | null>(null);
+  const [resetting, setResetting] = useState(false);
+  return (
+    <div className="grid justify-items-start gap-2">
+      {resetting ? (
+        <p role="status">{t('access.resetPending')}</p>
+      ) : (
+        <ConfirmButton
+          showLabel
+          label={t('people.reset.action')}
+          confirmLabel={t('people.reset.confirm')}
+          onConfirm={() => {
+            setResetting(true);
+            setError(null);
+            jarv.request('system.reset', { confirmation: 'reset' }).catch((failure: unknown) => {
+              setError(failure instanceof Error ? failure.message : String(failure));
+              setResetting(false);
+            });
+          }}
+        />
+      )}
+      <ErrorNote error={error} />
+    </div>
+  );
+}
+
+export function LegacyInstallation({ canReset }: { canReset: boolean }) {
+  const { t } = useI18n();
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <main className="grid min-h-dvh place-items-center overflow-y-auto p-4">
+      <section className="grid w-full max-w-lg gap-4 rounded-3xl border bg-card p-7 shadow-xl">
+        <h1 className="text-xl font-semibold">{t('access.resetRequired')}</h1>
+        <p>{t('access.resetRequiredHint')}</p>
+        {canReset ? (
+          <>
+            <p className="text-sm text-muted-foreground">{t('people.reset.hint')}</p>
+            <FactoryReset />
+          </>
+        ) : (
+          <p>{t('access.resetNeedsAdmin')}</p>
+        )}
+        <Button
+          variant="secondary"
+          className="justify-self-start"
+          onClick={() => {
+            authPost('logout', {}).catch((failure: unknown) => {
+              setError(failure instanceof Error ? failure.message : String(failure));
+            });
+          }}
+        >
+          <LogOut />
+          {t('access.logout')}
+        </Button>
+        <ErrorNote error={error} />
+      </section>
+    </main>
   );
 }

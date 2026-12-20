@@ -13,7 +13,6 @@ import { SyncWatcher } from './agent/sync-watcher.js';
 import { EventWatcher } from './agent/event-watcher.js';
 import { createConnectorTools } from './agent/connector-tools.js';
 import { Connectors } from './connectors/connectors.js';
-import { createProfileTools } from './agent/profile-tools.js';
 import { createTools } from './agent/tools.js';
 import { createVaultTools } from './agent/vault-tools.js';
 import { createBrowserTools } from './agent/browser-tools.js';
@@ -118,7 +117,7 @@ const proactive = new Proactive({
   },
   store,
   jobs,
-  ready: () => ['unchecked', 'working'].includes(account.status().state),
+  ready: () => !access.resetRequired && ['unchecked', 'working'].includes(account.status().state),
   mainConversation: (owner): string | null => {
     const person = personOf(owner);
     return person ? chat.ensureMain(person) : null;
@@ -131,7 +130,6 @@ const proactive = new Proactive({
 });
 const ownTools = [
   ...createTools(context),
-  ...createProfileTools(access),
   ...createVaultTools(context.vault),
   ...createConnectorTools(connectors),
   ...createCatalogTools(catalog),
@@ -175,14 +173,13 @@ const syncWatcher = new SyncWatcher({
   intervalMinutes: () => currentSettings(store).sync.intervalMinutes,
   rules: (owner) => context.knowledge.read('rules', owner),
 });
-syncWatcher.start();
 const eventWatcher = new EventWatcher({
   dir: join(config.dataDir, 'geheim'),
   exists: (owner) => access.people().some((person) => person.id === owner),
   connectorExists: (id) => store.get(id)?.kind === 'connector',
   provider,
   jobs,
-  ready: () => ['unchecked', 'working'].includes(account.status().state),
+  ready: () => !access.resetRequired && ['unchecked', 'working'].includes(account.status().state),
   proactivity: () => currentSettings(store).proactivity,
   rules: (owner) => context.knowledge.read('rules', owner),
   mainConversation: (owner) => chat.ensureMain(owner),
@@ -219,26 +216,38 @@ const settlePeople = (): void => {
   }
   for (const person of people) chat.ensureMain(person.id);
 };
-finishRemovals({ ...context, access, migration });
-connectors.start();
-settlePeople();
-access.changes.subscribe(() => {
-  eventWatcher.prune();
-  syncWatcher.prune();
-  settlePeople();
-});
-proactive.start();
 const sweeper = new TaskSweeper(store);
-sweeper.start();
 const watchers = new Watchers({
   store,
   open: openWatch,
+  failed: ({ id, data: { owner, title } }) => {
+    proactive.event(
+      owner,
+      'watcher',
+      title,
+      'This script trigger stopped after repeated failures and was disabled. Tell the user briefly and offer to check the trigger.',
+      id,
+    );
+  },
   wake: (id, lines, skipped) => {
     proactive.watched(id, lines, skipped);
   },
 });
-watchers.start();
-if (workspace) {
+if (!access.resetRequired) {
+  finishRemovals({ ...context, access, migration });
+  settlePeople();
+  access.changes.subscribe(() => {
+    eventWatcher.prune();
+    syncWatcher.prune();
+    settlePeople();
+  });
+  connectors.start();
+  syncWatcher.start();
+  proactive.start();
+  sweeper.start();
+  watchers.start();
+}
+if (workspace && !access.resetRequired) {
   moveNotebook(join(config.dataDir, 'wissen', 'notizbuch'), workspace).then(
     (count) => {
       if (count > 0) console.log(`Notizbuch mit ${String(count)} Dateien ins Zuhause übertragen`);
@@ -255,6 +264,7 @@ const server = createCoreServer(store, access, {
   speech,
   rpc: createRpcHandler({
     ...context,
+    provider,
     proactive,
     catalog,
     migration,

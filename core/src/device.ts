@@ -91,7 +91,7 @@ export function handleDevice(
     const screen: DeviceScreen = {
       configured: access.configured,
       addresses: list,
-      invite: access.configured ? access.deviceInvite() : null,
+      invite: null,
     };
     response.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
     response.end(JSON.stringify(screen));

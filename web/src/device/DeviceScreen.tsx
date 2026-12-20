@@ -1,13 +1,12 @@
-import { DEVICE_SCREEN_PATH, inviteLink, type DeviceScreen as Screen } from '@jarvos/schema';
+import { DEVICE_SCREEN_PATH, type DeviceScreen as Screen } from '@jarvos/schema';
 import { useEffect, useState } from 'react';
 import { QrCode } from '@/components/qr-code';
 import { Creature } from '@/creature/Creature';
-import { formatTime } from '@/format';
 import { useI18n } from '@/i18n';
 
 /** Pfad der Web-GUI, den der Browser am Gerät öffnet: `#/geraet`. */
 const DEVICE_ROUTE = 'geraet';
-/** So oft holt der Bildschirm Adressen und Einladung neu. */
+/** So oft holt der Bildschirm seine Adressen neu. */
 const REFRESH_MS = 60 * 1000;
 
 export function isDeviceScreen(hash: string): boolean {
@@ -57,7 +56,7 @@ function Code({ text, title, hint }: { text: string; title: string; hint: string
  * Einladung für ein Administratorkonto, falls man sich ausgesperrt hat.
  */
 export function DeviceScreen() {
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   const state = useDeviceScreen();
   const screen = state && 'screen' in state ? state.screen : null;
   const address = screen?.addresses[0];
@@ -84,15 +83,6 @@ export function DeviceScreen() {
               title={screen.configured ? t('device.open') : t('device.setup')}
               hint={t('device.scan')}
             />
-            {screen.invite && (
-              <Code
-                text={inviteLink(address, screen.invite.code)}
-                title={t('device.invite')}
-                hint={t('device.invite_hint', {
-                  time: formatTime(screen.invite.expiresAt, locale),
-                })}
-              />
-            )}
           </div>
         )}
       </div>

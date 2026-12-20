@@ -28,6 +28,86 @@ function Activity({ summary }: { summary: ConversationSummary }) {
   );
 }
 
+function HistoryResults({
+  query,
+  onNavigate,
+}: {
+  query: string;
+  onNavigate?: (() => void) | undefined;
+}) {
+  const { t, locale } = useI18n();
+  const search = useRemote('history.search', { query }, null);
+  const { attempt, client, error } = useAction();
+  const [summarizing, setSummarizing] = useState(false);
+  const [summary, setSummary] = useState<string | null | undefined>(undefined);
+
+  const summarize = async () => {
+    setSummarizing(true);
+    try {
+      const result = await attempt(() =>
+        client.request('history.summarize', {
+          query,
+          language: locale.startsWith('de') ? 'de' : 'en',
+        }),
+      );
+      setSummary(result);
+    } finally {
+      setSummarizing(false);
+    }
+  };
+
+  return (
+    <div className="grid gap-1 overflow-y-auto">
+      <ErrorNote error={search.error ?? error} />
+      {search.data?.length === 0 && (
+        <p className="px-2 text-sm text-muted-foreground">{t('common.no_results')}</p>
+      )}
+      {!!search.data?.length && (
+        <Button
+          size="sm"
+          variant="secondary"
+          className="justify-self-start"
+          disabled={summarizing}
+          onClick={() => void summarize()}
+        >
+          {summarizing ? t('chat.history.summarizing') : t('chat.history.summarize')}
+        </Button>
+      )}
+      {summary !== undefined && (
+        <p className="px-2 py-1 text-sm whitespace-pre-wrap" role="status">
+          {summary ?? t('chat.history.summaryUnavailable')}
+        </p>
+      )}
+      {search.data?.map((hit) => {
+        const archive = hit.kind === 'archive';
+        const location =
+          hit.kind === 'message'
+            ? routeHref('chat', `${hit.conversationId}/${hit.id}`)
+            : archive
+              ? routeHref('memory', 'journal')
+              : routeHref('workspace', 'watchers');
+        const title =
+          hit.kind === 'message'
+            ? hit.title || t('chat.main')
+            : archive
+              ? [t('chat.history.archive'), hit.title].filter(Boolean).join(' · ')
+              : t('workspace.tab.watchers');
+        return (
+          <a
+            key={hit.id}
+            href={location}
+            className="grid gap-0.5 rounded-xl px-2 py-2 text-sm hover:bg-accent"
+            onClick={onNavigate}
+          >
+            <span className="truncate font-medium">{title}</span>
+            <span className="line-clamp-2 text-muted-foreground">{hit.excerpt}</span>
+          </a>
+        );
+      })}
+    </div>
+  );
+}
+
 /**
  * Die Gespräche: oben fest der Chat, darunter die Projekte mit „Neues Projekt“,
  * Umbenennen und Löschen.
@@ -46,7 +126,6 @@ export function ConversationList({
   const { run, error } = useAction();
   const [query, setQuery] = useState('');
   const [submitted, setSubmitted] = useState('');
-  const search = useRemote('history.search', { query: submitted }, null);
   const summaries = summarizeConversations(objects);
   const main = summaries.find((s) => s.conversation.data.kind === 'main');
   const projects = summaries.filter((s) => s !== main);
@@ -77,31 +156,7 @@ export function ConversationList({
           }}
         />
       </form>
-      {submitted && (
-        <div className="grid gap-1 overflow-y-auto">
-          <ErrorNote error={search.error} />
-          {search.data?.length === 0 && (
-            <p className="px-2 text-sm text-muted-foreground">{t('common.no_results')}</p>
-          )}
-          {search.data?.map((hit) => (
-            <a
-              key={hit.id}
-              href={
-                hit.kind === 'message'
-                  ? routeHref('chat', `${hit.conversationId}/${hit.id}`)
-                  : routeHref('workspace', 'watchers')
-              }
-              className="grid gap-0.5 rounded-xl px-2 py-2 text-sm hover:bg-accent"
-              onClick={onNavigate}
-            >
-              <span className="truncate font-medium">
-                {hit.kind === 'message' ? hit.title || t('chat.main') : t('workspace.tab.watchers')}
-              </span>
-              <span className="line-clamp-2 text-muted-foreground">{hit.excerpt}</span>
-            </a>
-          ))}
-        </div>
-      )}
+      {submitted && <HistoryResults key={submitted} query={submitted} onNavigate={onNavigate} />}
       {!submitted && (
         <>
           {main && (

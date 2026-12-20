@@ -79,11 +79,13 @@ export function createCoreServer(
         return;
       }
       if (handleAuth(access, request, response)) return;
-      if (options.addresses && handleDevice(access, options.addresses, request, response)) return;
-      if (options.webhook && handleHooks(options.webhook, request, response)) return;
-      if (options.googleCallback && handleConnect(options.googleCallback, request, response))
-        return;
-      if (options.speech && handleSpeech(options.speech, access, request, response)) return;
+      if (!access.resetRequired) {
+        if (options.addresses && handleDevice(access, options.addresses, request, response)) return;
+        if (options.webhook && handleHooks(options.webhook, request, response)) return;
+        if (options.googleCallback && handleConnect(options.googleCallback, request, response))
+          return;
+        if (options.speech && handleSpeech(options.speech, access, request, response)) return;
+      }
       if (options.webDir && serveStatic(options.webDir, request, response)) return;
       response.writeHead(404).end();
     },

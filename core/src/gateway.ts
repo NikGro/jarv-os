@@ -86,6 +86,7 @@ export function createGateway(
 
   /** Jede Verbindung bekommt nur die Änderungen an Objekten, die ihre Person sehen darf. */
   const broadcastPatch = (seq: number, ops: PatchOperation[]): void => {
+    if (access.resetRequired) return;
     for (const client of wss.clients) {
       const session = sessions.get(client);
       const ids = known.get(client);
@@ -128,11 +129,13 @@ export function createGateway(
       return;
     }
     sessions.set(socket, session);
-    const objects = Object.fromEntries(
-      Object.entries(store.objects).filter(([, object]) =>
-        isVisible(store, object, session.accountId),
-      ),
-    );
+    const objects = access.resetRequired
+      ? {}
+      : Object.fromEntries(
+          Object.entries(store.objects).filter(([, object]) =>
+            isVisible(store, object, session.accountId),
+          ),
+        );
     known.set(socket, new Set(Object.keys(objects)));
     send(socket, { type: 'snapshot', seq: store.seq, objects });
 
@@ -155,6 +158,7 @@ export function createGateway(
       const message = parsed.data;
       if (message.type === 'action') {
         try {
+          if (access.resetRequired) throw new RpcError('Ein Werksreset ist erforderlich.');
           const action = ownAction(store, message.action, session.accountId);
           const { id } = store.dispatch(action, 'user');
           send(socket, { type: 'result', requestId: message.requestId, ok: true, id });

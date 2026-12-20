@@ -6,6 +6,8 @@ import {
   type UsageWindow,
 } from '@jarvos/schema';
 import type { z } from 'zod';
+import { searchPast, summarizeSearch } from './agent/history-search.js';
+import type { AgentProvider } from './agent/provider.js';
 import type { Access } from './access.js';
 import type { ClaudeAccount } from './account.js';
 import type { Approvals } from './approvals.js';
@@ -34,6 +36,7 @@ export interface RpcContext {
   store: Store;
   knowledge: Knowledge;
   journal: Journal;
+  provider: AgentProvider;
   skills: Skills;
   catalog: SkillCatalog;
   migration: Migration;
@@ -91,6 +94,7 @@ function createHandlers({
   store,
   knowledge,
   journal,
+  provider,
   skills,
   catalog,
   migration,
@@ -118,7 +122,15 @@ function createHandlers({
     return workspace;
   };
   return {
-    'history.search': ({ query }, { accountId }) => store.searchHistory(query, accountId),
+    'history.search': ({ query }, { accountId }) => searchPast(store, journal, query, accountId),
+    'history.summarize': ({ query, language }, { accountId }) =>
+      summarizeSearch(
+        provider,
+        searchPast(store, journal, query, accountId),
+        query,
+        accountId,
+        language,
+      ),
     'decisions.list': (_, { accountId }) => knowledge.decisions(accountId),
     'decisions.delete': ({ id }, { accountId }) => {
       knowledge.deleteDecision(accountId, id);
@@ -231,26 +243,26 @@ function createHandlers({
     'account.disconnect': () => account.disconnect(),
     'account.usage': () => usage(),
     'people.list': (_, { accountId }) => access.people(accountId),
-    'people.create': ({ username, password, role }, { accountId }) =>
-      access.createAccount(username, password, role, accountId),
-    'people.remove': async ({ id }, { accountId }) => {
-      // Das letzte Konto zu entfernen heißt, Jarv-OS zurückzusetzen.
-      if (access.people().length === 1 && id === accountId) {
-        await reset();
-        return null;
-      }
-      access.removeAccount(id, accountId);
-      finishRemovals({ access, connectors, vault, migration, knowledge, store });
-      return null;
+    'people.create': () => {
+      throw new RpcError('Jarv-OS unterstützt ein Konto pro Installation.');
     },
-    'people.setRole': ({ id, role }, { accountId }) => access.setRole(id, role, accountId),
-    'people.invite': ({ role }, { accountId }) => access.createInvite(role, accountId),
+    'people.remove': () => {
+      throw new RpcError('Verwende den Werksreset, um das Konto zu entfernen.');
+    },
+    'people.setRole': () => {
+      throw new RpcError('Jarv-OS unterstützt ein Konto pro Installation.');
+    },
+    'people.invite': () => {
+      throw new RpcError('Melde weitere Geräte mit demselben Konto an.');
+    },
     'system.reset': async (_, { accountId }) => {
       if (!access.isAdmin(accountId)) throw new RpcError('Das dürfen nur Administratoren.');
       await reset();
       return null;
     },
-    'profile.write': (profile, { accountId }) => access.updateProfile(accountId, profile),
+    'profile.write': () => {
+      throw new RpcError('Persönliche Angaben stehen unter Gedächtnis → Über dich.');
+    },
     'onboarding.finish': (_, { accountId }) => access.finishOnboarding(accountId),
     'onboarding.hatch': ({ language }, { accountId }) => {
       const { state } = account.status();
@@ -301,6 +313,9 @@ export function createRpcHandler(context: RpcContext) {
     params: unknown,
     caller: Caller,
   ): Promise<RpcResults[M]> => {
+    if (context.access.resetRequired && method !== 'people.list' && method !== 'system.reset') {
+      throw new RpcError('Ein Werksreset ist erforderlich.');
+    }
     const parsed = rpcMethods[method].safeParse(params ?? {});
     if (!parsed.success) throw new RpcError(parsed.error.issues[0]?.message ?? 'Ungültig');
     const handler = handlers[method] as (

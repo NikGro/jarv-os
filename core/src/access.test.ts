@@ -42,6 +42,16 @@ describe('Access', () => {
     await expect(access.setup('ben', 'noch ein passwort', browser)).rejects.toThrow('schon');
   });
 
+  it('legt bei gleichzeitiger Einrichtung genau ein Konto an', async () => {
+    const { access } = setup();
+    const attempts = await Promise.allSettled([
+      access.setup('anna', 'passwort anna', browser),
+      access.setup('ben', 'passwort ben', browser),
+    ]);
+    expect(attempts.filter(({ status }) => status === 'fulfilled')).toHaveLength(1);
+    expect(access.people()).toHaveLength(1);
+  });
+
   it('meldet Personen mit ihrem eigenen Passwort an', async () => {
     const { access } = setup();
     const first = await access.setup('anna', 'passwort anna', browser);

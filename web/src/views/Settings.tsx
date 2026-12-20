@@ -13,8 +13,6 @@ import {
   ShieldAlert,
   ShieldCheck,
   LockKeyhole,
-  UserRound,
-  UsersRound,
   SunMoon,
   type LucideIcon,
   Truck,
@@ -28,8 +26,6 @@ import { ApprovalSettings } from '@/approvals/ApprovalSettings';
 import { VaultSettings } from '@/vault/VaultSettings';
 import { MigrationSettings } from '@/migration/MigrationSettings';
 import { AccessSettings } from '@/auth';
-import { PeopleSettings } from '@/profile/PeopleSettings';
-import { ProfileSettings } from '@/profile/ProfileSettings';
 import { Page } from '@/components/page';
 import { ConfirmButton } from '@/components/confirm-button';
 import { ErrorNote } from '@/components/error-note';
@@ -218,11 +214,9 @@ export function ModeSettings() {
 }
 
 const sections = [
-  'profile',
   'creature',
   'appearance',
   'claude',
-  'people',
   'access',
   'notifications',
   'speech',
@@ -232,12 +226,10 @@ const advancedSections = ['approvals', 'models', 'watchers', 'engine', 'migratio
 type SettingsSection = (typeof sections)[number] | (typeof advancedSections)[number] | 'vault';
 
 const sectionIcons: Record<SettingsSection, LucideIcon> = {
-  profile: UserRound,
   creature: PawPrint,
   appearance: SunMoon,
   claude: KeyRound,
   approvals: ShieldAlert,
-  people: UsersRound,
   access: ShieldCheck,
   vault: LockKeyhole,
   notifications: Bell,
@@ -366,7 +358,7 @@ export function Settings({
   const shown = advancedPage ? (advanced ? advancedSections : []) : vault ? [] : sections;
   const chosen = vault ? 'vault' : (shown.find((section) => section === (nested ?? route)) ?? null);
   // Am Desktop ist immer ein Bereich offen; am Handy zeigt `#settings` die Liste.
-  const active = chosen ?? (advancedPage ? null : 'profile');
+  const active = chosen ?? (advancedPage ? null : 'creature');
   const back = routeHref('settings', advancedPage && chosen ? 'advanced' : 'more');
 
   return (
@@ -414,7 +406,6 @@ export function Settings({
         {advancedPage && chosen && (
           <p className="text-sm text-muted-foreground">{t('settings.advanced.notice')}</p>
         )}
-        {active === 'profile' && <ProfileSettings />}
         {active === 'creature' && <CreatureSettings creature={creature} />}
         {active === 'appearance' && <AppearanceSettings />}
         {active === 'claude' && <AccountSettings />}
@@ -424,7 +415,6 @@ export function Settings({
         {active === 'approvals' && (
           <ApprovalSettings creatureName={creature?.data.name ?? t('app.name')} />
         )}
-        {active === 'people' && <PeopleSettings />}
         {active === 'access' && <AccessSettings />}
         {active === 'vault' && (
           <VaultSettings creatureName={creature?.data.name ?? t('app.name')} />

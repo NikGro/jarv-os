@@ -387,6 +387,10 @@
   "access.revoke": "Sign out",
   "access.confirm_revoke": "Sign out device?",
   "access.logout": "Sign out here",
+  "access.resetRequired": "Factory reset required",
+  "access.resetRequiredHint": "This installation contains multiple accounts. Set it up again after a factory reset. Save any data you need using an earlier version first.",
+  "access.resetNeedsAdmin": "Sign in as an administrator to confirm the factory reset.",
+  "access.resetPending": "Jarv-OS is resetting and will restart.",
   "access.change": "Change password",
   "access.current_password": "Current password",
   "access.new_password": "New password",
@@ -764,5 +768,9 @@
   "memory.tab.memory": "Memory",
   "memory.agent.hint": "Short notes about the environment, conventions and lessons.",
   "chat.learned.memory": "Memory",
-  "chat.history.search": "Search conversations"
+  "chat.history.search": "Search conversations",
+  "chat.history.archive": "Archive",
+  "chat.history.summarize": "Summarize results",
+  "chat.history.summarizing": "Summarizing results …",
+  "chat.history.summaryUnavailable": "No summary available."
 }

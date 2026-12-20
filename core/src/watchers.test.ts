@@ -4,6 +4,7 @@ import { Store } from './store.js';
 import {
   BATCH_MS,
   COOLDOWN_MS,
+  MAX_FAILURES,
   MAX_LINES,
   RETRY_MS,
   Watchers,
@@ -33,9 +34,10 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function begin(withWorkspace = true) {
+function begin(withWorkspace = true, failed = vi.fn<(watcher: JarvObject<'watcher'>) => void>()) {
   watchers = new Watchers({
     store,
+    failed,
     open: withWorkspace
       ? (start, on) => {
           const run: FakeRun = { start, on, stopped: false };
@@ -144,6 +146,32 @@ describe('Skript-Auslöser', () => {
     await settle();
     expect(runs).toHaveLength(2);
     expect(runs[1]?.stopped).toBe(false);
+  });
+
+  it('deaktiviert nach mehreren Abbrüchen und meldet das einmal', async () => {
+    const id = create();
+    const failed = vi.fn<(watcher: JarvObject<'watcher'>) => void>();
+    begin(true, failed);
+    for (let i = 0; i < MAX_FAILURES; i++) {
+      runs.at(-1)?.on.exit(1, 'kaputt');
+      await settle();
+      if (i < MAX_FAILURES - 1) await vi.advanceTimersByTimeAsync(RETRY_MS * 2 ** i);
+    }
+    expect(runs).toHaveLength(MAX_FAILURES);
+    expect(failed).toHaveBeenCalledOnce();
+    expect(failed.mock.calls[0]?.[0].id).toBe(id);
+    expect(watcher(id).data).toMatchObject({ enabled: false, state: 'failed' });
+    expect(watcher(id).data.error).toContain('deaktiviert');
+
+    watchers.stop();
+    begin(true, failed);
+    await vi.advanceTimersByTimeAsync(60 * 60_000);
+    expect(runs).toHaveLength(MAX_FAILURES);
+    expect(failed).toHaveBeenCalledOnce();
+    store.dispatch({ type: 'object.update', id, changes: { enabled: true } }, 'user');
+    await settle();
+    expect(runs).toHaveLength(MAX_FAILURES + 1);
+    expect(watcher(id).data.state).toBe('running');
   });
 
   it('beendet ausgeschaltete und gelöschte Skript-Auslöser', async () => {

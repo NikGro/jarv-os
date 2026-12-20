@@ -43,7 +43,8 @@ try {
       last = 100,
       notify,
       wire,
-      limited = false;
+      limited = false,
+      summaryCalls = 0;
     await p.routeWebSocket(/.*/, (ws) => {
       wire = ws;
       notify = () => {
@@ -64,6 +65,10 @@ try {
             ws.send(JSON.stringify({ type: 'response', requestId, ok: true, result: null }));
           }, 650);
           return;
+        }
+        if (method === 'history.summarize') {
+          assert.deepEqual(params, { query: 'Testnachricht 5', language: 'de' });
+          summaryCalls++;
         }
         const result =
           {
@@ -87,8 +92,16 @@ try {
                     title: 'Chat',
                     excerpt: 'Testnachricht 5',
                   },
+                  {
+                    id: 'archive-1',
+                    conversationId: 'q',
+                    kind: 'archive',
+                    title: 'Aus dem August',
+                    excerpt: 'Ein älterer Eintrag',
+                  },
                 ]
               : [],
+            'history.summarize': 'Zusammenfassung der Testnachricht',
             'connectors.available': { google: true, microsoft: true, icloud: true },
             'memory.read': { content: stored, limit: 5000 },
             'workspace.status': { state: 'online' },
@@ -198,6 +211,14 @@ try {
           const search = p.getByRole('searchbox', { name: 'Gespräche durchsuchen' });
           await search.fill('Testnachricht 5');
           await search.press('Enter');
+          await p.getByRole('link', { name: /Archiv.*Aus dem August/ }).waitFor();
+          assert.equal(summaryCalls, 0);
+          await p.getByRole('button', { name: 'Treffer zusammenfassen' }).click();
+          await p
+            .getByRole('status')
+            .filter({ hasText: 'Zusammenfassung der Testnachricht' })
+            .waitFor();
+          assert.equal(summaryCalls, 1);
           await p.getByRole('link', { name: /Testnachricht 5/ }).click();
           await p.waitForFunction(() => {
             const hit = document.getElementById('message-m4');

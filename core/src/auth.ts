@@ -1,7 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
   LoginRequest,
-  RegisterRequest,
   SESSION_COOKIE,
   TOKEN_PROTOCOL_PREFIX,
   type AuthStatus,
@@ -130,13 +129,13 @@ async function readJson(request: IncomingMessage): Promise<unknown> {
 
 /**
  * Meldet ein Gerät an: Browser bekommen das Token als Cookie, Apps im Antworttext.
- * `setup` legt das erste Konto an, `register` eines über einen Einladungslink.
+ * `setup` legt beim ersten Start das Konto an.
  */
 async function signIn(
   access: Access,
   request: IncomingMessage,
   response: ServerResponse,
-  mode: 'setup' | 'login' | 'register',
+  mode: 'setup' | 'login',
 ): Promise<void> {
   const body = await readJson(request);
   const parsed = LoginRequest.safeParse(body);
@@ -150,16 +149,10 @@ async function signIn(
   const { username, password, kind, name } = parsed.data;
   const device: Device = { kind, name: name ?? deviceName(request.headers['user-agent']) };
   const address = request.socket.remoteAddress ?? '';
-  let token: string;
-  if (mode === 'setup') {
-    token = await access.setup(username, password, device);
-  } else if (mode === 'register') {
-    const invite = RegisterRequest.safeParse(body);
-    if (!invite.success) throw new AccessError('Ungültige Anfrage.');
-    token = await access.register(invite.data.invite, username, password, device, address);
-  } else {
-    token = await access.login(username, password, device, address);
-  }
+  const token =
+    mode === 'setup'
+      ? await access.setup(username, password, device)
+      : await access.login(username, password, device, address);
   if (kind === 'app') {
     send(response, 200, { token } satisfies LoginResponse);
     return;
@@ -202,7 +195,7 @@ export function handleAuth(
           await signIn(access, request, response, 'login');
           return;
         case 'POST /register':
-          await signIn(access, request, response, 'register');
+          send(response, 410, { error: 'Melde dieses Gerät mit dem vorhandenen Konto an.' });
           return;
         case 'POST /logout': {
           const session = authenticate(access, request);

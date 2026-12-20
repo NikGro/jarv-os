@@ -17,7 +17,6 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. **Jet
 
 - **Freigaben als Entscheidungen:** Freigaben für Befehle erscheinen bereits bei den Entscheidungen. Die Datenquelle für Freigaben und ausdrückliche Nutzerentscheidungen vereinheitlichen.
 - **Wer sie liest:** Der künftige Aufgaben-Wächter soll dieselben Entscheidungen lesen wie der Ereignis- und der Synchronitäts-Wächter.
-- **Suche statt Journal, wie bei Hermes:** Die Volltextsuche in der Gesprächsübersicht, das Springen zur Nachricht, das Werkzeug für Jarv und das Lagebild aus Titeln und Zeiten sind vorhanden. Der Lern-Wächter erstellt keine Modellzusammenfassungen mehr. Das historische Journal bleibt vorerst als Archiv zugänglich. Archivtreffer in die neue Suche integrieren und Suchtreffer bei Bedarf durch ein günstiges Modell zusammenfassen.
 
 ### Wächter
 
@@ -64,7 +63,6 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. **Jet
 - **Sonderfälle beim Webhook:**
   - Die Karte zeigt, ob die Adresse nur im Heimnetz gilt. Aus dem Internet erreichbar wird sie später über den zentralen Server (siehe Zukunft).
 - **Sonderfälle beim Ereignis:**
-  - Stürzt das Skript ab, startet Jarv-OS es mit wachsender Pause neu, Status rot. Nach mehreren Fehlschlägen hört es auf und sagt Jarv Bescheid.
   - Ausgaben werden wie beim Webhook begrenzt und pro Minute gebündelt.
   - Jarv-OS merkt sich die zuletzt gemeldeten Zeilen und meldet nach einem Neustart nichts doppelt.
 - **Sonderfälle für alle:**
@@ -76,8 +74,7 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. **Jet
 
 ### Konto und KI-Anbieter
 
-- **Nur ein Konto pro Jarv-OS:** Jarv-OS gehört einer Person, wie Hermes. Personen, Einladungslinks, Rollen und alle Besitzerfelder (an Gesprächen, Aufgaben, Auslösern, Verbindungen, Gedächtnis, Tresor) fallen weg; es bleibt ein Konto mit Passwort und angemeldeten Geräten. Die Suche durchsucht alles, und Jarv darf alles wissen. Wer Jarv-OS mit jemandem teilt, teilt damit alles.
-- **Kein Profilformular:** Die Seite zur Person fragt nicht mehr nach Vor- und Nachname, Geburtsdatum und Adresse. Das schreibt Jarv in „Über dich“, wenn er es erfährt.
+- **Ein-Konto-Datenmodell:** Oberfläche, HTTP und WebSocket lassen nur noch ein Konto zu. Alte Mehrkonto-Installationen gelangen nach administrativer Bestätigung zur Neueinrichtung per Werksreset. Interne Besitzerfelder und Kompatibilitätsschnittstellen für alte Rollen und Einladungen im Datenmodell abbauen.
 - **KI-Anbieter:** „Claude-Konto“ heißt künftig „KI-Anbieter“. Neben Claude kommen eine Verbindung zu ChatGPT und eine zu Google für Gemini dazu.
 
 ## Zukunft

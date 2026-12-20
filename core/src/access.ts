@@ -167,10 +167,14 @@ export class Access {
     return this.#data.accounts.length > 0;
   }
 
+  get resetRequired(): boolean {
+    return this.#data.accounts.length > 1;
+  }
+
   /** Legt beim ersten Start das erste Konto an und meldet dieses Gerät gleich an. */
   async setup(username: string, password: string, device: Device): Promise<string> {
     if (this.configured) throw new AccessError('Jarv-OS ist schon eingerichtet.');
-    const account = await this.#create(username, password, 'admin');
+    const account = await this.#create(username, password, 'admin', true);
     return this.#open(account.id, device);
   }
 
@@ -426,7 +430,12 @@ export class Access {
     this.#save();
   }
 
-  async #create(username: string, password: string, role: Role): Promise<StoredAccount> {
+  async #create(
+    username: string,
+    password: string,
+    role: Role,
+    firstOnly = false,
+  ): Promise<StoredAccount> {
     const name = checkUsername(username);
     if (this.#data.accounts.some((a) => a.username === name)) {
       throw new AccessError('Diesen Benutzernamen gibt es schon.');
@@ -440,7 +449,8 @@ export class Access {
       role,
       createdAt: new Date(this.now()).toISOString(),
     };
-    // Zwischen Prüfung und Hash kann ein zweites Konto mit demselben Namen entstanden sein
+    // Nach dem asynchronen Hash kann eine andere Einrichtung das Konto bereits angelegt haben.
+    if (firstOnly && this.configured) throw new AccessError('Jarv-OS ist schon eingerichtet.');
     if (this.#data.accounts.some((a) => a.username === name)) {
       throw new AccessError('Diesen Benutzernamen gibt es schon.');
     }

@@ -1,7 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from '@/App';
-import { AuthScreen } from '@/auth';
+import { AuthScreen, LegacyInstallation } from '@/auth';
 import { DeviceScreen, isDeviceScreen } from '@/device/DeviceScreen';
 import { I18nProvider } from '@/i18n';
 import { JarvProvider, useJarvState, useRemote } from '@/jarv';
@@ -20,6 +20,8 @@ function Gate() {
   const { data: people, error } = useRemote('people.list', {}, 'access');
   if (status === 'unauthorized') return <AuthScreen />;
   const person = people?.find((p) => p.current);
+  if (people && people.length > 1)
+    return <LegacyInstallation canReset={person?.role === 'admin'} />;
   if (people && person && !person.onboarded) return <Onboarding person={person} people={people} />;
   if (!people && !error && status !== 'offline') return null;
   return <App />;

@@ -47,7 +47,7 @@ export interface Decision {
 export interface HistoryHit {
   id: string;
   conversationId: string;
-  kind: 'message' | 'job';
+  kind: 'message' | 'job' | 'archive';
   title: string;
   excerpt: string;
   at: string;
@@ -146,6 +146,10 @@ export const rpcMethods = {
   'decisions.list': z.object({}),
   'decisions.delete': z.object({ id: ObjectId }),
   'history.search': z.object({ query: z.string().max(500) }),
+  'history.summarize': z.object({
+    query: z.string().trim().min(1).max(500),
+    language: z.enum(['de', 'en']),
+  }),
   'journal.list': z.object({
     /** Nur Einträge vor dieser Kennung (zum Nachladen älterer Einträge). */
     before: z.number().int().positive().optional(),
@@ -207,7 +211,7 @@ export const rpcMethods = {
   /** Erzeugt einen Einladungslink für ein neues Konto mit dieser Rolle. */
   'people.invite': z.object({ role: Role }),
   /** Setzt Jarv-OS auf Werkseinstellungen zurück und startet neu; nur für Administratoren. */
-  'system.reset': z.object({}),
+  'system.reset': z.object({ confirmation: z.literal('reset') }),
   /** Speichert das eigene Profil. */
   'profile.write': Profile,
   'onboarding.finish': z.object({}),
@@ -277,6 +281,7 @@ export interface RpcResults {
   'decisions.list': Decision[];
   'decisions.delete': null;
   'history.search': HistoryHit[];
+  'history.summarize': string | null;
   'journal.list': JournalEntry[];
   'journal.search': JournalEntry[];
   'approvals.decide': null;

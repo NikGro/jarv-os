@@ -40,11 +40,12 @@ describe('Bildschirm am Gerät', () => {
     expect(screen).toEqual({ configured: false, addresses: [origin], invite: null });
   });
 
-  it('zeigt nach der Einrichtung eine Einladung für ein Administratorkonto', async () => {
+  it('zeigt nach der Einrichtung die Adresse zum Anmelden', async () => {
     const { access, origin } = await start();
     await access.setup('anna', 'lang genug', { kind: 'browser', name: 'Test' });
     const screen = (await (await fetch(origin + DEVICE_SCREEN_PATH)).json()) as DeviceScreen;
-    expect(screen.invite?.role).toBe('admin');
+    expect(screen.configured).toBe(true);
+    expect(screen.invite).toBeNull();
   });
 
   it('lässt nur Anfragen vom Gerät selbst zu', () => {

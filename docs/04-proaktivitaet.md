@@ -51,7 +51,7 @@ Ein **Skript-Auslöser** hält einen lang laufenden Befehl im Arbeitsplatz am La
 
 - **Anlegen:** unter „Auslöser“ oder durch den Agenten selbst (`create_script_trigger`, `update_script_trigger`), etwa wenn man ihn bittet, „ein Auge auf die Logs zu haben“. Er probiert den Befehl vorher mit `run_command` aus.
 - **Sammeln statt Fluten:** Neue Zeilen sammelt der Core 5 Sekunden lang und startet den Ablauf höchstens **einmal pro Minute** je Auslöser, mit bis zu 50 Zeilen als Inhalt; was darüber hinausgeht, wird nur gezählt.
-- **Neustart:** Endet der Befehl, zeigt der Auslöser den Exit-Code und die letzten Zeilen der Ausgabe als Grund und startet ihn neu, erst nach 30 Sekunden, dann mit wachsendem Abstand bis 15 Minuten. Ändert man den Befehl, startet er sofort neu.
+- **Neustart:** Endet der Befehl, zeigt der Auslöser die Ursache und startet nach 30 Sekunden, dann mit doppeltem Abstand neu. Nach fünf aufeinanderfolgenden Abbrüchen wird der Auslöser deaktiviert und Jarv bekommt einen Hinweis. Nach fünf Minuten störungsfreiem Betrieb beginnt die Zählung neu. Ein deaktivierter Auslöser lässt sich nach einer Korrektur wieder einschalten.
 - **Grenze:** Der Befehl läuft mit den Rechten des Arbeitsplatzes. Die Docker-Container des Geräts sieht er dort nicht; das Beobachten von Container-Logs („welcher Dienst ist abgestürzt?“) kommt mit dem Supervisor des OS.
 
 ### Der Ablauf

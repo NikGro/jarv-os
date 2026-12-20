@@ -20,7 +20,7 @@ export const COOLDOWN_MS = 60_000;
 export const MAX_LINES = 50;
 /** Wartezeit bis zum Neustart eines beendeten Befehls; verdoppelt sich bis zum Höchstwert. */
 export const RETRY_MS = 30_000;
-const RETRY_MAX_MS = 15 * 60_000;
+export const MAX_FAILURES = 5;
 /** Lief ein Befehl so lange, beginnt die Wartezeit nach seinem Ende wieder von vorn. */
 const STABLE_MS = 5 * 60_000;
 
@@ -28,6 +28,7 @@ type Watcher = JarvObject<'watcher'>;
 
 interface Run {
   key: string;
+  failures: number;
   stop: () => void;
   startedAt: number;
   lines: string[];
@@ -41,6 +42,7 @@ export interface WatchersOptions {
   open: OpenWatch | null;
   /** Startet den Ablauf mit den gesammelten Zeilen. */
   wake: (id: string, lines: string[], skipped: number) => void;
+  failed?: (watcher: Watcher) => void;
   now?: () => number;
 }
 
@@ -54,19 +56,19 @@ export class Watchers {
   readonly #store: Store;
   readonly #open: OpenWatch | null;
   readonly #wake: WatchersOptions['wake'];
+  readonly #failed: WatchersOptions['failed'];
   readonly #now: () => number;
   readonly #runs = new Map<string, Run>();
   /** Beendete Befehle, die auf ihren Neustart warten, mit dem Befehl von damals. */
   readonly #waiting = new Map<string, { key: string; timer: ReturnType<typeof setTimeout> }>();
-  /** Die zuletzt gewartete Zeit je Skript-Auslöser, für den wachsenden Abstand. */
-  readonly #backoff = new Map<string, number>();
   readonly #lastWake = new Map<string, number>();
   #unsubscribe: (() => void) | undefined;
 
-  constructor({ store, open, wake, now = Date.now }: WatchersOptions) {
+  constructor({ store, open, wake, failed, now = Date.now }: WatchersOptions) {
     this.#store = store;
     this.#open = open;
     this.#wake = wake;
+    this.#failed = failed;
     this.#now = now;
   }
 
@@ -109,7 +111,7 @@ export class Watchers {
     }
   }
 
-  #launch(watcher: Watcher): void {
+  #launch(watcher: Watcher, failures = 0): void {
     const { id } = watcher;
     if (!this.#open) {
       this.#update(id, { state: 'failed', error: 'Kein Arbeitsplatz eingerichtet.' });
@@ -118,6 +120,7 @@ export class Watchers {
     const { command } = watcher.data;
     const run: Run = {
       key: keyOf(watcher),
+      failures,
       stop: () => undefined,
       startedAt: this.#now(),
       lines: [],
@@ -166,18 +169,33 @@ export class Watchers {
     this.#flush(id, run);
     this.#runs.delete(id);
     const stable = this.#now() - run.startedAt >= STABLE_MS;
-    const previous = this.#backoff.get(id);
-    const delay =
-      stable || previous === undefined ? RETRY_MS : Math.min(previous * 2, RETRY_MAX_MS);
-    this.#backoff.set(id, delay);
-    const timer = setTimeout(() => {
-      this.#waiting.delete(id);
-      this.sync();
-    }, delay);
-    this.#waiting.set(id, { key: run.key, timer });
+    const failures = stable ? 1 : run.failures + 1;
     const reason =
       error ||
       (code === null ? 'Der Befehl wurde beendet.' : `Der Befehl endete mit Code ${String(code)}.`);
+    const current = this.#store.get(id) as Watcher | undefined;
+    if (current?.kind !== 'watcher' || !current.data.enabled) return;
+    if (failures >= MAX_FAILURES) {
+      const notice = `Nach ${String(MAX_FAILURES)} Abbrüchen deaktiviert. `;
+      this.#update(id, {
+        enabled: false,
+        state: 'failed',
+        error: (notice + reason).slice(0, 1000),
+      });
+      this.#failed?.(current);
+      return;
+    }
+    const timer = setTimeout(
+      () => {
+        this.#waiting.delete(id);
+        const watcher = this.#store.get(id) as Watcher | undefined;
+        if (watcher?.kind === 'watcher' && watcher.data.enabled && keyOf(watcher) === run.key)
+          this.#launch(watcher, failures);
+        else this.sync();
+      },
+      RETRY_MS * 2 ** (failures - 1),
+    );
+    this.#waiting.set(id, { key: run.key, timer });
     this.#update(id, { state: 'failed', error: reason.slice(0, 1000) });
   }
 
@@ -192,7 +210,6 @@ export class Watchers {
   #forget(id: string): void {
     clearTimeout(this.#waiting.get(id)?.timer);
     this.#waiting.delete(id);
-    this.#backoff.delete(id);
   }
 
   /** Schreibt Zustand und Fehler, aber nur, wenn sich etwas ändert. */

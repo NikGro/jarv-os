@@ -387,6 +387,10 @@
   "access.revoke": "Abmelden",
   "access.confirm_revoke": "Gerät abmelden?",
   "access.logout": "Hier abmelden",
+  "access.resetRequired": "Werksreset erforderlich",
+  "access.resetRequiredHint": "Diese Installation enthält mehrere Konten. Die Neueinrichtung beginnt nach einem Werksreset. Sichere benötigte Daten vorher aus einer älteren Version.",
+  "access.resetNeedsAdmin": "Melde dich als Administrator an, um den Werksreset zu bestätigen.",
+  "access.resetPending": "Jarv-OS wird zurückgesetzt und startet neu.",
   "access.change": "Passwort ändern",
   "access.current_password": "Bisheriges Passwort",
   "access.new_password": "Neues Passwort",
@@ -764,5 +768,9 @@
   "memory.tab.memory": "Memory",
   "memory.agent.hint": "Kurzes Wissen zur Umgebung, Konventionen und Lektionen.",
   "chat.learned.memory": "Memory",
-  "chat.history.search": "Gespräche durchsuchen"
+  "chat.history.search": "Gespräche durchsuchen",
+  "chat.history.archive": "Archiv",
+  "chat.history.summarize": "Treffer zusammenfassen",
+  "chat.history.summarizing": "Fasse Treffer zusammen …",
+  "chat.history.summaryUnavailable": "Keine Zusammenfassung verfügbar."
 }

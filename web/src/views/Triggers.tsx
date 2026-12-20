@@ -147,7 +147,7 @@ function Row({
   const details = useId();
   const { id } = trigger;
   const { title, enabled, runError } = trigger.data;
-  const problem = enabled ? (failure ?? runError) : null;
+  const problem = failure ?? (enabled ? runError : null);
   return (
     <li
       className={cn(

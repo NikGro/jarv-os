@@ -181,16 +181,22 @@ export class Journal {
    * Volltextsuche über Zusammenfassung und vollen Text, beste Treffer zuerst, jeweils mit
    * einem Ausschnitt rund um die Fundstelle.
    */
-  search(query: string, limit = 20): JournalEntry[] {
+  search(query: string, limit = 20, conversationIds?: string[]): JournalEntry[] {
     const match = toFtsQuery(query);
-    if (!match) return [];
+    if (!match || conversationIds?.length === 0) return [];
     const rows = this.#db
       .prepare(
         `SELECT rowid, at, kind, state, channel, conversation, subject, summary,
            snippet(journal, -1, '', '', '…', ${String(SNIPPET_WORDS)}) AS excerpt
-         FROM journal WHERE journal MATCH ? ORDER BY rank LIMIT ?`,
+         FROM journal WHERE journal MATCH ?
+           ${conversationIds ? 'AND conversation IN (SELECT value FROM json_each(?))' : ''}
+         ORDER BY rank LIMIT ?`,
       )
-      .all(match, limit) as unknown as JournalRow[];
+      .all(
+        match,
+        ...(conversationIds ? [JSON.stringify(conversationIds)] : []),
+        limit,
+      ) as unknown as JournalRow[];
     return rows.map(toEntry);
   }
 
