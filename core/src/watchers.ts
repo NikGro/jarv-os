@@ -31,9 +31,13 @@ interface Run {
   failures: number;
   stop: () => void;
   startedAt: number;
+}
+
+interface Batch {
+  key: string;
   lines: string[];
   skipped: number;
-  flush: ReturnType<typeof setTimeout> | undefined;
+  timer: ReturnType<typeof setTimeout>;
 }
 
 export interface WatchersOptions {
@@ -61,6 +65,7 @@ export class Watchers {
   readonly #runs = new Map<string, Run>();
   /** Beendete Befehle, die auf ihren Neustart warten, mit dem Befehl von damals. */
   readonly #waiting = new Map<string, { key: string; timer: ReturnType<typeof setTimeout> }>();
+  readonly #batches = new Map<string, Batch>();
   readonly #lastWake = new Map<string, number>();
   #unsubscribe: (() => void) | undefined;
 
@@ -87,6 +92,8 @@ export class Watchers {
     this.#unsubscribe?.();
     for (const id of [...this.#runs.keys()]) this.#halt(id);
     for (const id of [...this.#waiting.keys()]) this.#forget(id);
+    for (const id of this.#batches.keys()) this.#forgetBatch(id);
+    this.#lastWake.clear();
   }
 
   /** Bringt die laufenden Befehle mit den Skript-Auslösern in Einklang. */
@@ -106,6 +113,13 @@ export class Watchers {
       const watcher = watchers.get(id);
       if (!watcher || waiting.key !== keyOf(watcher)) this.#forget(id);
     }
+    for (const [id, batch] of this.#batches) {
+      const watcher = watchers.get(id);
+      if (!watcher || keyOf(watcher) !== batch.key) this.#forgetBatch(id);
+    }
+    for (const id of this.#lastWake.keys()) {
+      if (!watchers.has(id)) this.#lastWake.delete(id);
+    }
     for (const watcher of watchers.values()) {
       if (!this.#runs.has(watcher.id) && !this.#waiting.has(watcher.id)) this.#launch(watcher);
     }
@@ -123,16 +137,13 @@ export class Watchers {
       failures,
       stop: () => undefined,
       startedAt: this.#now(),
-      lines: [],
-      skipped: 0,
-      flush: undefined,
     };
     this.#runs.set(id, run);
     run.stop = this.#open(
       { command },
       {
         line: (text) => {
-          if (this.#runs.get(id) === run) this.#collect(id, run, text);
+          if (this.#runs.get(id) === run) this.#collect(id, run.key, text);
         },
         exit: (code, error) => {
           if (this.#runs.get(id) === run) this.#ended(id, run, code, error);
@@ -142,31 +153,38 @@ export class Watchers {
     if (this.#runs.get(id) === run) this.#update(id, { state: 'running', error: null });
   }
 
-  #collect(id: string, run: Run, text: string): void {
-    if (run.lines.length < MAX_LINES) run.lines.push(text);
-    else run.skipped += 1;
-    if (run.flush) return;
-    const ready = (this.#lastWake.get(id) ?? -Infinity) + COOLDOWN_MS;
-    const delay = Math.max(BATCH_MS, ready - this.#now());
-    run.flush = setTimeout(() => {
-      this.#flush(id, run);
-    }, delay);
+  #collect(id: string, key: string, text: string): void {
+    let batch = this.#batches.get(id);
+    if (!batch) {
+      const ready = (this.#lastWake.get(id) ?? -Infinity) + COOLDOWN_MS;
+      const delay = Math.max(BATCH_MS, ready - this.#now());
+      const timer = setTimeout(() => {
+        this.#flush(id);
+      }, delay);
+      batch = { key, lines: [], skipped: 0, timer };
+      this.#batches.set(id, batch);
+    }
+    if (batch.lines.length < MAX_LINES) batch.lines.push(text);
+    else batch.skipped += 1;
   }
 
-  #flush(id: string, run: Run): void {
-    clearTimeout(run.flush);
-    run.flush = undefined;
-    if (run.lines.length === 0) return;
-    const { lines, skipped } = run;
-    run.lines = [];
-    run.skipped = 0;
+  #flush(id: string): void {
+    const batch = this.#batches.get(id);
+    if (!batch) return;
+    this.#forgetBatch(id);
+    const watcher = this.#store.get(id) as Watcher | undefined;
+    if (watcher?.kind !== 'watcher' || !watcher.data.enabled || keyOf(watcher) !== batch.key)
+      return;
     this.#lastWake.set(id, this.#now());
-    this.#wake(id, lines, skipped);
+    this.#wake(id, batch.lines, batch.skipped);
+  }
+
+  #forgetBatch(id: string): void {
+    clearTimeout(this.#batches.get(id)?.timer);
+    this.#batches.delete(id);
   }
 
   #ended(id: string, run: Run, code: number | null, error: string): void {
-    // Was bis zum Ende passte, kommt noch an.
-    this.#flush(id, run);
     this.#runs.delete(id);
     const stable = this.#now() - run.startedAt >= STABLE_MS;
     const failures = stable ? 1 : run.failures + 1;
@@ -203,7 +221,6 @@ export class Watchers {
     const run = this.#runs.get(id);
     if (!run) return;
     this.#runs.delete(id);
-    clearTimeout(run.flush);
     run.stop();
   }
 

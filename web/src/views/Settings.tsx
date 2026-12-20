@@ -178,7 +178,7 @@ export function ModeSettings() {
     void run({ type: 'object.update', id: settings.id, changes: { advanced } });
   };
   return (
-    <Section title={t('settings.mode.title')} description={t('settings.mode.hint')}>
+    <Section title={t('settings.mode.title')}>
       <Segmented<typeof mode>
         label={t('settings.mode.title')}
         value={mode}
@@ -218,12 +218,13 @@ const sections = [
   'appearance',
   'claude',
   'access',
+  'vault',
   'notifications',
   'speech',
   'time',
 ] as const;
 const advancedSections = ['approvals', 'models', 'watchers', 'engine', 'migration'] as const;
-type SettingsSection = (typeof sections)[number] | (typeof advancedSections)[number] | 'vault';
+type SettingsSection = (typeof sections)[number] | (typeof advancedSections)[number] | 'advanced';
 
 const sectionIcons: Record<SettingsSection, LucideIcon> = {
   creature: PawPrint,
@@ -239,77 +240,46 @@ const sectionIcons: Record<SettingsSection, LucideIcon> = {
   models: Workflow,
   watchers: Clock,
   engine: Mic,
+  advanced: SlidersHorizontal,
 };
 
-/** Untermenü der Einstellungen: am Desktop links daneben, am Handy als eigene Liste. */
+function sectionLabel(section: SettingsSection): MessageKey {
+  return section === 'advanced' ? 'settings.advanced.title' : `settings.section.${section}`;
+}
+
+/** Am Desktop bleibt die Navigation sichtbar. Mobil führt jede Zeile direkt in den Bereich. */
 function SectionNav({
   sections,
   active,
-  prefix = '',
 }: {
   sections: readonly SettingsSection[];
   active: SettingsSection | null;
-  prefix?: string;
 }) {
   const { t } = useI18n();
   return (
-    <nav aria-label={t('settings.title')}>
-      <ul className="grid gap-0.5 max-md:overflow-hidden max-md:rounded-2xl max-md:border max-md:bg-card">
-        {sections.map((section) => {
-          const Icon = sectionIcons[section];
-          return (
-            <li key={section} className="max-md:border-t max-md:first:border-t-0">
+    <ul className="grid gap-0.5">
+      {sections.map((section) => {
+        const Icon = sectionIcons[section];
+        return (
+          <li key={section}>
+            <Button
+              asChild
+              variant={active === section ? 'secondary' : 'ghost'}
+              className="h-11 w-full justify-start gap-3 px-3 text-left"
+            >
               <a
-                href={routeHref('settings', prefix + section)}
+                href={routeHref('settings', section)}
                 aria-current={active === section ? 'page' : undefined}
-                className="flex items-center gap-3 px-3 py-2 text-sm outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 max-md:py-3 md:rounded-xl md:aria-[current=page]:bg-accent md:aria-[current=page]:font-medium"
               >
-                <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary/12 text-primary">
-                  <Icon className="size-4" />
-                </span>
-                <span className="grid min-w-0 flex-1">
-                  <span className="truncate">{t(`settings.section.${section}`)}</span>
-                  <span className="truncate text-xs font-normal text-muted-foreground md:hidden">
-                    {t(`settings.section.${section}.hint`)}
-                  </span>
-                </span>
-                <ChevronRight className="size-4 text-muted-foreground md:hidden" />
+                <Icon className="text-muted-foreground" aria-hidden="true" />
+                <span className="min-w-0 flex-1 truncate">{t(sectionLabel(section))}</span>
+                <ChevronRight className="text-muted-foreground md:hidden" aria-hidden="true" />
               </a>
-            </li>
-          );
-        })}
-      </ul>
-    </nav>
-  );
-}
-
-function MoreMenu() {
-  const { t } = useI18n();
-  return (
-    <Page>
-      <h1 className="text-2xl font-semibold tracking-tight">{t('nav.more')}</h1>
-      <Section title={t('nav.more.library')}>
-        <Button asChild variant="ghost" className="justify-start">
-          <a href={routeHref('memory')}>{t('nav.memory')}</a>
-        </Button>
-        <Button asChild variant="ghost" className="justify-start">
-          <a href={routeHref('skills')}>{t('nav.skills')}</a>
-        </Button>
-        <Button asChild variant="ghost" className="justify-start">
-          <a href={routeHref('settings', 'vault')}>{t('settings.section.vault')}</a>
-        </Button>
-      </Section>
-      <Section title={t('settings.title')}>
-        <Button asChild variant="ghost" className="justify-start">
-          <a href={routeHref('settings')}>{t('settings.title')}</a>
-        </Button>
-        <Button asChild variant="ghost" className="justify-start">
-          <a href={routeHref('settings', 'advanced')}>
-            <SlidersHorizontal /> {t('settings.advanced.title')}
-          </a>
-        </Button>
-      </Section>
-    </Page>
+            </Button>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -320,7 +290,6 @@ function AdvancedControls() {
   if (!settings) return null;
   return (
     <>
-      <p className="text-sm text-muted-foreground">{t('settings.advanced.notice')}</p>
       <ModeSettings />
       <ConfirmButton
         icon={RotateCcw}
@@ -351,15 +320,13 @@ export function Settings({
 }) {
   const { t } = useI18n();
   const advanced = useAdvancedMode();
-  if (param === 'more') return <MoreMenu />;
   const [route, nested] = (param ?? '').split('/');
-  const vault = route === 'vault';
-  const advancedPage = route === 'advanced' || advancedSections.some((s) => s === route);
-  const shown = advancedPage ? (advanced ? advancedSections : []) : vault ? [] : sections;
-  const chosen = vault ? 'vault' : (shown.find((section) => section === (nested ?? route)) ?? null);
-  // Am Desktop ist immer ein Bereich offen; am Handy zeigt `#settings` die Liste.
-  const active = chosen ?? (advancedPage ? null : 'creature');
-  const back = routeHref('settings', advancedPage && chosen ? 'advanced' : 'more');
+  const requested = route === 'advanced' && nested ? nested : route;
+  const available: readonly SettingsSection[] = advanced
+    ? [...sections, 'advanced', ...advancedSections]
+    : [...sections, 'advanced'];
+  const chosen = available.find((section) => section === requested) ?? null;
+  const active = chosen ?? 'creature';
 
   return (
     <Page
@@ -370,16 +337,16 @@ export function Settings({
       )}
     >
       <div className={cn('grid gap-4 md:sticky md:top-0', chosen && 'max-md:hidden')}>
-        <Button variant="ghost" size="icon" className="-ml-2 rounded-full md:hidden" asChild>
-          <a href={routeHref('settings', 'more')} aria-label={t('common.back')}>
-            <ArrowLeft />
-          </a>
-        </Button>
-        <h1 className="text-2xl font-semibold tracking-tight">
-          {t(advancedPage ? 'settings.advanced.title' : 'settings.title')}
-        </h1>
-        {advancedPage && !chosen && <AdvancedControls />}
-        <SectionNav sections={shown} active={active} prefix={advancedPage ? 'advanced/' : ''} />
+        <h1 className="text-2xl font-semibold tracking-tight">{t('settings.title')}</h1>
+        <nav className="grid gap-2" aria-label={t('settings.title')}>
+          <SectionNav sections={sections} active={chosen} />
+          <div className="border-t pt-2">
+            <SectionNav
+              sections={advanced ? ['advanced', ...advancedSections] : ['advanced']}
+              active={chosen}
+            />
+          </div>
+        </nav>
       </div>
       <div
         className={cn(
@@ -388,24 +355,15 @@ export function Settings({
           chosen === 'creature' && 'max-md:grid-rows-[auto_minmax(0,1fr)]',
         )}
       >
-        {active && (
-          <header className="flex items-center gap-2">
-            <Button variant="ghost" size="icon" className="-ml-2 rounded-full md:hidden" asChild>
-              <a
-                href={advancedPage || vault ? back : routeHref('settings')}
-                aria-label={t('common.back')}
-              >
-                <ArrowLeft />
-              </a>
-            </Button>
-            <h2 className="text-xl font-semibold tracking-tight">
-              {t(`settings.section.${active}`)}
-            </h2>
-          </header>
-        )}
-        {advancedPage && chosen && (
-          <p className="text-sm text-muted-foreground">{t('settings.advanced.notice')}</p>
-        )}
+        <header className="flex items-center gap-2">
+          <Button variant="ghost" size="icon" className="-ml-2 rounded-full md:hidden" asChild>
+            <a href={routeHref('settings')} aria-label={t('common.back')}>
+              <ArrowLeft />
+            </a>
+          </Button>
+          <h2 className="text-xl font-semibold tracking-tight">{t(sectionLabel(active))}</h2>
+        </header>
+        {active === 'advanced' && <AdvancedControls />}
         {active === 'creature' && <CreatureSettings creature={creature} />}
         {active === 'appearance' && <AppearanceSettings />}
         {active === 'claude' && <AccountSettings />}

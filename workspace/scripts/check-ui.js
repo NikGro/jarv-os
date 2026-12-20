@@ -163,7 +163,6 @@ try {
       'memory/journal',
       'memory/decisions',
       'settings',
-      'settings/more',
       'settings/advanced',
       'settings/creature',
     ]) {
@@ -174,6 +173,17 @@ try {
       await p.waitForTimeout(route.endsWith('creature') ? 2800 : 450);
       assert.deepEqual(errors, []);
       assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+      if (route === 'settings' && width === 390) {
+        const nav = p.getByRole('navigation', { name: 'Hauptnavigation' });
+        await nav.getByRole('link', { name: 'Skills & Tools' }).waitFor();
+        await nav.getByRole('link', { name: 'Gedächtnis' }).waitFor();
+        await nav.getByRole('link', { name: 'Optionen' }).waitFor();
+        const settings = p.getByRole('navigation', { name: 'Einstellungen' });
+        await settings.getByRole('link', { name: 'Tresor', exact: true }).click();
+        await p.getByRole('heading', { name: 'Tresor', exact: true }).first().waitFor();
+        await p.getByRole('link', { name: 'Zurück', exact: true }).click();
+        await settings.getByRole('link', { name: 'Tresor', exact: true }).waitFor();
+      }
       if (route === 'chat') {
         const t = p.locator('textarea:visible').first();
         if (width === 390) {
@@ -185,15 +195,13 @@ try {
             const last = [...document.querySelectorAll('p')].find(
               (line) => line.textContent === 'Letzte Testnachricht',
             );
-            const history = last?.closest('.scroll-insets');
+            const history = last?.closest('.chat-history');
             if (!last || !history) return false;
-            const composer = Number.parseFloat(
-              history.style.getPropertyValue('--scroll-bottom-inset'),
-            );
+            const composer = document.querySelector('textarea');
             return (
-              composer > 100 &&
-              last.getBoundingClientRect().bottom <=
-                history.getBoundingClientRect().bottom - composer
+              composer &&
+              history.getBoundingClientRect().bottom <= composer.getBoundingClientRect().top &&
+              last.getBoundingClientRect().bottom <= history.getBoundingClientRect().bottom + 1
             );
           });
         }
@@ -222,7 +230,7 @@ try {
           await p.getByRole('link', { name: /Testnachricht 5/ }).click();
           await p.waitForFunction(() => {
             const hit = document.getElementById('message-m4');
-            const history = hit?.closest('.scroll-insets');
+            const history = hit?.closest('.chat-history');
             return (
               hit &&
               history &&

@@ -50,7 +50,7 @@ Daneben wecken **Verbindungen** zu Konten (Mail und Kalender, **umgesetzt**, sie
 Ein **Skript-Auslöser** hält einen lang laufenden Befehl im Arbeitsplatz am Laufen, etwa `tail -F ~/app/log.txt | grep --line-buffered -E "error|fatal"` oder `journalctl -f`. Jede Zeile, die er ausgibt (stdout und stderr), ist ein Ereignis; was kein Ereignis ist, filtert der Befehl selbst heraus.
 
 - **Anlegen:** unter „Auslöser“ oder durch den Agenten selbst (`create_script_trigger`, `update_script_trigger`), etwa wenn man ihn bittet, „ein Auge auf die Logs zu haben“. Er probiert den Befehl vorher mit `run_command` aus.
-- **Sammeln statt Fluten:** Neue Zeilen sammelt der Core 5 Sekunden lang und startet den Ablauf höchstens **einmal pro Minute** je Auslöser, mit bis zu 50 Zeilen als Inhalt; was darüber hinausgeht, wird nur gezählt.
+- **Sammeln statt Fluten:** Neue Zeilen sammelt der Core 5 Sekunden lang und startet den Ablauf höchstens **einmal pro Minute** je Auslöser, mit bis zu 50 Zeilen als Inhalt; was darüber hinausgeht, wird nur gezählt. Der Sammelzeitraum bleibt auch beim Neustart eines abgestürzten Skripts bestehen.
 - **Neustart:** Endet der Befehl, zeigt der Auslöser die Ursache und startet nach 30 Sekunden, dann mit doppeltem Abstand neu. Nach fünf aufeinanderfolgenden Abbrüchen wird der Auslöser deaktiviert und Jarv bekommt einen Hinweis. Nach fünf Minuten störungsfreiem Betrieb beginnt die Zählung neu. Ein deaktivierter Auslöser lässt sich nach einer Korrektur wieder einschalten.
 - **Grenze:** Der Befehl läuft mit den Rechten des Arbeitsplatzes. Die Docker-Container des Geräts sieht er dort nicht; das Beobachten von Container-Logs („welcher Dienst ist abgestürzt?“) kommt mit dem Supervisor des OS.
 

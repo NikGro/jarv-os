@@ -110,6 +110,24 @@ describe('Skript-Auslöser', () => {
     expect(woken[0]?.skipped).toBe(3);
   });
 
+  it('bündelt Zeilen aus abgestürzten und neu gestarteten Befehlen weiter', async () => {
+    const id = create();
+    begin();
+    runs[0]?.on.line('Erste Meldung');
+    await vi.advanceTimersByTimeAsync(BATCH_MS);
+    runs[0]?.on.line('Vor dem Abbruch');
+    runs[0]?.on.exit(1, 'Fehler');
+    await vi.advanceTimersByTimeAsync(RETRY_MS);
+    runs[1]?.on.line('Nach dem Neustart');
+    expect(woken).toEqual([{ id, lines: ['Erste Meldung'], skipped: 0 }]);
+    await vi.advanceTimersByTimeAsync(COOLDOWN_MS - RETRY_MS);
+    expect(woken[1]).toEqual({
+      id,
+      lines: ['Vor dem Abbruch', 'Nach dem Neustart'],
+      skipped: 0,
+    });
+  });
+
   it('startet einen beendeten Befehl mit wachsendem Abstand neu und zeigt den Grund', async () => {
     const id = create();
     begin();

@@ -26,7 +26,6 @@ import { Plan } from '@/plan/Plan';
 import { navigate } from '@/router';
 import { useAutoRead } from '@/speech/ReadAloud';
 import { useAction } from '@/useAction';
-import { useScrollInsets } from '@/useScrollInsets';
 
 const suggestions: MessageKey[] = [
   'chat.suggestion.plan',
@@ -104,9 +103,6 @@ export function Chat({ creatureName, param }: { creatureName: string; param: str
     conversation?.id,
     messages.some((message) => message.id === targetId) ? targetId : undefined,
   );
-  const top = useRef<HTMLDivElement>(null);
-  const bottom = useRef<HTMLDivElement>(null);
-  useScrollInsets(scroller, top, bottom);
   const busy = messages.some((m) => m.data.status === 'streaming');
   useAutoRead(messages);
   const last = messages.at(-1);
@@ -138,27 +134,25 @@ export function Chat({ creatureName, param }: { creatureName: string; param: str
   };
 
   return (
-    <div className="grid h-full min-h-0 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto]">
-      <div ref={top} className="scroll-edge z-10 col-start-1 row-start-1" data-edge="top">
-        <header className="flex shrink-0 items-center gap-1 px-3 pt-2 md:px-6 md:pt-4">
-          <IconButton
-            icon={Menu}
-            label={t('chat.conversations')}
-            className="md:hidden"
-            onClick={() => {
-              setDrawerOpen(true);
-            }}
-          />
-          <h1 className="min-w-0 flex-1 truncate text-center text-sm font-medium text-muted-foreground md:text-left">
-            {conversation?.data.kind === 'main'
-              ? t('chat.main')
-              : conversation?.data.title || t('chat.untitled')}
-          </h1>
-          <Plan creatureName={creatureName} />
-          <ConnectionBadge className="md:hidden" />
-        </header>
-        {place === 'top' && <Watcher name={creatureName} />}
-      </div>
+    <div className="flex h-full min-h-0 flex-col">
+      <header className="flex shrink-0 items-center gap-1 px-3 pt-2 md:px-6 md:pt-4">
+        <IconButton
+          icon={Menu}
+          label={t('chat.conversations')}
+          className="md:hidden"
+          onClick={() => {
+            setDrawerOpen(true);
+          }}
+        />
+        <h1 className="min-w-0 flex-1 truncate text-center text-sm font-medium text-muted-foreground md:text-left">
+          {conversation?.data.kind === 'main'
+            ? t('chat.main')
+            : conversation?.data.title || t('chat.untitled')}
+        </h1>
+        <Plan creatureName={creatureName} />
+        <ConnectionBadge className="md:hidden" />
+      </header>
+      {place === 'top' && <Watcher name={creatureName} />}
 
       <Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>
         <SheetContent side="left" closeLabel={t('common.close')} className="gap-2 pt-5">
@@ -175,7 +169,8 @@ export function Chat({ creatureName, param }: { creatureName: string; param: str
 
       <div
         ref={scroller}
-        className="scroll-insets col-start-1 row-span-3 row-start-1 min-h-0 overflow-y-auto [scrollbar-gutter:stable]"
+        className="chat-history min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]"
+        data-top={place === 'top'}
         onScroll={onScroll}
       >
         <div ref={content} className="mx-auto w-full max-w-3xl px-4 py-4 md:px-6">
@@ -250,43 +245,41 @@ export function Chat({ creatureName, param }: { creatureName: string; param: str
         </div>
       </div>
 
-      <div ref={bottom} className="scroll-edge z-10 col-start-1 row-start-3" data-edge="bottom">
-        <div className="relative mx-auto grid w-full max-w-3xl min-w-0 gap-1.5 px-3 pb-3 md:px-6 md:pb-4">
-          {!atBottom && (
-            <Button
-              variant="secondary"
-              size="sm"
-              className="absolute -top-11 left-1/2 -translate-x-1/2 rounded-full border shadow-md"
-              onClick={jumpToBottom}
-            >
-              <ArrowDown />
-              {t('chat.jump')}
-            </Button>
-          )}
-          <InstallHint />
-          <LimitBanner />
-          <ErrorNote error={error} className="px-2" />
-          <div className="grid min-w-0 gap-1.5">
-            <Composer
-              beside={place === 'composer' && <Watcher name={creatureName} beside />}
-              placeholder={t('chat.placeholder', { name: creatureName })}
-              busy={busy}
-              disabled={status !== 'online'}
-              conversationId={conversation?.id ?? null}
-              onSend={send}
-              onStop={() => {
-                if (conversation) {
-                  void attempt(() =>
-                    client.request('chat.stop', { conversationId: conversation.id }),
-                  );
-                }
-              }}
-            />
-          </div>
-          <p className="hidden text-center text-xs text-muted-foreground md:block">
-            {t('chat.hint')}
-          </p>
+      <div className="relative mx-auto grid w-full max-w-3xl min-w-0 shrink-0 gap-1.5 px-3 pt-1.5 pb-3 md:px-6 md:pb-4">
+        {!atBottom && (
+          <Button
+            variant="secondary"
+            size="sm"
+            className="absolute -top-11 left-1/2 -translate-x-1/2 rounded-full border shadow-md"
+            onClick={jumpToBottom}
+          >
+            <ArrowDown />
+            {t('chat.jump')}
+          </Button>
+        )}
+        <InstallHint />
+        <LimitBanner />
+        <ErrorNote error={error} className="px-2" />
+        <div className="grid min-w-0 gap-1.5">
+          <Composer
+            beside={place === 'composer' && <Watcher name={creatureName} beside />}
+            placeholder={t('chat.placeholder', { name: creatureName })}
+            busy={busy}
+            disabled={status !== 'online'}
+            conversationId={conversation?.id ?? null}
+            onSend={send}
+            onStop={() => {
+              if (conversation) {
+                void attempt(() =>
+                  client.request('chat.stop', { conversationId: conversation.id }),
+                );
+              }
+            }}
+          />
         </div>
+        <p className="hidden text-center text-xs text-muted-foreground md:block">
+          {t('chat.hint')}
+        </p>
       </div>
     </div>
   );

@@ -231,23 +231,6 @@
   }
 }
 
-.scroll-insets {
-  padding-block: var(--scroll-top-inset, 0px) var(--scroll-bottom-inset, 0px);
-  scroll-padding-block: var(--scroll-top-inset, 0px) var(--scroll-bottom-inset, 0px);
-}
-
-.scroll-edge {
-  position: relative;
-}
-.scroll-edge::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  backdrop-filter: blur(12px);
-  mask-image: linear-gradient(to bottom, black 68%, transparent);
-}
-.scroll-edge[data-edge='bottom']::before {
-  mask-image: linear-gradient(to top, black 68%, transparent);
+.chat-history[data-top='true'] {
+  mask-image: linear-gradient(to bottom, transparent, black 0.75rem);
 }
