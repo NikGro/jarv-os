@@ -1,5 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
 import { initializeHistory, recentActivity, searchHistory } from './history.js';
+import { nextRun } from './time.js';
 import {
   Action,
   createId,
@@ -372,6 +373,8 @@ export class Store {
   #validateScheduleDate(data: JarvObject<'schedule'>['data'], now: string): void {
     if (data.repeat.type === 'once' && Date.parse(data.repeat.at) <= Date.parse(now))
       throw new ActionError('Ein einmaliger Auslöser braucht einen Zeitpunkt in der Zukunft.');
+    if (data.repeat.type === 'cron' && !nextRun(data.repeat, new Date(now), 'UTC', null))
+      throw new ActionError('Der Cron-Ausdruck ist ungültig oder hat keinen nächsten Zeitpunkt.');
   }
 
   #write(object: JarvObject): void {

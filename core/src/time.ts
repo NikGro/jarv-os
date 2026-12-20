@@ -1,4 +1,5 @@
 import type { Repeat } from '@jarvos/schema';
+import { CronExpressionParser } from 'cron-parser';
 
 /** Datum und Uhrzeit, wie sie in einer Zeitzone auf der Uhr stehen. */
 interface WallClock {
@@ -105,6 +106,14 @@ export function nextRun(
   lastRunAt: Date | null,
 ): Date | null {
   switch (repeat.type) {
+    case 'cron':
+      try {
+        return CronExpressionParser.parse(repeat.expression, { currentDate: after, tz: timeZone })
+          .next()
+          .toDate();
+      } catch {
+        return null;
+      }
     case 'once': {
       const at = new Date(repeat.at);
       return lastRunAt ? null : at;

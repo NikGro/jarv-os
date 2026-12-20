@@ -1,4 +1,4 @@
-import { type JarvObject, type Repeat } from '@jarvos/schema';
+import { CronExpression, type JarvObject, type Repeat } from '@jarvos/schema';
 import { objectsOfKind } from '@jarvos/sdk';
 import {
   ChevronRight,
@@ -28,7 +28,7 @@ import { useAction } from '@/useAction';
 import { useTextDraft } from '@/useTextDraft';
 
 import { WEEK, weekdayName } from './triggerTime.js';
-import { ScheduleForm, WebhookForm, WatcherForm } from './TriggerForms.js';
+import { CronField, ScheduleForm, WebhookForm, WatcherForm } from './TriggerForms.js';
 type Schedule = JarvObject<'schedule'>;
 type Webhook = JarvObject<'webhook'>;
 type Watcher = JarvObject<'watcher'>;
@@ -98,6 +98,8 @@ export function describeRepeat(
       return t('triggers.describe.once', { date: formatDateTime(repeat.at, locale) });
     case 'interval':
       return t('triggers.describe.interval', { minutes: repeat.minutes });
+    case 'cron':
+      return t('triggers.describe.cron');
     case 'daily':
       if (repeat.days.length === 7) return t('triggers.describe.daily', { time: repeat.time });
       return t('triggers.describe.days', {
@@ -234,8 +236,42 @@ function Row({
   );
 }
 
+function CronEditor({ schedule, expression }: { schedule: Schedule; expression: string }) {
+  const { t } = useI18n();
+  const { run, error } = useAction();
+  const { draft, setDraft, saving, save } = useTextDraft(
+    expression,
+    (value, expected) => {
+      if (expression !== expected) return Promise.resolve(undefined);
+      return run({
+        type: 'object.update',
+        id: schedule.id,
+        rev: schedule.rev,
+        changes: { repeat: { type: 'cron', expression: value } },
+      });
+    },
+    (value) => value.trim(),
+  );
+  return (
+    <div className="grid gap-2">
+      <CronField value={draft ?? expression} onChange={setDraft} />
+      <Button
+        variant="secondary"
+        size="sm"
+        className="justify-self-start"
+        disabled={saving || draft === null || !CronExpression.safeParse(draft).success}
+        onClick={() => void save()}
+      >
+        {t('common.save')}
+      </Button>
+      <ErrorNote error={error} />
+    </div>
+  );
+}
+
 function ScheduleRow({ schedule }: { schedule: Schedule }) {
   const { t, locale } = useI18n();
+  const advanced = useAdvancedMode();
   const { repeat, enabled, nextRunAt, lastRunAt } = schedule.data;
   const status = enabled
     ? [
@@ -248,12 +284,11 @@ function ScheduleRow({ schedule }: { schedule: Schedule }) {
       ? t('triggers.ran', { time: formatDateTime(lastRunAt, locale) })
       : t('triggers.paused');
   return (
-    <Row
-      trigger={schedule}
-      cause={describeRepeat(repeat, locale, t)}
-      icon={Clock}
-      status={status}
-    />
+    <Row trigger={schedule} cause={describeRepeat(repeat, locale, t)} icon={Clock} status={status}>
+      {advanced && repeat.type === 'cron' && (
+        <CronEditor schedule={schedule} expression={repeat.expression} />
+      )}
+    </Row>
   );
 }
 

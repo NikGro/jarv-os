@@ -233,6 +233,22 @@ try {
           });
         }
       }
+      if (route === 'triggers' && width === 390) {
+        await p.getByRole('button', { name: 'Neuer Zeit-Auslöser' }).click();
+        await p.getByText('Cron', { exact: true }).click();
+        const expression = p.getByRole('textbox', { name: 'Cron-Ausdruck' });
+        await expression.waitFor();
+        assert.equal(await expression.inputValue(), '0 7 * * 1-5');
+        await expression.fill('0 7 *');
+        assert.equal(
+          await p.getByRole('button', { name: 'Anlegen', exact: true }).isEnabled(),
+          false,
+        );
+        assert.equal(
+          await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+          true,
+        );
+      }
       if (route === 'skills/tools/catalog') {
         const search = p.getByRole('searchbox', { name: 'Werkzeuge suchen' });
         await search.fill('Microsoft');

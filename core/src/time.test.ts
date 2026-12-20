@@ -37,6 +37,16 @@ describe('Zeitrechnung', () => {
     );
   });
 
+  it('rechnet Cron-Zeitpläne in der eingestellten Zeitzone', () => {
+    const monthly: Repeat = { type: 'cron', expression: '15 8 1 * *' };
+    expect(nextRun(monthly, at('2026-06-02T00:00:00Z'), berlin, null)?.toISOString()).toBe(
+      '2026-07-01T06:15:00.000Z',
+    );
+    expect(nextRun(monthly, at('2026-12-02T00:00:00Z'), berlin, null)?.toISOString()).toBe(
+      '2027-01-01T07:15:00.000Z',
+    );
+  });
+
   it('läuft einmalige Zeitpläne nur einmal und Abstände ab dem letzten Lauf', () => {
     const once = { type: 'once', at: '2026-12-20T09:00:00+01:00' } as const;
     expect(nextRun(once, at('2026-12-16T00:00:00Z'), berlin, null)?.toISOString()).toBe(

@@ -133,6 +133,12 @@ export type Channel = z.infer<typeof Channel>;
 /** Uhrzeit als `HH:MM` (24 Stunden). */
 export const TimeOfDay = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Uhrzeit als HH:MM');
 
+export const CronExpression = z
+  .string()
+  .trim()
+  .max(120)
+  .regex(/^\S+(?:[ \t]+\S+){4}$/, 'Cron braucht fünf Felder.');
+
 /**
  * Wann ein Zeitplan läuft: einmal zu einem Zeitpunkt, täglich zu einer Uhrzeit an
  * bestimmten Wochentagen (0 = Sonntag) in der Zeitzone von Jarv-OS, oder in festem Abstand.
@@ -152,6 +158,7 @@ export const Repeat = z.discriminatedUnion('type', [
       .min(5)
       .max(7 * 24 * 60),
   }),
+  z.object({ type: z.literal('cron'), expression: CronExpression }),
 ]);
 export type Repeat = z.infer<typeof Repeat>;
 

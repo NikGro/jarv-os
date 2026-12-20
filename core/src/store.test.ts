@@ -11,6 +11,36 @@ function createStore(): Store {
 }
 
 describe('Store', () => {
+  it('prüft Cron-Ausdrücke beim Anlegen und Ändern eines Zeitplans', () => {
+    const store = createStore();
+    try {
+      const create = (expression: string) =>
+        store.dispatch(
+          {
+            type: 'object.create',
+            kind: 'schedule',
+            data: { title: 'Rückblick', repeat: { type: 'cron', expression }, run: 'true' },
+          },
+          'user',
+        );
+      expect(() => create('99 8 1 * *')).toThrow('Cron-Ausdruck');
+      const { id } = create('15 8 1 * *');
+      expect(() =>
+        store.dispatch(
+          {
+            type: 'object.update',
+            id,
+            changes: { repeat: { type: 'cron', expression: '0 8 31 2 *' } },
+          },
+          'user',
+        ),
+      ).toThrow('Cron-Ausdruck');
+      expect(store.get(id)?.data).toMatchObject({ repeat: { expression: '15 8 1 * *' } });
+    } finally {
+      store.close();
+    }
+  });
+
   it('durchsucht Nachrichten und Jobs im eigenen Gespräch und entfernt gelöschte Treffer', () => {
     const store = createStore();
     const conversation = (owner: string) =>

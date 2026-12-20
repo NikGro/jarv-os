@@ -1,4 +1,5 @@
 import {
+  CronExpression,
   EVENT_COMMAND,
   PROMPT_COMMAND,
   TRIGGER_RUN_LIMIT,
@@ -16,7 +17,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useI18n } from '@/i18n';
 import { useAction } from '@/useAction';
 
-import { useSettings } from '@/settings';
+import { useAdvancedMode, useSettings } from '@/settings';
 import { WEEK, weekdayName } from './triggerTime.js';
 type TriggerKind = 'schedule' | 'webhook' | 'watcher';
 type RepeatType = Repeat['type'];
@@ -120,16 +121,21 @@ export function ScheduleForm({
   const { t, locale } = useI18n();
   const { run, error } = useAction();
   const zone = useSettings()?.data.timezone || t('triggers.systemZone');
+  const advanced = useAdvancedMode();
   const fields = useTriggerFields('schedule');
   const [type, setType] = useState<RepeatType>('daily');
   const [at, setAt] = useState(inAnHour);
   const [time, setTime] = useState('07:00');
   const [days, setDays] = useState<number[]>([1, 2, 3, 4, 5]);
   const [minutes, setMinutes] = useState(60);
+  const [expression, setExpression] = useState('0 7 * * 1-5');
+  const repeatTypes: RepeatType[] = ['once', 'daily', 'interval'];
+  if (advanced) repeatTypes.push('cron');
 
   const repeat = (): Repeat => {
     if (type === 'once') return { type, at: new Date(at).toISOString() };
     if (type === 'interval') return { type, minutes };
+    if (type === 'cron') return { type, expression };
     return { type, time, days };
   };
 
@@ -151,7 +157,7 @@ export function ScheduleForm({
         <Segmented
           label={t('triggers.field.repeat')}
           value={type}
-          options={(['once', 'daily', 'interval'] as const).map((value) => ({
+          options={repeatTypes.map((value) => ({
             value,
             label: t(`triggers.repeat.${value}`),
           }))}
@@ -223,10 +229,41 @@ export function ScheduleForm({
           />
         </Field>
       )}
+      {type === 'cron' && <CronField value={expression} onChange={setExpression} />}
       <RunField fields={fields} creatureName={creatureName} />
-      <FormButtons complete={fields.complete} onDone={onDone} />
+      <FormButtons
+        complete={
+          fields.complete && (type !== 'cron' || CronExpression.safeParse(expression).success)
+        }
+        onDone={onDone}
+      />
       <ErrorNote error={error} />
     </form>
+  );
+}
+
+export function CronField({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const { t } = useI18n();
+  return (
+    <Field label={t('triggers.cron.expression')} hint={t('triggers.cron.fields')}>
+      <Input
+        className="font-mono"
+        value={value}
+        maxLength={120}
+        required
+        spellCheck={false}
+        autoCapitalize="off"
+        onChange={(event) => {
+          onChange(event.target.value);
+        }}
+      />
+    </Field>
   );
 }
 
