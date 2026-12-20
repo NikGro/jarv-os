@@ -62,11 +62,11 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. **Jet
 
 - **Drei Stufen, eine Regel:**
   - **Konnektoren:** wenige, vom Projekt gepflegt (Google, Microsoft, iCloud, später Home Assistant), per Knopf verbunden. Sie werden jede Minute ohne KI abgeholt, lassen nur durch, was die Quelle selbst als neu und für die Person kennzeichnet, und melden damit sofort.
-  - **MCP-Server:** viele, von Anbietern oder der Gemeinschaft, als Werkzeuge per Knopf aus einem eigenen Katalog unter „Werkzeuge“. Jarv-OS unterstützt MCP vollständig.
+  - **MCP-Server:** viele, von Anbietern oder der Gemeinschaft. Jarv-OS unterstützt MCP vollständig. Sie stehen im selben Katalog wie die Konnektoren und werden genauso per Knopf verbunden; für die Person gibt es keinen Unterschied außer dem Badge.
   - **Skills:** Anleitungen, die Jarv selbst schreibt.
   - MCP-Server und Skills nutzt der Ereignis-Wächter in seinem stündlichen Lauf; sofort melden sie nicht.
   - **Regel:** Ist eine Quelle so wichtig, dass sie innerhalb einer Minute ankommen muss, wird sie ein Konnektor.
-- **Badge „Meldet sofort“:** Konnektoren tragen in der Oberfläche ein kleines Blitz-Symbol mit „Meldet sofort“, benannt nach dem Nutzen, nicht nach der Technik.
+- **Ein Katalog:** Konnektoren und MCP-Server stehen gemeinsam im Katalog unter „Werkzeuge“. Was sofort meldet (die Konnektoren), trägt ein kleines Blitz-Symbol mit „Meldet sofort“, benannt nach dem Nutzen, nicht nach der Technik.
 
 ### Synchronitäts-Wächter
 
