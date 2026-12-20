@@ -58,6 +58,16 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. **Jet
   - **Immer gegen die Entscheidungen:** Bevor er Jarv weckt, prüft er jedes Mal gegen die Entscheidungsliste.
 - **Statusfarben:** In der Ansicht der Wächter zeigt jeder Wächter seinen Zustand als Farbe: Grün läuft, Gelb schläft, Rot ist unerwartet gestoppt.
 
+### Konnektoren, MCP-Server und Skills
+
+- **Drei Stufen, eine Regel:**
+  - **Konnektoren:** wenige, vom Projekt gepflegt (Google, Microsoft, iCloud, später Home Assistant), per Knopf verbunden. Sie werden jede Minute ohne KI abgeholt, lassen nur durch, was die Quelle selbst als neu und für die Person kennzeichnet, und melden damit sofort.
+  - **MCP-Server:** viele, von Anbietern oder der Gemeinschaft, als Werkzeuge per Knopf aus einem eigenen Katalog unter „Werkzeuge“. Jarv-OS unterstützt MCP vollständig.
+  - **Skills:** Anleitungen, die Jarv selbst schreibt.
+  - MCP-Server und Skills nutzt der Ereignis-Wächter in seinem stündlichen Lauf; sofort melden sie nicht.
+  - **Regel:** Ist eine Quelle so wichtig, dass sie innerhalb einer Minute ankommen muss, wird sie ein Konnektor.
+- **Badge „Meldet sofort“:** Konnektoren tragen in der Oberfläche ein kleines Blitz-Symbol mit „Meldet sofort“, benannt nach dem Nutzen, nicht nach der Technik.
+
 ### Synchronitäts-Wächter
 
 - **Auch den Bestand prüfen:** Heute liest der Wächter nur mit, was der Agent gerade tut (Befehle, Hintergrundprozesse, geschriebene Dateien), und prüft das stündlich. Vorhandene Skills, Auslöser und Dateien sieht er nie: Ein Outlook-Skill von früher blieb liegen, obwohl es inzwischen die Outlook-Anbindung gab. Künftig bildet Jarv-OS zwei Prüfsummen:
@@ -108,5 +118,5 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. **Jet
 
 ### Verbindungen
 
-- **Home Assistant** als Werkzeug: Jarv sieht und steuert das Smart Home.
+- **Home Assistant als Konnektor:** Jarv-OS meldet sich in Home Assistant als Benachrichtigungsziel an, wie ein Handy. Sofort gemeldet wird nur, was Home Assistant ausdrücklich an Jarv schickt (eigene Automationen, Alarme, Hinweise); einzelne Zustände kommen nicht durch, und niemand wählt Entitäten aus. Wünsche wie „sag mir, wenn die Waschmaschine fertig ist“ setzt Jarv als kleine Automation in Home Assistant um, die dann an Jarv meldet. Steuern läuft über die Werkzeuge des Konnektors oder den MCP-Server von Home Assistant.
 - Gesundheitsdaten: Apple Health und Google Health Connect, ebenfalls per Knopf verbunden, soweit die Anbieter das zulassen.
