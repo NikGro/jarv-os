@@ -6,6 +6,7 @@ import {
   type JarvObject,
   type ObjectData,
 } from '@jarvos/schema';
+import { DeferredTriggers } from './deferred-triggers.js';
 import type { Jobs } from './jobs.js';
 import { idleProjects } from './projects.js';
 import { findSettings } from './settings.js';
@@ -37,6 +38,8 @@ export interface ProactiveOptions {
   jobs: Jobs;
   /** Ob der Agent gerade arbeiten kann (Claude verbunden). Sonst schweigt der Herzschlag. */
   ready: () => boolean;
+  limited?: () => boolean;
+  dir?: string;
   /**
    * Der Hauptchat, in dem ein Ereignis für diese Person ankommt; `null` (nichts gehört
    * jemandem) heißt die erste Person. Ohne Konto gibt es keinen und das Ereignis entfällt.
@@ -62,6 +65,8 @@ export class Proactive {
   readonly #store: Store;
   readonly #jobs: Jobs;
   readonly #ready: () => boolean;
+  readonly #limited: () => boolean;
+  readonly #deferred: DeferredTriggers;
   readonly #mainConversation: (owner: string | null) => string | null;
   readonly #open: OpenWatch | null;
   readonly #report: ProactiveOptions['report'];
@@ -78,6 +83,8 @@ export class Proactive {
     store,
     jobs,
     ready,
+    limited = () => false,
+    dir,
     mainConversation,
     open,
     report,
@@ -90,6 +97,8 @@ export class Proactive {
     this.#recordFailure = recordFailure;
     this.#jobs = jobs;
     this.#ready = ready;
+    this.#limited = limited;
+    this.#deferred = new DeferredTriggers(dir);
     this.#mainConversation = mainConversation;
     this.#open = open;
     this.#report = report;
@@ -156,6 +165,7 @@ export class Proactive {
 
   /** Führt fällige Zeitpläne aus und schlägt, wenn es Zeit ist. */
   tick(): void {
+    this.#drainDeferred();
     const now = this.#now();
     for (const schedule of this.#schedules()) {
       if (this.#discardClosedTaskSchedule(schedule)) continue;
@@ -175,6 +185,26 @@ export class Proactive {
       else if (this.#webhookDue(hook, now)) this.#flushWebhook(id, now);
     }
     this.#heartbeat(now);
+  }
+
+  #drainDeferred(): void {
+    if (!this.#ready() || this.#limited()) return;
+    try {
+      this.#deferred.drain((batch, payload) => {
+        if (this.#store.get(batch.conversationId)?.kind !== 'conversation') return;
+        this.#postEvent(
+          batch.conversationId,
+          'schedule',
+          'Auslöser',
+          `${String(batch.count)} queued trigger requests became ready after the usage limit. Review the attached requests in order.`,
+          null,
+          payload,
+          batch.id,
+        );
+      });
+    } catch (error) {
+      console.error('Vorgemerkte Auslöser werden erneut zugestellt', error);
+    }
   }
 
   /** Akzeptiert Aufrufe mit gültigem Schlüssel und bündelt sie bis zum nächsten Lauf. */
@@ -371,7 +401,17 @@ export class Proactive {
           const current = this.#store.get(id) as Trigger | undefined;
           if (!current || !isTrigger(current) || !current.data.enabled) return;
           const { owner, title } = current.data;
-          this.event(owner, current.kind, title, text, id, data ?? payload);
+          const details = data ?? payload;
+          if (this.#limited()) {
+            const conversationId = this.#mainConversation(owner);
+            if (conversationId)
+              this.#deferred.enqueue(
+                conversationId,
+                JSON.stringify({ source: current.kind, title, text, payload: details }),
+              );
+          } else {
+            this.event(owner, current.kind, title, text, id, details);
+          }
         },
         event: (data) => {
           const current = this.#store.get(id) as Trigger | undefined;
@@ -426,7 +466,7 @@ export class Proactive {
     const { intervalMinutes, lastRunAt, agendas: last } = settings.data.heartbeat;
     if (lastRunAt && now.getTime() - Date.parse(lastRunAt) < intervalMinutes * 60_000) return;
 
-    const ready = this.#ready();
+    const ready = this.#ready() && !this.#limited();
     const agendas: Record<string, string> = {};
     for (const [owner, lines] of this.#agendas(now)) {
       const agenda = fingerprint(lines);
@@ -498,6 +538,19 @@ export class Proactive {
   ): string | null {
     const conversationId = this.#mainConversation(owner);
     if (!conversationId) return null;
+    this.#postEvent(conversationId, source, title, text, sourceId, payload, deliveryId);
+    return conversationId;
+  }
+
+  #postEvent(
+    conversationId: string,
+    source: EventSource,
+    title: string,
+    text: string,
+    sourceId: string | null,
+    payload: string | null,
+    deliveryId?: string,
+  ): void {
     const action = {
       type: 'object.create',
       kind: 'message',
@@ -505,7 +558,6 @@ export class Proactive {
     };
     if (deliveryId) this.#store.dispatch(action, 'system', { id: deliveryId, conversationId });
     else this.#store.dispatch(action, 'system');
-    return conversationId;
   }
 
   #update(id: string, changes: Record<string, unknown>): void {

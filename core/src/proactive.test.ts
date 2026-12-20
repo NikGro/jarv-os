@@ -46,6 +46,7 @@ function setup(
   start = '2026-12-16T09:00:00Z',
   ready = true,
   open: OpenWatch | null = fakeWorkspace().open,
+  limited: () => boolean = () => false,
 ) {
   let now = new Date(start);
   const store = new Store(':memory:', () => now);
@@ -74,6 +75,7 @@ function setup(
     store,
     jobs: new Jobs({ store, open: null }),
     ready: () => ready,
+    limited,
     mainConversation: main,
     open,
     report: (owner, label, data) => reported.push({ owner, label, data }),
@@ -102,6 +104,40 @@ function setup(
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe('Proaktivität', () => {
+  it('weckt bei erschöpftem Kontingent erst nach der Freigabe mit einem Sammelauftrag', () => {
+    let limited = true;
+    const { store, proactive, events } = setup(
+      undefined,
+      true,
+      fakeWorkspace().open,
+      () => limited,
+    );
+    for (const title of ['Erster Auftrag', 'Zweiter Auftrag']) {
+      const { id } = store.dispatch(
+        {
+          type: 'object.create',
+          kind: 'schedule',
+          data: {
+            title,
+            repeat: { type: 'interval', minutes: 30 },
+            run: `jarvos-prompt '${title}'`,
+          },
+        },
+        'user',
+      );
+      expect(proactive.runNow(id)).toBe(true);
+    }
+    proactive.tick();
+    expect(events()).toHaveLength(0);
+    limited = false;
+    proactive.tick();
+    proactive.tick();
+    expect(events()).toHaveLength(1);
+    expect(events()[0]?.data.text).toContain('2 queued trigger requests');
+    expect(events()[0]?.data.event?.payload).toContain('Erster Auftrag');
+    expect(events()[0]?.data.event?.payload).toContain('Zweiter Auftrag');
+  });
+
   it('räumt die geplante Fortsetzung beim Schließen der Aufgabe auf', async () => {
     const { store, proactive } = setup();
     const { id: taskId } = store.dispatch(

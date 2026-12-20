@@ -59,7 +59,7 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. **Jet
 - **Sonderfälle beim Ereignis:**
   - Jarv-OS merkt sich die zuletzt gemeldeten Zeilen und meldet nach einem Neustart nichts doppelt.
 - **Sonderfälle für alle:**
-  - Ist das Kontingent aufgebraucht, wird das Auslösen vermerkt und Jarv bekommt es gebündelt, sobald wieder Kontingent da ist.
+  - Bei bereits erkanntem Kontingentlimit warten neue Auslöser-Aufträge verschlüsselt auf die Sammelzustellung. Den ersten abgebrochenen Lauf bei einem neu erkannten Limit berücksichtigen, ohne bereits ausgeführte Aktionen zu wiederholen.
   - Widerspricht ein Auslöser einer Entscheidung, gewinnt der Auslöser als ausdrücklicher Wunsch. Jarv weist einmal auf den Widerspruch hin.
   - Bricht ein Skript, weil sich ein Skill oder Konnektor geändert hat, wird der Status rot. Der Synchronitäts-Wächter merkt es beim Abgleich des Bestands.
 

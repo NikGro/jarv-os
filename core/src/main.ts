@@ -107,6 +107,8 @@ const login = new ClaudeLogin(account);
 /** Wem etwas gehört: der Person oder, wenn es niemandem gehört, der ersten Person. */
 const personOf = (owner: string | null): string | null => owner ?? access.people()[0]?.id ?? null;
 const proactive = new Proactive({
+  dir: join(config.dataDir, 'geheim'),
+  limited: () => account.status().limit !== null,
   recordFailure: (title, reason) => {
     journal.add({
       kind: 'process',
@@ -168,7 +170,8 @@ const migration = new Migration({
 });
 const syncWatcher = new SyncWatcher({
   ...createSyncInventory(store, context.skills, tools, workspace),
-  ready: () => ['unchecked', 'working'].includes(account.status().state),
+  ready: () =>
+    account.status().limit === null && ['unchecked', 'working'].includes(account.status().state),
   dir: join(config.dataDir, 'geheim'),
   store,
   provider,
@@ -182,7 +185,10 @@ const eventWatcher = new EventWatcher({
   connectorExists: (id) => store.get(id)?.kind === 'connector',
   provider,
   jobs,
-  ready: () => !access.resetRequired && ['unchecked', 'working'].includes(account.status().state),
+  ready: () =>
+    !access.resetRequired &&
+    account.status().limit === null &&
+    ['unchecked', 'working'].includes(account.status().state),
   proactivity: () => currentSettings(store).proactivity,
   rules: (owner) => context.knowledge.read('rules', owner),
   mainConversation: (owner) => chat.ensureMain(owner),

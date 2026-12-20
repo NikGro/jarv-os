@@ -401,7 +401,7 @@ export class ClaudeProvider implements AgentProvider {
     try {
       for await (const message of messages) {
         const limit = limitOf(message);
-        if (limit !== undefined) credentials.limit(limit);
+        if (limit !== undefined) credentials.limit(limit, token);
         const output = mapSdkMessage(message);
         if (!output) continue;
         if (output.type === 'done') credentials.report(true, token);

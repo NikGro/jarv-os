@@ -24,13 +24,14 @@ export interface Credentials {
   token(): string | undefined;
   report(ok: boolean, token?: string): void;
   /** Meldet, dass das Kontingent erschöpft ist (bis `until`), oder mit `false`, dass es wieder geht. */
-  limit(until: string | null | false): void;
+  limit(until: string | null | false, token?: string): void;
 }
 
 interface Verification {
   fingerprint: string;
-  state: 'working' | 'rejected';
+  state: 'unchecked' | 'working' | 'rejected';
   lastOkAt: string | null;
+  limit?: AccountStatus['limit'];
 }
 
 function fingerprint(token: string): string {
@@ -65,6 +66,7 @@ export class ClaudeAccount implements Credentials {
       if (token && verified?.fingerprint === fingerprint(token)) {
         this.#state = verified.state;
         this.#lastOkAt = verified.lastOkAt;
+        this.#limit = verified.limit ?? null;
       }
     } catch (error) {
       console.warn('Claude-Prüfstatus konnte nicht geladen werden', error);
@@ -104,23 +106,30 @@ export class ClaudeAccount implements Credentials {
       this.limit(false);
     }
     const state = ok ? 'working' : 'rejected';
+    this.#saveStatus(token, state);
+    this.#setState(state);
+  }
+
+  #saveStatus(token: string, state = this.#state): void {
     try {
       writeJson(this.#verificationFile, {
         fingerprint: fingerprint(token),
         state,
         lastOkAt: this.#lastOkAt,
+        limit: this.#limit,
       } satisfies Verification);
     } catch (error) {
       console.warn('Claude-Prüfstatus konnte nicht gespeichert werden', error);
     }
-    this.#setState(state);
   }
 
-  limit(until: string | null | false): void {
+  limit(until: string | null | false, token = this.token()): void {
+    if (!token || token !== this.token()) return;
     const next = until === false ? null : { until };
     const same = next === null ? this.#limit === null : this.#limit?.until === next.until;
     if (same) return;
     this.#limit = next;
+    this.#saveStatus(token);
     this.changes.emit();
   }
 

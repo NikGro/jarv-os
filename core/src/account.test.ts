@@ -76,8 +76,16 @@ describe('ClaudeAccount', () => {
 
     account.limit('2026-12-18T12:00:00.000Z');
     expect(account.status().limit).toEqual({ until: '2026-12-18T12:00:00.000Z' });
+    const restarted = new ClaudeAccount(
+      dir,
+      () => Promise.resolve('ok'),
+      {},
+      () => now,
+    );
+    expect(restarted.status().limit).toEqual(account.status().limit);
     now = new Date('2026-12-18T12:00:01Z');
     expect(account.status().limit).toBeNull();
+    expect(restarted.status().limit).toBeNull();
 
     // Ohne bekannte Rücksetzzeit hebt erst ein erfolgreicher Lauf das Limit auf.
     account.limit(null);

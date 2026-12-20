@@ -155,6 +155,8 @@ In der GUI ist offene Arbeit eine Liste mit Fortschritt. Man kann jeden Eintrag 
 
 Ein fester Anteil des Abo-Kontingents bleibt für direkte Gespräche reserviert. Prüfer, Herzschlag-Vorprüfung und Filter laufen mit Haiku oder ohne Modell. Weil proaktive Antworten im Chat entstehen, wächst dessen Kontext schneller. Die Kompaktierung des SDK fasst ältere Teile zusammen, und Prompt-Caching hält die Kosten niedrig.
 
+Auslöser können auch bei erschöpftem Kontingent Daten sammeln. Aufträge aus `jarvos-prompt` warten dann verschlüsselt, auch über einen Neustart hinweg. Gibt Claude das Kontingent wieder frei, erhält der Hauptchat einen Sammelauftrag. Bei sehr vielen Daten bleibt die Anzahl vermerkt und der abgeschnittene Inhalt wird gekennzeichnet.
+
 Ausgaben von Zeit-, Webhook- und Skript-Auslösern können Fremdinhalte enthalten. Auch der aus einem Skript übernommene Auftrag ohne zusätzlichen Payload aktiviert die Einzelprüfung für Folgeaktionen mit Außenwirkung.
 
 ## Aufgabenstatus
