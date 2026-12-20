@@ -97,9 +97,8 @@ describe('Store', () => {
     const [task] = Object.values(new Store(path).objects);
     expect(task?.data).toEqual({
       title: 'Alt',
-      done: false,
+      status: 'open',
       notes: '',
-      mode: 'together',
       owner: null,
     });
   });
@@ -111,7 +110,7 @@ describe('Store', () => {
       'user',
     );
     expect(event).toMatchObject({ seq: 1, type: 'object.created', actor: 'user' });
-    expect(store.get(id)?.data).toMatchObject({ title: 'Zählerstand melden', done: false });
+    expect(store.get(id)?.data).toMatchObject({ title: 'Zählerstand melden', status: 'open' });
     expect(applyPatch<ObjectMap>({}, ops)).toEqual(store.objects);
   });
 
@@ -123,7 +122,7 @@ describe('Store', () => {
     );
     const before = store.objects;
     const { ops } = store.dispatch({ type: 'object.update', id, changes: { done: true } }, 'agent');
-    expect(ops).toContainEqual({ op: 'replace', path: `/${id}/data/done`, value: true });
+    expect(ops).toContainEqual({ op: 'replace', path: `/${id}/data/status`, value: 'closed' });
     expect(applyPatch(before, ops)).toEqual(store.objects);
     expect(store.get(id)?.rev).toBe(2);
   });

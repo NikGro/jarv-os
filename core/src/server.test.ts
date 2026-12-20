@@ -208,7 +208,7 @@ describe('Sync zwischen Core und Clients', () => {
 
     for (const client of [a, b]) {
       const state = await waitFor(client, (s) => s.objects[id]?.rev === 2);
-      expect(state.objects[id]?.data).toMatchObject({ title: 'Fahrrad', done: true });
+      expect(state.objects[id]?.data).toMatchObject({ title: 'Fahrrad', status: 'closed' });
     }
   });
 

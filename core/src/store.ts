@@ -293,6 +293,20 @@ export class Store {
           throw new ActionError(`Konflikt: Objekt hat Revision ${String(current.rev)}`);
         }
         const data = { ...current.data, ...action.changes };
+        if (current.kind === 'task' && action.changes.status === undefined) {
+          const task = current as JarvObject<'task'>;
+          const { done, mode } = action.changes;
+          if (typeof done === 'boolean') {
+            Object.assign(data, {
+              status: done ? 'closed' : mode === 'waiting' ? 'paused' : 'open',
+            });
+          } else if (
+            task.data.status !== 'closed' &&
+            (mode === 'waiting' || mode === 'background' || mode === 'together')
+          ) {
+            Object.assign(data, { status: mode === 'waiting' ? 'paused' : 'open' });
+          }
+        }
         if (actor !== 'system' && current.kind === 'schedule' && 'repeat' in action.changes) {
           const schedule = this.#validate('schedule', data) as JarvObject<'schedule'>['data'];
           this.#validateScheduleDate(schedule, at);

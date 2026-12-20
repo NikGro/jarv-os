@@ -1,8 +1,9 @@
-import type { JarvObject, TaskMode } from '@jarvos/schema';
-import { Bot, ChevronDown, Hourglass, MessagesSquare, type LucideIcon } from 'lucide-react';
+import type { JarvObject } from '@jarvos/schema';
+import { ChevronDown, Pause } from 'lucide-react';
 import { useId, useState } from 'react';
 import { ConfirmButton } from '@/components/confirm-button';
 import { ErrorNote } from '@/components/error-note';
+import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
@@ -12,12 +13,6 @@ import { useAction } from '@/useAction';
 
 type Task = JarvObject<'task'>;
 
-/** Wer an einer offenen Aufgabe arbeitet, als kleines Symbol vor dem Pfeil. */
-const modeIcons: Record<TaskMode, LucideIcon> = {
-  together: MessagesSquare,
-  background: Bot,
-  waiting: Hourglass,
-};
 type TaskChanges = Partial<Task['data']>;
 
 /** Aufgeklappt: Bezeichnung und Inhalt in voller Länge, direkt bearbeitbar. */
@@ -72,7 +67,18 @@ function TaskDetails({
           }}
         />
       </div>
-      <div className="flex justify-end">
+      <div className="flex flex-wrap justify-end gap-2">
+        {task.data.status !== 'closed' && (
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              update({ status: task.data.status === 'paused' ? 'open' : 'paused' });
+            }}
+          >
+            {t(task.data.status === 'paused' ? 'tasks.resume' : 'tasks.pause')}
+          </Button>
+        )}
         <ConfirmButton label={t('tasks.delete')} showLabel onConfirm={remove} />
       </div>
     </div>
@@ -85,7 +91,7 @@ export function TaskItem({ task }: { task: Task }) {
   const { run, error } = useAction();
   const [open, setOpen] = useState(false);
   const { id, data } = task;
-  const ModeIcon = modeIcons[data.mode];
+  const closed = data.status === 'closed';
   const update = (changes: TaskChanges) => void run({ type: 'object.update', id, changes });
 
   return (
@@ -93,10 +99,10 @@ export function TaskItem({ task }: { task: Task }) {
       <div className="flex items-start gap-3 px-4 py-1">
         <Checkbox
           className="mt-2.5"
-          checked={data.done}
+          checked={closed}
           aria-label={data.title}
           onCheckedChange={() => {
-            update({ done: !data.done });
+            update({ status: closed ? 'open' : 'closed' });
           }}
         />
         <button
@@ -111,7 +117,7 @@ export function TaskItem({ task }: { task: Task }) {
             <span
               className={cn(
                 'line-clamp-2 break-words',
-                data.done && 'text-muted-foreground line-through',
+                closed && 'text-muted-foreground line-through',
               )}
             >
               {data.title}
@@ -122,17 +128,12 @@ export function TaskItem({ task }: { task: Task }) {
               </span>
             )}
           </span>
-          {!data.done && (
-            <ModeIcon
-              className={cn(
-                'mt-1 size-4 shrink-0',
-                data.mode === 'together' ? 'text-muted-foreground' : 'text-primary',
-              )}
+          {data.status === 'paused' && (
+            <Pause
+              className="mt-1 size-4 shrink-0 text-muted-foreground"
               role="img"
-              aria-label={t(`tasks.mode.${data.mode}`)}
-            >
-              <title>{t(`tasks.mode.${data.mode}`)}</title>
-            </ModeIcon>
+              aria-label={t('tasks.paused')}
+            />
           )}
           <ChevronDown
             className={cn(

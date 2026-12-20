@@ -445,7 +445,7 @@ export class Proactive {
     };
     this.#store
       .byKind('task')
-      .filter((t) => !t.data.done)
+      .filter((t) => t.data.status === 'open')
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
       .forEach((t) => {
         add(t.data.owner, `- "${t.data.title}" (task ${t.id})`);

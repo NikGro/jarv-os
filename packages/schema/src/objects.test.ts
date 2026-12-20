@@ -5,11 +5,17 @@ describe('parseObjectData', () => {
   it('ergänzt Standardwerte einer Aufgabe', () => {
     expect(parseObjectData('task', { title: '  Zählerstand melden ' })).toEqual({
       title: 'Zählerstand melden',
-      done: false,
+      status: 'open',
       notes: '',
-      mode: 'together',
       owner: null,
     });
+  });
+
+  it('übernimmt alte erledigte und wartende Aufgaben in die neuen Status', () => {
+    const data = (legacy: object) => parseObjectData('task', { title: 'Alt', ...legacy });
+    expect(data({ done: true, mode: 'waiting' })).toMatchObject({ status: 'closed' });
+    expect(data({ done: false, mode: 'waiting' })).toMatchObject({ status: 'paused' });
+    expect(data({ done: false, mode: 'background' })).toMatchObject({ status: 'open' });
   });
 
   it('gibt dem Wesen ein Standard-Aussehen und eine Stimme und erlaubt genau ein optionales Accessoire', () => {

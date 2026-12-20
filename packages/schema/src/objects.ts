@@ -6,22 +6,26 @@ import { SecretRequestState } from './vault.js';
 export const ObjectId = z.string().min(1);
 export type ObjectId = z.infer<typeof ObjectId>;
 
-/** Eine Aufgabe: Bezeichnung und Inhalt. Offene Aufgaben greift der Herzschlag auf. */
-/**
- * Wer an einer offenen Aufgabe arbeitet: gemeinsam im Gespräch, ein Helfer im Hintergrund
- * oder niemand, weil sie auf die Person wartet.
- */
-export const TaskMode = z.enum(['together', 'background', 'waiting']);
-export type TaskMode = z.infer<typeof TaskMode>;
+/** Status einer Aufgabe im gemeinsamen Plan. */
+export const TaskStatus = z.enum(['open', 'paused', 'closed']);
 
-export const TaskData = z.object({
-  title: z.string().trim().min(1).max(500),
-  done: z.boolean().default(false),
-  notes: z.string().max(5000).default(''),
-  mode: TaskMode.default('together'),
-  /** Die Person, für die die Aufgabe da ist. Ohne: für alle. */
-  owner: z.string().nullable().default(null),
-});
+export const TaskData = z.preprocess(
+  (input) => {
+    if (typeof input !== 'object' || input === null || Array.isArray(input)) return input;
+    const task = input as Record<string, unknown>;
+    if (task.status !== undefined) return task;
+    return {
+      ...task,
+      status: task.done === true ? 'closed' : task.mode === 'waiting' ? 'paused' : 'open',
+    };
+  },
+  z.object({
+    title: z.string().trim().min(1).max(500),
+    status: TaskStatus,
+    notes: z.string().max(5000).default(''),
+    owner: z.string().nullable().default(null),
+  }),
+);
 
 /** Körperform des Wesens: eine weiche, aufgeblasene Silhouette. */
 export const CreatureShape = z.enum([

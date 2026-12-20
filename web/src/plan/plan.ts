@@ -15,10 +15,10 @@ export const RECENT_DONE = 5;
 export function planOf(tasks: readonly Task[]): PlanState {
   return {
     open: tasks
-      .filter((task) => !task.data.done)
+      .filter((task) => task.data.status !== 'closed')
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
     done: tasks
-      .filter((task) => task.data.done)
+      .filter((task) => task.data.status === 'closed')
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
       .slice(0, RECENT_DONE),
   };

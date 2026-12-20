@@ -1,4 +1,3 @@
-import type { JarvObject } from '@jarvos/schema';
 import type { Store } from './store.js';
 
 /** So lange bleibt eine erledigte Aufgabe nach ihrer letzten Änderung im Plan. */
@@ -29,12 +28,9 @@ export class TaskSweeper {
 
   sweep(): void {
     const cutoff = this.#now().getTime() - DONE_TASK_TTL_MS;
-    const stale = Object.values(this.#store.objects).filter(
-      (object): object is JarvObject<'task'> =>
-        object.kind === 'task' &&
-        (object as JarvObject<'task'>).data.done &&
-        Date.parse(object.updatedAt) <= cutoff,
-    );
+    const stale = this.#store
+      .byKind('task')
+      .filter((task) => task.data.status === 'closed' && Date.parse(task.updatedAt) <= cutoff);
     for (const { id } of stale) this.#store.dispatch({ type: 'object.delete', id }, 'system');
   }
 }

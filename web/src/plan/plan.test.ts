@@ -11,20 +11,20 @@ function task(title: string, data: Partial<Task['data']> = {}): Task {
     rev: 1,
     createdAt: at,
     updatedAt: at,
-    data: { title, done: false, notes: '', mode: 'together', owner: 'anna', ...data },
+    data: { title, status: 'open', notes: '', owner: 'anna', ...data },
   };
 }
 
 describe('planOf', () => {
   it('zeigt Offenes in der Reihenfolge, in der es dazukam', () => {
-    const plan = planOf([task('erst'), task('fertig', { done: true }), task('dann')]);
+    const plan = planOf([task('erst'), task('fertig', { status: 'closed' }), task('dann')]);
     expect(plan.open.map((t) => t.id)).toEqual(['erst', 'dann']);
     expect(plan.done.map((t) => t.id)).toEqual(['fertig']);
   });
 
   it('zeigt nur die zuletzt erledigten, jüngste zuerst', () => {
     const done = Array.from({ length: RECENT_DONE + 2 }, (_, i) =>
-      task(`schritt ${String(i)}`, { done: true }),
+      task(`schritt ${String(i)}`, { status: 'closed' }),
     );
     const ids = planOf(done).done.map((t) => t.id);
     expect(ids).toEqual(

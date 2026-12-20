@@ -7,7 +7,7 @@ import {
   SKILL_BODY_LIMIT,
   SkillDescription,
   SkillName,
-  TaskMode,
+  TaskStatus,
   EVENT_COMMAND,
   PROMPT_COMMAND,
   TRIGGER_RUN_LIMIT,
@@ -25,11 +25,6 @@ import type { Store } from '../store.js';
 import { isVisible } from '../visibility.js';
 import { approve } from './approve.js';
 import { defineTool, type AgentTool, type RunContext } from './provider.js';
-
-/** Wer an einer Aufgabe arbeitet; die Person sieht es als kleines Symbol im Plan. */
-const TASK_MODE = TaskMode.optional().describe(
-  'Who works on it: "together" (you and the person in the chat, the default), "background" (a helper or process of yours is on it) or "waiting" (it waits for the person, e.g. to finish a sign-in). Keep it current.',
-);
 
 /** Der Ablauf, den jeder Auslöser startet, wenn er anschlägt. */
 const RUN = z
@@ -149,7 +144,9 @@ export function createTools({
         input: {
           title: z.string().describe('Short, actionable title'),
           notes: z.string().optional().describe('Details, links or steps'),
-          mode: TASK_MODE,
+          status: TaskStatus.optional().describe(
+            'Open, paused or closed. A paused task waits for an explicit restart.',
+          ),
         },
         run: (data, context) => {
           const id = dispatch({
@@ -163,14 +160,14 @@ export function createTools({
       }),
       defineTool({
         name: 'update_task',
-        description:
-          'Change a task: rename it, mark it done or undone, change its notes or who works on it.',
+        description: 'Update the title, content or status of a task.',
         input: {
           id: z.string(),
           title: z.string().optional(),
-          done: z.boolean().optional(),
           notes: z.string().optional(),
-          mode: TASK_MODE,
+          status: TaskStatus.optional().describe(
+            'Open, paused or closed. A paused task waits for an explicit restart.',
+          ),
         },
         run: ({ id, ...changes }, context) => {
           find(id, ['task'], context);

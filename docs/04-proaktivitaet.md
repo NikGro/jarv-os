@@ -157,6 +157,10 @@ Ein fester Anteil des Abo-Kontingents bleibt für direkte Gespräche reserviert.
 
 Ausgaben von Zeit-, Webhook- und Skript-Auslösern können Fremdinhalte enthalten. Auch der aus einem Skript übernommene Auftrag ohne zusätzlichen Payload aktiviert die Einzelprüfung für Folgeaktionen mit Außenwirkung.
 
+## Aufgabenstatus
+
+Aufgaben im Plan sind offen, pausiert oder geschlossen. Pausierte Aufgaben bleiben sichtbar und kommen im Herzschlag nicht erneut auf. Bei der Übernahme älterer Aufgaben werden erledigte Aufgaben geschlossen und wartende pausiert. Der Inhalt bleibt erhalten.
+
 ## Bestandsprüfung des Synchronitäts-Wächters
 
 Der Synchronitäts-Wächter prüft zusätzlich zu Werkzeugaufrufen installierte Skills, Auslöser, die Crontab und Metadaten sichtbarer Dateien im Arbeitsplatz. Pro Durchgang berücksichtigt er bis zu 40 geänderte Einträge. Erfolgreich geprüfte Stände speichert er verschlüsselt und nutzt sie nach einem Neustart weiter. Änderungen an Core-Code, Werkzeugen oder verbundenen Diensten lösen eine erneute Prüfung aus. Ohne geänderten Bestand und ohne neue Werkzeugaufrufe startet kein Modelllauf.
