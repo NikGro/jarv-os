@@ -277,8 +277,11 @@ export class Store {
           updatedAt: at,
           data: this.#validate(action.kind, action.data),
         };
-        if (actor !== 'system' && object.kind === 'schedule')
-          this.#validateScheduleDate((object as JarvObject<'schedule'>).data, at);
+        if (actor !== 'system' && object.kind === 'schedule') {
+          const schedule = (object as JarvObject<'schedule'>).data;
+          this.#validateScheduleDate(schedule, at);
+          this.#validateScheduleTask(schedule);
+        }
         this.#write(object);
         const event = this.#log({ at, actor, type: 'object.created', object });
         return {
@@ -307,9 +310,14 @@ export class Store {
             Object.assign(data, { status: mode === 'waiting' ? 'paused' : 'open' });
           }
         }
-        if (actor !== 'system' && current.kind === 'schedule' && 'repeat' in action.changes) {
+        if (
+          actor !== 'system' &&
+          current.kind === 'schedule' &&
+          ('repeat' in action.changes || 'taskId' in action.changes)
+        ) {
           const schedule = this.#validate('schedule', data) as JarvObject<'schedule'>['data'];
-          this.#validateScheduleDate(schedule, at);
+          if ('repeat' in action.changes) this.#validateScheduleDate(schedule, at);
+          this.#validateScheduleTask(schedule);
         }
         return this.#update(current, data, at, actor);
       }
@@ -389,6 +397,19 @@ export class Store {
       throw new ActionError('Ein einmaliger Auslöser braucht einen Zeitpunkt in der Zukunft.');
     if (data.repeat.type === 'cron' && !nextRun(data.repeat, new Date(now), 'UTC', null))
       throw new ActionError('Der Cron-Ausdruck ist ungültig oder hat keinen nächsten Zeitpunkt.');
+  }
+
+  #validateScheduleTask(schedule: JarvObject<'schedule'>['data']): void {
+    if (!schedule.taskId) return;
+    if (schedule.repeat.type !== 'once')
+      throw new ActionError('Eine Aufgabenfortsetzung braucht einen einmaligen Auslöser.');
+    const task = this.get(schedule.taskId) as JarvObject<'task'> | undefined;
+    if (
+      task?.kind !== 'task' ||
+      task.data.status === 'closed' ||
+      (task.data.owner !== null && task.data.owner !== schedule.owner)
+    )
+      throw new ActionError('Aufgabe nicht gefunden oder bereits geschlossen.');
   }
 
   #write(object: JarvObject): void {

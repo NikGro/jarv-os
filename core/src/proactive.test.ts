@@ -102,6 +102,36 @@ function setup(
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe('Proaktivität', () => {
+  it('räumt die geplante Fortsetzung beim Schließen der Aufgabe auf', async () => {
+    const { store, proactive } = setup();
+    const { id: taskId } = store.dispatch(
+      {
+        type: 'object.create',
+        kind: 'task',
+        data: { title: 'Rückblick', status: 'paused' },
+      },
+      'user',
+    );
+    const { id } = store.dispatch(
+      {
+        type: 'object.create',
+        kind: 'schedule',
+        data: {
+          title: 'Fortsetzen',
+          taskId,
+          repeat: { type: 'once', at: '2026-12-16T12:00:00Z' },
+          run: 'true',
+        },
+      },
+      'user',
+    );
+    proactive.start();
+    expect(store.get(id)).toBeDefined();
+    store.dispatch({ type: 'object.update', id: taskId, changes: { status: 'closed' } }, 'user');
+    await flush();
+    expect(store.get(id)).toBeUndefined();
+  });
+
   it('plant Zeitpläne, führt sie im Hauptchat ihrer Person aus und löscht einmalige nach dem Ende', async () => {
     const { store, proactive, advance, events, main } = setup();
     proactive.start();

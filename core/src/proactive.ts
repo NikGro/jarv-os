@@ -111,6 +111,17 @@ export class Proactive {
         this.#halt(event.id);
         return;
       }
+      if (
+        event.object.kind === 'task' &&
+        (event.object as JarvObject<'task'>).data.status === 'closed'
+      ) {
+        const taskId = event.object.id;
+        queueMicrotask(() => {
+          for (const schedule of this.#schedules()) {
+            if (schedule.data.taskId === taskId) this.#discardClosedTaskSchedule(schedule);
+          }
+        });
+      }
       const { kind } = event.object;
       if (kind === 'webhook' && !(event.object as Webhook).data.enabled)
         this.#webhooks.delete(event.object.id);
@@ -147,6 +158,7 @@ export class Proactive {
   tick(): void {
     const now = this.#now();
     for (const schedule of this.#schedules()) {
+      if (this.#discardClosedTaskSchedule(schedule)) continue;
       const { enabled, nextRunAt } = schedule.data;
       if (!enabled || !nextRunAt || Date.parse(nextRunAt) > now.getTime()) continue;
       if (now.getTime() - Date.parse(nextRunAt) > CATCH_UP_MS) {
@@ -234,6 +246,15 @@ export class Proactive {
     const payload = (joined.slice(0, PAYLOAD_LIMIT - suffix.length) + suffix).trim();
     this.#update(id, { lastMatchAt: this.#now().toISOString() });
     this.#fire(id, payload);
+  }
+
+  #discardClosedTaskSchedule(schedule: Schedule): boolean {
+    const { taskId } = schedule.data;
+    if (!taskId) return false;
+    const task = this.#store.get(taskId) as JarvObject<'task'> | undefined;
+    if (task?.kind === 'task' && task.data.status !== 'closed') return false;
+    this.#store.dispatch({ type: 'object.delete', id: schedule.id }, 'system');
+    return true;
   }
 
   #schedules(): Schedule[] {

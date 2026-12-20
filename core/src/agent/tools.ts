@@ -190,9 +190,11 @@ export function createTools({
           repeat: Repeat.describe(
             '{type:"once",at} | {type:"daily",time:"HH:MM",days:[0-6, 0=Sunday]} | {type:"interval",minutes}',
           ),
+          taskId: z.string().optional().describe('For a one-time task continuation, the task ID.'),
           run: RUN,
         },
         run: async (data, context) => {
+          if (data.taskId) find(data.taskId, ['task'], context);
           const refused = await approveRun(data.run, context);
           if (refused) return refused;
           const id = dispatch({

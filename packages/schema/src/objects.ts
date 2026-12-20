@@ -199,6 +199,8 @@ export const ScheduleData = z.object({
   enabled: z.boolean().default(true),
   nextRunAt: z.iso.datetime({ offset: true }).nullable().default(null),
   lastRunAt: z.iso.datetime({ offset: true }).nullable().default(null),
+  /** Einmalige Fortsetzung einer Aufgabe. */
+  taskId: ObjectId.nullable().optional(),
   /** Die Person, in deren Hauptchat der Zeitplan weckt. */
   owner: z.string().nullable().default(null),
 });

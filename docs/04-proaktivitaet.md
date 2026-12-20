@@ -159,7 +159,7 @@ Ausgaben von Zeit-, Webhook- und Skript-Auslösern können Fremdinhalte enthalte
 
 ## Aufgabenstatus
 
-Aufgaben im Plan sind offen, pausiert oder geschlossen. Pausierte Aufgaben bleiben sichtbar und kommen im Herzschlag nicht erneut auf. Bei der Übernahme älterer Aufgaben werden erledigte Aufgaben geschlossen und wartende pausiert. Der Inhalt bleibt erhalten.
+Aufgaben im Plan sind offen, pausiert oder geschlossen. Pausierte Aufgaben bleiben sichtbar und kommen im Herzschlag nicht erneut auf. Bei der Übernahme älterer Aufgaben werden erledigte Aufgaben geschlossen und wartende pausiert. Der Inhalt bleibt erhalten. Einmalige Auslöser, die über die Aufgaben-ID mit einer Fortsetzung verknüpft sind, verschwinden beim Schließen der Aufgabe.
 
 ## Bestandsprüfung des Synchronitäts-Wächters
 
