@@ -85,8 +85,30 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. **Jet
 
 ### Auslöser
 
-- **Ohne feste Typen:** Auslöser haben keinen festen Typ mehr (Zeit, Webhook, Skript). Ein Auslöser ist eine Kombination aus Code-Bausteinen, und es werden Arten dazukommen, die es heute nicht gibt. Angelegt werden Auslöser nur noch im Gespräch mit Jarv, nicht mehr in der Oberfläche.
-- **Kategorien:** Wie bei den Entscheidungen ordnet Jarv die Auslöser in wenige, grobe Kategorien ein, die er selbst anlegt und nur ergänzt, wenn keine vorhandene passt. Die Seite „Auslöser“ zeigt sie nach diesen Kategorien.
+- **Drei Arten bleiben:** Zeit, Webhook und Ereignis. Sie unterscheiden sich danach, wer wacht: Bei Zeit hält Jarv-OS die Uhr, beim Webhook hält Jarv-OS eine Adresse bereit, beim Ereignis wacht ein Skript selbst (etwa `tail` auf eine Datei). Die Vorhaben „ohne feste Typen“ und „von Jarv gepflegte Kategorien“ entfallen.
+- **Aufbau einer Karte:** oben, wann ausgelöst wird (bei Zeit Schalter für die üblichen Fälle und ein lesbarer Satz, das rohe Cron-Feld nur im erweiterten Modus), darunter, was dann passiert. Das ist immer ein Skript, das Jarv bei Bedarf mit `jarvos-prompt` weckt. Das Skript ist eingeklappt und nur im erweiterten Modus bearbeitbar. Als lesbare Beschreibung dient der vorhandene Pflichttitel, damit auch von Hand angelegte Auslöser verständlich sind. Jede Karte hat einen Ein-Aus-Schalter, „Zuletzt ausgelöst“ und „Jetzt ausführen“.
+- **Sonderfälle bei Zeit:**
+  - War Jarv-OS zur Startzeit aus, wird einmal nachgeholt, wenn es höchstens wenige Stunden her ist, sonst ausgelassen. Nie mehrfach nachholen.
+  - Bei der Zeitumstellung läuft ein Auslöser genau einmal.
+  - Läuft der vorige Lauf noch, wird der nächste ausgelassen und vermerkt.
+  - Mehrere Auslöser in derselben Minute bekommt Jarv gebündelt in einem Lauf.
+  - Einmalige Auslöser in der Vergangenheit werden beim Anlegen abgelehnt.
+- **Sonderfälle beim Webhook:**
+  - Knopf „Neue Adresse“, die alte wird ungültig.
+  - Höchstens ein Lauf pro Minute, weitere Aufrufe werden gebündelt. Die Größe ist begrenzt, Überlanges wird mit Vermerk abgeschnitten.
+  - Die Karte zeigt, ob die Adresse nur im Heimnetz gilt. Aus dem Internet erreichbar wird sie später über den zentralen Server (siehe Zukunft).
+- **Sonderfälle beim Ereignis:**
+  - Stürzt das Skript ab, startet Jarv-OS es mit wachsender Pause neu, Status rot. Nach mehreren Fehlschlägen hört es auf und sagt Jarv Bescheid.
+  - Ausgaben werden wie beim Webhook begrenzt und pro Minute gebündelt.
+  - Jarv-OS merkt sich die zuletzt gemeldeten Zeilen und meldet nach einem Neustart nichts doppelt.
+- **Sonderfälle für alle:**
+  - Inhalte von außen bekommt Jarv immer als Daten, nie als Anweisung.
+  - Ist das Kontingent aufgebraucht, wird das Auslösen vermerkt und Jarv bekommt es gebündelt, sobald wieder Kontingent da ist.
+  - Widerspricht ein Auslöser einer Entscheidung, gewinnt der Auslöser als ausdrücklicher Wunsch. Jarv weist einmal auf den Widerspruch hin.
+  - Wird ein Auslöser gelöscht, während er läuft, endet der Lauf sofort.
+  - Bricht ein Skript, weil sich ein Skill oder Konnektor geändert hat, wird der Status rot. Der Synchronitäts-Wächter merkt es beim Abgleich des Bestands.
+  - Ein Wegwerf-Auslöser einer Aufgabe verschwindet, wenn die Aufgabe geschlossen wird.
+  - „Jetzt ausführen“ startet bei einem Ereignis-Auslöser den Ablauf einmal mit einer Testzeile.
 
 ### Konto und KI-Anbieter
 
@@ -99,6 +121,7 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. **Jet
 ### Zentraler Server und Website
 
 - **Zentraler Server:** Ein Server des Projekts (geplant ist ein kleiner V-Server bei Hetzner) verbindet die Jarv-OS-Geräte der Nutzer mit ihren Handys und nimmt beim Umzug die Daten früherer KI-Assistenten entgegen, die er an das Jarv-OS der Person weiterreicht. Eine erste Umsetzung des Projekt-Servers liegt auf Halde in [`parked/relay/`](../parked/relay/).
+- **Webhooks aus dem Internet:** Jarv-OS hält eine ausgehende Verbindung zum zentralen Server offen, und der Server reicht Aufrufe an die Webhook-Adresse durch. So braucht niemand eine Portfreigabe oder einen Tunnel. Das gilt nur für Webhooks: Konnektoren bleiben bei der minütlichen Abfrage, weil nicht alle Anbieter Push können und Google und Microsoft auch mit Push regelmäßiges Abgleichen verlangen.
 - **Website** auf diesem Server: eine große Landingpage, Impressum und Datenschutzerklärung (vor jeder Veröffentlichung nötig, siehe [Kapitel 8](08-offene-fragen.md)).
 - **Grundverbrauch auf der Website:** Für jeden KI-Anbieter zeigt die Website, wie viel Prozent vom Wochenkontingent des günstigsten Abos Jarv-OS im Leerlauf durchschnittlich verbraucht (Wächter, stündliche Eigeninitiative), ohne dass man mit Jarv spricht. Gemessen auf einer Testinstallation und bei neuen Versionen aktualisiert.
 - **Installieren aus dem Browser:** ohne etwas herunterzuladen entweder einen Installations-Stick flashen, der Jarv-OS auf dem Gerät installiert, in das man ihn steckt, oder Jarv-OS direkt auf eine SD-Karte für einen Raspberry Pi schreiben. Vorher prüfen, was Browser dafür erlauben: Direkt auf USB-Sticks und SD-Karten schreiben können sie heute nicht ohne Weiteres.
