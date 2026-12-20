@@ -46,12 +46,7 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. **Jet
 
 ### Synchronitäts-Wächter
 
-- **Auch den Bestand prüfen:** Heute liest der Wächter nur mit, was der Agent gerade tut (Befehle, Hintergrundprozesse, geschriebene Dateien), und prüft das stündlich. Vorhandene Skills, Auslöser und Dateien sieht er nie: Ein Outlook-Skill von früher blieb liegen, obwohl es inzwischen die Outlook-Anbindung gab. Künftig bildet Jarv-OS zwei Prüfsummen:
-  - **Fähigkeiten:** vorhandene Werkzeuge, verbundene Konten, Version von Jarv-OS. Ändern sie sich, prüft der Wächter einmal den ganzen Bestand gegen die neuen Wege.
-  - **Bestand:** je Skill, je Auslöser und Zeitplan, dazu `crontab` und die Dateien im Home-Ordner. Ändert sich ein Teil, prüft er nur diesen.
-  - Ändert sich nichts, prüft er nichts und es kostet nichts. Das Mitlesen der Aufrufe bleibt zusätzlich.
-- **Wege aus dem tatsächlichen Stand:** Die Liste der vorgesehenen Wege im Prompt des Wächters entsteht aus den vorhandenen Werkzeugen und Verbindungen, statt fest im Prompt zu stehen. So kennt er jede neue Anbindung von selbst.
-- **Keine Ausnahme für Neues:** „Die Anbindung war neu“ ist kein Grund, eine Abweichung durchgehen zu lassen. Eine Ausnahme gibt es nur, wenn die Person es ausdrücklich so will (eine Entscheidung).
+- **Bestandsprüfung vertiefen:** Der Wächter prüft Änderungen an Skills, Auslösern, der Crontab und Metadaten sichtbarer Arbeitsdateien gegen die verfügbaren Werkzeuge und Konnektoren. Für Skills auch Inhaltsänderungen in Zusatzdateien erfassen. Sehr große Arbeitsverzeichnisse in Seiten weiterprüfen.
 
 ### Auslöser
 
@@ -66,7 +61,6 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. **Jet
   - Ausgaben werden wie beim Webhook begrenzt und pro Minute gebündelt.
   - Jarv-OS merkt sich die zuletzt gemeldeten Zeilen und meldet nach einem Neustart nichts doppelt.
 - **Sonderfälle für alle:**
-  - Bei Auslösern, deren Skripte Fremdinhalte selbst abrufen, auch abgeleitete Texte zuverlässig als Fremddaten kennzeichnen.
   - Ist das Kontingent aufgebraucht, wird das Auslösen vermerkt und Jarv bekommt es gebündelt, sobald wieder Kontingent da ist.
   - Widerspricht ein Auslöser einer Entscheidung, gewinnt der Auslöser als ausdrücklicher Wunsch. Jarv weist einmal auf den Widerspruch hin.
   - Bricht ein Skript, weil sich ein Skill oder Konnektor geändert hat, wird der Status rot. Der Synchronitäts-Wächter merkt es beim Abgleich des Bestands.

@@ -154,3 +154,11 @@ In der GUI ist offene Arbeit eine Liste mit Fortschritt. Man kann jeden Eintrag 
 ## Kontingent
 
 Ein fester Anteil des Abo-Kontingents bleibt für direkte Gespräche reserviert. Prüfer, Herzschlag-Vorprüfung und Filter laufen mit Haiku oder ohne Modell. Weil proaktive Antworten im Chat entstehen, wächst dessen Kontext schneller. Die Kompaktierung des SDK fasst ältere Teile zusammen, und Prompt-Caching hält die Kosten niedrig.
+
+Ausgaben von Zeit-, Webhook- und Skript-Auslösern können Fremdinhalte enthalten. Auch der aus einem Skript übernommene Auftrag ohne zusätzlichen Payload aktiviert die Einzelprüfung für Folgeaktionen mit Außenwirkung.
+
+## Bestandsprüfung des Synchronitäts-Wächters
+
+Der Synchronitäts-Wächter prüft zusätzlich zu Werkzeugaufrufen installierte Skills, Auslöser, die Crontab und Metadaten sichtbarer Dateien im Arbeitsplatz. Pro Durchgang berücksichtigt er bis zu 40 geänderte Einträge. Erfolgreich geprüfte Stände speichert er verschlüsselt und nutzt sie nach einem Neustart weiter. Änderungen an Core-Code, Werkzeugen oder verbundenen Diensten lösen eine erneute Prüfung aus. Ohne geänderten Bestand und ohne neue Werkzeugaufrufe startet kein Modelllauf.
+
+Der Arbeitsplatz scannt bis zu 2.000 Einträge. Er überspringt versteckte Einträge, symbolische Verknüpfungen und `node_modules`. Dateiinhalte und Cron-Befehle bleiben im Arbeitsplatz. Für die Crontab bekommt der Core eine Prüfsumme und die lesbaren Zeitfelder.

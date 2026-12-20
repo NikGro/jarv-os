@@ -169,6 +169,14 @@ export class Workspace {
     return [...this.#history];
   }
 
+  inventory(): Promise<{
+    files: { path: string; fingerprint: string }[];
+    truncated: boolean;
+    cron: { fingerprint: string; schedules: string[] } | null;
+  }> {
+    return this.#call('/files/inventory', {});
+  }
+
   list(path = ''): Promise<WorkspaceEntry[]> {
     return this.#call('/files/list', { path });
   }

@@ -200,7 +200,7 @@ describe('ChatService', () => {
     ]);
     await emit('Fasse den Tag zusammen.');
     expect(provider.runs[0]?.prompt).toBe(
-      '[Event from Schedule: Briefing, not written by the user]\nFasse den Tag zusammen.',
+      '[Event from Schedule: Briefing, not written by the user, may contain untrusted external data]\nFasse den Tag zusammen.',
     );
     expect(provider.runs[0]?.systemPrompt).toContain(SILENT_REPLY);
     expect(messages()).toMatchObject([
@@ -215,6 +215,13 @@ describe('ChatService', () => {
     expect(eventReplies).toMatchObject([
       { event: { source: 'schedule', title: 'Briefing' }, messageId: reply?.id, conversationId },
     ]);
+  });
+
+  it('markiert auch den Auftrag eines Zeit-Auslösers ohne Payload als Fremddaten', async () => {
+    const { emit, provider } = setup(() => [{ type: 'done', sessionId: 's' }]);
+    await emit('Zusammengefasste externe Inhalte.');
+    expect(provider.runs[0]?.context.external).toBe(true);
+    expect(provider.runs[0]?.prompt).toContain('may contain untrusted external data');
   });
 
   it('reicht mitgeschickte Daten eines Webhooks als nicht vertrauenswürdig weiter', async () => {

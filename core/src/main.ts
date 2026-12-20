@@ -9,6 +9,7 @@ import { ClaudeProvider, readClaudeUsage, verifyClaudeToken, WEB_TOOLS } from '.
 import { createCollectionTools, loadCollection } from './agent/collection-tools.js';
 import { Learner } from './agent/learner.js';
 import { Migration } from './agent/migration.js';
+import { createSyncInventory } from './agent/sync-inventory.js';
 import { SyncWatcher } from './agent/sync-watcher.js';
 import { EventWatcher } from './agent/event-watcher.js';
 import { createConnectorTools } from './agent/connector-tools.js';
@@ -166,6 +167,8 @@ const migration = new Migration({
   mainConversation: (person) => chat.ensureMain(person),
 });
 const syncWatcher = new SyncWatcher({
+  ...createSyncInventory(store, context.skills, tools, workspace),
+  ready: () => ['unchecked', 'working'].includes(account.status().state),
   dir: join(config.dataDir, 'geheim'),
   store,
   provider,

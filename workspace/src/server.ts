@@ -11,6 +11,7 @@ import { WebSocketServer, type WebSocket } from 'ws';
 import { Browser, BrowserError } from './browser.js';
 import { execute } from './exec.js';
 import { FilesError, HomeFiles } from './files.js';
+import { inspectHome } from './inventory.js';
 import { watch } from './watch.js';
 
 const MAX_BODY = WORKSPACE_TEXT_LIMIT + 64 * 1024;
@@ -89,6 +90,7 @@ export function createWorkspaceServer({ home, key, chromium }: WorkspaceServerOp
         ...(typeof body.timeoutMs === 'number' ? { timeoutMs: body.timeoutMs } : {}),
         env: stringRecord(body.env),
       }),
+    '/files/inventory': () => inspectHome(home),
     '/files/list': (body) => files.list(typeof body.path === 'string' ? body.path : ''),
     '/files/read': (body) => files.read(text(body.path, 'path')),
     '/files/write': async (body) => {

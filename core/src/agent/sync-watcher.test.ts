@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { Jobs } from '../jobs.js';
 import { ensureSettings, findSettings } from '../settings.js';
 import { Store } from '../store.js';
-import { SyncWatcher } from './sync-watcher.js';
+import { SyncWatcher, type SyncWatcherOptions } from './sync-watcher.js';
 import {
   defineTool,
   type AgentOutput,
@@ -40,7 +40,7 @@ const task = defineTool({
   run: () => 'ok',
 });
 
-function setup(dir?: string) {
+function setup(dir?: string, inventory?: SyncWatcherOptions['inventory']) {
   const store = new Store(':memory:');
   ensureSettings(store);
   const provider = new GuideProvider();
@@ -48,6 +48,7 @@ function setup(dir?: string) {
   const restart = () =>
     new SyncWatcher({
       ...(dir ? { dir } : {}),
+      ...(inventory ? { inventory } : {}),
       store,
       provider,
       jobs: new Jobs({ store, open: null }),
@@ -113,6 +114,50 @@ describe('SyncWatcher', () => {
     expect(provider.runs).toHaveLength(0);
     expect(jobs()).toHaveLength(0);
     expect(findSettings(store)?.data.syncCheckedAt).toBe('2026-12-18T09:00:00.000Z');
+  });
+
+  it('prüft nur geänderte Einträge und prüft nach neuen Fähigkeiten erneut', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'jarv-stock-'));
+    let capability = 'one';
+    let fingerprint = 'original';
+    let conversationId = '';
+    const fixture = setup(dir, () =>
+      Promise.resolve({
+        conversationId,
+        capability,
+        entries: [
+          { key: 'a', fingerprint, summary: 'Skill A' },
+          { key: 'b', fingerprint: 'fixed', summary: 'Skill B' },
+        ],
+      }),
+    );
+    conversationId = fixture.conversationId;
+    const { watcher, provider, later, restart } = fixture;
+    let active = watcher;
+    try {
+      later(60);
+      await active.tick();
+      expect(provider.runs).toHaveLength(1);
+      expect(provider.runs[0]?.prompt).toContain('Skill B');
+      active.close();
+      active = restart();
+      later(60);
+      await active.tick();
+      expect(provider.runs).toHaveLength(1);
+      fingerprint = 'changed';
+      later(60);
+      await active.tick();
+      expect(provider.runs[1]?.prompt).toContain('Skill A');
+      expect(provider.runs[1]?.prompt).not.toContain('Skill B');
+      capability = 'two';
+      later(60);
+      await active.tick();
+      expect(provider.runs[2]?.prompt).toContain('Skill B');
+    } finally {
+      active.close();
+      fixture.store.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it('stellt offene Prüfungen und Hinweise nach einem Neustart wieder her', async () => {
