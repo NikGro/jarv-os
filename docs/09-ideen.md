@@ -22,9 +22,10 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. **Jet
 - **„Mehr“ statt „Optionen“:** Gedächtnis sowie Skills & Tools wandern aus der unteren Leiste in das Menü, das bisher „Optionen“ heißt und dann „Mehr“ heißt. Das Menü wird in Gruppen gegliedert, etwa „Einstellungen“ und eine allgemeinere Gruppe für Gedächtnis, Skills & Tools und den Tresor (der Tresor ist keine Einstellung).
 - **Werkzeuge:** „Werkzeuge“ bekommt eine Suchleiste wie „Skills“. Die Zeile „Zuletzt abgeholt“ mit Datum und Uhrzeit fällt bei den Verbindungen weg. Die Kacheln sind möglichst alle gleich groß.
 - **Weniger Erklärtexte:** Überall stehen zu viele Erklärungen, etwa der lange Text unter „Auslöser“ („Jarv meldet sich auch von selbst. Jeder Auslöser hat einen Anlass …“). Auf ein Minimum kürzen.
-- **Erweiterter Modus:** Was man im erweiterten Modus einstellt, bleibt gültig, wenn man zurück in den empfohlenen Modus schaltet; der empfohlene Modus blendet die Regler nur aus. Neben dem Schalter für empfohlen/erweitert gibt es einen Knopf „Zurücksetzen“, der alles wieder auf die Empfehlung stellt. Heute setzt der empfohlene Modus etwa die Freigaben still auf „Gefährliche“ zurück.
-- **Freigabe trotz „Alles frei“:** Jarv fragte nach einer Erlaubnis für einen Befehl, obwohl im erweiterten Modus „Alles frei“ eingestellt war. Nachstellen und beheben. Wahrscheinlich steckte der empfohlene Modus dahinter (siehe oben): Ist er aktiv, gilt „Gefährliche“, egal was eingestellt ist.
-
+- **Erweiterte Einstellungen als eigener Menüpunkt:** Alle Einstellungen des erweiterten Modus stehen gesammelt in einem eigenen Menüpunkt mit Untermenü, statt verstreut in den Einstellungen. Dort gibt es einen Knopf „Zurücksetzen“, der alles wieder auf die Empfehlung stellt, und einen dauerhaften Hinweis, dass Jarv-OS sich mit geänderten Einstellungen anders verhalten kann als empfohlen. Was man dort einstellt, bleibt gültig; heute setzt der empfohlene Modus etwa die Freigaben still auf „Gefährliche“ zurück.
+- **Freigabe trotz „Alles frei“:** Jarv fragte nach einer Erlaubnis für einen Befehl, obwohl im erweiterten Modus „Alles frei“ eingestellt war. Nachstellen und beheben. Wahrscheinlich steckte der empfohlene Modus dahinter (siehe „Erweiterte Einstellungen“): Ist er aktiv, gilt „Gefährliche“, egal was eingestellt ist.
+- **Fehler: Unterste Nachricht verdeckt:** Wird das Eingabefeld im Chat mehrzeilig, verdeckt es irgendwann die unterste Nachricht. Ebenso verdeckt der Hinweis, dass das Kontingent aufgebraucht ist, die unterste Nachricht. Der Verlauf muss in beiden Fällen um die zusätzliche Höhe nachrücken.
+- **Fehler: Claude-Konto „nicht geprüft“:** Unter „Claude-Konto“ steht nach einiger Zeit plötzlich wieder „nicht geprüft“, obwohl die Prüfung vorher grün war. Der geprüfte Zustand muss erhalten bleiben, bis eine neue Prüfung etwas anderes ergibt.
 
 ### Gedächtnis und Entscheidungen
 
@@ -39,12 +40,22 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. **Jet
 - **Kategorien:** Jarv ordnet die Entscheidungen in wenige, grobe Kategorien ein, die er selbst anlegt. Bei einer neuen Entscheidung prüft er zuerst, ob eine vorhandene Kategorie grob passt, und legt nur dann eine neue an. Im Prompt stehen dafür keine festen Zahlen.
 - **Ablaufdatum:** Eine Entscheidung kann bis zu einem festen Zeitpunkt gelten („keine Werbung für Autos bis Jahresende“); sagt die Person „für einen Tag“, rechnet Jarv den Zeitpunkt aus. Zeiträume wie „nur im September“ gibt es vorerst nicht. Abgelaufene Entscheidungen verschwinden.
 - **Freigaben als Entscheidungen:** Die Freigaben für Befehle („für heute“, „für immer“) werden echte Entscheidungen mit Ablaufdatum statt einer eigenen Liste in den Einstellungen.
-- **Wer sie liest:** Der Synchronitäts-Wächter, der Ereignis-Wächter und der Herzschlag lesen die Entscheidungen, wie heute die Regeln.
+- **Wer sie liest:** Der Ereignis-Wächter, der Aufgaben-Wächter und der Synchronitäts-Wächter lesen die Entscheidungen, wie heute die Regeln.
 - **Suche statt Journal, wie bei Hermes:** Der Reiter „Journal“ fällt weg, ebenso die Zusammenfassung jedes Gesprächs durch den Lern-Wächter, die bei jedem Gespräch Tokens kostet. Gespeichert bleibt der volle Wortlaut aller Gespräche und dessen, was Helfer, Prozesse und Wächter getan haben, mit Volltextsuche.
   - **In der Oberfläche:** eine Suche in der Übersicht mit dem Chat und den Projekten; ein Treffer öffnet das Gespräch an der Stelle.
   - **Für Jarv:** wie die Sitzungssuche von Hermes. Sein Suchwerkzeug durchsucht alle Gespräche und die Hintergrundarbeit; erst bei einer Suche fasst ein günstiges Modell die Treffer zusammen, statt jedes Gespräch vorab.
   - **Lagebild:** Statt der zehn neuesten Journal-Einträge stehen im Prompt die zuletzt aktiven Gespräche und Hintergrundaufgaben mit Titel und Zeit.
 - **Reiterleiste ohne Scrollleiste:** Wischt man auf dem Handy durch die Reiter des Gedächtnisses, erscheint eine Scrollleiste. Sie soll dort nicht erscheinen.
+
+### Wächter
+
+- **Herzschlag fällt weg.** An seine Stelle treten der Aufgaben-Wächter und der stündliche Lauf des Ereignis-Wächters.
+- **Aufgaben-Wächter, wie die Ziele bei Hermes:** Eine Aufgabe, die Jarv übernommen hat, bearbeitet er in einer Schleife, bis sie abgeschlossen ist oder kein Fortschritt mehr erkennbar oder möglich ist. Ob sie fertig ist und ob es noch vorangeht, beurteilt nach jedem Schritt ein unabhängiges, günstiges Modell, nicht Jarv selbst. Kommt er nicht weiter, meldet er sich mit dem Stand bei der Person. Entscheidungen wie „Projekt X nur, wenn ich es sage“ hält er ein.
+- **Ereignis-Wächter mit Eigeninitiative:**
+  - **Stündlich** (im erweiterten Modus einstellbar) schaut er mit einem günstigen Modell selbst nach, was es Neues oder bald Anstehendes gibt: in den verbundenen Konten und über Skills, aus denen Neuigkeiten kommen können. Er entscheidet selbst, was er nachsieht; es gibt keine Liste dafür und keine Auslöser im Hintergrund. Was er schon gesehen hat, merkt er sich, damit er nichts doppelt meldet.
+  - **Kein Abholen mehr alle 5 Minuten.** Stattdessen wecken ihn die eingebauten Verbindungen sofort per Push, koordiniert über den zentralen Server (siehe Zukunft). Push gibt es nur für echte eingebaute Verbindungen, nicht für Skills. Bis der zentrale Server steht, bleibt es beim stündlichen Lauf.
+  - **Immer gegen die Entscheidungen:** Bevor er Jarv weckt, prüft er jedes Mal gegen die Entscheidungsliste.
+- **Statusfarben:** In der Ansicht der Wächter zeigt jeder Wächter seinen Zustand als Farbe: Grün läuft, Gelb schläft, Rot ist unerwartet gestoppt.
 
 ### Synchronitäts-Wächter
 
@@ -71,6 +82,7 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. **Jet
 ### Zentraler Server und Website
 
 - **Zentraler Server:** Ein Server des Projekts (geplant ist ein kleiner V-Server bei Hetzner) verbindet die Jarv-OS-Geräte der Nutzer mit ihren Handys und nimmt beim Umzug die Daten früherer KI-Assistenten entgegen, die er an das Jarv-OS der Person weiterreicht. Eine erste Umsetzung des Projekt-Servers liegt auf Halde in [`parked/relay/`](../parked/relay/).
+- **Push über den zentralen Server:** Der Server hat die öffentliche HTTPS-Adresse, die Google und Microsoft für Push brauchen, nimmt deren Benachrichtigungen entgegen und reicht sie über eine Verbindung, die das Jarv-OS zu Hause selbst aufbaut, sofort an den Ereignis-Wächter weiter. Die Benachrichtigungen enthalten nur „bei Konto X hat sich etwas geändert“; Inhalte holt Jarv-OS selbst beim Anbieter. Dazu kann das Projekt eine gemeinsame App-Registrierung bei Google und Microsoft bereitstellen, damit niemand eine eigene anlegen muss (vorher klären, ob der Server bei der Anmeldung Zugangsdaten sieht). Abos bei Microsoft und Kanäle bei Google laufen ab und werden erneuert. Ist der Server nicht erreichbar, gilt der stündliche Lauf.
 - **Website** auf diesem Server: eine große Landingpage, Impressum und Datenschutzerklärung (vor jeder Veröffentlichung nötig, siehe [Kapitel 8](08-offene-fragen.md)).
 - **Installieren aus dem Browser:** ohne etwas herunterzuladen entweder einen Installations-Stick flashen, der Jarv-OS auf dem Gerät installiert, in das man ihn steckt, oder Jarv-OS direkt auf eine SD-Karte für einen Raspberry Pi schreiben. Vorher prüfen, was Browser dafür erlauben: Direkt auf USB-Sticks und SD-Karten schreiben können sie heute nicht ohne Weiteres.
 - **Fertige VM-Abbilder** zum Herunterladen, mit passenden Einstellungen für den Virtual Machine Manager von Synology und andere Hypervisoren.
