@@ -231,28 +231,35 @@
   }
 }
 
-.chat-history {
-  --chat-fade-top: 0px;
-  --chat-fade-bottom: 0px;
-  mask-image: linear-gradient(
-    to bottom,
-    transparent,
-    black var(--chat-fade-top),
-    black calc(100% - var(--chat-fade-bottom)),
-    transparent
-  );
-}
-
-.chat-history[data-top='true'] {
-  --chat-fade-top: 1rem;
-}
-
-.chat-history[data-bottom='true'] {
-  --chat-fade-bottom: 1rem;
-}
-
-@media (forced-colors: active) {
-  .chat-history {
-    mask-image: none;
+@media (forced-colors: none) {
+  .scroll-edges::before,
+  .scroll-edges::after {
+    content: '';
+    position: absolute;
+    pointer-events: none;
+    z-index: 1;
+    inset-inline: 0;
+    height: 1.25rem;
+    backdrop-filter: blur(7px);
+    mask-image: linear-gradient(var(--edge-direction), black, rgb(0 0 0 / 40%) 48%, transparent);
+    opacity: 0;
+  }
+  .scroll-edges::before {
+    top: 0;
+    --edge-direction: to bottom;
+  }
+  .scroll-edges::after {
+    bottom: 0;
+    --edge-direction: to top;
+  }
+  .scroll-edges[data-top='true']::before,
+  .scroll-edges[data-bottom='true']::after {
+    opacity: 1;
+  }
+  @media (width >= 48rem) {
+    .mobile-edges::before,
+    .mobile-edges::after {
+      display: none;
+    }
   }
 }

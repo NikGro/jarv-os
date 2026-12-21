@@ -1,0 +1,98 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { expect, it, vi } from 'vitest';
+import { Store } from '../store.js';
+import { Jobs } from '../jobs.js';
+import { TaskWatcher } from './task-watcher.js';
+import type { AgentProvider } from './provider.js';
+function setup(result: string, reserve = true) {
+  const dir = mkdtempSync(join(tmpdir(), 'tasks-'));
+  const store = new Store(':memory:');
+  const jobs = new Jobs({ store, open: null });
+  const chat = store.dispatch(
+    { type: 'object.create', kind: 'conversation', data: { title: 'Test' } },
+    'user',
+  ).id;
+  const id = store.dispatch(
+    { type: 'object.create', kind: 'task', data: { title: 'Test', notes: 'Ziel' } },
+    'user',
+  ).id;
+  const notify = vi.fn();
+  const provider: AgentProvider = {
+    async *run(input) {
+      await Promise.resolve();
+      if (input.model === 'fast') {
+        expect(input.tools).toHaveLength(0);
+        expect(input.sessionId).toBeNull();
+      }
+      yield {
+        type: 'text',
+        delta: input.model === 'fast' ? JSON.stringify({ result, summary: 'Stand' }) : 'Beleg',
+      };
+      yield { type: 'done', sessionId: 'unused' };
+    },
+  };
+  const create = () =>
+    new TaskWatcher({
+      store,
+      dir,
+      jobs,
+      notify,
+      provider,
+      tools: [],
+      chat: () => chat,
+      owner: () => 'a',
+      busy: () => false,
+      reserve: () => Promise.resolve(reserve),
+      rules: () => '',
+    });
+  return {
+    create,
+    notify,
+    task: () => store.byKind('task')[0]?.data,
+    resume: () =>
+      store.dispatch({ type: 'object.update', id, changes: { status: 'open' } }, 'user'),
+    close: () => {
+      jobs.close();
+      store.close();
+      rmSync(dir, { recursive: true });
+    },
+  };
+}
+it.each([
+  ['stalled', 3],
+  ['progress', 25],
+  ['blocked', 1],
+  ['done', 1],
+] as const)('prüft %s auch nach Neustart', async (result, n) => {
+  const s = setup(result);
+  try {
+    for (let i = 0; i < n; i++) {
+      expect(s.task()?.status).toBe('open');
+      await s.create().tick();
+    }
+    expect(s.task()?.status).toBe(result === 'done' ? 'closed' : 'paused');
+    expect(s.task()?.notes).toContain('Stand');
+    await s.create().tick();
+    expect(s.notify).toHaveBeenCalledOnce();
+    if (n > 1) {
+      s.resume();
+      await s.create().tick();
+      expect(s.task()?.status).toBe('open');
+    }
+  } finally {
+    s.close();
+  }
+});
+it('reserviert den Chat und meldet die Pause einmal', async () => {
+  const s = setup('done', false);
+  try {
+    await s.create().tick();
+    await s.create().tick();
+    expect(s.task()?.status).toBe('paused');
+    expect(s.notify).toHaveBeenCalledOnce();
+  } finally {
+    s.close();
+  }
+});

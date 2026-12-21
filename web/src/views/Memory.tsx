@@ -7,13 +7,13 @@ import { JournalView } from '@/memory/JournalView';
 import { PillarEditor } from '@/memory/PillarEditor';
 import { routeHref } from '@/router';
 
-const tabs = ['character', 'user', 'memory', 'journal', 'decisions'] as const;
+const tabs = ['character', 'user', 'memory', 'decisions'] as const;
 type Tab = (typeof tabs)[number];
 const tabKeys: Record<Tab, MessageKey> = {
   character: 'memory.tab.character',
   user: 'memory.tab.user',
   memory: 'memory.tab.memory',
-  journal: 'memory.tab.journal',
+
   decisions: 'memory.tab.decisions',
 };
 
@@ -21,7 +21,11 @@ const tabKeys: Record<Tab, MessageKey> = {
 export function Memory({ param }: { param: string | null }) {
   const { t } = useI18n();
   const tab =
-    param === 'rules' ? 'decisions' : (tabs.find((value) => value === param) ?? 'character');
+    param === 'journal'
+      ? 'journal'
+      : param === 'rules'
+        ? 'decisions'
+        : (tabs.find((value) => value === param) ?? 'character');
 
   return (
     <Page>

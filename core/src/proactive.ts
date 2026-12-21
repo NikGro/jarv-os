@@ -1,4 +1,4 @@
-import { createHash, timingSafeEqual } from 'node:crypto';
+import { timingSafeEqual } from 'node:crypto';
 import {
   createId,
   PAYLOAD_LIMIT,
@@ -7,8 +7,7 @@ import {
   type ObjectData,
 } from '@jarvos/schema';
 import { DeferredTriggers } from './deferred-triggers.js';
-import type { Jobs } from './jobs.js';
-import { idleProjects } from './projects.js';
+
 import { findSettings } from './settings.js';
 import type { Store } from './store.js';
 import type { OpenWatch } from './watchers.js';
@@ -35,9 +34,6 @@ type Webhook = JarvObject<'webhook'>;
 
 export interface ProactiveOptions {
   store: Store;
-  /** Hier erscheint jeder Herzschlag, der den Agenten weckt, als Durchgang eines Wächters. */
-  jobs: Jobs;
-  /** Ob der Agent gerade arbeiten kann (Claude verbunden). Sonst schweigt der Herzschlag. */
   ready: () => boolean;
   limited?: () => boolean;
   dir?: string;
@@ -55,7 +51,7 @@ export interface ProactiveOptions {
 }
 
 /**
- * Proaktivität: Der Herzschlag und die Auslöser (Zeit, Webhook, Skript) wecken den Agenten im
+ * Proaktivität: Die Auslöser (Zeit, Webhook, Skript) wecken den Agenten im
  * Chat der Person, der sie gehören. Schlägt ein Auslöser an, startet sein Ablauf, ein freies
  * Skript im Arbeitsplatz; erst wenn es `jarvos-prompt` aufruft, legt der Core im Chat eine
  * Ereignis-Nachricht an. Mit `jarvos-event` gibt es Neues stattdessen dem Ereignis-Wächter. Der Chat-Dienst beantwortet sie wie eine Nachricht der Person, mit
@@ -64,7 +60,7 @@ export interface ProactiveOptions {
 export class Proactive {
   readonly #recordFailure: (title: string, reason: string) => void;
   readonly #store: Store;
-  readonly #jobs: Jobs;
+
   readonly #ready: () => boolean;
   readonly #limited: () => boolean;
   readonly #deferred: DeferredTriggers;
@@ -82,7 +78,7 @@ export class Proactive {
 
   constructor({
     store,
-    jobs,
+
     ready,
     limited = () => false,
     dir,
@@ -96,7 +92,7 @@ export class Proactive {
   }: ProactiveOptions) {
     this.#store = store;
     this.#recordFailure = recordFailure;
-    this.#jobs = jobs;
+
     this.#ready = ready;
     this.#limited = limited;
     this.#deferred = new DeferredTriggers(dir);
@@ -185,9 +181,15 @@ export class Proactive {
       if (hook?.kind !== 'webhook' || !hook.data.enabled) this.#webhooks.delete(id);
       else if (this.#webhookDue(hook, now)) this.#flushWebhook(id, now);
     }
-    this.#heartbeat(now);
   }
 
+  deferLimited({ event, conversationId, text }: ObjectData<'message'>) {
+    if (event)
+      this.#deferred.enqueue(
+        conversationId,
+        JSON.stringify({ source: event.source, title: event.title, text, payload: event.payload }),
+      );
+  }
   #drainDeferred(now: number): void {
     if (!this.#ready() || this.#limited()) return;
     try {
@@ -472,75 +474,6 @@ export class Proactive {
   }
 
   /**
-   * Der Herzschlag: Ohne Modell schaut der Core im eingestellten Abstand (Standard 30 Minuten)
-   * auf die offene Arbeit jeder Person: ihre offenen Aufgaben und liegengebliebenen Projekte.
-   * Nur wenn es welche gibt und sie sich seit dem letzten Wecken geändert hat, weckt er den
-   * Agenten in ihrem Chat. Er arbeitet auch nachts.
-   */
-  #heartbeat(now: Date): void {
-    const settings = findSettings(this.#store);
-    if (!settings) return;
-    const { intervalMinutes, lastRunAt, agendas: last } = settings.data.heartbeat;
-    if (lastRunAt && now.getTime() - Date.parse(lastRunAt) < intervalMinutes * 60_000) return;
-
-    const ready = this.#ready() && !this.#limited();
-    const agendas: Record<string, string> = {};
-    for (const [owner, lines] of this.#agendas(now)) {
-      const agenda = fingerprint(lines);
-      const known = last[owner] ?? '';
-      // Ohne Claude bleibt der alte Stand, damit die Arbeit danach noch weckt.
-      if (agenda !== known && ready) {
-        const conversationId = this.event(
-          owner === '' ? null : owner,
-          'heartbeat',
-          '',
-          `Open work right now:\n${lines.join('\n')}\n\nContinue what you can do yourself now, except what the person's rules hold back. Remind the user only of what needs their attention, and suggest picking up a quiet project only if it looks unfinished.`,
-          null,
-        );
-        if (conversationId) {
-          const job = this.#jobs.watcherStarted(conversationId, 'heartbeat', lines.join('\n'));
-          this.#jobs.watcherEnded(job, 'done', 'Open work changed: woke the main agent.');
-        }
-        agendas[owner] = agenda;
-      } else {
-        agendas[owner] = known;
-      }
-    }
-    this.#update(settings.id, {
-      heartbeat: { ...settings.data.heartbeat, lastRunAt: now.toISOString(), agendas },
-    });
-  }
-
-  /**
-   * Die offene Arbeit je Besitzer (`''`: niemand), als Zeilen für den Agenten: offene
-   * Aufgaben und Projekte, in denen seit einer Weile niemand geschrieben hat.
-   */
-  #agendas(now: Date): Map<string, string[]> {
-    const result = new Map<string, string[]>();
-    const add = (owner: string | null, line: string) => {
-      const key = owner ?? '';
-      result.set(key, [...(result.get(key) ?? []), line]);
-    };
-    this.#store
-      .byKind('task')
-      .filter((t) => t.data.status === 'open')
-      .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
-      .forEach((t) => {
-        add(t.data.owner, `- "${t.data.title}" (task ${t.id})`);
-      });
-    const owners = new Set(this.#store.byKind('conversation').map((c) => c.data.owner));
-    for (const owner of owners) {
-      for (const project of idleProjects(this.#store, owner, now)) {
-        add(
-          owner,
-          `- Project "${project.title}" (${project.id}) has been quiet since ${project.lastActivity.slice(0, 10)}`,
-        );
-      }
-    }
-    return result;
-  }
-
-  /**
    * Legt im Hauptchat der Person eine Ereignis-Nachricht an, die den Agenten weckt; gibt das
    * Gespräch zurück oder `null`, wenn es keinen Hauptchat gibt.
    */
@@ -591,10 +524,6 @@ function nextSlot(start: Date, now: Date, minutes: number): Date {
   const step = minutes * 60_000;
   const steps = Math.max(1, Math.floor((now.getTime() - start.getTime()) / step) + 1);
   return new Date(start.getTime() + steps * step);
-}
-
-function fingerprint(lines: string[]): string {
-  return createHash('sha256').update(lines.join('\n')).digest('hex').slice(0, 32);
 }
 
 function sameSecret(given: string, expected: string): boolean {

@@ -84,7 +84,7 @@ async function startCore(): Promise<TestCore> {
   const chat = new ChatService({ ...context, tools: [], provider });
   const proactive = new Proactive({
     store,
-    jobs: context.jobs,
+
     ready: () => true,
     mainConversation: (owner) => (owner ? chat.ensureMain(owner) : null),
     report: () => undefined,

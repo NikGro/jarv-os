@@ -1,3 +1,4 @@
+import { McpLibrary } from './McpLibrary';
 import { ConnectorProvider, type JarvObject } from '@jarvos/schema';
 import { objectsOfKind } from '@jarvos/sdk';
 import { ExternalLink, Plus, Zap } from 'lucide-react';
@@ -218,6 +219,7 @@ export function Connections({ catalog }: { catalog: boolean }) {
   );
   return (
     <>
+      {catalog && <h2 className="font-semibold">{t('mcp.builtin')}</h2>}
       <SearchInput
         value={query}
         placeholder={t('tools.search')}
@@ -229,9 +231,7 @@ export function Connections({ catalog }: { catalog: boolean }) {
       {needle && (catalog ? visibleProviders.length : visibleConnectors.length) === 0 && (
         <p className="text-sm text-muted-foreground">{t('common.no_results')}</p>
       )}
-      {!catalog && connectors.length === 0 && (
-        <p className="text-sm text-muted-foreground">{t('connectors.empty')}</p>
-      )}
+
       {!catalog && connectors.length > 0 && (
         <ul className="grid auto-rows-fr gap-3 lg:grid-cols-2">
           {visibleConnectors.map((connector) => (
@@ -311,6 +311,7 @@ export function Connections({ catalog }: { catalog: boolean }) {
           <ErrorNote error={error ?? available.error} />
         </>
       )}
+      <McpLibrary catalog={catalog} needle={needle} />
     </>
   );
 }

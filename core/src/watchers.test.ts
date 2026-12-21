@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { JarvObject, WatchStart } from '@jarvos/schema';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Store } from './store.js';
@@ -34,10 +37,15 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function begin(withWorkspace = true, failed = vi.fn<(watcher: JarvObject<'watcher'>) => void>()) {
+function begin(
+  withWorkspace = true,
+  failed = vi.fn<(watcher: JarvObject<'watcher'>) => void>(),
+  dir?: string,
+) {
   watchers = new Watchers({
     store,
     failed,
+    ...(dir ? { dir } : {}),
     open: withWorkspace
       ? (start, on) => {
           const run: FakeRun = { start, on, stopped: false };
@@ -214,4 +222,24 @@ describe('Skript-Auslöser', () => {
       error: 'Kein Arbeitsplatz eingerichtet.',
     });
   });
+});
+it('überspringt nur die wiederholten Startzeilen nach einem Neustart', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'replay-'));
+  try {
+    create();
+    begin(true, undefined, dir);
+    runs[0]?.on.line('A');
+    runs[0]?.on.line('B');
+    await vi.advanceTimersByTimeAsync(BATCH_MS);
+    watchers.stop();
+    begin(true, undefined, dir);
+    for (const line of ['A', 'B', 'C', 'A']) runs[1]?.on.line(line);
+    await vi.advanceTimersByTimeAsync(BATCH_MS);
+    expect(woken.map((w) => w.lines)).toEqual([
+      ['A', 'B'],
+      ['C', 'A'],
+    ]);
+  } finally {
+    rmSync(dir, { recursive: true });
+  }
 });

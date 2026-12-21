@@ -340,7 +340,10 @@ export class ClaudeProvider implements AgentProvider {
       yield { type: 'error', reason: 'not_connected', detail: 'Kein Claude-Konto verbunden' };
       return;
     }
-    const policy = input.standalone ? null : new RunPolicy(input.context, this.options.approvals);
+    const policy =
+      input.standalone && !input.context.external
+        ? null
+        : new RunPolicy(input.context, this.options.approvals);
     const server = createSdkMcpServer({
       name: SERVER_NAME,
       tools: input.tools.map((t) => toSdkTool(t, input.context, policy)),

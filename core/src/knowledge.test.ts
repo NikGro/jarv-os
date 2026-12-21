@@ -100,3 +100,18 @@ describe('Knowledge', () => {
     expect(restart.read('rules', 'anna')).toBe('Projekt pausieren.');
   });
 });
+it('verdichtet bei Platzmangel und überschreibt keine parallelen Änderungen', async () => {
+  const { knowledge } = createKnowledge();
+  knowledge.write('memory', 'a'.repeat(2499));
+  await knowledge.editWithinLimit('memory', 'Neu', undefined, null, (_text, limit) =>
+    Promise.resolve('Verdichtet ' + String(limit)),
+  );
+  expect(knowledge.read('memory')).toBe('Verdichtet 2500');
+  await expect(
+    knowledge.editWithinLimit('memory', 'b'.repeat(2500), undefined, null, () => {
+      knowledge.write('memory', 'Neuer Stand');
+      return Promise.resolve('veraltet');
+    }),
+  ).rejects.toThrow('Inzwischen');
+  expect(knowledge.read('memory')).toBe('Neuer Stand');
+});

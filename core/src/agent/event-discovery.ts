@@ -3,7 +3,13 @@ import { z } from 'zod';
 import { withRules } from './prompt.js';
 import { defineTool, type AgentProvider, type AgentTool } from './provider.js';
 
-const READ_TOOLS = new Set(['list_calendar_events', 'search_mail', 'list_reminders', 'read_skill']);
+const READ_TOOLS = new Set([
+  'list_calendar_events',
+  'search_mail',
+  'list_reminders',
+  'mcp_resources',
+  'read_skill',
+]);
 const TOOL_CALL_LIMIT = 12;
 const REPORT_LIMIT = 5;
 

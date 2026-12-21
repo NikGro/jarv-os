@@ -1,3 +1,8 @@
+import { createHash } from 'node:crypto';
+import { join } from 'node:path';
+import { readJson, writeJson } from './sealed.js';
+const digest = (key: string, line: string) =>
+  createHash('sha256').update(key).update('\0').update(line).digest('hex');
 import type { JarvObject, ObjectData, WatchStart } from '@jarvos/schema';
 import type { Store } from './store.js';
 
@@ -27,6 +32,7 @@ const STABLE_MS = 5 * 60_000;
 type Watcher = JarvObject<'watcher'>;
 
 interface Run {
+  replay: string[];
   key: string;
   failures: number;
   stop: () => void;
@@ -47,6 +53,7 @@ export interface WatchersOptions {
   /** Startet den Ablauf mit den gesammelten Zeilen. */
   wake: (id: string, lines: string[], skipped: number) => void;
   failed?: (watcher: Watcher) => void;
+  dir?: string;
   now?: () => number;
 }
 
@@ -69,7 +76,11 @@ export class Watchers {
   readonly #lastWake = new Map<string, number>();
   #unsubscribe: (() => void) | undefined;
 
-  constructor({ store, open, wake, failed, now = Date.now }: WatchersOptions) {
+  readonly #file: string | undefined;
+  readonly #recent: Record<string, string[]>;
+  constructor({ store, open, wake, failed, dir, now = Date.now }: WatchersOptions) {
+    this.#file = dir ? join(dir, 'script-replay.json') : undefined;
+    this.#recent = this.#file ? readJson(this.#file, {}) : {};
     this.#store = store;
     this.#open = open;
     this.#wake = wake;
@@ -104,6 +115,11 @@ export class Watchers {
         .filter((w) => w.data.enabled)
         .map((w) => [w.id, w]),
     );
+    for (const id of Object.keys(this.#recent))
+      if (!this.#store.get(id)) {
+        Reflect.deleteProperty(this.#recent, id);
+        if (this.#file) writeJson(this.#file, this.#recent);
+      }
     for (const [id, run] of [...this.#runs]) {
       const watcher = watchers.get(id);
       if (!watcher || run.key !== keyOf(watcher)) this.#halt(id);
@@ -133,6 +149,7 @@ export class Watchers {
     }
     const { command } = watcher.data;
     const run: Run = {
+      replay: [...(this.#recent[id] ?? [])],
       key: keyOf(watcher),
       failures,
       stop: () => undefined,
@@ -143,7 +160,17 @@ export class Watchers {
       { command },
       {
         line: (text) => {
-          if (this.#runs.get(id) === run) this.#collect(id, run.key, text);
+          if (this.#runs.get(id) !== run) return;
+          // Only suppress an ordered replay at process start. Later identical lines are valid events.
+          if (run.replay.length) {
+            const index = run.replay.indexOf(digest(run.key, text));
+            if (index >= 0) {
+              run.replay.splice(0, index + 1);
+              return;
+            }
+            run.replay = [];
+          }
+          this.#collect(id, run.key, text);
         },
         exit: (code, error) => {
           if (this.#runs.get(id) === run) this.#ended(id, run, code, error);
@@ -177,6 +204,11 @@ export class Watchers {
       return;
     this.#lastWake.set(id, this.#now());
     this.#wake(id, batch.lines, batch.skipped);
+    this.#recent[id] = [
+      ...(this.#recent[id] ?? []),
+      ...batch.lines.map((line) => digest(batch.key, line)),
+    ].slice(-MAX_LINES);
+    if (this.#file) writeJson(this.#file, this.#recent);
   }
 
   #forgetBatch(id: string): void {

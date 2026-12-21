@@ -244,6 +244,15 @@ export class Workspace {
    * Hintergrundprozesse und Abläufe von Auslösern. Bricht die Verbindung ab, meldet er das
    * als Ende mit Fehler. Gibt zurück, wie man ihn beendet.
    */
+  mcp() {
+    const url = new URL('/mcp', this.url);
+    url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+    return new WebSocket(url, {
+      headers: { authorization: 'Bearer ' + this.key },
+      maxPayload: 1024 * 1024,
+      handshakeTimeout: 8000,
+    });
+  }
   watch(start: WatchStart, on: WatchHandlers): () => void {
     const url = new URL(WATCH_PATH, this.url);
     url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';

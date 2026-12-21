@@ -1,12 +1,10 @@
-import { DEFAULT_HEARTBEAT_INTERVAL, type JarvObject, type WatchStart } from '@jarvos/schema';
+import { type JarvObject, type WatchStart } from '@jarvos/schema';
 import { afterEach, describe, expect, it } from 'vitest';
-import { Jobs } from './jobs.js';
+
 import { MAX_RUNS, Proactive } from './proactive.js';
 import { ensureSettings } from './settings.js';
 import { Store } from './store.js';
 import type { OpenWatch, WatchHandlers } from './watchers.js';
-
-const HEARTBEAT_MS = DEFAULT_HEARTBEAT_INTERVAL * 60_000;
 
 const stores: Store[] = [];
 const runs: Proactive[] = [];
@@ -73,7 +71,7 @@ function setup(
   const reported: { owner: string | null; label: string; data: string }[] = [];
   const proactive = new Proactive({
     store,
-    jobs: new Jobs({ store, open: null }),
+
     ready: () => ready,
     limited,
     mainConversation: main,
@@ -303,96 +301,6 @@ describe('Proaktivität', () => {
     await flush();
     expect(events()).toHaveLength(1);
     expect(next()).toBe('2026-12-19T06:00:00.000Z');
-  });
-
-  it('weckt beim Herzschlag nur bei neuer offener Arbeit, auch nachts', () => {
-    const { store, proactive, advance, events, settings } = setup('2026-12-16T09:00:00Z');
-    proactive.tick();
-    expect(events()).toHaveLength(0);
-    expect(settings().data.heartbeat.lastRunAt).toBe('2026-12-16T09:00:00.000Z');
-
-    store.dispatch(
-      { type: 'object.create', kind: 'task', data: { title: 'Fahrrad finden' } },
-      'agent',
-    );
-    advance(HEARTBEAT_MS - 1000);
-    proactive.tick();
-    expect(events()).toHaveLength(0);
-    advance(1000);
-    proactive.tick();
-    expect(events()).toHaveLength(1);
-    expect(events()[0]?.data.text).toContain('Fahrrad finden');
-    // Im Arbeitsplatz steht der Durchgang als Wächter.
-    const jobs = Object.values(store.objects).filter((o) => o.kind === 'job');
-    expect(jobs.map((job) => job.data)).toMatchObject([
-      { type: 'watcher', watcher: 'heartbeat', state: 'done' },
-    ]);
-
-    // Unverändert: still.
-    advance(HEARTBEAT_MS);
-    proactive.tick();
-    expect(events()).toHaveLength(1);
-
-    // Neue Aufgabe nachts (00:30 Berlin): Der Herzschlag arbeitet trotzdem.
-    store.dispatch({ type: 'object.create', kind: 'task', data: { title: 'Müll' } }, 'user');
-    advance(14 * 60 * 60_000);
-    proactive.tick();
-    expect(events()).toHaveLength(2);
-    expect(events()[1]?.data.text).toContain('Müll');
-  });
-
-  it('hält den eingestellten Abstand in beiden Bedienmodi', () => {
-    const { store, proactive, advance, settings } = setup('2026-12-16T09:00:00Z');
-    proactive.tick();
-    const configure = (advanced: boolean) => {
-      const { id, data } = settings();
-      store.dispatch(
-        {
-          type: 'object.update',
-          id,
-          changes: { advanced, heartbeat: { ...data.heartbeat, intervalMinutes: 60 } },
-        },
-        'user',
-      );
-    };
-    const lastRun = () => settings().data.heartbeat.lastRunAt;
-
-    // Das Ausblenden der technischen Bedienelemente ändert den Abstand nicht.
-    configure(false);
-    advance(HEARTBEAT_MS);
-    proactive.tick();
-    expect(lastRun()).toBe('2026-12-16T09:00:00.000Z');
-    expect(settings().data.heartbeat.intervalMinutes).toBe(60);
-
-    configure(true);
-    advance(HEARTBEAT_MS);
-    proactive.tick();
-    expect(lastRun()).toBe('2026-12-16T10:00:00.000Z');
-    advance(HEARTBEAT_MS);
-    proactive.tick();
-    expect(lastRun()).toBe('2026-12-16T10:00:00.000Z');
-  });
-
-  it('weckt den Agenten je Person in ihrem Hauptchat, nur mit ihrer Arbeit', () => {
-    const { store, proactive, events, main } = setup();
-    for (const [owner, title] of [
-      ['anna', 'Steuer'],
-      ['ben', 'Fahrrad'],
-    ] as const) {
-      store.dispatch({ type: 'object.create', kind: 'task', data: { title, owner } }, 'agent');
-    }
-    proactive.tick();
-    const byChat = Object.fromEntries(events().map((e) => [e.data.conversationId, e.data.text]));
-    expect(byChat[main('anna')]).toContain('Steuer');
-    expect(byChat[main('anna')]).not.toContain('Fahrrad');
-    expect(byChat[main('ben')]).toContain('Fahrrad');
-  });
-
-  it('schweigt beim Herzschlag, solange Claude nicht verbunden ist', () => {
-    const { store, proactive, events } = setup('2026-12-16T09:00:00Z', false);
-    store.dispatch({ type: 'object.create', kind: 'task', data: { title: 'x' } }, 'agent');
-    proactive.tick();
-    expect(events()).toHaveLength(0);
   });
 
   it('nimmt Webhooks nur mit Schlüssel an und bündelt schnelle Wiederholungen', () => {

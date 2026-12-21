@@ -34,6 +34,7 @@ export interface CoreServerOptions extends GatewayOptions {
   webhook?: WebhookHandler;
   /** Schließt die Anmeldung bei Google für eine Verbindung ab. */
   googleCallback?: GoogleCallback;
+  mcpCallback?: GoogleCallback;
   /** Sprach-Pipeline für Diktat und Vorlesen. */
   speech?: Speech | undefined;
   /** Eigene Adressen für den Bildschirm am Gerät; `/health` nennt dann die Kennung des Laufs. */
@@ -82,7 +83,10 @@ export function createCoreServer(
       if (!access.resetRequired) {
         if (options.addresses && handleDevice(access, options.addresses, request, response)) return;
         if (options.webhook && handleHooks(options.webhook, request, response)) return;
-        if (options.googleCallback && handleConnect(options.googleCallback, request, response))
+        if (
+          options.googleCallback &&
+          handleConnect(options.googleCallback, request, response, options.mcpCallback)
+        )
           return;
         if (options.speech && handleSpeech(options.speech, access, request, response)) return;
       }

@@ -30,6 +30,7 @@ interface WaitingNews {
   dueAt?: number;
 }
 interface Delivery {
+  policy?: string;
   id?: string;
   attempted?: boolean;
   owner: string;
@@ -80,6 +81,7 @@ export interface NewsSource {
 
 /** Was für eine Person auf die nächste Meldung wartet. */
 interface Pending {
+  policy: string;
   id: string;
   attempted: boolean;
   /** Die Quellen, aus denen es stammt. */
@@ -153,8 +155,9 @@ export class EventWatcher {
       received: [...this.#received],
       discovery: [...this.#discovery],
       deliveries: [...this.#pending].map(
-        ([owner, { sources, items, notes, at, id, attempted }]) => ({
+        ([owner, { sources, items, notes, at, id, attempted, policy }]) => ({
           owner,
+          policy,
           sources: [...sources],
           items,
           notes,
@@ -355,6 +358,8 @@ export class EventWatcher {
     if (!ready() || this.#stopped() || this.#pending.get(owner)?.attempted) return false;
     const conversationId = mainConversation(owner);
     if (!conversationId) return false;
+    const decisions = rules(owner);
+    const policy = JSON.stringify([level, decisions]);
     const listed = lines.join('\n').slice(0, PAYLOAD_LIMIT);
     const job = jobs.watcherStarted(conversationId, 'event', listed);
 
@@ -371,7 +376,7 @@ export class EventWatcher {
     let failed = true;
     try {
       for await (const output of provider.run({
-        prompt: withRules(rules(owner), `New from ${label}:\n${listed}`),
+        prompt: withRules(decisions, `New from ${label}:\n${listed}`),
         systemPrompt: SYSTEM_PROMPT(level),
         sessionId: null,
         tools: [notifyTool],
@@ -404,7 +409,10 @@ export class EventWatcher {
     if (this.#stopped() || !this.#exists(owner)) return false;
     if (notes.length && this.#pending.get(owner)?.attempted) failed = true;
     if (!failed)
-      this.#saveReview(items, notes.length ? { owner, label, notes, items: listed } : undefined);
+      this.#saveReview(
+        items,
+        notes.length ? { owner, label, notes, items: listed, policy } : undefined,
+      );
     jobs.watcherEnded(
       job,
       failed ? 'failed' : 'done',
@@ -421,7 +429,7 @@ export class EventWatcher {
   /** Bestätigt die geprüfte Eingabe und speichert ihre Meldung gemeinsam. */
   #saveReview(
     items: WaitingNews[],
-    report?: { owner: string; label: string; notes: string[]; items: string },
+    report?: { policy: string; owner: string; label: string; notes: string[]; items: string },
   ): void {
     const inbox = [...this.#inbox];
     if (items.length) {
@@ -442,7 +450,15 @@ export class EventWatcher {
           notes: content,
           items: payload,
         });
-      else this.#schedule({ owner, at, sources, notes: content, items: payload });
+      else
+        this.#schedule({
+          owner,
+          at,
+          sources,
+          notes: content,
+          items: payload,
+          policy: report.policy,
+        });
     }
     try {
       this.#save();
@@ -466,7 +482,16 @@ export class EventWatcher {
     }
   }
 
-  #schedule({ owner, at, sources, notes, items, id = randomUUID(), attempted = false }: Delivery) {
+  #schedule({
+    owner,
+    at,
+    sources,
+    notes,
+    items,
+    id = randomUUID(),
+    attempted = false,
+    policy = '',
+  }: Delivery) {
     const now = this.#now();
     const timer = setTimeout(
       () => {
@@ -476,6 +501,7 @@ export class EventWatcher {
     );
     this.#pending.set(owner, {
       id,
+      policy,
       attempted,
       at,
       sources: new Set(sources),
@@ -491,6 +517,32 @@ export class EventWatcher {
     if (!this.#exists(owner)) {
       this.#pending.delete(owner);
       this.#save();
+      return;
+    }
+    if (
+      pending.policy !== JSON.stringify([this.#options.proactivity(), this.#options.rules(owner)])
+    ) {
+      // Recheck the raw source items. Never send an earlier model verdict under new rules.
+      this.#pending.delete(owner);
+      const item = {
+        source: { owner, label: [...pending.sources].join(', ') },
+        lines: pending.items,
+        dueAt: this.#now(),
+      };
+      this.#inbox.push(item);
+      try {
+        this.#save();
+      } catch {
+        this.#inbox.pop();
+        this.#schedule({
+          ...pending,
+          owner,
+          at: this.#now() + MINUTE_MS,
+          sources: [...pending.sources],
+        });
+        return;
+      }
+      void this.#drain();
       return;
     }
     try {

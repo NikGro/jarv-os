@@ -1,3 +1,5 @@
+import cronstrue from 'cronstrue';
+import 'cronstrue/locales/de.js';
 import { CronExpression, type JarvObject, type Repeat } from '@jarvos/schema';
 import { objectsOfKind } from '@jarvos/sdk';
 import {
@@ -99,7 +101,15 @@ export function describeRepeat(
     case 'interval':
       return t('triggers.describe.interval', { minutes: repeat.minutes });
     case 'cron':
-      return t('triggers.describe.cron');
+      try {
+        return cronstrue.toString(repeat.expression, {
+          locale: locale.startsWith('de') ? 'de' : 'en',
+          use24HourTimeFormat: true,
+          dayOfWeekStartIndexZero: true,
+        });
+      } catch {
+        return t('triggers.describe.cron');
+      }
     case 'daily':
       if (repeat.days.length === 7) return t('triggers.describe.daily', { time: repeat.time });
       return t('triggers.describe.days', {

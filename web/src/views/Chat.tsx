@@ -169,84 +169,90 @@ export function Chat({ creatureName, param }: { creatureName: string; param: str
       </Sheet>
 
       <div
-        ref={scroller}
-        className="chat-history min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]"
+        className="scroll-edges relative flex min-h-0 flex-1 flex-col"
         data-top={edges.top}
         data-bottom={edges.bottom}
-        onScroll={onScroll}
       >
-        <div ref={content} className="mx-auto w-full max-w-3xl px-4 py-4 md:px-6">
-          {messages.length === 0 ? (
-            <div className="grid justify-items-center gap-3 pt-6 text-center">
-              <h2 className="text-2xl font-semibold tracking-tight">
-                {t('greeting', { name: creatureName })}
-              </h2>
-              {conversation?.data.brief && (
-                <div className="grid w-full max-w-lg gap-1 rounded-2xl border bg-card p-4 text-left">
-                  <span className="text-xs text-muted-foreground">{t('chat.brief')}</span>
-                  <p className="text-sm">{conversation.data.brief}</p>
-                </div>
-              )}
-              {needsConnection(account) ? (
-                <div className="grid w-full max-w-lg gap-2 rounded-2xl border bg-card p-5 text-left">
-                  <h3 className="font-semibold">
-                    {t('account.onboarding_title', { name: creatureName })}
-                  </h3>
-                  <p className="text-sm text-muted-foreground">
-                    {t('account.onboarding_text', { name: creatureName })}
-                  </p>
-                  <ConnectForm />
-                </div>
-              ) : conversation?.data.brief ? (
-                <p className="text-muted-foreground">{t('chat.empty')}</p>
-              ) : (
-                <>
-                  <p className="text-muted-foreground">{t('chat.empty')}</p>
-                  <div className="mt-2 grid w-full max-w-xl gap-2 sm:grid-cols-2">
-                    {suggestions.map((key) => (
-                      <Button
-                        key={key}
-                        variant="outline"
-                        className="h-auto justify-start rounded-2xl bg-card px-4 py-3 text-left whitespace-normal hover:border-primary/60"
-                        disabled={status !== 'online'}
-                        onClick={() => void send(t(key))}
-                      >
-                        {t(key)}
-                      </Button>
-                    ))}
+        <div
+          ref={scroller}
+          className="chat-history min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]"
+
+          onScroll={onScroll}
+        >
+          <div ref={content} className="mx-auto w-full max-w-3xl px-4 py-4 md:px-6">
+            {messages.length === 0 ? (
+              <div className="grid justify-items-center gap-3 pt-6 text-center">
+                <h2 className="text-2xl font-semibold tracking-tight">
+                  {t('greeting', { name: creatureName })}
+                </h2>
+                {conversation?.data.brief && (
+                  <div className="grid w-full max-w-lg gap-1 rounded-2xl border bg-card p-4 text-left">
+                    <span className="text-xs text-muted-foreground">{t('chat.brief')}</span>
+                    <p className="text-sm">{conversation.data.brief}</p>
                   </div>
-                </>
-              )}
-            </div>
-          ) : (
-            <ol className="grid grid-cols-[minmax(0,1fr)] gap-6" aria-live="polite">
-              {groupByDay(messages, (m) => m.createdAt).map(([day, group]) => (
-                <Fragment key={day}>
-                  <li
-                    className="flex items-center gap-3 text-xs text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border"
-                    aria-hidden="true"
-                  >
-                    {formatDay(group[0]?.createdAt ?? day, locale)}
-                  </li>
-                  {group.map((message) => (
-                    <MessageView
-                      key={message.id}
-                      message={message}
-                      creatureName={creatureName}
-                      isLast={message.id === last?.id}
-                      onChoice={(text) => void send(text)}
-                      onRetry={() =>
-                        void attempt(() => client.request('chat.retry', { messageId: message.id }))
-                      }
-                    />
-                  ))}
-                </Fragment>
-              ))}
-            </ol>
-          )}
+                )}
+                {needsConnection(account) ? (
+                  <div className="grid w-full max-w-lg gap-2 rounded-2xl border bg-card p-5 text-left">
+                    <h3 className="font-semibold">
+                      {t('account.onboarding_title', { name: creatureName })}
+                    </h3>
+                    <p className="text-sm text-muted-foreground">
+                      {t('account.onboarding_text', { name: creatureName })}
+                    </p>
+                    <ConnectForm />
+                  </div>
+                ) : conversation?.data.brief ? (
+                  <p className="text-muted-foreground">{t('chat.empty')}</p>
+                ) : (
+                  <>
+                    <p className="text-muted-foreground">{t('chat.empty')}</p>
+                    <div className="mt-2 grid w-full max-w-xl gap-2 sm:grid-cols-2">
+                      {suggestions.map((key) => (
+                        <Button
+                          key={key}
+                          variant="outline"
+                          className="h-auto justify-start rounded-2xl bg-card px-4 py-3 text-left whitespace-normal hover:border-primary/60"
+                          disabled={status !== 'online'}
+                          onClick={() => void send(t(key))}
+                        >
+                          {t(key)}
+                        </Button>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </div>
+            ) : (
+              <ol className="grid grid-cols-[minmax(0,1fr)] gap-6" aria-live="polite">
+                {groupByDay(messages, (m) => m.createdAt).map(([day, group]) => (
+                  <Fragment key={day}>
+                    <li
+                      className="flex items-center gap-3 text-xs text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border"
+                      aria-hidden="true"
+                    >
+                      {formatDay(group[0]?.createdAt ?? day, locale)}
+                    </li>
+                    {group.map((message) => (
+                      <MessageView
+                        key={message.id}
+                        message={message}
+                        creatureName={creatureName}
+                        isLast={message.id === last?.id}
+                        onChoice={(text) => void send(text)}
+                        onRetry={() =>
+                          void attempt(() =>
+                            client.request('chat.retry', { messageId: message.id }),
+                          )
+                        }
+                      />
+                    ))}
+                  </Fragment>
+                ))}
+              </ol>
+            )}
+          </div>
         </div>
       </div>
-
       <div className="relative mx-auto grid w-full max-w-3xl min-w-0 shrink-0 gap-1.5 px-3 pt-1.5 pb-3 md:px-6 md:pb-4">
         {!atBottom && (
           <Button

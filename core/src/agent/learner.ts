@@ -126,7 +126,9 @@ export class Learner {
       messages.some(
         ({ data }) =>
           data.event?.payload ||
-          ['connector', 'process', 'webhook', 'watcher'].includes(data.event?.source ?? '') ||
+          ['connector', 'process', 'webhook', 'watcher', 'schedule'].includes(
+            data.event?.source ?? '',
+          ) ||
           data.tools.some(externalTool),
       );
     const watched = external

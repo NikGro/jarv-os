@@ -102,6 +102,10 @@ try {
                 ]
               : [],
             'history.summarize': 'Zusammenfassung der Testnachricht',
+            'mcp.list': [],
+            'mcp.catalog': [
+              { name: 'Demo MCP', description: 'Test', endpoint: 'https://demo.example/mcp' },
+            ],
             'connectors.available': { google: true, microsoft: true, icloud: true },
             'memory.read': { content: stored, limit: 5000 },
             'workspace.status': { state: 'online' },
@@ -264,6 +268,8 @@ try {
         );
       }
       if (route === 'skills/tools/catalog') {
+        await p.getByRole('heading', { name: 'Demo MCP' }).waitFor();
+        assert.equal(await p.getByText('Eigener MCP-Server').count(), width === 390 ? 1 : 0);
         const search = p.getByRole('searchbox', { name: 'Werkzeuge suchen' });
         await search.fill('Microsoft');
         await p.getByRole('heading', { name: /Microsoft/ }).waitFor();

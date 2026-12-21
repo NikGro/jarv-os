@@ -18,9 +18,16 @@ export function handleConnect(
   google: GoogleCallback,
   request: IncomingMessage,
   response: ServerResponse,
+  mcp?: GoogleCallback,
 ): boolean {
   const url = new URL(request.url ?? '/', 'http://jarvos');
-  if (url.pathname !== GOOGLE_CALLBACK_PATH) return false;
+  const callback =
+    url.pathname === GOOGLE_CALLBACK_PATH
+      ? google
+      : url.pathname === '/connect/mcp'
+        ? mcp
+        : undefined;
+  if (!callback) return false;
   const reply = (status: number, title: string, text: string) => {
     response
       .writeHead(status, {
@@ -39,7 +46,7 @@ export function handleConnect(
     );
     return true;
   }
-  google(state, code).then(
+  callback(state, code).then(
     () => {
       reply(200, 'Verbunden', 'Das Konto ist verbunden. Dieses Fenster schließt sich gleich.');
     },

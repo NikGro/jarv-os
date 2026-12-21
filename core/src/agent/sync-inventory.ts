@@ -17,6 +17,7 @@ export function createSyncInventory(
   skills: Skills,
   tools: readonly AgentTool[],
   workspace: Workspace | undefined,
+  mcp: () => unknown[] = () => [],
 ) {
   const root = fileURLToPath(new URL('../', import.meta.url));
   const version = hash(
@@ -34,7 +35,11 @@ export function createSyncInventory(
       .filter(({ data }) => data.state === 'connected')
       .map(({ data }) => `${data.provider}: ${[...data.services].sort().join(', ')}`)
       .sort();
-    return JSON.stringify({ availableTools: descriptions, connectedServices: connectors });
+    return JSON.stringify({
+      availableTools: descriptions,
+      connectedServices: connectors,
+      mcp: mcp(),
+    });
   };
 
   return {
@@ -56,9 +61,15 @@ export function createSyncInventory(
           }),
         });
       }
+      const versions = entries.map((e) => ({ name: e.key.slice(6), fingerprint: e.fingerprint }));
       for (const kind of ['schedule', 'watcher', 'webhook'] as const) {
         for (const { id, data } of store.byKind(kind)) {
+          const failure = data.runError || ('error' in data ? data.error : null);
+          const script = data.run + ' ' + ('command' in data ? data.command : '');
+          const dependencies = versions.filter((v) => script.includes(v.name));
           const details = {
+            failure: failure?.slice(0, 350),
+            dependencies: dependencies.map((d) => d.name).slice(0, 15),
             kind,
             title: data.title,
             enabled: data.enabled,
@@ -68,7 +79,7 @@ export function createSyncInventory(
           };
           entries.push({
             key: id,
-            fingerprint: hash(details),
+            fingerprint: hash([details, dependencies]),
             summary: JSON.stringify({
               ...details,
               run: details.run.slice(0, 600),

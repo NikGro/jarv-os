@@ -12,6 +12,7 @@ import { Browser, BrowserError } from './browser.js';
 import { execute } from './exec.js';
 import { FilesError, HomeFiles } from './files.js';
 import { createInventoryReader } from './inventory.js';
+import { openMcp } from './mcp.js';
 import { watch } from './watch.js';
 
 const MAX_BODY = WORKSPACE_TEXT_LIMIT + 64 * 1024;
@@ -203,6 +204,9 @@ export function createWorkspaceServer({ home, key, chromium }: WorkspaceServerOp
 
   const channels: Partial<Record<string, (ws: WebSocket, url: URL) => void>> = {
     [WATCH_PATH]: openWatch,
+    '/mcp': (ws) => {
+      openMcp(ws, home);
+    },
   };
 
   const sockets = new WebSocketServer({ noServer: true });

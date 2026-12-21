@@ -1,10 +1,13 @@
+import { Mcp } from './mcp.js';
+import { endpoint } from './mcp-transport.js';
+import { writeFileSync } from 'node:fs';
 import { mkdirSync, mkdtempSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Server } from 'node:http';
 import { createWorkspaceServer } from '@jarvos/workspace/server';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { RunContext } from './agent/provider.js';
 import { createWorkspaceTools } from './agent/workspace-tools.js';
 import { Approvals } from './approvals.js';
@@ -119,4 +122,62 @@ describe('Arbeitsplatz', () => {
     expect(changes).toBe(3);
     await expect(workspace.read('../ausbruch')).rejects.toBeInstanceOf(WorkspaceError);
   });
+});
+
+it('erkennt MCP-Abos im Arbeitsplatz und trennt sie beim Deaktivieren', async () => {
+  const { workspace, home } = await startWorkspace();
+  const dir = mkdtempSync(join(tmpdir(), 'jarvos-mcp-'));
+  const store = new Store(':memory:');
+  const vault = new Vault({ store, dir });
+  const news: string[] = [];
+  const mcp = new Mcp({
+    dir,
+    workspace,
+    vault,
+    advanced: () => true,
+    news: (_owner, _label, text) => {
+      news.push(text);
+    },
+  });
+  writeFileSync(
+    join(home, 'demo.cjs'),
+    `
+const send=msg=>console.log(JSON.stringify({jsonrpc:'2.0',...msg}))
+require('node:readline').createInterface({input:process.stdin}).on('line',line=>{
+ const {id,method,params}=JSON.parse(line)
+ if(id==null)return
+ const uri='test://1'
+ const result=method==='initialize'?{protocolVersion:params.protocolVersion,serverInfo:{name:'demo',version:'1'},capabilities:{resources:{subscribe:true}}}:method==='resources/list'?{resources:[{uri,name:'Test'}]}:method==='resources/read'?{contents:[{uri,text:'Nachricht'}]}:{}
+ send({id,result})
+ if(method==='resources/subscribe')setTimeout(()=>send({method:'notifications/resources/updated',params:{uri}}),80)
+})`,
+  );
+  try {
+    await mcp.add('a', { name: 'Demo', endpoint: 'node demo.cjs', local: true, vault: '' });
+    expect(mcp.list('b')).toEqual([]);
+    expect(mcp.list('a')).toMatchObject([{ instant: true, state: 'connected' }]);
+    await vi.waitFor(() => {
+      expect(news).toEqual(['Nachricht']);
+    });
+    const id = mcp.list('a')[0]?.id ?? '';
+    await mcp.change('a', id, 'disable');
+    expect(mcp.list('a')).toMatchObject([{ instant: false, state: 'off' }]);
+    await mcp.change('a', id, 'delete');
+    expect(mcp.list('a')).toEqual([]);
+  } finally {
+    mcp.close();
+    vault.close();
+    store.close();
+  }
+});
+it('akzeptiert nur öffentliche HTTPS-Endpunkte ohne eingebettete Geheimnisse', () => {
+  for (const bad of [
+    'http://example.org',
+    'https://127.0.0.1/',
+    'https://[::1]/',
+    'https://key@example.org',
+    'https://example.org/?key=a',
+  ])
+    expect(() => endpoint(bad)).toThrow();
+  expect(endpoint('https://example.org/mcp').hostname).toBe('example.org');
 });

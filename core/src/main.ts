@@ -1,6 +1,10 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ToolInfo } from '@jarvos/schema';
+import { Mcp } from './mcp.js';
+import { Providers } from './agent/api-provider.js';
+import { TriggerConflicts } from './agent/trigger-conflicts.js';
+import { TaskWatcher } from './agent/task-watcher.js';
 import { ChatService } from './agent/chat.js';
 import { Access } from './access.js';
 import { ClaudeAccount } from './account.js';
@@ -14,6 +18,8 @@ import { SyncWatcher } from './agent/sync-watcher.js';
 import { EventWatcher } from './agent/event-watcher.js';
 import { createConnectorTools } from './agent/connector-tools.js';
 import { Connectors } from './connectors/connectors.js';
+import { compact } from './agent/compact.js';
+import { summarizeSearch } from './agent/history-search.js';
 import { createTools } from './agent/tools.js';
 import { createVaultTools } from './agent/vault-tools.js';
 import { createBrowserTools } from './agent/browser-tools.js';
@@ -64,7 +70,16 @@ const migrated = migrateTriggers(store);
 if (migrated > 0) console.log(`${String(migrated)} Auslöser ins neue Format übernommen`);
 
 const openWatch: OpenWatch | null = workspace ? (start, on) => workspace.watch(start, on) : null;
-const approvals = new Approvals({ store, timeZone: () => proactive.timeZone() });
+const access = new Access(join(config.dataDir, 'geheim'));
+const knowledge = new Knowledge(dir('wissen'));
+const approvals: Approvals = new Approvals({
+  store,
+  timeZone: (): string => proactive.timeZone(),
+  decisions: () => {
+    const owner = access.people()[0]?.id;
+    return owner && !access.resetRequired ? { owner, knowledge } : null;
+  },
+});
 const journal = new Journal(database);
 const jobs = new Jobs({
   store,
@@ -89,7 +104,7 @@ const context = {
   jobs,
   connectors,
   vault: new Vault({ dir: join(config.dataDir, 'geheim'), store }),
-  knowledge: new Knowledge(dir('wissen')),
+  knowledge,
   journal,
   skills: new Skills(dir('wissen/skills')),
 };
@@ -99,7 +114,7 @@ const speech = new Speech({
   synthesisUrl: config.speechSynthesisUrl,
 });
 const claude = { workDir: dir('zuhause'), configDir: dir('claude') };
-const access = new Access(join(config.dataDir, 'geheim'));
+
 const account = new ClaudeAccount(join(config.dataDir, 'geheim'), (token) =>
   verifyClaudeToken(token, claude),
 );
@@ -108,7 +123,7 @@ const login = new ClaudeLogin(account);
 const personOf = (owner: string | null): string | null => owner ?? access.people()[0]?.id ?? null;
 const proactive = new Proactive({
   dir: join(config.dataDir, 'geheim'),
-  limited: () => account.status().limit !== null,
+  limited: () => provider.status().limit !== null,
   recordFailure: (title, reason) => {
     journal.add({
       kind: 'process',
@@ -119,8 +134,7 @@ const proactive = new Proactive({
     });
   },
   store,
-  jobs,
-  ready: () => !access.resetRequired && ['unchecked', 'working'].includes(account.status().state),
+  ready: () => !access.resetRequired && ['unchecked', 'working'].includes(provider.status().state),
   mainConversation: (owner): string | null => {
     const person = personOf(owner);
     return person ? chat.ensureMain(person) : null;
@@ -131,11 +145,25 @@ const proactive = new Proactive({
     if (person) eventWatcher.news({ owner: person, label }, data.split('\n'));
   },
 });
+const mcp = new Mcp({
+  dir: join(config.dataDir, 'geheim'),
+  workspace: workspace ?? null,
+  vault: context.vault,
+  advanced: () => currentSettings(store).advanced,
+  news: (owner, label, text) => {
+    eventWatcher.news({ owner, label }, [text]);
+  },
+});
 const connectorTools = createConnectorTools(connectors);
 const ownTools = [
-  ...createTools(context),
+  ...createTools({
+    ...context,
+    compact: (text, limit, context) => compact(provider, text, limit, context),
+    summarize: (hits, query, owner) => summarizeSearch(provider, hits, query, owner, 'de'),
+  }),
   ...createVaultTools(context.vault),
   ...connectorTools,
+  ...mcp.tools(),
   ...createCatalogTools(catalog),
   ...(workspace
     ? [
@@ -154,11 +182,17 @@ const toolInfo: ToolInfo[] = [
   ...collection.map(({ name }) => ({ name, source: 'collection' as const })),
   ...WEB_TOOLS.map((name) => ({ name, source: 'claude' as const })),
 ];
-const provider = new ClaudeProvider({
+const provider: Providers = new Providers({
+  account,
   approvals,
-  ...claude,
-  credentials: account,
-  models: () => currentSettings(store).models,
+  store,
+  dir: join(config.dataDir, 'geheim'),
+  claude: new ClaudeProvider({
+    approvals,
+    ...claude,
+    credentials: account,
+    models: () => currentSettings(store).models,
+  }),
 });
 const learner = new Learner({ ...context, provider, tools });
 const migration = new Migration({
@@ -170,9 +204,11 @@ const migration = new Migration({
   mainConversation: (person) => chat.ensureMain(person),
 });
 const syncWatcher = new SyncWatcher({
-  ...createSyncInventory(store, context.skills, tools, workspace),
+  ...createSyncInventory(store, context.skills, tools, workspace, () =>
+    mcp.list(access.people()[0]?.id ?? ''),
+  ),
   ready: () =>
-    account.status().limit === null && ['unchecked', 'working'].includes(account.status().state),
+    provider.status().limit === null && ['unchecked', 'working'].includes(provider.status().state),
   dir: join(config.dataDir, 'geheim'),
   store,
   provider,
@@ -188,8 +224,8 @@ const eventWatcher = new EventWatcher({
   jobs,
   ready: () =>
     !access.resetRequired &&
-    account.status().limit === null &&
-    ['unchecked', 'working'].includes(account.status().state),
+    provider.status().limit === null &&
+    ['unchecked', 'working'].includes(provider.status().state),
   proactivity: () => currentSettings(store).proactivity,
   rules: (owner) => context.knowledge.read('rules', owner),
   discovery: {
@@ -202,7 +238,7 @@ const eventWatcher = new EventWatcher({
           .filter(({ data }) => data.owner === owner && data.state === 'connected')
           .flatMap(({ data }) => data.services),
       );
-      if (!services.size) return null;
+      if (!services.size && !mcp.hasSources(owner)) return null;
       const available = new Set<string>();
       if (services.has('calendar')) available.add('list_calendar_events');
       if (services.has('mail')) available.add('search_mail');
@@ -213,7 +249,11 @@ const eventWatcher = new EventWatcher({
         skills,
         tools: [
           ...connectorTools.filter(({ name }) => available.has(name)),
-          ...tools.filter(({ name }) => name === 'read_skill' && skills.length > 0),
+          ...tools.filter(
+            ({ name }) =>
+              (name === 'read_skill' && skills.length > 0) ||
+              (name === 'mcp_resources' && mcp.hasSources(owner)),
+          ),
         ],
       };
     },
@@ -223,9 +263,14 @@ const eventWatcher = new EventWatcher({
     proactive.event(owner, 'connector', title, text, null, payload, id) !== null,
 });
 
+const conflicts = new TriggerConflicts(join(config.dataDir, 'geheim'), knowledge);
 const chat = new ChatService({
+  conflicts: conflicts.tool.bind(conflicts),
   ...context,
   timeZone: () => proactive.timeZone(),
+  onLimit: (message) => {
+    proactive.deferLimited(message.data);
+  },
   onReply: (conversationId) => {
     learner.schedule(conversationId);
   },
@@ -252,8 +297,28 @@ const settlePeople = (): void => {
   }
   for (const person of people) chat.ensureMain(person.id);
 };
+const taskWatcher = new TaskWatcher({
+  store,
+  jobs,
+  provider,
+  tools: syncWatcher.watch(tools),
+  dir: join(config.dataDir, 'geheim'),
+  owner: () => (access.resetRequired ? null : (access.people()[0]?.id ?? null)),
+  chat: (owner) => chat.ensureMain(owner),
+  busy: () => chat.busy || !['working', 'unchecked'].includes(provider.status().state),
+  reserve: async () => {
+    if (provider.api) return provider.status().limit === null;
+    const token = account.token();
+    if (!token || provider.status().limit) return false;
+    const windows = await readClaudeUsage(token, claude);
+    return !windows?.some((w) => w.kind === 'seven_day' && w.utilization >= 80);
+  },
+  rules: (owner) => context.knowledge.read('rules', owner),
+  notify: (id) => announceReply(store, id),
+});
 const sweeper = new TaskSweeper(store);
 const watchers = new Watchers({
+  dir: join(config.dataDir, 'geheim'),
   store,
   open: openWatch,
   failed: ({ id, data: { owner, title } }) => {
@@ -272,15 +337,18 @@ const watchers = new Watchers({
 if (!access.resetRequired) {
   finishRemovals({ ...context, access, migration });
   settlePeople();
+  approvals.migrate();
   access.changes.subscribe(() => {
     eventWatcher.prune();
     syncWatcher.prune();
     settlePeople();
   });
+  mcp.start();
   connectors.start();
   eventWatcher.startDiscovery();
   syncWatcher.start();
   proactive.start();
+  taskWatcher.start();
   sweeper.start();
   watchers.start();
 }
@@ -306,6 +374,7 @@ const server = createCoreServer(store, access, {
     catalog,
     migration,
     tools: toolInfo,
+    mcp,
     chat,
     account,
     // Gelöscht wird beim nächsten Start; Docker startet den Core nach dem Beenden neu.
@@ -314,7 +383,9 @@ const server = createCoreServer(store, access, {
       setTimeout(shutdown, 500);
       return Promise.resolve();
     },
+    providers: provider,
     usage: () => {
+      if (provider.api) return Promise.resolve(null);
       const token = account.token();
       return token ? readClaudeUsage(token, claude) : Promise.resolve(null);
     },
@@ -324,6 +395,7 @@ const server = createCoreServer(store, access, {
     speech,
   }),
   webhook: (id, key, payload) => proactive.webhook(id, key, payload),
+  mcpCallback: (state, code) => mcp.finish(state, code),
   googleCallback: (state, code) => connectors.finishGoogle(state, code),
   topics: {
     memory: context.knowledge.changes,
@@ -345,6 +417,7 @@ server.listen(config.port, config.host, () => {
 
 const shutdown = (): void => {
   proactive.stop();
+  taskWatcher.close();
   sweeper.stop();
   watchers.stop();
   jobs.close();
@@ -353,6 +426,7 @@ const shutdown = (): void => {
   migration.close();
   syncWatcher.close();
   eventWatcher.close();
+  mcp.close();
   connectors.close();
   chat.close();
   login.cancel();

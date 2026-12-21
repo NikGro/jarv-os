@@ -26,6 +26,8 @@ export interface ChatServiceOptions {
   /** Meldet eine fertige Antwort auf ein Ereignis, die nicht still blieb. */
   onEventReply?: (reply: EventReply) => void;
   /** Meldet jede fertige Antwort, die nicht still blieb, z. B. für den Lern-Wächter. */
+  conflicts?: import('./trigger-conflicts.js').TriggerConflicts['tool'];
+  onLimit?: (message: JarvObject<'message'>) => void;
   onReply?: (conversationId: string) => void;
   /** Alle Personen mit Konto, damit der Agent weiß, mit wem er spricht. */
   people?: () => Person[];
@@ -46,7 +48,7 @@ export const TITLE_LENGTH = 60;
 const externalEventSources = new Set(['schedule', 'webhook', 'watcher', 'process', 'connector']);
 
 const eventLabels = {
-  heartbeat: 'Heartbeat',
+  heartbeat: 'Task watcher',
   schedule: 'Schedule',
   webhook: 'Webhook',
   watcher: 'Watcher',
@@ -100,6 +102,8 @@ export class ChatService {
       now: () => new Date(),
       timeZone: () => 'UTC',
       onEventReply: () => undefined,
+      conflicts: () => [],
+      onLimit: () => undefined,
       onReply: () => undefined,
       people: () => [],
       notes: () => [],
@@ -174,6 +178,9 @@ export class ChatService {
   }
 
   /** Wartet, bis alle angefangenen Läufe fertig sind. */
+  get busy() {
+    return this.#queues.size > 0;
+  }
   async idle(): Promise<void> {
     await Promise.all(this.#queues.values());
   }
@@ -255,6 +262,7 @@ export class ChatService {
     this.#running.set(conversationId, abort);
 
     const silent = new Set(tools.filter((t) => t.silent).map((t) => t.name));
+    let usedTool = false;
     let separateAfterTool = false;
     const { reply, flush, setPhase, finish, schedule, cancel } = bufferedReply(
       store,
@@ -338,7 +346,13 @@ export class ChatService {
           proactivity: currentSettings(store).proactivity,
         }),
         sessionId: conversation.data.sessionId,
-        tools,
+        tools: [
+          ...tools,
+          ...this.#options.conflicts(message.data, owner, (text) => {
+            reply.text += '\n\n' + text + '\n\n';
+            flush();
+          }),
+        ],
         context,
         signal: abort.signal,
       })) {
@@ -362,6 +376,7 @@ export class ChatService {
             schedule();
             break;
           case 'tool':
+            usedTool = true;
             separateAfterTool = reply.text.length > 0;
             if (silent.has(output.name)) break;
             reply.tools.push(output.name);
@@ -412,6 +427,16 @@ export class ChatService {
             }
             return;
           case 'error':
+            if (
+              output.reason === 'limited' &&
+              queuedEvent &&
+              !usedTool &&
+              !reply.text.trim() &&
+              message.data.event &&
+              ['schedule', 'watcher', 'webhook'].includes(message.data.event.source)
+            ) {
+              this.#options.onLimit(message);
+            }
             console.error(`Agent-Lauf fehlgeschlagen (${output.reason}): ${output.detail}`);
             finish({ status: 'error', error: output.reason });
             return;

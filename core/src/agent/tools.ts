@@ -38,6 +38,12 @@ const RUN = z
 
 /** Alles, worauf die Werkzeuge zugreifen. */
 export interface ToolContext {
+  compact?: (content: string, limit: number, context: RunContext) => Promise<string>;
+  summarize?: (
+    hits: ReturnType<typeof searchPast>,
+    query: string,
+    owner: string,
+  ) => Promise<string | null>;
   store: Store;
   knowledge: Knowledge;
   journal: Journal;
@@ -56,6 +62,8 @@ export function createTools({
   journal,
   skills,
   approvals,
+  summarize,
+  compact,
 }: ToolContext): AgentTool[] {
   const dispatch = (action: Parameters<Store['dispatch']>[0]): string =>
     store.dispatch(action, 'agent').id;
@@ -140,7 +148,7 @@ export function createTools({
       defineTool({
         name: 'create_task',
         description:
-          'Create a task in the Jarv-OS task list. Open tasks come back to you with the heartbeat until they are done.',
+          'Create a task in the Jarv-OS task list. Open tasks come back to you through the task watcher until they are done.',
         input: {
           title: z.string().describe('Short, actionable title'),
           notes: z.string().optional().describe('Details, links or steps'),
@@ -365,8 +373,16 @@ export function createTools({
           before: z.string().optional(),
           replacement: z.string(),
         },
-        run: ({ area, before, replacement }, context) => {
-          knowledge.edit(area, replacement, before, context.person);
+        run: async ({ area, before, replacement }, context) => {
+          if (compact)
+            await knowledge.editWithinLimit(
+              area,
+              replacement,
+              before,
+              context.person,
+              (text, limit) => compact(text, limit, context),
+            );
+          else knowledge.edit(area, replacement, before, context.person);
           return 'Memory entry updated';
         },
       }),
@@ -429,8 +445,12 @@ export function createTools({
         description:
           'Search the full text of this person’s conversations, background work and linked journal archive. Returns matching excerpts, times and IDs. Search when the person asks about previous work.',
         input: { query: z.string().trim().min(1).max(500) },
-        run: ({ query }, context) =>
-          JSON.stringify(context.person ? searchPast(store, journal, query, context.person) : []),
+        run: async ({ query }, context) => {
+          if (!context.person) return '[]';
+          const hits = searchPast(store, journal, query, context.person);
+          const summary = await summarize?.(hits, query, context.person).catch(() => null);
+          return JSON.stringify(summary ? { summary, hits } : hits);
+        },
       }),
       defineTool({
         name: 'search_journal',

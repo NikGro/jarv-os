@@ -12,6 +12,7 @@ import type { SpeechStatus } from './speech.js';
 import { VaultInput, type VaultEntry } from './vault.js';
 import {
   ApprovalScope,
+  type ApprovalRisk,
   Channel,
   ObjectId,
   type ConnectorProvider,
@@ -38,6 +39,7 @@ export const Pillar = z.enum(['character', 'user', 'rules', 'memory']);
 export type Pillar = z.infer<typeof Pillar>;
 
 export interface Decision {
+  grant?: ApprovalRisk;
   id: string;
   category: string;
   text: string;
@@ -84,7 +86,16 @@ export interface JournalEntry {
 export const AccountState = z.enum(['missing', 'unchecked', 'working', 'rejected']);
 export type AccountState = z.infer<typeof AccountState>;
 
+export const ApiConfig = z.object({
+  provider: z.enum(['openai', 'gemini']),
+  key: z.string().trim().min(10).max(1000),
+  model: z.string().regex(/^[a-zA-Z0-9._-]{1,100}$/),
+  fast: z.string().regex(/^[a-zA-Z0-9._-]{1,100}$/),
+});
+export type ApiConfig = z.infer<typeof ApiConfig>;
 export interface AccountStatus {
+  provider?: 'openai' | 'gemini';
+  model?: string;
   state: AccountState;
   /** Woher das Token kommt: in der Oberfläche eingegeben oder per Umgebungsvariable. */
   source: 'stored' | 'env' | null;
@@ -136,7 +147,31 @@ export interface MoveStatus {
   password?: string;
   expires?: string;
 }
+export const McpInput = z.object({
+  origin: z.string().max(512).optional(),
+  name: z.string().trim().min(1).max(120),
+  endpoint: z.string().trim().min(1).max(1500),
+  local: z.boolean(),
+  vault: z.string().trim().max(120),
+});
+export type McpInput = z.infer<typeof McpInput>;
+export interface McpInfo {
+  id: string;
+  name: string;
+  instant: boolean;
+  state: 'connected' | 'failed' | 'off';
+}
+export interface McpEntry {
+  name: string;
+  endpoint: string;
+  description: string;
+}
 export const rpcMethods = {
+  'account.api': ApiConfig.nullable(),
+  'mcp.catalog': z.object({ query: z.string().max(100) }),
+  'mcp.list': z.object({}),
+  'mcp.add': McpInput,
+  'mcp.change': z.object({ id: z.uuid(), action: z.enum(['enable', 'disable', 'delete']) }),
   'memory.read': z.object({ pillar: Pillar }),
   'memory.write': z.object({
     pillar: Pillar,
@@ -276,6 +311,11 @@ export type RpcMethod = keyof typeof rpcMethods;
 export type RpcParams<M extends RpcMethod> = z.input<(typeof rpcMethods)[M]>;
 
 export interface RpcResults {
+  'account.api': AccountStatus;
+  'mcp.catalog': McpEntry[];
+  'mcp.list': McpInfo[];
+  'mcp.add': { url: string } | null;
+  'mcp.change': null;
   'memory.read': { content: string; limit: number };
   'memory.write': null;
   'decisions.list': Decision[];

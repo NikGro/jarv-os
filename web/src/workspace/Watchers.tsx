@@ -49,32 +49,26 @@ export function WatcherSettings() {
   const { run, error } = useAction();
   const interval = useIntervalText();
   if (!settings) return null;
-  const { heartbeat, sync, proactivity, discoveryIntervalMinutes } = settings.data;
+  const { sync, proactivity, discoveryIntervalMinutes } = settings.data;
   const update = (changes: Record<string, unknown>) => {
     void run({ type: 'object.update', id: settings.id, rev: settings.rev, changes });
   };
   return (
     <>
-      {(['heartbeat', 'sync'] as const).map((kind) => (
-        <Section key={kind} title={t(`jobs.watcher.${kind}`)}>
-          <Segmented
-            label={t('watchers.interval')}
-            value={String(settings.data[kind].intervalMinutes)}
-            options={WATCHER_INTERVALS.map((value) => ({
-              value: String(value),
-              label: interval.short(value),
-            }))}
-            onChange={(value) => {
-              const intervalMinutes = Number(value);
-              update(
-                kind === 'heartbeat'
-                  ? { heartbeat: { ...heartbeat, intervalMinutes } }
-                  : { sync: { ...sync, intervalMinutes } },
-              );
-            }}
-          />
-        </Section>
-      ))}
+      <Section title={t('jobs.watcher.sync')}>
+        <Segmented
+          label={t('watchers.interval')}
+          value={String(sync.intervalMinutes)}
+          options={WATCHER_INTERVALS.map((value) => ({
+            value: String(value),
+            label: interval.short(value),
+          }))}
+          onChange={(value) => {
+            const intervalMinutes = Number(value);
+            update({ sync: { ...sync, intervalMinutes } });
+          }}
+        />
+      </Section>
       <Section title={t('jobs.watcher.event')}>
         <Segmented
           label={t('watchers.discovery.interval')}
@@ -125,20 +119,14 @@ function SystemWatcher({
 
   const minutes =
     kind === 'heartbeat'
-      ? effective.heartbeat.intervalMinutes
+      ? 1
       : kind === 'sync'
         ? effective.sync.intervalMinutes
         : kind === 'event'
           ? CONNECTOR_POLL_MINUTES
           : null;
-  // Der Herzschlag schaut auch, wenn er niemanden weckt; das merkt er sich selbst.
-  const lastAt =
-    kind === 'heartbeat'
-      ? effective.heartbeat.lastRunAt
-      : kind === 'sync'
-        ? effective.syncCheckedAt
-        : last?.createdAt;
-  const checked = kind === 'sync' || kind === 'heartbeat';
+  const lastAt = kind === 'sync' ? effective.syncCheckedAt : last?.createdAt;
+  const checked = kind === 'sync';
   const stamp = lastAt
     ? t(checked ? 'watchers.checked' : 'watchers.last', { time: formatDateTime(lastAt, locale) })
     : t('watchers.never');

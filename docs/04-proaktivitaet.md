@@ -4,7 +4,7 @@
 
 Proaktive Nachrichten wirken oft „dumm“, wenn sie in einer frischen, leeren Sitzung entstehen: Der Agent weiß dann nicht, worüber man gerade gesprochen hat. Deshalb gilt in Jarv-OS:
 
-> **Herzschlag, Zeitpläne und Ereignis-Auslöser lösen ihre Antwort im Chat aus**, mit dem aktuellen, frischen Kontext.
+> **Aufgaben-Wächter, Zeitpläne und Ereignis-Auslöser lösen ihre Antwort im Chat aus**, mit dem aktuellen, frischen Kontext.
 
 - **Chat:** Jede Person hat genau einen, fest und dauerhaft (siehe [Chat und Projekte](05-oberflaeche-und-sync.md#chat-und-projekte)). Auslöser und Aufgaben gehören einer Person; ihre Ereignisse kommen in deren Chat. Was aus der Zeit vor den Konten niemandem gehört, gehört der ersten Person.
 - Ein Auslöser erscheint dort als kleine **Ereigniskarte** (z. B. `⏰ Zeitplan: Morgenbriefing` oder `✉️ Neue Mail von Stadtwerke`), und der Agent antwortet direkt darunter, so als hätte man ihm gerade etwas gesagt.
@@ -16,14 +16,11 @@ Proaktive Nachrichten wirken oft „dumm“, wenn sie in einer frischen, leeren 
 
 ## Die Auslöser
 
-### Herzschlag: immer an
+### Aufgaben-Wächter
 
-- Rhythmus: **alle 30 Minuten**, nicht abschaltbar. Im [erweiterten Modus](05-oberflaeche-und-sync.md#empfohlener-und-erweiterter-modus) wählt man im Arbeitsplatz unter „Wächter“ 15, 30, 60 oder 120 Minuten (`heartbeat.intervalMinutes` in den Einstellungen); im empfohlenen Modus gilt immer 30.
-- **Erster Blick ohne Modell:** Der Core stellt die offene Arbeit **je Person** zusammen: ihre offenen Aufgaben und Projekte, in denen seit sieben Tagen niemand geschrieben hat. Gibt es welche und haben sie sich seit dem letzten Wecken geändert, weckt er den Agenten im Chat dieser Person mit ihrer Liste. Der Agent arbeitet daran weiter, außer an dem, was die Regeln der Person zurückhalten („An Projekt X erst weiterarbeiten, wenn ich es sage“). Sonst kostet der Herzschlag nichts.
-- **Im Hintergrund:** Der Herzschlag steht nicht im Chat. Er steht im Arbeitsplatz unter „Wächter“ bei den Wächtern von Jarv-OS, mit Takt und letztem Blick; jedes Wecken ist dort ein Durchgang; im Chat steht nur, was der Agent daraufhin der Person sagt.
-- Der Agent macht weiter, was er selbst erledigen kann, erinnert an das, was heute zählt, und bleibt still, wenn nichts ansteht.
-- Er arbeitet **auch nachts**. Ist Claude nicht verbunden, schweigt er; was dabei anstand, weckt ihn danach.
-- Sobald es [offene Arbeit](#offene-arbeit-dranbleiben-bis-es-erledigt-ist) als eigenes Objekt gibt, kommt sie in diese Zusammenstellung, und ein erster Blick mit **Haiku 5.5** entscheidet, ob es etwas zu tun gibt.
+Der Core prüft jede Minute die offenen Aufgaben. Während eines Chats wartet er. Andernfalls bearbeitet er die am längsten unveränderte offene Aufgabe einen Schritt lang. Das Arbeitsmodell bekommt den aktuellen Stand und die Entscheidungen. Ein getrennter Aufruf des schnellen Modells bewertet den Bericht ohne Werkzeuge oder vorherige Sitzung. Er prüft die berichteten Belege und hat keinen eigenen Zugriff auf die Arbeitsdateien.
+
+Bei drei erfolglosen Schritten hintereinander, einer Blockade, einem unklaren Abbruch oder spätestens nach 25 Durchläufen pausiert die Aufgabe. Der Chat erhält den Stand einmal. Bei einer erneuten Öffnung beginnt die Zählung neu. Wenn Claude mindestens 80 Prozent Wochenverbrauch meldet, pausiert der Wächter die offenen Aufgaben. Bei fehlenden Verbrauchsdaten lässt sich diese Reserve nicht garantieren. Ein bekanntes Kontingentlimit stoppt die Arbeit ebenfalls.
 
 ### Aufbau eines Auslösers: Anlass und Ablauf
 
@@ -109,7 +106,7 @@ Was das Abholen findet und was Abläufe von Auslösern mit `jarvos-event` weiter
 
 **Meldungen:** Der Ereignis-Wächter prüft je Person zusammen, was innerhalb derselben Minute eingegangen ist. Für wichtige Einträge weckt er den Hauptagenten mit einer **Sammelmeldung**. Sie nennt die Hinweise mit ihrer Quelle und hängt die Einträge an. Wartende Prüfungen und Meldungen werden verschlüsselt gespeichert. Ein nach einem Neustart erneut übergebener Connector-Batch wird am Eingang wiedererkannt. Der Wächter speichert das Ergebnis einer Prüfung gemeinsam mit dem Entfernen ihres Eingangs. Beim anschließenden Eintrag im Chat erkennt SQLite eine wiederholte Zustellung derselben Meldung. Ein noch offener Agentenlauf wird beim Start nachgeholt. Bei einem bereits begonnenen Lauf bleibt eine unterbrochene Antwort zum manuellen Wiederholen stehen, da Werkzeugaufrufe schon Folgen gehabt haben können.
 
-Webhooks und der Herzschlag laufen von sich aus **nicht** über den Ereignis-Wächter: Ein Webhook bringt seinen Filter selbst mit, denn sein Ablauf entscheidet ohne Modell, ob er den Agenten mit `jarvos-prompt` weckt oder Neues mit `jarvos-event` dem Ereignis-Wächter gibt (siehe [Der Ablauf](#der-ablauf)); der Herzschlag prüft schon vorab ohne Modell, ob sich an der offenen Arbeit etwas geändert hat. Ein zweiter Filter davor würde nur Zeit und Kontingent kosten.
+Webhooks und der Aufgaben-Wächter laufen von sich aus **nicht** über den Ereignis-Wächter: Ein Webhook bringt seinen Filter selbst mit, denn sein Ablauf entscheidet ohne Modell, ob er den Agenten mit `jarvos-prompt` weckt oder Neues mit `jarvos-event` dem Ereignis-Wächter gibt (siehe [Der Ablauf](#der-ablauf)); der Aufgaben-Wächter prüft schon vorab ohne Modell, ob sich an der offenen Arbeit etwas geändert hat. Ein zweiter Filter davor würde nur Zeit und Kontingent kosten.
 
 **Stufen der Proaktivität** (erweiterter Modus, Standard „mittel“, `proactivity` in den Einstellungen):
 
@@ -121,30 +118,7 @@ Webhooks und der Herzschlag laufen von sich aus **nicht** über den Ereignis-Wä
 
 ## Offene Arbeit: dranbleiben, bis es erledigt ist
 
-Das wichtigste Versprechen: **Der Agent sagt nie „ich mache das“ und tut dann nichts.** Dafür gibt es drei Mechanismen, die ineinandergreifen.
-
-### 1. Jede übernommene Aufgabe wird zu offener Arbeit
-
-Sobald der Agent etwas übernimmt, das nicht in derselben Antwort fertig wird, entsteht ein Eintrag **„Offene Arbeit“** (intern: ein Ziel). Er hat einen Auftrag, einen Status und eine Liste von Schritten.
-
-- Die offene Arbeit steht **immer im Kontext** des Hauptagenten („Du arbeitest gerade an: 1. Fahrrad finden – wartet auf Antwort des Verkäufers. 2. Steuerunterlagen sortieren – 3 von 7 Ordnern.“).
-- Sie wird **nur geschlossen**, wenn ein **unabhängiger Prüfer** (Haiku 5.5, ohne Charakter) bestätigt, dass sie erledigt ist, oder wenn der Nutzer sie abbricht. Der Agent selbst kann sie nicht einfach als erledigt erklären.
-
-### 2. Kein Gesprächsende mit leerem Versprechen
-
-Bevor eine Antwort des Agenten abgeschlossen wird, prüft das System (Haiku 5.5):
-
-> Kündigt die Antwort Arbeit an („ich schau mal nach“, „ich mach mich gleich dran“, „ich melde mich“), ohne dass etwas Echtes dahintersteht, also kein laufender Subagent, keine offene Arbeit, kein Zeitplan?
-
-Wenn ja, **darf die Antwort nicht enden**. Der Agent bekommt sofort den Auftrag zurück: „Du hast angekündigt, X zu tun, aber nichts gestartet. Tu es jetzt, oder lege offene Arbeit bzw. einen Zeitplan dafür an.“ Technisch ist das ein Hook am Ende jeder Antwort (das Claude Agent SDK bietet dafür einen Stop-Hook).
-
-### 3. Weiterarbeiten, bis der Prüfer zufrieden ist
-
-- Nach jedem Arbeitsschritt fragt der Prüfer: „Ist es erledigt?“ Wenn nicht und nichts im Weg steht, arbeitet der Agent **automatisch weiter**.
-- Muss er warten (Mail-Antwort, Lieferung, Rückfrage beim Nutzer), bleibt die Arbeit offen, und der **Herzschlag** stößt sie wieder an, sobald es weitergehen kann.
-- Eine Höchstzahl an Schritten pro Durchgang verhindert Endlosschleifen. Danach meldet sich der Agent mit dem Stand und fragt, wie es weitergehen soll.
-
-In der GUI ist offene Arbeit eine Liste mit Fortschritt. Man kann jeden Eintrag pausieren, abbrechen oder dem Agenten einen Schubs geben.
+Der Plan enthält Titel, Inhalt und Status. Für eine spätere Fortsetzung kann der Agent einen einmaligen Zeitplan an die Aufgabe binden. Pausierte Aufgaben bleiben bis zur Freigabe liegen. Abnahmekriterien, Fortschritt und Hindernisse gehören in den Inhalt. Bei der Übernahme alter Daten bleiben vorhandene Besitzerkennungen intern zur Zugriffskontrolle erhalten.
 
 ## Zustellung
 
@@ -155,15 +129,11 @@ Automatische Zeit-Auslöser sammeln Aufträge, die im selben Gespräch und in de
 
 ## Kontingent
 
-Ein fester Anteil des Abo-Kontingents bleibt für direkte Gespräche reserviert. Prüfer, Herzschlag-Vorprüfung und Filter laufen mit Haiku oder ohne Modell. Weil proaktive Antworten im Chat entstehen, wächst dessen Kontext schneller. Die Kompaktierung des SDK fasst ältere Teile zusammen, und Prompt-Caching hält die Kosten niedrig.
-
-Auslöser können auch bei erschöpftem Kontingent Daten sammeln. Aufträge aus `jarvos-prompt` warten dann verschlüsselt, auch über einen Neustart hinweg. Gibt Claude das Kontingent wieder frei, erhält der Hauptchat einen Sammelauftrag. Bei sehr vielen Daten bleibt die Anzahl vermerkt und der abgeschnittene Inhalt wird gekennzeichnet.
-
-Ausgaben von Zeit-, Webhook- und Skript-Auslösern können Fremdinhalte enthalten. Auch der aus einem Skript übernommene Auftrag ohne zusätzlichen Payload aktiviert die Einzelprüfung für Folgeaktionen mit Außenwirkung.
+Während eines bekannten Limits sammelt der Core die Aufträge der Auslöser verschlüsselt. Meldet der Anbieter erstmals ein Limit, merkt der Chat den Auftrag zur erneuten Zustellung vor, wenn noch kein Werkzeugaufruf und keine Antwort begonnen haben. Bei unklarem Ausführungsstand vermeidet er eine automatische Wiederholung.
 
 ## Aufgabenstatus
 
-Aufgaben im Plan sind offen, pausiert oder geschlossen. Pausierte Aufgaben bleiben sichtbar und kommen im Herzschlag nicht erneut auf. Bei der Übernahme älterer Aufgaben werden erledigte Aufgaben geschlossen und wartende pausiert. Der Inhalt bleibt erhalten. Einmalige Auslöser, die über die Aufgaben-ID mit einer Fortsetzung verknüpft sind, verschwinden beim Schließen der Aufgabe.
+Aufgaben im Plan sind offen, pausiert oder geschlossen. Pausierte Aufgaben bleiben sichtbar und kommen im Aufgaben-Wächter nicht erneut auf. Bei der Übernahme älterer Aufgaben werden erledigte Aufgaben geschlossen und wartende pausiert. Der Inhalt bleibt erhalten. Einmalige Auslöser, die über die Aufgaben-ID mit einer Fortsetzung verknüpft sind, verschwinden beim Schließen der Aufgabe.
 
 ## Vorschau auf kommende Ereignisse
 

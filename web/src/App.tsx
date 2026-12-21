@@ -126,6 +126,31 @@ export function App() {
   const moodLabel = t('creature.label', { name, mood: t(`creature.mood.${mood}`) });
   // Im Chat wacht das Wesen über dem Verlauf; oben in der Leiste steht es dann ruhig.
   const inChat = route.view === 'chat';
+  useLayoutEffect(() => {
+    const node = main.current;
+    const frame = node?.parentElement;
+    if (inChat || !node || !frame) return;
+    const update = () => {
+      frame.dataset.top = String(node.scrollTop > 1);
+      frame.dataset.bottom = String(node.scrollTop + node.clientHeight < node.scrollHeight - 1);
+    };
+    const resize = new ResizeObserver(update);
+    const refresh = () => {
+      resize.disconnect();
+      resize.observe(node);
+      for (const child of node.children) resize.observe(child);
+      update();
+    };
+    const mutation = new MutationObserver(refresh);
+    mutation.observe(node, { childList: true });
+    refresh();
+    node.addEventListener('scroll', update, { passive: true });
+    return () => {
+      resize.disconnect();
+      mutation.disconnect();
+      node.removeEventListener('scroll', update);
+    };
+  }, [inChat, route.view]);
   const conversationId = inChat ? (activeConversation(objects, route.param)?.id ?? null) : null;
   useAnnouncements(name);
 
@@ -151,48 +176,55 @@ export function App() {
 
       <div className="flex min-w-0 flex-1 flex-col">
         {!inChat && (
-          <header className="flex shrink-0 items-center gap-2 border-b px-3 py-2 md:hidden">
+          <header className="flex shrink-0 items-center gap-2 px-3 py-2 md:hidden">
             <Creature size={34} mood={mood} label={moodLabel} />
             <Presence name={name} mood={mood} className="flex-1" />
             <ThemeToggle />
           </header>
         )}
 
-        <main
-          ref={main}
-          className={cn('min-h-0 flex-1', inChat ? 'overflow-hidden' : 'overflow-y-auto')}
+        <div
+          className={cn(
+            'relative flex min-h-0 flex-1 flex-col',
+            !inChat && 'scroll-edges mobile-edges',
+          )}
         >
-          {visited.chat !== undefined && (
-            <Activity mode={route.view === 'chat' ? 'visible' : 'hidden'}>
-              <Chat creatureName={name} param={visited.chat} />
-            </Activity>
-          )}
-          {visited.triggers !== undefined && (
-            <Activity mode={route.view === 'triggers' ? 'visible' : 'hidden'}>
-              <Triggers creatureName={name} />
-            </Activity>
-          )}
-          {visited.workspace !== undefined && (
-            <Activity mode={route.view === 'workspace' ? 'visible' : 'hidden'}>
-              <Workspace param={visited.workspace} creatureName={name} />
-            </Activity>
-          )}
-          {visited.skills !== undefined && (
-            <Activity mode={route.view === 'skills' ? 'visible' : 'hidden'}>
-              <Skills param={visited.skills} creatureName={name} />
-            </Activity>
-          )}
-          {visited.memory !== undefined && (
-            <Activity mode={route.view === 'memory' ? 'visible' : 'hidden'}>
-              <Memory param={visited.memory} />
-            </Activity>
-          )}
-          {visited.settings !== undefined && (
-            <Activity mode={route.view === 'settings' ? 'visible' : 'hidden'}>
-              <Settings creature={creature} param={visited.settings} />
-            </Activity>
-          )}
-        </main>
+          <main
+            ref={main}
+            className={cn('min-h-0 flex-1', inChat ? 'overflow-hidden' : 'overflow-y-auto')}
+          >
+            {visited.chat !== undefined && (
+              <Activity mode={route.view === 'chat' ? 'visible' : 'hidden'}>
+                <Chat creatureName={name} param={visited.chat} />
+              </Activity>
+            )}
+            {visited.triggers !== undefined && (
+              <Activity mode={route.view === 'triggers' ? 'visible' : 'hidden'}>
+                <Triggers creatureName={name} />
+              </Activity>
+            )}
+            {visited.workspace !== undefined && (
+              <Activity mode={route.view === 'workspace' ? 'visible' : 'hidden'}>
+                <Workspace param={visited.workspace} creatureName={name} />
+              </Activity>
+            )}
+            {visited.skills !== undefined && (
+              <Activity mode={route.view === 'skills' ? 'visible' : 'hidden'}>
+                <Skills param={visited.skills} creatureName={name} />
+              </Activity>
+            )}
+            {visited.memory !== undefined && (
+              <Activity mode={route.view === 'memory' ? 'visible' : 'hidden'}>
+                <Memory param={visited.memory} />
+              </Activity>
+            )}
+            {visited.settings !== undefined && (
+              <Activity mode={route.view === 'settings' ? 'visible' : 'hidden'}>
+                <Settings creature={creature} param={visited.settings} />
+              </Activity>
+            )}
+          </main>
+        </div>
 
         <MobileNav current={route.view} />
       </div>

@@ -290,3 +290,34 @@ it('stellt nach einem Abbruch nach der Chatbuchung nur dieselbe Meldung erneut z
     rmSync(dir, { recursive: true, force: true });
   }
 });
+it('prüft vor der Zustellung bei geänderter Entscheidung erneut', async () => {
+  vi.useFakeTimers();
+  const store = new Store(':memory:');
+  const conversationId = store.dispatch(
+    { type: 'object.create', kind: 'conversation', data: { title: 'Test' } },
+    'user',
+  ).id;
+  const provider = new FilterProvider();
+  let decision = '';
+  const wake = vi.fn(() => true).mockReturnValueOnce(false);
+  const watcher = new EventWatcher({
+    provider,
+    jobs: new Jobs({ store, open: null }),
+    ready: () => true,
+    proactivity: () => 'medium',
+    rules: () => decision,
+    mainConversation: () => conversationId,
+    wake,
+  });
+  try {
+    await watcher.review({ owner: 'anna', label: 'Mail' }, ['Rechnung']);
+    decision = 'Geändert';
+    await vi.advanceTimersByTimeAsync(60050);
+    expect(provider.runs).toHaveLength(2);
+    expect(provider.runs[1]?.prompt).toContain(decision);
+    expect(wake).toHaveBeenCalledTimes(2);
+  } finally {
+    watcher.close();
+    store.close();
+  }
+});

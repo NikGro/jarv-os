@@ -1,3 +1,4 @@
+import { ApiAccount } from './ApiAccount';
 import type { AccountState, AccountStatus, UsageWindow } from '@jarvos/schema';
 import { useEffect, useState, type SubmitEvent } from 'react';
 import { ExternalLink, Eye, EyeOff, Loader2, LogIn, RotateCcw, Unplug } from 'lucide-react';
@@ -285,6 +286,7 @@ export function ConnectForm({ onConnected }: { onConnected?: () => void }) {
       >
         {manual ? t('account.guided') : t('account.manual')}
       </Button>
+      <ApiAccount />
     </div>
   );
 }
@@ -421,6 +423,12 @@ function ConnectedAccount({ account }: { account: AccountStatus }) {
 export function AccountSettings() {
   const { t } = useI18n();
   const account = useAccount();
+  if (account?.provider)
+    return (
+      <Section>
+        <ApiAccount account={account} />
+      </Section>
+    );
   return (
     <Section>
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -431,7 +439,14 @@ export function AccountSettings() {
         <p className="text-sm text-destructive">{t('account.rejected_hint')}</p>
       )}
       {account &&
-        (needsConnection(account) ? <ConnectForm /> : <ConnectedAccount account={account} />)}
+        (needsConnection(account) ? (
+          <ConnectForm />
+        ) : (
+          <>
+            <ConnectedAccount account={account} />
+            <ApiAccount />
+          </>
+        ))}
     </Section>
   );
 }

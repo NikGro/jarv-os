@@ -4,6 +4,11 @@ import {
   CircleGeometry,
   ConeGeometry,
   CylinderGeometry,
+  DataTexture,
+  RedFormat,
+  RepeatWrapping,
+  LinearFilter,
+  LinearMipmapLinearFilter,
   DoubleSide,
   ExtrudeGeometry,
   Group,
@@ -378,6 +383,28 @@ export function createGlasses(
 
 // ---------- Extras ----------
 
+// Tileable crossed threads. A height map keeps the chosen fabric colour intact.
+export function fabric(color: string) {
+  const size = 128;
+  const pixels = new Uint8Array(size * size);
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++) {
+      const u = (Math.PI * x) / 8,
+        v = (Math.PI * y) / 8;
+      const thread = Math.cos(u) * Math.cos(v);
+      pixels[y * size + x] = Math.round(
+        128 + 62 * thread + 22 * Math.cos(2 * u) + 16 * Math.cos(2 * v + Math.sin(u)),
+      );
+    }
+  const weave = new DataTexture(pixels, size, size, RedFormat);
+  weave.wrapS = weave.wrapT = RepeatWrapping;
+  weave.repeat.set(6, 3);
+  weave.generateMipmaps = true;
+  weave.magFilter = LinearFilter;
+  weave.minFilter = LinearMipmapLinearFilter;
+  weave.needsUpdate = true;
+  return new MeshStandardMaterial({ color, bumpMap: weave, bumpScale: 0.018, roughness: 0.91 });
+}
 export interface AccessoryMaterials {
   color: string | undefined;
   /** Stoff in der Gegenfarbe des Wesens (Mützen, Schal). */
@@ -481,7 +508,7 @@ function partyhat(surface: Surface, { trim }: AccessoryMaterials): Object3D {
 
 function headphones(surface: Surface, color?: string): Object3D {
   const dark = material(color ?? '#2b2b33', 0.45, 0.2);
-  const cushion = material('#4a4a55', 0.9);
+  const cushion = fabric('#4a4a55');
   const { outline } = surface;
   const lift = surface.furLength * 0.85 + 0.05;
   // Bügel über den geglätteten Umriss, damit er nicht jeder Ohrenbeuge folgt
@@ -710,6 +737,7 @@ export function disposeTree(root: Object3D): void {
   for (const geometry of geometries) geometry.dispose();
   for (const m of materials) {
     if (m instanceof MeshBasicMaterial || m instanceof SpriteMaterial) m.map?.dispose();
+    if (m instanceof MeshStandardMaterial) m.bumpMap?.dispose();
     m.dispose();
   }
 }

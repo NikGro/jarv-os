@@ -74,10 +74,14 @@ function setup(
   };
   const { knowledge } = context;
   const provider = new ScriptedProvider(script);
+  const limited: string[] = [];
   const eventReplies: EventReply[] = [];
   const chat = new ChatService({
     ...context,
     provider,
+    onLimit: (message) => {
+      limited.push(message.data.text);
+    },
     onEventReply: (reply) => {
       eventReplies.push(reply);
     },
@@ -123,10 +127,20 @@ function setup(
     emit,
     messages,
     eventReplies,
+    limited,
   };
 }
 
 describe('ChatService', () => {
+  it('merkt erstmalige Kontingentfehler nur vor der ersten Aktion zum Nachholen vor', async () => {
+    const limited: Step = { type: 'error', reason: 'limited', detail: 'quota' };
+    const fresh = setup(() => [limited]);
+    await fresh.emit('Prüfen');
+    expect(fresh.limited).toEqual(['Prüfen']);
+    const started = setup(() => [{ type: 'tool', name: 'run_command' }, limited]);
+    await started.emit('Prüfen');
+    expect(started.limited).toEqual([]);
+  });
   it.each(['connector', 'schedule'])(
     'holt eine offene Meldung (%s) genau einmal nach',
     async (source) => {
@@ -570,4 +584,23 @@ describe('ChatService', () => {
       chat.retry('gibt-es-nicht');
     }).toThrow(ActionError);
   });
+});
+it('meldet den Widerspruch einer Auslöserentscheidung auch nach Neustart nur einmal', async () => {
+  const { TriggerConflicts } = await import('./trigger-conflicts.js');
+  const { knowledge, emit, messages, provider } = setup(() => [{ type: 'done', sessionId: 'a' }]);
+  knowledge.addDecision('anna', { category: 'Post', text: 'Keine Post', until: null });
+  await emit('Post prüfen');
+  const event = messages()[0];
+  const context = provider.runs[0]?.context;
+  if (!event || !context) throw new Error();
+  const dir = mkdtempSync(join(tmpdir(), 'conflict-test-'));
+  const notes: string[] = [];
+  for (let i = 0; i < 2; i++) {
+    const tool = new TriggerConflicts(dir, knowledge).tool(event, 'anna', (text) => {
+      notes.push(text);
+    })[0];
+    if (!tool) throw new Error();
+    await tool.run({ decision: 'Keine Post' }, context);
+  }
+  expect(notes).toHaveLength(1);
 });

@@ -425,6 +425,9 @@ export function Settings({
         </header>
         {active === 'advanced' && (
           <>
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              {t('settings.advanced.warning')}
+            </p>
             <AdvancedControls />
             {advanced && (
               <Card className="p-1.5 md:hidden">

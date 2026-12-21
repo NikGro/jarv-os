@@ -1,3 +1,6 @@
+import type { Providers } from './agent/api-provider.js';
+import type { Mcp } from './mcp.js';
+import { catalog as mcpCatalog } from './mcp-catalog.js';
 import {
   rpcMethods,
   type RpcMethod,
@@ -44,11 +47,13 @@ export interface RpcContext {
   jobs: Jobs;
   vault: Vault;
   connectors: Connectors;
+  mcp?: Mcp;
   /** Die Werkzeuge des Agenten mit ihrer Herkunft. */
   tools: readonly ToolInfo[];
   chat: ChatService;
   proactive: Proactive;
   account: ClaudeAccount;
+  providers?: Providers;
   /** Liest die Kontingente des Abos; `null`, wenn sie nicht zu bekommen sind. */
   usage: () => Promise<UsageWindow[] | null>;
   /** Setzt Jarv-OS auf Werkseinstellungen zurück: Daten löschen und neu starten. */
@@ -102,10 +107,12 @@ function createHandlers({
   jobs,
   vault,
   connectors,
+  mcp,
   tools,
   chat,
   proactive,
   account,
+  providers,
   usage,
   reset,
   login,
@@ -160,6 +167,17 @@ function createHandlers({
     },
     'journal.list': ({ before, limit }) => journal.list({ before, limit }),
     'journal.search': ({ query }) => journal.search(query, 50),
+    'mcp.catalog': ({ query }) => mcpCatalog(query),
+    'mcp.list': (_, c) => mcp?.list(c.accountId) ?? [],
+    'mcp.add': async (input, c) => {
+      if (!mcp) throw new RpcError('MCP nicht aktiv.');
+      return await mcp.add(c.accountId, input);
+    },
+    'mcp.change': async ({ id, action }, c) => {
+      if (!mcp) throw new RpcError('MCP nicht aktiv.');
+      await mcp.change(c.accountId, id, action);
+      return null;
+    },
     'skills.list': () => skills.list(),
     'skills.read': ({ name }) => skills.read(name),
     'skills.write': ({ name, description, body }) => {
@@ -234,7 +252,11 @@ function createHandlers({
       chat.retry(messageId);
       return null;
     },
-    'account.status': () => account.status(),
+    'account.api': (input) => {
+      if (!providers) throw new RpcError('API nicht aktiv.');
+      return providers.configure(input);
+    },
+    'account.status': () => providers?.status() ?? account.status(),
     'account.connect': ({ token }) => account.connect(token),
     'account.login.start': async () => ({ url: await login.start() }),
     'account.login.finish': ({ code }) => login.finish(code),
@@ -265,7 +287,7 @@ function createHandlers({
     },
     'onboarding.finish': (_, { accountId }) => access.finishOnboarding(accountId),
     'onboarding.hatch': ({ language }, { accountId }) => {
-      const { state } = account.status();
+      const { state } = providers?.status() ?? account.status();
       if (state === 'missing' || state === 'rejected') {
         throw new RpcError('Claude ist noch nicht verbunden.');
       }

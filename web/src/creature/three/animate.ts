@@ -96,7 +96,7 @@ const lookKeys = new Set<PoseKey>(['gazeX', 'gazeY', 'yaw', 'pitch']);
 const FADE_S = 0.18;
 /** Hüpfen bei Freude: zwei Hüpfer. */
 const HOP_S = 1.4;
-const BLINK_MS = 180;
+const BLINK_MS = 210;
 
 /** Hüllkurve 0…1, die über `fade` Sekunden ein- und vor `length` ausblendet. */
 function envelope(s: number, length: number, fade = FADE_S) {

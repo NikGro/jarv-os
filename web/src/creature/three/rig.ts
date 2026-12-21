@@ -20,6 +20,7 @@ import {
   createEyes,
   createGlasses,
   disposeTree,
+  fabric,
   furMeshes,
 } from '@/creature/three/parts';
 import {
@@ -160,7 +161,7 @@ export function createRig(look: RigLook = defaultLook): Rig {
   ]);
 
   // Extras
-  const trim = new MeshStandardMaterial({ color: '#4f7bd9', roughness: 0.95 });
+  const trim = fabric('#4f7bd9');
   for (const item of look.accessories)
     body.add(createAccessory(item, surface, { trim, color: look.accessoryColor }));
 

@@ -1,7 +1,15 @@
 import type { Approvals } from '../approvals.js';
 import type { RunContext } from './provider.js';
-const presentation = new Set(['gesture', 'offer_choices', 'show_objects', 'check_hatching_topic']);
+const presentation = new Set([
+  'report_trigger_conflict',
+  'gesture',
+  'offer_choices',
+  'show_objects',
+  'check_hatching_topic',
+]);
 const reads = new Set([
+  'mcp_inventory',
+  'mcp_resources',
   'read_mail',
   'list_calendar_events',
   'list_reminders',
@@ -18,6 +26,9 @@ const reads = new Set([
 ]);
 const sources = new Set([
   ...reads,
+  'mcp_inventory',
+  'mcp_call',
+  'mcp_resources',
   'search_mail',
   'search_skill_catalog',
   'WebSearch',
@@ -40,7 +51,11 @@ export class RunPolicy {
     this.#external = !!context.external;
   }
   needsConsent(name: string) {
-    return this.#external && !presentation.has(name) && !reads.has(name);
+    return (
+      name === 'install_subscription' ||
+      name === 'mcp_call' ||
+      (this.#external && !presentation.has(name) && !reads.has(name))
+    );
   }
   async allow(name: string, args: unknown, external = externalTool(name)) {
     const { signal, conversationId } = this.context;
@@ -75,7 +90,10 @@ export class RunPolicy {
         ([key, value]) =>
           key + ' ' + (key === 'url' ? (String(value).split(/[?#]/)[0] ?? '') : String(value)),
       );
-    const command = [name, ...targets].join('\n');
+    const command =
+      name === 'install_subscription' || name === 'mcp_call'
+        ? name + ' ' + JSON.stringify(args)
+        : [name, ...targets].join('\n');
     const verdict = await this.approvals.check({
       external: true,
       command,

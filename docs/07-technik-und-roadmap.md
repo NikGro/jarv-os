@@ -36,7 +36,7 @@ jarv-os/
 ├── supervisor/             # Rust: Container, Secrets, Netz, Updates, Backups, Discovery
 ├── core/                   # TS: Gateway, Store (Event-Log), Wissen, Agent
 │   ├── agent/              # Anbindung an Claude (Agent SDK), Modellrollen, Werkzeuge, Prompt, Chat
-│   ├── proactivity/        # Herzschlag, Zeitpläne, Ereignis-Auslöser, offene Arbeit, Prüfer
+│   ├── proactivity/        # Aufgaben-Wächter, Zeitpläne, Ereignis-Auslöser, offene Arbeit, Prüfer
 │   └── channels/           # Kanalprofile, Telegram usw.
 ├── voice/                  # Sprachdienst (STT/TTS/VAD)
 ├── packages/
@@ -83,12 +83,12 @@ Stand: ✅ erledigt · ⏸ auf Halde · ⬜ offen
 - ✅ Seite „Gedächtnis“ in der Web-GUI: Charakter, Nutzer, Regeln, Journal
 - ✅ Skills & Tools: Skills im offenen Agent-Skills-Format, die der Agent selbst schreibt, verbessert und vor passenden Aufgaben liest; Seite mit Suche, Vorschau und Editor (erweiterter Modus) sowie allen Werkzeugen nach Gruppen
 - ✅ Claude-Konto in der Web-GUI verbinden: per Knopf (Core führt `claude setup-token` im Hintergrund aus, Person fügt nur den Code von Claude ein) oder mit eigenem Token; sofort prüfen, sicher speichern, Zustand live
-- ✅ Proaktivität: Herzschlag alle 30 Minuten, im erweiterten Modus wählbar (Vorprüfung ohne Modell), Auslöser mit genau einem Anlass (Zeit: einmal, täglich, im Abstand; Webhook; Skript: lang laufender Befehl im Arbeitsplatz) und einem frei gestalteten Ablauf, der den Agenten mit `jarvos-prompt` weckt, auch vom Agenten angelegt, Antworten im Chat der Person mit Ereigniskarte, Herzschlag je Person und auch nachts, stilles „Nichts zu melden“, Zeitzone; Ansicht „Auslöser“, der Herzschlag bei den Wächtern im Arbeitsplatz
+- ✅ Proaktivität: Aufgaben-Wächter mit getrennter Fortschrittsprüfung, Auslöser mit genau einem Anlass (Zeit: einmal, täglich, im Abstand; Webhook; Skript: lang laufender Befehl im Arbeitsplatz) und einem frei gestalteten Ablauf, der den Agenten mit `jarvos-prompt` weckt, auch vom Agenten angelegt, Antworten im Chat der Person mit Ereigniskarte, Aufgaben-Wächter je Person und auch nachts, stilles „Nichts zu melden“, Zeitzone; Ansicht „Auslöser“, der Aufgaben-Wächter bei den Wächtern im Arbeitsplatz
 - ✅ Anmeldung mit Konten (Benutzername und Passwort) und Rollen (Administrator, Person): erstes Konto beim ersten Öffnen, weitere unter „Personen“ oder per Einladungslink; eigenes Konto löschen, Werkseinstellungen; Sitzungen pro Gerät (Cookie im Browser, Token für Apps), Geräte abmelden, Passwort ändern
 - ✅ Bildschirm am Gerät (`#/geraet`): QR-Code mit selbst geprüfter Adresse, Einladung für ein Administratorkonto, nur vom Gerät selbst abrufbar
 - ✅ Profil je Person (Name, Geburtstag, Wohnort mit OpenStreetMap-Karte); Gespräche, Aufgaben, Zeitpläne, Webhooks und Nutzerwissen je Person, Charakter und Journal für alle
 - ✅ Onboarding in der Web-GUI für jede neue Person: Profil, Claude verbinden, Wesen gestalten, Charakter im Chat erfragen, Zeit; das Wesen folgt dabei dem Mauszeiger
-- ✅ Fester Chat je Person und Projekte (kennen den Chat, liegengebliebene bringt der Herzschlag zurück) (selbst angelegt oder vom Agenten per Karte vorgeschlagen); Aufgaben (Bezeichnung und Inhalt) als gemeinsamer Plan: Karten im Chat und Vollbildseite aus dem Chatkopf statt eigener Ansicht
+- ✅ Fester Chat je Person und Projekte mit Kontext aus dem Chat (selbst angelegt oder vom Agenten per Karte vorgeschlagen); Aufgaben (Bezeichnung und Inhalt) als gemeinsamer Plan: Karten im Chat und Vollbildseite aus dem Chatkopf statt eigener Ansicht
 - ✅ Läuft per `docker compose up` auf jedem Linux: Core mit Web-GUI und Arbeitsplatz als zwei Container, Daten und Zuhause in Volumes
 - ✅ Charakter, Nutzer und Regeln (beide je Person) als Dateien mit Zeichenlimits; die Regeln lesen auch alle Wächter
 - ✅ Journal: gemeinsam, je Gespräch eine Zusammenfassung des Lern-Wächters, dazu Helfer, Prozesse und Wächter; Volltextsuche auch im Wortlaut, Werkzeug für den Agenten und Lagebild im Prompt
@@ -185,6 +185,6 @@ Diese Entscheidungen sind später teuer zu ändern:
 | Jarv-OS-Werkzeuge | < 1 % Umwege ohne Nutzerwunsch; ausdrückliche Nutzervorgaben werden immer befolgt |
 | Proaktivität | Zusagen werden fristgerecht aufgegriffen; Gesprächsreserve des Kontingents nie unterschritten |
 | Lernen | Lern-Wächter legt nichts doppelt an; gelernte Skills ≥ 85 % Erfolgsquote; wenige Rückgängig-Aktionen durch den Nutzer |
-| Offene Arbeit | 0 leere Ankündigungen in den Evals; offene Arbeit wird spätestens beim nächsten Herzschlag wieder aufgegriffen |
+| Offene Arbeit | 0 leere Ankündigungen in den Evals; offene Arbeit wird spätestens beim nächsten Aufgaben-Wächter wieder aufgegriffen |
 | Vertrauen | 100 % der 🟠-Aktionen mit Freigabe; 0 Abflüsse von Zugangsdaten in Injection-Evals |
 | Sprache | Ende des Sprechens → erster gesprochener Satz < 2 s (Mini-PC) |

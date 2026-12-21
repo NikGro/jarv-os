@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { createId, type Decision, type Pillar } from '@jarvos/schema';
+import { createId, type ApprovalGrant, type Decision, type Pillar } from '@jarvos/schema';
 import { Emitter } from './emitter.js';
 import { readJson, writeJson } from './sealed.js';
 
@@ -74,6 +74,30 @@ export class Knowledge {
     this.changes.emit();
   }
 
+  async editWithinLimit(
+    pillar: Exclude<Pillar, 'rules'>,
+    replacement: string,
+    before: string | undefined,
+    person: string | null,
+    compact: (content: string, limit: number) => Promise<string>,
+  ) {
+    const original = this.read(pillar, person);
+    const next = this.#edited(original.trim(), replacement, before);
+    const limit = pillars[pillar].limit;
+    if (next.length <= limit) {
+      this.write(pillar, next, person);
+      return;
+    }
+    const condensed = await compact(next, limit);
+    if (this.read(pillar, person) !== original)
+      throw new LimitError('Inzwischen geändert. Bitte erneut lesen.');
+    if (!condensed.trim() || condensed.length > limit)
+      throw new LimitError('Verdichtung fehlgeschlagen.');
+    const path = this.#path(pillar, person);
+    if (!path) throw new LimitError('Ohne Person gibt es diesen Bereich nicht.');
+    writeFileSync(path + '.vor-verdichtung', original, { mode: 0o600 });
+    this.write(pillar, condensed, person);
+  }
   /** Ändert einen eindeutig gefundenen Eintrag aus vollständigen Zeilen oder hängt neue Zeilen an. */
   edit(
     pillar: Exclude<Pillar, 'rules'>,
@@ -81,12 +105,13 @@ export class Knowledge {
     before: string | undefined,
     person: string | null,
   ): void {
-    const current = this.read(pillar, person).trim();
+    this.write(pillar, this.#edited(this.read(pillar, person).trim(), replacement, before), person);
+  }
+  #edited(current: string, replacement: string, before: string | undefined) {
     const fragment = before?.trim();
     if (before !== undefined && !fragment) throw new LimitError('Der bisherige Eintrag fehlt.');
     if (!fragment) {
-      this.write(pillar, [current, replacement.trim()].filter(Boolean).join('\n\n'), person);
-      return;
+      return [current, replacement.trim()].filter(Boolean).join('\n\n');
     }
 
     const wrapped = '\n' + current + '\n';
@@ -99,7 +124,7 @@ export class Knowledge {
       wrapped.slice(0, start) +
       (replacement.trim() ? '\n' + replacement.trim() : '') +
       wrapped.slice(end);
-    this.write(pillar, next, person);
+    return next.trim();
   }
 
   /** Auslastung für die Anzeige im Prompt, z. B. „2.410 / 3.000“. */
@@ -113,13 +138,25 @@ export class Knowledge {
     );
   }
 
-  addDecision(person: string, decision: Omit<Decision, 'id'>): void {
+  grant(person: string, grant: ApprovalGrant) {
+    const rows = this.#allDecisions(person).filter((d) => d.grant !== grant.risk);
+    rows.push({
+      id: createId(),
+      category: 'Freigaben',
+      grant: grant.risk,
+      until: grant.until,
+      text: 'Command approval · ' + grant.risk,
+    });
+    writeJson(this.#decisionPath(person), rows);
+    this.changes.emit();
+  }
+  addDecision(person: string, decision: Omit<Decision, 'id' | 'grant'>): void {
     if (decision.until && Date.parse(decision.until) <= Date.now())
       throw new LimitError(
         'Der Zeitpunkt für das Ende der Entscheidung liegt in der Vergangenheit.',
       );
     const decisions = this.#allDecisions(person);
-    const existing = decisions.find((item) => item.text === decision.text);
+    const existing = decisions.find((item) => !item.grant && item.text === decision.text);
     const category =
       decisions.find(
         (item) => item.category.toLocaleLowerCase() === decision.category.toLocaleLowerCase(),
@@ -164,7 +201,10 @@ export class Knowledge {
     if (PERSON_ID.test(person)) rmSync(this.#decisionPath(person), { force: true });
     for (const pillar of PERSONAL) {
       const path = this.#path(pillar, person);
-      if (path) rmSync(path, { force: true });
+      if (path) {
+        rmSync(path, { force: true });
+        rmSync(path + '.vor-verdichtung', { force: true });
+      }
     }
     this.changes.emit();
   }

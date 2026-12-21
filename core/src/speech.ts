@@ -16,8 +16,8 @@ const CHUNK_BYTES = SPEECH_SAMPLE_RATE * 2;
 const voices: Record<CreatureVoice, Record<string, string>> = {
   warm: { de: 'de_DE-thorsten-high', en: 'en_US-ryan-medium' },
   clear: { de: 'de_DE-kerstin-medium', en: 'en_US-lessac-medium' },
-  bright: { de: 'de_DE-ramona-low', en: 'en_US-amy-medium' },
-  deep: { de: 'de_DE-karlsson-low', en: 'en_GB-alan-medium' },
+  bright: { de: 'de_DE-thorsten_emotional-medium', en: 'en_US-amy-medium' },
+  deep: { de: 'de_DE-thorsten-medium', en: 'en_GB-alan-medium' },
 };
 
 export interface SpeechOptions {
@@ -103,7 +103,22 @@ export class Speech {
     const name = voices[voice][baseLanguage(language)];
     const received = await this.#run(
       url,
-      [{ type: 'synthesize', data: { text, ...(name ? { voice: { name } } : {}) } }],
+      [
+        {
+          type: 'synthesize',
+          data: {
+            text,
+            ...(name
+              ? {
+                  voice: {
+                    name,
+                    ...(name === 'de_DE-thorsten_emotional-medium' ? { speaker: 'amused' } : {}),
+                  },
+                }
+              : {}),
+          },
+        },
+      ],
       (e) => e.type === 'audio-stop',
     );
     const start = received.find((e) => e.type === 'audio-start')?.data ?? {};
