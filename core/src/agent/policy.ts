@@ -52,6 +52,7 @@ export class RunPolicy {
   }
   needsConsent(name: string) {
     return (
+      name === 'add_decision' ||
       name === 'install_subscription' ||
       name === 'mcp_call' ||
       (this.#external && !presentation.has(name) && !reads.has(name))
@@ -91,7 +92,7 @@ export class RunPolicy {
           key + ' ' + (key === 'url' ? (String(value).split(/[?#]/)[0] ?? '') : String(value)),
       );
     const command =
-      name === 'install_subscription' || name === 'mcp_call'
+      name === 'add_decision' || name === 'install_subscription' || name === 'mcp_call'
         ? name + ' ' + JSON.stringify(args)
         : [name, ...targets].join('\n');
     const verdict = await this.approvals.check({

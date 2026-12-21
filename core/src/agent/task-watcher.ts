@@ -7,7 +7,7 @@ import { readJson, writeJson } from '../sealed.js';
 import type { AgentProvider, AgentTool } from './provider.js';
 
 type Task = JarvObject<'task'>;
-type State = { runs: number; stalls: number; updated: number; pending: boolean };
+type State = { runs: number; stalls: number; updated: number; pending: boolean; suffix?: string };
 interface Options {
   store: Store;
   jobs: Jobs;
@@ -26,6 +26,14 @@ const verdict = z.object({
   summary: z.string().trim().min(1).max(900),
 });
 const marker = '\n\n[Jarv-OS · Stand]\n';
+
+// Replace only our own, unchanged progress on the exact revision we wrote.
+function description(t: Task, state?: State) {
+  const { notes } = t.data;
+  return state?.updated === t.rev && state.suffix && notes.endsWith(state.suffix)
+    ? notes.slice(0, -state.suffix.length)
+    : notes;
+}
 
 /** One step per tick. Reserve a run before tools start so a crash cannot replay it. */
 export class TaskWatcher {
@@ -74,11 +82,7 @@ export class TaskWatcher {
         if (o.store.get(t.id)?.rev !== t.rev) continue;
         const state = this.#states[t.id]?.updated === t.rev ? this.#states[t.id] : undefined;
         const chat = o.chat(owner);
-        if (
-          !reserve ||
-          state?.pending ||
-          (t.data.notes.length > 3950 && !t.data.notes.includes(marker))
-        ) {
+        if (!reserve || state?.pending || description(t, state).length > 3950) {
           this.#finish(
             t,
             chat,
@@ -207,7 +211,8 @@ export class TaskWatcher {
   }
   #finish(t: Task, conversationId: string, status: Task['data']['status'], summary: string) {
     const { store, notify } = this.o;
-    const base = t.data.notes.split(marker)[0] ?? '';
+    const state = this.#states[t.id];
+    const base = description(t, state);
     const next = base + marker + summary;
     store.dispatch(
       {
@@ -217,8 +222,8 @@ export class TaskWatcher {
       },
       'system',
     );
-    const state = this.#states[t.id];
     if (status === 'open' && state) {
+      state.suffix = marker + summary;
       state.pending = false;
       state.updated = store.get(t.id)?.rev ?? 0;
     } else Reflect.deleteProperty(this.#states, t.id);

@@ -27,9 +27,14 @@ RUN pnpm --filter @jarvos/web build
 # Arbeitsplatz: ein eigener Linux-Rechner für den Agenten. Er läuft als Nutzer jarv ohne
 # Root-Rechte; Programme installiert der Agent mit pip oder npm in sein Zuhause.
 FROM base AS workspace
+# npm 12.2.3 bündelt tar 7.5.22. Patch für CVE-2026-140242 bis zum npm-Update.
 RUN --mount=type=cache,id=pnpm,target=/pnpm-store \
     pnpm install --frozen-lockfile --store-dir /pnpm-store --prod --filter "@jarvos/workspace..." \
   && npm install --global npm@12.2.3 --ignore-scripts --no-audit --no-fund \
+  && npm pack tar@7.5.24 --ignore-scripts --silent --pack-destination /tmp \
+  && node -e "if (require('node:crypto').createHash('sha512').update(require('node:fs').readFileSync('/tmp/tar-7.5.24.tgz')).digest('base64') !== 'to/OxuCk5DeVONcjjODT7aeoRq5NIPPlfPc0tNML+wLlnf6u5BcJz97Uukv3pT3jzorkFhUevylkAiBr+ZmV2w==') process.exit(1)" \
+  && tar -xzf /tmp/tar-7.5.24.tgz -C /usr/local/lib/node_modules/npm/node_modules/tar --strip-components=1 \
+  && rm /tmp/tar-7.5.24.tgz \
   && rm -rf /root/.npm /root/.cache/node /opt/yarn-* /usr/local/lib/node_modules/corepack \
   && rm -f /usr/local/bin/corepack /usr/local/bin/pnpm /usr/local/bin/pnpx /usr/local/bin/yarn /usr/local/bin/yarnpkg
 COPY tsconfig.base.json ./

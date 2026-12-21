@@ -28,6 +28,23 @@ interface Options {
   news: (owner: string, label: string, text: string) => void;
 }
 const timeout = 12000;
+// Servers control cursor values. Bound requests even for empty or cyclic pages.
+async function collectPages<T>(
+  limit: number,
+  fetchPage: (cursor?: string) => Promise<{ items: T[]; nextCursor?: string | undefined }>,
+) {
+  const result: T[] = [];
+  const seen = new Set<string>();
+  let cursor: string | undefined;
+  for (let page = 0; page < 10 && result.length < limit; page++) {
+    const { items, nextCursor } = await fetchPage(cursor);
+    result.push(...items.slice(0, limit - result.length));
+    if (!nextCursor || seen.has(nextCursor)) break;
+    seen.add(nextCursor);
+    cursor = nextCursor;
+  }
+  return result;
+}
 export class Mcp {
   readonly #pending = new Map<string, { oauth: McpOAuth; row: RecordData }>();
   readonly #file: string;
@@ -202,12 +219,24 @@ export class Mcp {
       await client.connect(transport, { timeout, signal });
       const caps = client.getServerCapabilities();
       if (caps?.resources) {
-        const list = await client.listResources({}, { timeout, signal });
-        for (const { uri, name: label } of list.resources.slice(0, 20)) {
+        const resources = await collectPages(20, async (cursor) => {
+          const { resources: items, nextCursor } = await client.listResources(
+            cursor ? { cursor } : {},
+            { timeout, signal },
+          );
+          return { items, nextCursor };
+        });
+        for (const { uri, name: label } of resources) {
+          if (live.resources.has(uri)) continue;
           live.resources.set(uri, label);
           if (caps.resources.subscribe) {
-            await client.subscribeResource({ uri }, { timeout, signal });
-            live.subscriptions.add(uri);
+            try {
+              await client.subscribeResource({ uri }, { timeout, signal });
+              live.subscriptions.add(uri);
+            } catch (error) {
+              if (signal.aborted || !current()) throw error;
+              // Some servers reject individual subscriptions. Poll those resources instead.
+            }
           }
         }
       }
@@ -284,13 +313,19 @@ export class Mcp {
           const items = await Promise.all(
             this.#connections(ctx.person).map(async ({ row, live }) => {
               const tools = live.client.getServerCapabilities()?.tools
-                ? (await live.client.listTools({}, { timeout, signal: ctx.signal })).tools
+                ? await collectPages(30, async (cursor) => {
+                    const { tools: items, nextCursor } = await live.client.listTools(
+                      cursor ? { cursor } : {},
+                      { timeout, signal: ctx.signal },
+                    );
+                    return { items, nextCursor };
+                  })
                 : [];
               return {
                 id: row.id,
                 name: row.name,
                 subscribed: live.subscriptions.size > 0,
-                tools: JSON.parse(redact(live, JSON.stringify(tools.slice(0, 30)))) as unknown,
+                tools: JSON.parse(redact(live, JSON.stringify(tools))) as unknown,
               };
             }),
           );

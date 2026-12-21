@@ -146,8 +146,9 @@ const send=msg=>console.log(JSON.stringify({jsonrpc:'2.0',...msg}))
 require('node:readline').createInterface({input:process.stdin}).on('line',line=>{
  const {id,method,params}=JSON.parse(line)
  if(id==null)return
+ if(method==='resources/subscribe' && params.uri==='test://poll')return send({id,error:{code:-32602,message:'No subscription'}})
  const uri='test://1'
- const result=method==='initialize'?{protocolVersion:params.protocolVersion,serverInfo:{name:'demo',version:'1'},capabilities:{resources:{subscribe:true}}}:method==='resources/list'?{resources:[{uri,name:'Test'}]}:method==='resources/read'?{contents:[{uri,text:'Nachricht'}]}:{}
+ const result=method==='initialize'?{protocolVersion:params.protocolVersion,serverInfo:{name:'demo',version:'1'},capabilities:{resources:{subscribe:true}}}:method==='resources/list'?(params?.cursor==='second'?{resources:[{uri,name:'Test'}],nextCursor:'second'}:{resources:[{uri:'test://poll',name:'Poll'}],nextCursor:'second'}):method==='resources/read'?{contents:[{uri,text:'Nachricht'}]}:{}
  send({id,result})
  if(method==='resources/subscribe')setTimeout(()=>send({method:'notifications/resources/updated',params:{uri}}),80)
 })`,

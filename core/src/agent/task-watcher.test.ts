@@ -51,6 +51,8 @@ function setup(result: string, reserve = true) {
     create,
     notify,
     task: () => store.byKind('task')[0]?.data,
+    edit: (notes: string) =>
+      store.dispatch({ type: 'object.update', id, changes: { notes } }, 'user'),
     resume: () =>
       store.dispatch({ type: 'object.update', id, changes: { status: 'open' } }, 'user'),
     close: () => {
@@ -92,6 +94,20 @@ it('reserviert den Chat und meldet die Pause einmal', async () => {
     await s.create().tick();
     expect(s.task()?.status).toBe('paused');
     expect(s.notify).toHaveBeenCalledOnce();
+  } finally {
+    s.close();
+  }
+});
+
+it('behält nach Neustart Ergänzungen hinter dem Fortschritt und ersetzt nur eigene Einträge', async () => {
+  const s = setup('progress');
+  try {
+    await s.create().tick();
+    const edited = (s.task()?.notes ?? '') + '\nMein Nachtrag';
+    s.edit(edited);
+    await s.create().tick();
+    await s.create().tick();
+    expect(s.task()?.notes).toBe(edited + '\n\n[Jarv-OS · Stand]\nStand');
   } finally {
     s.close();
   }
