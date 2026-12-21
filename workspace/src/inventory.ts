@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { lstat, opendir, realpath } from 'node:fs/promises';
+import { constants, type Stats } from 'node:fs';
+import { lstat, open, opendir, realpath } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
 import { promisify } from 'node:util';
 
@@ -38,7 +39,44 @@ async function cronStatus(): Promise<{ fingerprint: string; schedules: string[] 
   }
 }
 
-async function* inventoryFiles(home: string): AsyncGenerator<InventoryFile | undefined, void> {
+// Avoid reading large outputs on every scan. The cache is invalidated on inode or metadata change.
+type Cache = Map<string, { metadata: string; fingerprint: string }>;
+async function fingerprint(path: string, info: Stats, cache: Cache) {
+  const metadata = [info.dev, info.ino, info.size, info.mtimeMs, info.ctimeMs, info.mode].join('/');
+  const previous = cache.get(path);
+  if (previous?.metadata === metadata) return previous.fingerprint;
+  if (info.size > 256 * 1024 || info.nlink !== 1) return metadata;
+  const file = await open(
+    path,
+    constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
+  ).catch(() => null);
+  if (!file) return metadata;
+  try {
+    const verified = await file.stat();
+    if (
+      !verified.isFile() ||
+      verified.dev !== info.dev ||
+      verified.ino !== info.ino ||
+      verified.size !== info.size
+    )
+      return metadata;
+    const data = Buffer.alloc(verified.size);
+    const { bytesRead } = await file.read(data);
+    const after = await file.stat();
+    if (bytesRead !== verified.size || after.ctimeMs !== info.ctimeMs) return metadata;
+    const hash = String(verified.mode) + '/' + createHash('sha256').update(data).digest('hex');
+    if (cache.size >= 10000) cache.clear();
+    cache.set(path, { metadata, fingerprint: hash });
+    return hash;
+  } finally {
+    await file.close();
+  }
+}
+
+async function* inventoryFiles(
+  home: string,
+  cache: Cache,
+): AsyncGenerator<InventoryFile | undefined, void> {
   const root = await realpath(home);
   async function* visit(directory: string): AsyncGenerator<InventoryFile | undefined, void> {
     if ((await realpath(directory)) !== directory) return;
@@ -56,7 +94,7 @@ async function* inventoryFiles(home: string): AsyncGenerator<InventoryFile | und
         yield info.isFile()
           ? {
               path: relative(root, path).split(sep).join('/'),
-              fingerprint: [info.size, info.mtimeMs, info.ctimeMs].join('/'),
+              fingerprint: await fingerprint(path, info, cache),
             }
           : undefined;
       } else yield undefined;
@@ -67,6 +105,7 @@ async function* inventoryFiles(home: string): AsyncGenerator<InventoryFile | und
 
 /** Ein Fortsetzungstoken gehört zu genau einem laufenden Bestandsdurchgang. */
 export function createInventoryReader(home: string, pageSize = entryLimit) {
+  const cache: Cache = new Map();
   let scan: ReturnType<typeof inventoryFiles> | undefined;
   let expected: string | undefined;
   let expiry: NodeJS.Timeout | undefined;
@@ -87,7 +126,7 @@ export function createInventoryReader(home: string, pageSize = entryLimit) {
     try {
       if (cursor === undefined) {
         await close();
-        scan = inventoryFiles(home);
+        scan = inventoryFiles(home, cache);
       }
       const active = scan;
       if (!active) return null;

@@ -11,7 +11,7 @@ function task(title: string, data: Partial<Task['data']> = {}): Task {
     rev: 1,
     createdAt: at,
     updatedAt: at,
-    data: { title, status: 'open', notes: '', owner: 'anna', ...data },
+    data: { title, status: 'open', notes: '', ...data },
   };
 }
 

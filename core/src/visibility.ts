@@ -2,6 +2,7 @@ import {
   parsePointer,
   pointer,
   type Action,
+  type ClientObject,
   type JarvObject,
   type ObjectKind,
   type PatchOperation,
@@ -138,6 +139,13 @@ export function removeOwned(store: Store, accountId: string): void {
   }
 }
 
+export function clientObject(object: JarvObject): ClientObject {
+  if (!isOwned(object)) return object;
+  const data = { ...object.data };
+  Reflect.deleteProperty(data, 'owner');
+  return { ...object, data };
+}
+
 /**
  * Filtert die Änderungen für eine Verbindung. `known` sind die Objekte, die sie schon
  * kennt; wird ein bekanntes Objekt unsichtbar, bekommt sie ein Entfernen.
@@ -158,8 +166,18 @@ export function visibleOps(
     }
     const object = store.get(id);
     if (object && isVisible(store, object, accountId)) {
-      known.add(id);
-      result.push(op);
+      if (!known.has(id) || !rest.length) {
+        result.push({
+          op: known.has(id) ? 'replace' : 'add',
+          path: pointer(id),
+          value: clientObject(object),
+        });
+        known.add(id);
+      } else if (rest[0] === 'data' && rest[1] === 'owner') {
+        continue;
+      } else if (rest.length === 1 && rest[0] === 'data' && op.op !== 'remove') {
+        result.push({ ...op, value: clientObject(object).data });
+      } else result.push(op);
     } else if (known.delete(id)) {
       result.push({ op: 'remove', path: pointer(id) });
     }

@@ -3,16 +3,18 @@ import { ONBOARDING_STEPS, stepsFor } from './steps';
 
 describe('stepsFor', () => {
   it('führt die erste Person durch alles', () => {
-    expect(stepsFor({ first: true, connected: false })).toEqual([...ONBOARDING_STEPS]);
+    expect(stepsFor(false)).toEqual([...ONBOARDING_STEPS]);
   });
 
-  it('lässt Gemeinsames und eine bestehende Verbindung aus', () => {
-    expect(stepsFor({ first: false, connected: true })).toEqual([
+  it('überspringt nur die bereits verbundene KI', () => {
+    expect(stepsFor(true)).toEqual([
       'welcome',
       'appearance',
       'permissions',
+      'creature',
       'hatching',
       'migration',
+      'time',
       'done',
     ]);
   });

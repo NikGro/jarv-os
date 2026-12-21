@@ -17,7 +17,7 @@ import { RpcError, type RpcHandler } from './rpc.js';
 import { ConnectorError } from './connectors/http.js';
 import { ActionError, type Store } from './store.js';
 import { SpeechError } from './speech.js';
-import { isVisible, ownAction, visibleOps } from './visibility.js';
+import { clientObject, isVisible, ownAction, visibleOps } from './visibility.js';
 import { CatalogError } from './skill-catalog.js';
 import { VaultError } from './vault.js';
 import { WorkspaceError } from './workspace.js';
@@ -132,9 +132,9 @@ export function createGateway(
     const objects = access.resetRequired
       ? {}
       : Object.fromEntries(
-          Object.entries(store.objects).filter(([, object]) =>
-            isVisible(store, object, session.accountId),
-          ),
+          Object.entries(store.objects)
+            .filter(([, object]) => isVisible(store, object, session.accountId))
+            .map(([id, object]) => [id, clientObject(object)]),
         );
     known.set(socket, new Set(Object.keys(objects)));
     send(socket, { type: 'snapshot', seq: store.seq, objects });

@@ -2,7 +2,7 @@ import {
   CONNECTOR_POLL_MINUTES,
   Proactivity,
   WATCHER_INTERVALS,
-  type JarvObject,
+  type ClientObject,
   type WatcherKind,
 } from '@jarvos/schema';
 import { objectsOfKind } from '@jarvos/sdk';
@@ -20,7 +20,7 @@ import { routeHref } from '@/router';
 import { useSettings } from '@/settings';
 import { useAction } from '@/useAction';
 
-type Conversation = JarvObject<'conversation'>;
+type Conversation = ClientObject<'conversation'>;
 
 /** Die Wächter von Jarv-OS in ihrer festen Reihenfolge. */
 const SYSTEM_WATCHERS: WatcherKind[] = ['learning', 'sync', 'heartbeat', 'event'];

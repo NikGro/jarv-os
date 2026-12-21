@@ -1,4 +1,4 @@
-import { CREATURE_VOICES, type CreatureVoice, type JarvObject } from '@jarvos/schema';
+import { CREATURE_VOICES, type CreatureVoice, type ClientObject } from '@jarvos/schema';
 import { Loader2, Square, Volume2 } from 'lucide-react';
 import { ErrorNote } from '@/components/error-note';
 import { Section } from '@/components/section';
@@ -12,7 +12,7 @@ import { useAction } from '@/useAction';
 const PREVIEW_ID = 'voice-preview';
 
 /** Die Stimme des Wesens, mit einer Hörprobe. */
-export function VoiceSettings({ creature }: { creature: JarvObject<'creature'> }) {
+export function VoiceSettings({ creature }: { creature: ClientObject<'creature'> }) {
   const { t } = useI18n();
   const { run, error } = useAction();
   const { engine, locale } = useSpeakOptions();

@@ -1,4 +1,4 @@
-import type { Gesture, JarvObject, ObjectMap } from '@jarvos/schema';
+import type { Gesture, ClientObject, ClientObjectMap } from '@jarvos/schema';
 import { objectsOfKind } from '@jarvos/sdk';
 
 /** So lange dauert eine Geste. */
@@ -25,9 +25,9 @@ export class GestureQueue {
   readonly #listeners = new Set<() => void>();
 
   /** Nimmt neue Gesten aus dem aktuellen Zustand auf. */
-  observe(objects: ObjectMap): void {
+  observe(objects: ClientObjectMap): void {
     const replies = objectsOfKind(objects, 'message').filter(
-      (m): m is JarvObject<'message'> => m.data.role === 'agent',
+      (m): m is ClientObject<'message'> => m.data.role === 'agent',
     );
     const first = this.#seen === null;
     const seen = (this.#seen ??= new Map<string, number>());

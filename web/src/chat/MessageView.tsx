@@ -3,7 +3,7 @@ import {
   BACKGROUND_EVENT_SOURCES,
   uiBlocksToText,
   type EventSource,
-  type JarvObject,
+  type ClientObject,
   type Learned,
   type MessageError,
 } from '@jarvos/schema';
@@ -142,15 +142,17 @@ function Attachment({ id, creatureName }: { id: string; creatureName: string }) 
   const { objects } = useJarvState();
   const object = objects[id];
   if (object?.kind === 'conversation') {
-    return <ProjectCard conversation={object as JarvObject<'conversation'>} />;
+    return <ProjectCard conversation={object as ClientObject<'conversation'>} />;
   }
   if (object?.kind === 'approval') {
-    return <ApprovalCard approval={object as JarvObject<'approval'>} creatureName={creatureName} />;
+    return (
+      <ApprovalCard approval={object as ClientObject<'approval'>} creatureName={creatureName} />
+    );
   }
   if (object?.kind === 'secret_request') {
     return (
       <SecretRequestCard
-        request={object as JarvObject<'secret_request'>}
+        request={object as ClientObject<'secret_request'>}
         creatureName={creatureName}
       />
     );
@@ -163,7 +165,7 @@ function Attachments({ ids, creatureName }: { ids: readonly string[]; creatureNa
   const { objects } = useJarvState();
   const tasks = ids
     .map((id) => objects[id])
-    .filter((o): o is JarvObject<'task'> => o?.kind === 'task');
+    .filter((o): o is ClientObject<'task'> => o?.kind === 'task');
   const rest = ids.filter((id) => objects[id]?.kind !== 'task');
   return (
     <div className="grid gap-2.5">

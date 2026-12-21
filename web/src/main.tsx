@@ -17,13 +17,11 @@ import '@/index.css';
  */
 function Gate() {
   const { status } = useJarvState();
-  const { data: people, error } = useRemote('people.list', {}, 'access');
+  const { data: current, error } = useRemote('access.current', {}, 'access');
   if (status === 'unauthorized') return <AuthScreen />;
-  const person = people?.find((p) => p.current);
-  if (people && people.length > 1)
-    return <LegacyInstallation canReset={person?.role === 'admin'} />;
-  if (people && person && !person.onboarded) return <Onboarding person={person} people={people} />;
-  if (!people && !error && status !== 'offline') return null;
+  if (current?.resetRequired) return <LegacyInstallation canReset={current.canReset} />;
+  if (current && !current.onboarded) return <Onboarding id={current.id} />;
+  if (!current && status !== 'offline') return error ? <p role="alert">{error}</p> : null;
   return <App />;
 }
 

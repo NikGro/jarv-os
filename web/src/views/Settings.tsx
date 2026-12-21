@@ -1,6 +1,6 @@
 import { useNarrow } from '@/useNarrow';
 import { localeNames, locales, type Locale, type MessageKey } from '@jarvos/i18n';
-import { recommendedSettings, type JarvObject } from '@jarvos/schema';
+import { recommendedSettings, type ClientObject } from '@jarvos/schema';
 import type { ThemePreference } from '@jarvos/theme';
 import {
   LoaderCircle,
@@ -72,7 +72,7 @@ const themeKeys: Record<ThemePreference, MessageKey> = {
   light: 'settings.appearance.light',
 };
 
-function CreatureSettings({ creature }: { creature: JarvObject<'creature'> | undefined }) {
+function CreatureSettings({ creature }: { creature: ClientObject<'creature'> | undefined }) {
   const { t } = useI18n();
   const [ready, setReady] = useState(false);
   useEffect(() => {
@@ -105,7 +105,7 @@ function CreatureSettings({ creature }: { creature: JarvObject<'creature'> | und
   );
 }
 
-function CreatureEditor({ creature }: { creature: JarvObject<'creature'> }) {
+function CreatureEditor({ creature }: { creature: ClientObject<'creature'> }) {
   const mood = useMood();
   const look = creature.data;
 
@@ -360,7 +360,7 @@ export function Settings({
   creature,
   param,
 }: {
-  creature: JarvObject<'creature'> | undefined;
+  creature: ClientObject<'creature'> | undefined;
   param: string | null;
 }) {
   const { t } = useI18n();

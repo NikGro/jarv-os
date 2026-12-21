@@ -1,5 +1,4 @@
 import type { MessageKey } from '@jarvos/i18n';
-import { displayName, type Person } from '@jarvos/schema';
 import { agendaDone, hatchingOf, mainConversation, objectsOfKind } from '@jarvos/sdk';
 import {
   ArrowLeft,
@@ -86,51 +85,24 @@ function Heading({ title, text }: { title: string; text: string }) {
   );
 }
 
-/**
- * Das Onboarding in einem eigenen Fenster vor der eigentlichen Oberfläche. Die erste
- * Person richtet alles ein, wer später dazukommt, nur das Eigene. Am Ende erklärt das
- * Wesen, wie Chat, Projekte und der Plan zusammenspielen.
- */
-export function Onboarding({ person, people }: { person: Person; people: Person[] }) {
+export function Onboarding({ id }: { id: string }) {
   const account = useAccount();
   if (!account) return null;
-  return (
-    <Flow
-      key={person.id}
-      person={person}
-      people={people}
-      initiallyConnected={!needsConnection(account)}
-    />
-  );
+  return <Flow key={id} id={id} initiallyConnected={!needsConnection(account)} />;
 }
-
-function Flow({
-  person,
-  people,
-  initiallyConnected,
-}: {
-  person: Person;
-  people: Person[];
-  initiallyConnected: boolean;
-}) {
+function Flow({ id, initiallyConnected }: { id: string; initiallyConnected: boolean }) {
   const { t } = useI18n();
   const jarv = useClient();
   const { objects } = useJarvState();
   const account = useAccount();
   const creature = objectsOfKind(objects, 'creature')[0];
   const name = creature?.data.name ?? t('app.name');
-  const others = people.filter((p) => p.id !== person.id && p.onboarded);
-  const first = others.length === 0;
-  const stepKey = `${STEP_KEY}.${person.id}`;
+  const stepKey = `${STEP_KEY}.${id}`;
 
-  // Die Schritte stehen fest, damit sie sich nicht verschieben, sobald Claude verbunden ist.
-  const [steps] = useState(() => stepsFor({ first, connected: initiallyConnected }));
+  // Die Schritte stehen fest, damit sie sich nicht verschieben, sobald ein Anbieter verbunden ist.
+  const [steps] = useState(() => stepsFor(initiallyConnected));
   const [step, setStep] = useState(() =>
-    resumeStep(
-      steps,
-      localStorage.getItem(stepKey) ??
-        (people.length === 1 ? localStorage.getItem(STEP_KEY) : null),
-    ),
+    resumeStep(steps, localStorage.getItem(stepKey) ?? localStorage.getItem(STEP_KEY)),
   );
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -139,6 +111,7 @@ function Flow({
   const index = Math.max(0, steps.indexOf(step));
   const current = steps[index] ?? 'welcome';
   const go = (offset: number) => {
+    if (pending || moving) return;
     const next = steps[index + offset];
     if (!next) return;
     localStorage.setItem(stepKey, next);
@@ -148,12 +121,13 @@ function Flow({
   };
 
   const finish = () => {
+    if (pending || moving) return;
     setPending(true);
     jarv
       .request('onboarding.finish', {})
       .then(() => {
         localStorage.removeItem(stepKey);
-        if (people.length === 1) localStorage.removeItem(STEP_KEY);
+        localStorage.removeItem(STEP_KEY);
         navigate('chat');
       })
       .catch((e: unknown) => {
@@ -162,11 +136,11 @@ function Flow({
       });
   };
 
-  const connected = !needsConnection(account);
+  const connected = !!account && !needsConnection(account);
   const main = mainConversation(objects);
   const hatching = main && hatchingOf(objects, main.id);
   const hatched = hatching !== undefined && agendaDone(hatching);
-  // Claude verbinden und das Hatching wollen erledigt sein; überspringen geht trotzdem.
+  // KI-Anbieter verbinden und das Hatching wollen erledigt sein; überspringen geht trotzdem.
   const [moving, setMoving] = useState(false);
   const blocked =
     (current === 'claude' && !connected) || (current === 'hatching' && connected && !hatched);
@@ -183,13 +157,8 @@ function Flow({
         <>
           <Heading
             title={t('onboarding.welcome.title', { name })}
-            text={
-              others.length > 0
-                ? t('onboarding.welcome.again', { people: others.map(displayName).join(', ') })
-                : t('onboarding.welcome.text')
-            }
+            text={t('onboarding.welcome.text')}
           />
-          <p className="text-sm text-muted-foreground">{t('people.retention')}</p>
           <Button
             size="lg"
             className="justify-self-center rounded-full px-8"
@@ -204,11 +173,10 @@ function Flow({
       );
       break;
     case 'appearance':
-      // Den Modus wählt, wer Jarv-OS einrichtet; er gilt für den ganzen Haushalt.
       body = (
         <>
           <AppearanceSettings />
-          {first && <ModeSettings />}
+          <ModeSettings />
         </>
       );
       break;
@@ -317,7 +285,7 @@ function Flow({
           <div className="mx-auto flex w-full max-w-2xl items-center gap-2 px-4 py-3">
             <Button
               variant="ghost"
-              disabled={current === 'migration' && moving}
+              disabled={pending || moving}
               onClick={() => {
                 go(-1);
               }}
@@ -338,7 +306,7 @@ function Flow({
             )}
             <Button
               className="rounded-full px-6"
-              disabled={blocked || (current === 'migration' && moving)}
+              disabled={pending || blocked || moving}
               onClick={() => {
                 go(1);
               }}

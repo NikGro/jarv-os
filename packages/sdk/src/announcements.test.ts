@@ -1,8 +1,8 @@
-import type { JarvObject, ObjectMap } from '@jarvos/schema';
+import type { ClientObject, ClientObjectMap } from '@jarvos/schema';
 import { describe, expect, it } from 'vitest';
 import { announcementsOf, isFresh, previewText } from './announcements.js';
 
-function message(id: string, at: string, announce: boolean): JarvObject<'message'> {
+function message(id: string, at: string, announce: boolean): ClientObject<'message'> {
   return {
     id,
     kind: 'message',
@@ -29,7 +29,7 @@ function message(id: string, at: string, announce: boolean): JarvObject<'message
 
 describe('Jarv meldet sich', () => {
   it('nimmt nur gemeldete Antworten, die neuesten zuerst', () => {
-    const objects: ObjectMap = {
+    const objects: ClientObjectMap = {
       a: message('a', '2026-12-16T10:00:00Z', true),
       b: message('b', '2026-12-16T11:00:00Z', false),
       c: message('c', '2026-12-16T12:00:00Z', true),

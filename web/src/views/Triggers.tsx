@@ -1,6 +1,7 @@
+import { webhookScope } from '@/lib/webhook-scope';
 import cronstrue from 'cronstrue';
 import 'cronstrue/locales/de.js';
-import { CronExpression, type JarvObject, type Repeat } from '@jarvos/schema';
+import { CronExpression, type ClientObject, type Repeat } from '@jarvos/schema';
 import { objectsOfKind } from '@jarvos/sdk';
 import {
   ChevronRight,
@@ -31,11 +32,11 @@ import { useTextDraft } from '@/useTextDraft';
 
 import { WEEK, weekdayName } from './triggerTime.js';
 import { CronField, ScheduleForm, WebhookForm, WatcherForm } from './TriggerForms.js';
-type Schedule = JarvObject<'schedule'>;
-type Webhook = JarvObject<'webhook'>;
-type Watcher = JarvObject<'watcher'>;
+type Schedule = ClientObject<'schedule'>;
+type Webhook = ClientObject<'webhook'>;
+type Watcher = ClientObject<'watcher'>;
 type TriggerKind = 'schedule' | 'webhook' | 'watcher';
-type Trigger = JarvObject<TriggerKind>;
+type Trigger = ClientObject<TriggerKind>;
 
 function TriggerScript({ trigger, advanced }: { trigger: Trigger; advanced: boolean }) {
   const { t } = useI18n();
@@ -325,7 +326,9 @@ function WebhookRow({ webhook }: { webhook: Webhook }) {
         >{`POST ${url}`}</code>
         <CopyButton text={url} label={t('common.copy')} />
       </div>
-      <p className="text-xs text-muted-foreground">{t('triggers.webhook.local')}</p>
+      <p className="text-xs text-muted-foreground">
+        {t(`triggers.webhook.${webhookScope(location.hostname)}`)}
+      </p>
       <ConfirmButton
         icon={RotateCw}
         showLabel

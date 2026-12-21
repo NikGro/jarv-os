@@ -1,4 +1,4 @@
-import { uiBlocksToText, type JarvObject, type ObjectMap } from '@jarvos/schema';
+import { uiBlocksToText, type ClientObject, type ClientObjectMap } from '@jarvos/schema';
 import { objectsOfKind } from './client.js';
 
 /** So lang wird der Text einer Mitteilung höchstens. */
@@ -7,14 +7,14 @@ const PREVIEW_LENGTH = 240;
 const FRESH_MS = 2 * 60_000;
 
 /** Antworten, mit denen Jarv sich von selbst meldet, die neuesten zuerst. */
-export function announcementsOf(objects: ObjectMap): JarvObject<'message'>[] {
+export function announcementsOf(objects: ClientObjectMap): ClientObject<'message'>[] {
   return objectsOfKind(objects, 'message')
     .filter((m) => m.data.announce)
     .reverse();
 }
 
 /** Ob ein Gerät die Antwort noch melden soll; so meldet es nach dem Verbinden keine alten. */
-export function isFresh(message: JarvObject<'message'>, now: Date): boolean {
+export function isFresh(message: ClientObject<'message'>, now: Date): boolean {
   return now.getTime() - new Date(message.updatedAt).getTime() < FRESH_MS;
 }
 

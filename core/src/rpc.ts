@@ -280,26 +280,20 @@ function createHandlers({
     'account.check': () => account.check(),
     'account.disconnect': () => account.disconnect(),
     'account.usage': () => usage(),
-    'people.list': (_, { accountId }) => access.people(accountId),
-    'people.create': () => {
-      throw new RpcError('Jarv-OS unterstützt ein Konto pro Installation.');
-    },
-    'people.remove': () => {
-      throw new RpcError('Verwende den Werksreset, um das Konto zu entfernen.');
-    },
-    'people.setRole': () => {
-      throw new RpcError('Jarv-OS unterstützt ein Konto pro Installation.');
-    },
-    'people.invite': () => {
-      throw new RpcError('Melde weitere Geräte mit demselben Konto an.');
+    'access.current': (_, { accountId }) => {
+      const person = access.person(accountId);
+      if (!person) throw new RpcError('Konto nicht verfügbar.');
+      return {
+        id: person.id,
+        onboarded: person.onboarded,
+        resetRequired: access.resetRequired,
+        canReset: access.canReset(accountId),
+      };
     },
     'system.reset': async (_, { accountId }) => {
-      if (!access.isAdmin(accountId)) throw new RpcError('Das dürfen nur Administratoren.');
+      if (!access.canReset(accountId)) throw new RpcError('Das dürfen nur Administratoren.');
       await reset();
       return null;
-    },
-    'profile.write': () => {
-      throw new RpcError('Persönliche Angaben stehen unter Gedächtnis → Über dich.');
     },
     'onboarding.finish': (_, { accountId }) => access.finishOnboarding(accountId),
     'onboarding.hatch': ({ language }, { accountId }) => {
@@ -307,9 +301,8 @@ function createHandlers({
       if (state === 'missing' || state === 'rejected') {
         throw new RpcError('Kein KI-Anbieter verbunden.');
       }
-      const first = !access.people().some((p) => p.id !== accountId && p.onboarded);
       return startHatching(store, chat.ensureMain(accountId), {
-        agenda: hatchingAgenda(first),
+        agenda: hatchingAgenda(),
         language,
       });
     },
@@ -351,7 +344,7 @@ export function createRpcHandler(context: RpcContext) {
     params: unknown,
     caller: Caller,
   ): Promise<RpcResults[M]> => {
-    if (context.access.resetRequired && method !== 'people.list' && method !== 'system.reset') {
+    if (context.access.resetRequired && method !== 'access.current' && method !== 'system.reset') {
       throw new RpcError('Ein Werksreset ist erforderlich.');
     }
     const parsed = rpcMethods[method].safeParse(params ?? {});

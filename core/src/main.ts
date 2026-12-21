@@ -298,6 +298,7 @@ const settlePeople = (): void => {
   for (const person of people) chat.ensureMain(person.id);
 };
 const taskWatcher = new TaskWatcher({
+  readFile: async (path) => (await workspace?.read(path))?.content ?? undefined,
   store,
   jobs,
   provider,

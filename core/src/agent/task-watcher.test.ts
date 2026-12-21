@@ -6,7 +6,7 @@ import { Store } from '../store.js';
 import { Jobs } from '../jobs.js';
 import { TaskWatcher } from './task-watcher.js';
 import type { AgentProvider } from './provider.js';
-function setup(result: string, reserve = true) {
+function setup(result: string, reserve = true, actual?: string) {
   const dir = mkdtempSync(join(tmpdir(), 'tasks-'));
   const store = new Store(':memory:');
   const jobs = new Jobs({ store, open: null });
@@ -22,6 +22,9 @@ function setup(result: string, reserve = true) {
   const provider: AgentProvider = {
     async *run(input) {
       await Promise.resolve();
+      if (input.model === 'worker' && actual !== undefined) {
+        await input.tools[0]?.run({ path: 'test', content: 'expected' }, input.context);
+      }
       if (input.model === 'fast') {
         expect(input.tools).toHaveLength(0);
         expect(input.sessionId).toBeNull();
@@ -40,7 +43,8 @@ function setup(result: string, reserve = true) {
       jobs,
       notify,
       provider,
-      tools: [],
+      tools: [{ name: 'write_file', input: {}, description: 'test', run: () => 'Saved test' }],
+      readFile: () => Promise.resolve(actual),
       chat: () => chat,
       owner: () => 'a',
       busy: () => false,
@@ -108,6 +112,20 @@ it('behält nach Neustart Ergänzungen hinter dem Fortschritt und ersetzt nur ei
     await s.create().tick();
     await s.create().tick();
     expect(s.task()?.notes).toBe(edited + '\n\n[Jarv-OS · Stand]\nStand');
+  } finally {
+    s.close();
+  }
+});
+
+it.each([
+  ['expected', 'closed'],
+  ['changed', 'paused'],
+])('prüft Schreibvorgänge nach dem Schritt erneut (%s)', async (actual, status) => {
+  const s = setup('done', true, actual);
+  try {
+    await s.create().tick();
+    expect(s.task()?.status).toBe(status);
+    expect(s.notify).toHaveBeenCalledOnce();
   } finally {
     s.close();
   }

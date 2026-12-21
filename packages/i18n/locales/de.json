@@ -792,7 +792,7 @@
   "settings.section.engine.hint": "Spracherkennung und Vorlesen",
   "creature.mood.loading": "lädt",
   "triggers.runNow": "Jetzt ausführen",
-  "triggers.webhook.local": "Ohne öffentliche Freigabe ist die Adresse nur im Heimnetz erreichbar.",
+  "triggers.webhook.local": "Private Adresse. Nur im lokalen Netz oder über VPN erreichbar.",
   "triggers.webhook.rotate": "Neue Adresse",
   "triggers.webhook.rotateConfirm": "Alte Adresse ungültig machen",
   "memory.tab.memory": "Memory",
@@ -818,5 +818,7 @@
   "api.startChat": "Mit ChatGPT anmelden",
   "api.startGoogle": "Mit Google anmelden",
   "api.useLogin": "Mit Konto anmelden",
-  "api.useKey": "API-Schlüssel verwenden"
+  "api.useKey": "API-Schlüssel verwenden",
+  "triggers.webhook.loopback": "Diese Adresse funktioniert nur auf dem Gerät, auf dem Jarv-OS läuft.",
+  "triggers.webhook.unknown": "Ob diese Adresse von außen erreichbar ist, hängt von DNS und Netzwerkfreigaben ab."
 }

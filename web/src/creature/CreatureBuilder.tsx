@@ -6,7 +6,7 @@ import {
   CreatureShape,
   CreatureTexture,
   toggleAccessory,
-  type JarvObject,
+  type ClientObject,
 } from '@jarvos/schema';
 import { Pipette, Sparkles } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
@@ -22,7 +22,7 @@ import { useI18n } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { useAction } from '@/useAction';
 
-export type CreatureData = JarvObject<'creature'>['data'];
+export type CreatureData = ClientObject<'creature'>['data'];
 
 const swatches = [
   '#f2780c',
@@ -175,7 +175,7 @@ function ColorPicker({ value, onChange }: { value: string; onChange: (color: str
 }
 
 /** Name des Wesens und „Überrasch mich“ für ein zufälliges Aussehen. */
-export function CreatureNameRow({ creature }: { creature: JarvObject<'creature'> }) {
+export function CreatureNameRow({ creature }: { creature: ClientObject<'creature'> }) {
   const { t } = useI18n();
   const { run, error } = useAction();
   const [nameDraft, setNameDraft] = useState<string | null>(null);
@@ -220,7 +220,7 @@ export function CreatureNameRow({ creature }: { creature: JarvObject<'creature'>
  * Der Baukasten für das Aussehen des Wesens: Farbe und Kacheln für Form, Augen, Brille,
  * Extras und Oberfläche. Jede Wahl gilt sofort, auf allen Geräten.
  */
-export function CreatureLookEditor({ creature }: { creature: JarvObject<'creature'> }) {
+export function CreatureLookEditor({ creature }: { creature: ClientObject<'creature'> }) {
   const { t } = useI18n();
   const { run, error } = useAction();
   const look = creature.data;

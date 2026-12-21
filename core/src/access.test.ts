@@ -1,3 +1,4 @@
+import { legacyAccess } from './legacy-access.fixture.js';
 import { mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -53,14 +54,14 @@ describe('Access', () => {
   });
 
   it('meldet Personen mit ihrem eigenen Passwort an', async () => {
-    const { access } = setup();
-    const first = await access.setup('anna', 'passwort anna', browser);
+    const fixture = setup();
+    const first = await fixture.access.setup('anna', 'passwort anna', browser);
+    await legacyAccess(fixture.dir);
+    const access = fixture.open();
     const anna = access.authenticate(first);
-    if (!anna) throw new Error('nicht angemeldet');
-    await access.createAccount('ben', 'passwort ben', 'user', anna.accountId);
-    await expect(access.createAccount('Ben', 'egal egal', 'user', anna.accountId)).rejects.toThrow(
-      'gibt es schon',
-    );
+    if (!anna) throw new Error();
+    expect(access.resetRequired).toBe(true);
+    expect(access.canReset(anna.accountId)).toBe(true);
     await expect(access.login('ben', 'passwort anna', browser, 'a')).rejects.toThrow(
       'stimmt nicht',
     );
@@ -76,10 +77,12 @@ describe('Access', () => {
   });
 
   it('trennt Sitzungen und Passwörter je Konto', async () => {
-    const { access, open } = setup();
-    const anna = access.authenticate(await access.setup('anna', 'passwort anna', browser));
-    if (!anna) throw new Error('nicht angemeldet');
-    const benId = (await access.createAccount('ben', 'passwort ben', 'user', anna.accountId)).id;
+    const fixture = setup();
+    const token = await fixture.access.setup('anna', 'passwort anna', browser);
+    await legacyAccess(fixture.dir);
+    const access = fixture.open();
+    const anna = access.authenticate(token);
+    if (!anna) throw new Error();
     const ben = access.authenticate(await access.login('ben', 'passwort ben', browser, 'a'));
     if (!ben) throw new Error('nicht angemeldet');
     expect(access.sessions(anna.accountId, anna.id)).toHaveLength(1);
@@ -88,9 +91,17 @@ describe('Access', () => {
     }).toThrow('gibt es nicht');
     await access.changePassword(anna.accountId, 'passwort anna', 'neu und lang', anna.id);
     expect(access.isActive(ben.id)).toBe(true);
-    access.removeAccount(benId, anna.accountId);
+    expect(access.canReset(ben.accountId)).toBe(false);
+  });
+
+  it('holt den alten Löschauftrag bei einem Abbruch nach und behält das andere Konto', async () => {
+    const { access, dir, open } = setup();
+    const token = await access.setup('anna', 'passwort anna', browser);
+    const path = join(dir, 'zugang.json');
+    const data = JSON.parse(readFileSync(path, 'utf8')) as object;
+    writeFileSync(path, JSON.stringify({ ...data, pendingRemoval: ['removed-id'] }));
     expect(() => {
-      access.finishRemovals(() => {
+      open().finishRemovals(() => {
         throw new Error('Abbruch');
       });
     }).toThrow('Abbruch');
@@ -99,60 +110,19 @@ describe('Access', () => {
       open().finishRemovals((id) => {
         cleaned.push(id);
       });
-    expect(cleaned).toEqual([benId]);
-    expect(access.isActive(ben.id)).toBe(false);
-    expect(() => {
-      access.removeAccount(anna.accountId, anna.accountId);
-    }).toThrow('letzte Konto');
+    expect(cleaned).toEqual(['removed-id']);
+    expect(open().authenticate(token)).toBeDefined();
   });
 
-  it('kennt Rollen: nur Administratoren verwalten, einer bleibt immer', async () => {
-    const { access } = setup();
-    const anna = access.authenticate(await access.setup('anna', 'passwort anna', browser));
-    if (!anna) throw new Error('nicht angemeldet');
-    const ben = await access.createAccount('ben', 'passwort ben', 'user', anna.accountId);
-    expect(ben.role).toBe('user');
-    expect(access.isAdmin(anna.accountId)).toBe(true);
-    await expect(access.createAccount('cara', 'passwort cara', 'user', ben.id)).rejects.toThrow(
-      'Administratoren',
-    );
-    expect(() => access.createInvite('user', ben.id)).toThrow('Administratoren');
-    expect(() => access.setRole(anna.accountId, 'user', anna.accountId)).toThrow(
-      'mindestens einen',
-    );
-    // Wer kein Administrator ist, darf nur das eigene Konto entfernen
-    expect(() => {
-      access.removeAccount(anna.accountId, ben.id);
-    }).toThrow('Administratoren');
-    access.setRole(ben.id, 'admin', anna.accountId);
-    access.removeAccount(anna.accountId, anna.accountId);
-    expect(access.people().map((p) => p.username)).toEqual(['ben']);
-  });
-
-  it('erneuert die Einladung am Gerät ab der Hälfte ihrer Zeit', () => {
-    const { access, clock } = setup();
-    const first = access.deviceInvite();
-    clock.advance(7 * 60 * 1000);
-    expect(access.deviceInvite().code).toBe(first.code);
-    clock.advance(60 * 1000);
-    expect(access.deviceInvite().code).not.toBe(first.code);
-  });
-
-  it('legt über Einladungslinks Konten an, jeden Link nur einmal', async () => {
-    const { access } = setup();
-    const anna = access.authenticate(await access.setup('anna', 'passwort anna', browser));
-    if (!anna) throw new Error('nicht angemeldet');
-    const invite = access.createInvite('user', anna.accountId);
-    const token = await access.register(invite.code, 'ben', 'passwort ben', browser, 'a');
-    expect(access.authenticate(token)).toBeDefined();
-    await expect(
-      access.register(invite.code, 'cara', 'passwort cara', browser, 'a'),
-    ).rejects.toThrow('ungültig');
-    const device = access.deviceInvite();
-    expect(device.role).toBe('admin');
-    expect(access.deviceInvite().code).toBe(device.code);
-    await access.register(device.code, 'notfall', 'passwort notfall', browser, 'a');
-    expect(access.people().find((p) => p.username === 'notfall')?.role).toBe('admin');
+  it('speichert keine Rollen und übernimmt keine früheren Einladungen', async () => {
+    const { access, dir, open } = setup();
+    await access.setup('anna', 'passwort anna', browser);
+    const path = join(dir, 'zugang.json');
+    const data = JSON.parse(readFileSync(path, 'utf8')) as { accounts: object[] };
+    expect(data.accounts[0]).not.toHaveProperty('role');
+    writeFileSync(path, JSON.stringify({ ...data, invites: [{ hash: 'old' }] }));
+    await open().login('anna', 'passwort anna', browser, 'a');
+    expect(JSON.parse(readFileSync(path, 'utf8'))).not.toHaveProperty('invites');
   });
 
   it('speichert das Profil', async () => {

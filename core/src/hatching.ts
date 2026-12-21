@@ -5,25 +5,18 @@ type Message = JarvObject<'message'>;
 
 /** Was der Agent zu jedem Punkt herausfinden soll. */
 const topicBriefs: Record<HatchingTopic, string> = {
-  address:
-    'what to call them: their real first and last name (save both with update_profile) and, if they have one, a nickname or a wish for how to be addressed (save that in the user memory)',
+  address: 'how they want to be addressed and any name they wish to share',
   details:
-    'their birthday and where they live, for birthday wishes, weather and routes (save both with update_profile; mention that the place is looked up on OpenStreetMap). Ask once in a light way; if they would rather not say, accept it and move on',
+    'their birthday and where they live, for birthday wishes, weather and routes. Ask once in a light way; if they would rather not say, accept it and move on',
   life: 'a bit about their life: what they do, who and what matters to them',
   help: 'what they want your help with',
   character:
-    'who you should be: informal or formal address, tone, how detailed your answers are, emojis, anything else about your personality; your Character applies to everyone in the household',
+    'who you should be: informal or formal address, tone, how detailed your answers are, emojis, anything else about your personality',
 };
 
-/** Die Punkte des Hatchings; den Charakter prägt nur die erste Person. */
-export function hatchingAgenda(first: boolean): AgendaItem[] {
-  const topics: HatchingTopic[] = [
-    'address',
-    'details',
-    'life',
-    'help',
-    ...(first ? ['character' as const] : []),
-  ];
+/** Die Themen beim ersten Gespräch. */
+export function hatchingAgenda(): AgendaItem[] {
+  const topics: HatchingTopic[] = ['address', 'details', 'life', 'help', 'character'];
   return topics.map((topic) => ({ topic, done: false }));
 }
 
@@ -48,8 +41,8 @@ export function hatchingBrief({
     'If the conversation drifts, follow it briefly, then steer gently back to the next open topic.',
     character
       ? 'You are new, so the character topic shapes who you are.'
-      : 'Your Character is already set by the household; keep it unless they ask for a change.',
-    `Save what you learn right away: write_user_memory for this person${character ? ', write_character for your personality' : ''}. Once a topic is covered and saved, call check_hatching_topic with its name.`,
+      : 'Keep the existing Character unless the user asks for a change.',
+    `Save what you learn right away: use edit_memory with area user for the personal facts they chose to share${character ? ' and area character for personality' : ''}. Once a topic is covered and saved, call check_hatching_topic with its name.`,
     'When the tool reports that everything is covered, close the conversation in one or two warm sentences: what you now know about them and that you look forward to what comes next. Ask no further question; the interface then lets them move on.',
   ].join('\n');
 }

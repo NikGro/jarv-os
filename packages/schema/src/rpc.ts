@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { Profile, Role, Username, type Invite, type Person, type SessionInfo } from './access.js';
+import type { Person, SessionInfo } from './access.js';
 import type {
   BrowserView,
   CommandRecord,
@@ -251,25 +251,8 @@ export const rpcMethods = {
   'account.disconnect': z.object({}),
   /** Die Kontingente des Abos; `null`, wenn Claude sie gerade nicht nennt. */
   'account.usage': z.object({}),
-  /** Alle Konten. Anlegen, Rollen und Einladungen nur für Administratoren. */
-  'people.list': z.object({}),
-  'people.create': z.object({
-    username: Username,
-    password: z.string().min(1).max(200),
-    role: Role.default('user'),
-  }),
-  /**
-   * Entfernt ein Konto mit seinen Gesprächen und dem Wissen über die Person: das eigene
-   * oder, als Administrator, ein fremdes. Das letzte Konto zu entfernen setzt Jarv-OS zurück.
-   */
-  'people.remove': z.object({ id: z.string().min(1).max(100) }),
-  'people.setRole': z.object({ id: z.string().min(1).max(100), role: Role }),
-  /** Erzeugt einen Einladungslink für ein neues Konto mit dieser Rolle. */
-  'people.invite': z.object({ role: Role }),
-  /** Setzt Jarv-OS auf Werkseinstellungen zurück und startet neu; nur für Administratoren. */
+  'access.current': z.object({}),
   'system.reset': z.object({ confirmation: z.literal('reset') }),
-  /** Speichert das eigene Profil. */
-  'profile.write': Profile,
   'onboarding.finish': z.object({}),
   /** Startet das erste Gespräch mit dem Agenten im Hauptchat, falls es noch keins gab. */
   'onboarding.hatch': z.object({ language: z.string().min(2).max(35) }),
@@ -379,13 +362,8 @@ export interface RpcResults {
   'account.check': AccountStatus;
   'account.disconnect': AccountStatus;
   'account.usage': UsageWindow[] | null;
-  'people.list': Person[];
-  'people.create': Person;
-  'people.remove': null;
-  'people.setRole': Person;
-  'people.invite': Invite;
+  'access.current': { id: string; onboarded: boolean; resetRequired: boolean; canReset: boolean };
   'system.reset': null;
-  'profile.write': Person;
   'onboarding.finish': Person;
   'onboarding.hatch': { conversationId: string; started: boolean };
   'access.sessions': SessionInfo[];

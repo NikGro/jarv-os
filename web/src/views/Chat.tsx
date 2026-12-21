@@ -1,6 +1,6 @@
 import { useNarrow } from '@/useNarrow';
 import type { MessageKey } from '@jarvos/i18n';
-import type { ObjectMap } from '@jarvos/schema';
+import type { ClientObjectMap } from '@jarvos/schema';
 import type { Conversation } from '@jarvos/sdk';
 import { mainConversation, messagesOf, newConversationAction, sendAction } from '@jarvos/sdk';
 import { ArrowDown, Menu } from 'lucide-react';
@@ -65,7 +65,10 @@ function Watcher({ name, beside = false }: { name: string; beside?: boolean }) {
 }
 
 /** Das offene Gespräch: aus dem Link, sonst der Hauptchat. */
-export function activeConversation(objects: ObjectMap, param: string | null): Conversation | null {
+export function activeConversation(
+  objects: ClientObjectMap,
+  param: string | null,
+): Conversation | null {
   if (param) {
     const [conversationId = ''] = param.split('/');
     const object = objects[conversationId];

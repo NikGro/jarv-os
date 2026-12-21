@@ -79,9 +79,7 @@ try {
               summary: 'Test',
               at: '2026-12-19T13:00:00Z',
             })),
-            'people.list': [
-              { id: 'p', profile: { home: null }, current: true, onboarded: true, role: 'admin' },
-            ],
+            'access.current': { id: 'p', onboarded: true, resetRequired: false, canReset: true },
             'account.provider.start':
               params?.provider === 'chatgpt'
                 ? { id: 'test', code: 'TEST-ONLY', url: 'https://auth.openai.com/codex/device' }

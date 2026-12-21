@@ -1,4 +1,4 @@
-import type { JarvObject } from '@jarvos/schema';
+import type { ClientObject } from '@jarvos/schema';
 import { KeyRound, LockKeyhole } from 'lucide-react';
 import { useState, type SubmitEvent } from 'react';
 import { PasswordField } from '@/auth';
@@ -18,7 +18,7 @@ export function SecretRequestCard({
   request,
   creatureName,
 }: {
-  request: JarvObject<'secret_request'>;
+  request: ClientObject<'secret_request'>;
   creatureName: string;
 }) {
   const { t } = useI18n();

@@ -37,7 +37,7 @@ describe('Bildschirm am Gerät', () => {
   it('nennt nur Adressen, unter denen sich Jarv-OS selbst erreicht', async () => {
     const { origin } = await start();
     const screen = (await (await fetch(origin + DEVICE_SCREEN_PATH)).json()) as DeviceScreen;
-    expect(screen).toEqual({ configured: false, addresses: [origin], invite: null });
+    expect(screen).toEqual({ configured: false, addresses: [origin] });
   });
 
   it('zeigt nach der Einrichtung die Adresse zum Anmelden', async () => {
@@ -45,7 +45,7 @@ describe('Bildschirm am Gerät', () => {
     await access.setup('anna', 'lang genug', { kind: 'browser', name: 'Test' });
     const screen = (await (await fetch(origin + DEVICE_SCREEN_PATH)).json()) as DeviceScreen;
     expect(screen.configured).toBe(true);
-    expect(screen.invite).toBeNull();
+    expect(screen).not.toHaveProperty('invite');
   });
 
   it('lässt nur Anfragen vom Gerät selbst zu', () => {

@@ -1,4 +1,4 @@
-import type { JarvObject, JournalEntry } from '@jarvos/schema';
+import type { ClientObject, JournalEntry } from '@jarvos/schema';
 import { Bot, MessageSquare } from 'lucide-react';
 import { useEffect, useState, useRef } from 'react';
 import { ErrorNote } from '@/components/error-note';
@@ -41,7 +41,7 @@ function useEntryTitle(entry: JournalEntry): string {
   if (kind === 'conversation') {
     if (subject) return subject;
     const conversation = conversationId
-      ? (objects[conversationId] as JarvObject<'conversation'> | undefined)
+      ? (objects[conversationId] as ClientObject<'conversation'> | undefined)
       : undefined;
     if (!conversation) return t('memory.journal.conversation');
     return conversation.data.kind === 'main'

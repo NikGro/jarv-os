@@ -792,7 +792,7 @@
   "settings.section.engine.hint": "Speech recognition and synthesis",
   "creature.mood.loading": "loading",
   "triggers.runNow": "Run now",
-  "triggers.webhook.local": "Without public access, the address can only be reached on your local network.",
+  "triggers.webhook.local": "Private address. Reachable only on the local network or via VPN.",
   "triggers.webhook.rotate": "New URL",
   "triggers.webhook.rotateConfirm": "Invalidate old URL",
   "memory.tab.memory": "Memory",
@@ -818,5 +818,7 @@
   "api.startChat": "Sign in with ChatGPT",
   "api.startGoogle": "Sign in with Google",
   "api.useLogin": "Sign in with an account",
-  "api.useKey": "Use API key"
+  "api.useKey": "Use API key",
+  "triggers.webhook.loopback": "This address works only on the device running Jarv-OS.",
+  "triggers.webhook.unknown": "External access to this address depends on DNS and network settings."
 }

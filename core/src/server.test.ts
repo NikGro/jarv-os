@@ -1,3 +1,4 @@
+import { legacyAccess } from './legacy-access.fixture.js';
 import { mkdtempSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -47,7 +48,7 @@ interface TestCore {
   server: Server;
 }
 
-async function startCore(): Promise<TestCore> {
+async function startCore(multiple = false): Promise<TestCore> {
   const store = new Store(':memory:');
   ensureCreature(store);
   const reset = vi.fn(() => Promise.resolve());
@@ -73,8 +74,9 @@ async function startCore(): Promise<TestCore> {
     (token) => Promise.resolve(token.endsWith('gut') ? 'ok' : 'rejected'),
     {},
   );
-  const access = new Access(join(dir, 'geheim'));
+  let access = new Access(join(dir, 'geheim'));
   const token = await access.setup(USERNAME, PASSWORD, { kind: 'app', name: 'Test' });
+  if (multiple) access = await legacyAccess(join(dir, 'geheim'));
   const provider = {
     // eslint-disable-next-line require-yield -- dieser Anbieter antwortet nie
     async *run() {
@@ -411,11 +413,10 @@ describe('Ein Konto pro Installation', () => {
     const core = await startCore();
     const client = connect(core);
     await waitFor(client, (state) => state.status === 'online');
-    const [person] = await client.request('people.list', {});
-    expect(person?.current).toBe(true);
-    await expect(
-      client.request('people.create', { username: 'Ben', password: 'passwort ben' }),
-    ).rejects.toThrow('ein Konto');
+    const person = await client.request('access.current', {});
+    expect(person).toMatchObject({ resetRequired: false, canReset: true });
+    expect(person).not.toHaveProperty('profile');
+    expect(person).not.toHaveProperty('role');
     expect(
       (await post(core, '/register', { username: 'Ben', password: 'passwort ben' })).status,
     ).toBe(410);
@@ -425,14 +426,15 @@ describe('Ein Konto pro Installation', () => {
       data: { title: 'Müll' },
     });
     const state = await waitFor(client, (current) => current.objects[task] !== undefined);
-    expect(state.objects[task]?.data).toMatchObject({ owner: person?.id });
+    expect(state.objects[task]?.data).not.toHaveProperty('owner');
+    const second = connect(core);
+    const snapshot = await waitFor(second, (current) => current.objects[task] !== undefined);
+    expect(snapshot.objects[task]?.data).not.toHaveProperty('owner');
     expect(core.reset).not.toHaveBeenCalled();
   });
 
   it('sperrt den Betrieb mit mehreren Alt-Konten bis zur ausdrücklichen Admin-Bestätigung', async () => {
-    const core = await startCore();
-    const adminId = core.access.authenticate(core.token)?.accountId ?? '';
-    await core.access.createAccount('ben', 'passwort ben', 'user', adminId);
+    const core = await startCore(true);
     const admin = connect(core);
     const ben = connect(
       core,
@@ -443,7 +445,14 @@ describe('Ein Konto pro Installation', () => {
     );
     expect(admin.state.objects).toEqual({});
     expect(ben.state.objects).toEqual({});
-    expect(await admin.request('people.list', {})).toHaveLength(2);
+    expect(await admin.request('access.current', {})).toMatchObject({
+      resetRequired: true,
+      canReset: true,
+    });
+    expect(await ben.request('access.current', {})).toMatchObject({
+      resetRequired: true,
+      canReset: false,
+    });
     await expect(admin.request('account.status', {})).rejects.toThrow('Werksreset');
     await expect(
       admin.dispatch({ type: 'object.create', kind: 'task', data: { title: 'Müll' } }),

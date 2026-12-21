@@ -75,3 +75,26 @@ it('führt einen Sonntagstermin bei doppelter Stunde genau einmal aus', () => {
     '2026-11-01T01:30:00.000Z',
   );
 });
+
+it.each([
+  ['Europe/Berlin', '2026-03-29', '02:30'],
+  ['Europe/Berlin', '2026-10-25', '02:30'],
+  ['America/New_York', '2026-03-08', '02:30'],
+  ['America/New_York', '2026-11-01', '01:30'],
+] as const)('plant in %s am %s genau einen Lauf bei der Zeitumstellung', (zone, day, time) => {
+  const [hour, minute] = time.split(':').map(Number);
+  const start = new Date(day + 'T00:00:00Z');
+  const schedules: Repeat[] = [
+    { type: 'daily', time, days: [0] },
+    { type: 'cron', expression: String(minute) + ' ' + String(hour) + ' * * 0' },
+  ];
+  for (const schedule of schedules) {
+    const first = nextRun(schedule, start, zone, null);
+    if (!first) throw new Error('Lauf fehlt');
+    expect(first.toISOString().slice(0, 10)).toBe(day);
+    const second = nextRun(schedule, first, zone, first);
+    expect(second?.toISOString().slice(0, 10)).toBe(
+      new Date(start.getTime() + 7 * 86400000).toISOString().slice(0, 10),
+    );
+  }
+});

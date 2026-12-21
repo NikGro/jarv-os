@@ -434,7 +434,7 @@ function beanie(surface: Surface, { trim }: AccessoryMaterials): Object3D {
   cap.scale.set(1, 0.95, 1);
   const brim = new Mesh(new TorusGeometry(0.4, 0.07, 12, 48), trim);
   brim.rotation.x = Math.PI / 2;
-  const pompom = new Mesh(new SphereGeometry(0.11, 20, 14), material('#fff6ec', 1));
+  const pompom = new Mesh(new SphereGeometry(0.11, 20, 14), fabric('#fff6ec'));
   pompom.position.y = 0.42;
   group.add(cap, brim, pompom);
   return onTop(group, surface, -0.1, -0.12);
@@ -451,39 +451,68 @@ function beret(surface: Surface, { trim }: AccessoryMaterials): Object3D {
 }
 
 function crown(surface: Surface, color?: string): Object3D {
-  const gold = material(color ?? '#bd8834', 0.29, 0.68);
-  const polished = material(color ?? '#f3cf83', 0.21, 0.58);
-  const gem = new MeshPhysicalMaterial({ color: '#3e6289', roughness: 0.18, clearcoat: 1 });
   const group = new Group();
-  const band = new Mesh(new CylinderGeometry(0.25, 0.28, 0.15, 48, 1, true), gold);
-  band.material.side = DoubleSide;
-  band.position.y = 0.06;
-  group.add(band);
+  const gold = material(color ?? '#e4a43c', 0.32, 0.46);
+  const polished = material(color ?? '#ffda89', 0.2, 0.47);
+  polished.color.multiplyScalar(1.25);
+  const gem = new MeshPhysicalMaterial({
+    color: '#197fa2',
+    roughness: 0.14,
+    metalness: 0.21,
+    clearcoat: 1,
+    flatShading: true,
+  });
+  // A continuous flared circlet with high central points, shallow scallops and a rolled edge.
+  const sides = 144;
+  const band = new CylinderGeometry(0.33, 0.31, 1, sides, 5, true);
+  const position = band.getAttribute('position');
+  const rim: Vector3[] = [];
+  for (let i = 0; i < position.count; i++) {
+    const angle = ((i % (sides + 1)) * 2 * Math.PI) / sides;
+    const t = position.getY(i) + 0.5;
+    const peak = ((1 + Math.cos(6 * angle)) / 2) ** 2;
+    const height = 0.15 + peak * (0.146 + 0.046 * Math.cos(3 * angle));
+    const radius = 0.302 - 0.014 * Math.sin(t * Math.PI) + 0.04 * t * peak;
+    const x = Math.sin(angle) * radius,
+      z = Math.cos(angle) * radius;
+    position.setXYZ(i, x, t * height, z);
+    if (i < sides) rim.push(new Vector3(x, height, z));
+  }
+  band.computeVertexNormals();
+  gold.side = DoubleSide;
+  group.add(new Mesh(band, gold));
+  group.add(
+    new Mesh(new TubeGeometry(new CatmullRomCurve3(rim, true), sides, 0.012, 8, true), polished),
+  );
   for (const [radius, y] of [
-    [0.28, 0],
-    [0.252, 0.131],
+    [0.302, 0.01],
+    [0.293, 0.057],
   ] as const) {
-    const edge = new Mesh(new TorusGeometry(radius, 0.014, 10, 48), polished);
+    const edge = new Mesh(new TorusGeometry(radius, 0.013, 8, 64), polished);
     edge.rotation.x = Math.PI / 2;
     edge.position.y = y;
     group.add(edge);
   }
-  for (let i = 0; i < 5; i++) {
-    const angle = (i / 5) * Math.PI * 2;
-    const x = Math.sin(angle),
-      z = Math.cos(angle);
-    const spike = new Mesh(new OctahedronGeometry(0.092), polished);
-    spike.scale.set(0.62, 1.48, 0.4);
-    spike.rotation.y = angle;
-    spike.position.set(x * 0.25, 0.166, z * 0.25);
-    const setting = new Mesh(new OctahedronGeometry(0.043), polished);
-    setting.position.set(x * 0.253, 0.085, z * 0.253);
-    const stone = new Mesh(new OctahedronGeometry(0.033), gem);
-    stone.scale.y = 1.28;
-    stone.position.set(x * 0.279, 0.088, z * 0.279);
-    group.add(spike, setting, stone);
+  const bead = new SphereGeometry(0.027, 12, 8);
+  const stone = new OctahedronGeometry(0.049);
+  const bezel = new TorusGeometry(0.05, 0.009, 8, 24);
+  for (let i = 0; i < 6; i++) {
+    const angle = (i * Math.PI) / 3;
+    const point = new Group();
+    point.rotation.y = angle;
+    const tip = new Mesh(bead, polished);
+    tip.position.set(0, i % 2 ? 0.25 : 0.342, 0.342);
+    const jewel = new Mesh(stone, gem);
+    const setting = new Mesh(bezel, polished);
+    for (const piece of [jewel, setting]) {
+      piece.scale.set(0.84, 1.26, 0.7);
+      piece.position.set(0, 0.144, 0.308);
+      piece.rotation.x = 0.12;
+    }
+    point.add(tip, jewel, setting);
+    group.add(point);
   }
-  return onTop(group, surface, -0.04, -0.15);
+  return onTop(group, surface, -0.032, -0.12);
 }
 
 function partyhat(surface: Surface, { trim }: AccessoryMaterials): Object3D {
@@ -500,7 +529,7 @@ function partyhat(surface: Surface, { trim }: AccessoryMaterials): Object3D {
     ring.position.y = y;
     group.add(ring);
   }
-  const pompom = new Mesh(new SphereGeometry(0.07, 16, 12), material('#ffc83d', 0.9));
+  const pompom = new Mesh(new SphereGeometry(0.07, 16, 12), fabric('#ffc83d'));
   pompom.position.y = 0.54;
   group.add(cone, pompom);
   return onTop(group, surface, -0.04, -0.22);
@@ -579,7 +608,7 @@ function sidePiece(object: Object3D, surface: Surface): Object3D {
 }
 
 function bow(surface: Surface, color?: string): Object3D {
-  const ribbon = material(color ?? '#ff5d8f', 0.55);
+  const ribbon = fabric(color ?? '#ff5d8f');
   const group = new Group();
   for (const side of [-1, 1]) {
     const loop = new Mesh(new SphereGeometry(0.11, 20, 14), ribbon);

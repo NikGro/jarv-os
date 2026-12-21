@@ -655,7 +655,14 @@ export interface JarvObject<K extends ObjectKind = ObjectKind> {
   data: ObjectData<K>;
 }
 
-/** Alle Objekte, nach Kennung. Das ist der Zustand, den Clients spiegeln. */
+type PublicData<T> = T extends { owner: unknown } ? Omit<T, 'owner'> : T;
+/** Interne Zuordnungen alter Installationen bleiben im Core. */
+export type ClientObject<K extends ObjectKind = ObjectKind> = Omit<JarvObject<K>, 'data'> & {
+  data: PublicData<ObjectData<K>>;
+};
+export type ClientObjectMap = Record<ObjectId, ClientObject>;
+
+/** Vollständiger Zustand im Core. */
 export type ObjectMap = Record<ObjectId, JarvObject>;
 
 /** Prüft und vervollständigt den Inhalt eines Objekts. */

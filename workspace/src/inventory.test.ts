@@ -54,3 +54,21 @@ it('prüft spätere Seiten auch hinter ignorierten Dateien und nimmt jedes Token
     await rm(home, { recursive: true, force: true });
   }
 });
+it('meldet bei kleinen Dateien Inhaltsänderungen statt neuer Zeitstempel', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'jarv-hash-'));
+  const reader = createInventoryReader(root);
+  try {
+    const path = join(root, 'notes');
+    const hash = async (content: string) => {
+      await writeFile(path, content);
+      return (await reader.read())?.files[0]?.fingerprint;
+    };
+    const first = await hash('111');
+    expect(first).toBeTruthy();
+    expect(await hash('111')).toBe(first);
+    expect(await hash('222')).not.toBe(first);
+  } finally {
+    await reader.close();
+    await rm(root, { recursive: true, force: true });
+  }
+});

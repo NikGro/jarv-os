@@ -1,4 +1,4 @@
-import type { AccountState, JarvObject, ObjectMap } from '@jarvos/schema';
+import type { AccountState, ClientObject, ClientObjectMap } from '@jarvos/schema';
 import { objectsOfKind } from '@jarvos/sdk';
 
 /**
@@ -25,7 +25,7 @@ export const HAPPY_MS = 3500;
 export const SLEEP_AFTER_MS = 5 * 60_000;
 
 export interface MoodInput {
-  objects: ObjectMap;
+  objects: ClientObjectMap;
   online: boolean;
   connecting?: boolean;
   account: AccountState | undefined;
@@ -36,17 +36,17 @@ export interface MoodInput {
   now: number;
 }
 
-function latestAgentMessage(objects: ObjectMap): JarvObject<'message'> | undefined {
+function latestAgentMessage(objects: ClientObjectMap): ClientObject<'message'> | undefined {
   return objectsOfKind(objects, 'message')
     .filter((m) => m.data.role === 'agent')
-    .reduce<JarvObject<'message'> | undefined>(
+    .reduce<ClientObject<'message'> | undefined>(
       (latest, m) => (!latest || m.updatedAt > latest.updatedAt ? m : latest),
       undefined,
     );
 }
 
 /** Stimmung, solange eine Antwort entsteht: nachdenken, mit Werkzeugen arbeiten, schreiben. */
-function replyMood({ phase, text }: JarvObject<'message'>['data']): Mood {
+function replyMood({ phase, text }: ClientObject<'message'>['data']): Mood {
   if (phase === 'working') return 'working';
   if (phase === 'writing' || (phase === null && text)) return 'speaking';
   return 'thinking';

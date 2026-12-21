@@ -1,4 +1,4 @@
-import type { JarvObject, JobState, ObjectMap } from '@jarvos/schema';
+import type { ClientObject, JobState, ClientObjectMap } from '@jarvos/schema';
 import { describe, expect, it } from 'vitest';
 import { allJobs } from './jobs';
 
@@ -25,12 +25,12 @@ function job(
       output: '',
       endedAt: null,
     },
-  } satisfies JarvObject<'job'>;
+  } satisfies ClientObject<'job'>;
 }
 
 describe('allJobs', () => {
   it('zeigt laufende Jobs zuerst, sonst das Neueste oben', () => {
-    const objects: ObjectMap = Object.fromEntries(
+    const objects: ClientObjectMap = Object.fromEntries(
       [
         job('alt', 'c1', 'done', '2026-01-01T10:00:00Z'),
         job('läuft', 'c1', 'running', '2026-01-01T09:00:00Z'),
