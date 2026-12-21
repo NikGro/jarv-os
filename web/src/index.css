@@ -264,65 +264,57 @@
   }
 }
 
-/* Let messages travel behind the controls. Equal padding keeps both ends readable.
-   Each mask samples a narrower band so text softens progressively as it leaves. */
+/* Only mask the blur layers. The messages retain their original luminance. */
 @media (forced-colors: none) {
-  .chat-viewport {
-    --under-header: min(2.5rem, 8dvh);
-    --under-composer: min(3.5rem, 9dvh);
-    margin-block: calc(-1 * var(--under-header)) calc(-1 * var(--under-composer));
-  }
-  .chat-history {
-    mask-image: linear-gradient(
-      to bottom,
-      transparent,
-      rgb(0 0 0 / 15%) calc(var(--under-header) * 0.55),
-      black calc(var(--under-header) + 1rem),
-      black calc(100% - var(--under-composer) - 1rem),
-      transparent calc(100% - var(--under-composer) * 0.72)
-    );
-    padding-block: var(--under-header) var(--under-composer);
-    scroll-padding-block: calc(var(--under-header) + 1rem) calc(var(--under-composer) + 1rem);
-  }
-  .chat-edge {
-    position: absolute;
-    inset-inline: 0;
-    z-index: 1;
-    pointer-events: none;
-    height: min(44%, calc(var(--overlap) + 2.75rem));
-    opacity: 0;
-  }
-  .chat-edge-top {
-    top: 0;
-    --overlap: var(--under-header);
-    --direction: to bottom;
-  }
-  .chat-edge-bottom {
-    bottom: 0;
-    --overlap: var(--under-composer);
-    --direction: to top;
-  }
-  .chat-viewport[data-top='true'] .chat-edge-top,
-  .chat-viewport[data-bottom='true'] .chat-edge-bottom {
-    opacity: 1;
-  }
   @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+    .chat-viewport {
+      margin-block: calc(-1 * var(--under-header)) calc(-1 * var(--under-composer));
+    }
+    .chat-history {
+      padding-block: var(--under-header) var(--under-composer);
+      scroll-padding-block: calc(var(--under-header) + 1rem) calc(var(--under-composer) + 1rem);
+    }
+    .chat-edge {
+      position: absolute;
+      inset-inline: 0;
+      z-index: 1;
+      pointer-events: none;
+      height: calc(var(--overlap) + 1.75rem);
+    }
+    .chat-edge-top {
+      top: 0;
+      --overlap: var(--under-header);
+      --direction: to top;
+    }
+    .chat-edge-bottom {
+      bottom: 0;
+      --overlap: var(--under-composer);
+      --direction: to bottom;
+    }
     .chat-edge::before,
-    .chat-edge::after {
+    .chat-edge::after,
+    .chat-edge > span {
       content: '';
       position: absolute;
       inset: 0;
-      -webkit-backdrop-filter: blur(var(--radius-edge));
-      backdrop-filter: blur(var(--radius-edge));
-      mask-image: linear-gradient(var(--direction), var(--falloff));
+      -webkit-backdrop-filter: blur(var(--edge-blur));
+      backdrop-filter: blur(var(--edge-blur));
+      mask-image: linear-gradient(var(--direction), transparent var(--start), black var(--end));
     }
     .chat-edge::before {
-      --radius-edge: 1.6px;
-      --falloff: black 48%, rgb(0 0 0 / 65%) 68%, transparent 100%;
+      --edge-blur: 1.5px;
+      --start: 0;
+      --end: 1.5rem;
+    }
+    .chat-edge > span {
+      --edge-blur: 5px;
+      --start: 0.6rem;
+      --end: 2.25rem;
     }
     .chat-edge::after {
-      --radius-edge: 8px;
-      --falloff: black 12%, rgb(0 0 0 / 88%) 31%, rgb(0 0 0 / 24%) 56%, transparent 72%;
+      --edge-blur: 18px;
+      --start: 1.5rem;
+      --end: 4.5rem;
     }
   }
 }

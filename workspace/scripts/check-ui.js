@@ -263,16 +263,43 @@ try {
           await history.evaluate((el) => {
             el.scrollTop = el.scrollHeight / 3;
           });
-          await p.locator('.chat-viewport[data-top=true][data-bottom=true]').waitFor();
           assert.ok(
-            await history.evaluate((el) =>
-              getComputedStyle(el).maskImage.includes('linear-gradient'),
-            ),
+            await history.evaluate((el) => {
+              const frame = el.parentElement;
+              const edges = frame.querySelectorAll('.chat-edge');
+              return (
+                getComputedStyle(el).maskImage === 'none' &&
+                edges.length === 2 &&
+                Array.from(edges).every((edge) =>
+                  ['::before', null, '::after'].every((pseudo) => {
+                    const style = pseudo
+                      ? getComputedStyle(edge, pseudo)
+                      : getComputedStyle(edge.firstElementChild);
+                    return (
+                      style.maskImage.includes('linear-gradient') &&
+                      style.backdropFilter.startsWith('blur(') &&
+                      style.backgroundColor === 'rgba(0, 0, 0, 0)'
+                    );
+                  }),
+                ) &&
+                Math.abs(
+                  el.getBoundingClientRect().top -
+                    frame.previousElementSibling.getBoundingClientRect().top,
+                ) < 1 &&
+                Math.abs(
+                  el.getBoundingClientRect().bottom -
+                    frame.nextElementSibling.getBoundingClientRect().bottom,
+                ) < 1
+              );
+            }),
           );
           await history.evaluate((el) => {
             el.scrollTop = el.scrollHeight;
           });
-          await p.locator('.chat-viewport[data-bottom=false]').waitFor();
+          await p.waitForFunction(() => {
+            const el = document.querySelector('.chat-history');
+            return el.scrollHeight - el.scrollTop - el.clientHeight < 1;
+          });
           await t.fill('Mehrzeiliger Entwurf\n'.repeat(10));
           limited = true;
           wire.send(JSON.stringify({ type: 'notify', topic: 'account' }));

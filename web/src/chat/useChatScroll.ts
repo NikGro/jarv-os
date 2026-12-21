@@ -9,7 +9,9 @@ export function useChatScroll(conversationId: string | undefined, targetId?: str
   const follow = useRef(true);
   const lastScrollTop = useRef(0);
   const [scrollState, setScrollState] = useState({ conversationId, atBottom: true });
-  const [edges, setEdges] = useState({ top: false, bottom: false });
+  const header = useRef<HTMLDivElement>(null);
+  const footer = useRef<HTMLDivElement>(null);
+  const viewport = useRef<HTMLDivElement>(null);
   const atBottom = scrollState.conversationId !== conversationId || scrollState.atBottom;
 
   function setAtBottom(value: boolean) {
@@ -21,13 +23,29 @@ export function useChatScroll(conversationId: string | undefined, targetId?: str
     element?.scrollTo({ top: element.scrollHeight, behavior });
   }, []);
 
-  const updateEdges = useCallback((element: HTMLDivElement) => {
-    const top = element.scrollTop > 2;
-    const bottom = element.scrollHeight - element.scrollTop - element.clientHeight > 2;
-    setEdges((current) =>
-      current.top === top && current.bottom === bottom ? current : { top, bottom },
-    );
-  }, []);
+  // The unmasked history runs behind the entire header and composer. Their actual
+  // heights include the optional creature, notices and multi-line drafts.
+  useLayoutEffect(() => {
+    const top = header.current;
+    const bottom = footer.current;
+    const frame = viewport.current;
+    if (!top || !bottom || !frame) return;
+    const measure = () => {
+      frame.style.setProperty('--under-header', String(top.getBoundingClientRect().height) + 'px');
+      frame.style.setProperty(
+        '--under-composer',
+        String(bottom.getBoundingClientRect().height) + 'px',
+      );
+      if (follow.current) scrollToBottom('auto');
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(top);
+    observer.observe(bottom);
+    return () => {
+      observer.disconnect();
+    };
+  }, [scrollToBottom]);
 
   // Beim Gesprächswechsel ans Ende springen und wieder mitlaufen.
   useLayoutEffect(() => {
@@ -42,28 +60,25 @@ export function useChatScroll(conversationId: string | undefined, targetId?: str
       lastScrollTop.current = 0;
       scrollToBottom('auto');
     }
-    if (scroller.current) updateEdges(scroller.current);
-  }, [conversationId, scrollToBottom, targetId, updateEdges]);
+  }, [conversationId, scrollToBottom, targetId]);
 
   // Wächst der Inhalt (Text, Widgets, Bilder), folgt der Verlauf, solange er unten stand.
   useEffect(() => {
     const element = content.current;
-    const viewport = scroller.current;
-    if (!element || !viewport) return;
+    const history = scroller.current;
+    if (!element || !history) return;
     const observer = new ResizeObserver(() => {
       if (follow.current) scrollToBottom('auto');
-      updateEdges(viewport);
     });
     observer.observe(element);
-    observer.observe(viewport);
+    observer.observe(history);
     return () => {
       observer.disconnect();
     };
-  }, [scrollToBottom, updateEdges]);
+  }, [scrollToBottom]);
 
   function onScroll(e: UIEvent<HTMLDivElement>) {
     const el = e.currentTarget;
-    updateEdges(el);
     const bottom = el.scrollHeight - el.scrollTop - el.clientHeight < BOTTOM_THRESHOLD;
     // Nur wer selbst nach oben scrollt, hält das Mitlaufen an. Ein eigener Sprung ans
     // Ende kann ankommen, nachdem der Inhalt schon weiter gewachsen ist.
@@ -84,5 +99,15 @@ export function useChatScroll(conversationId: string | undefined, targetId?: str
     scrollToBottom(reducedMotion ? 'auto' : 'smooth');
   }
 
-  return { scroller, content, atBottom, edges, onScroll, followNextMessage, jumpToBottom };
+  return {
+    scroller,
+    content,
+    atBottom,
+    header,
+    footer,
+    viewport,
+    onScroll,
+    followNextMessage,
+    jumpToBottom,
+  };
 }

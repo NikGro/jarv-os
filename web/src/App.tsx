@@ -95,7 +95,7 @@ function MobileNav({ current }: { current: View }) {
   const moreActive = moreViews.some((view) => view === current);
   return (
     <nav
-      className="shrink-0 bg-background px-3 pt-1.5 pb-[calc(0.5rem+env(safe-area-inset-bottom))] md:hidden"
+      className="shrink-0 px-3 pt-1.5 pb-[calc(0.5rem+env(safe-area-inset-bottom))] md:hidden"
       aria-label={t('nav.label')}
     >
       <div className="mx-auto flex max-w-md items-stretch rounded-3xl border bg-card p-1 shadow-sm">
@@ -126,6 +126,7 @@ export function App() {
   const moodLabel = t('creature.label', { name, mood: t(`creature.mood.${mood}`) });
   // Im Chat wacht das Wesen über dem Verlauf; oben in der Leiste steht es dann ruhig.
   const inChat = route.view === 'chat';
+  const navigation = <MobileNav current={route.view} />;
   useLayoutEffect(() => {
     const node = main.current;
     const frame = node?.parentElement;
@@ -195,7 +196,7 @@ export function App() {
           >
             {visited.chat !== undefined && (
               <Activity mode={route.view === 'chat' ? 'visible' : 'hidden'}>
-                <Chat creatureName={name} param={visited.chat} />
+                <Chat creatureName={name} param={visited.chat} navigation={inChat && navigation} />
               </Activity>
             )}
             {visited.triggers !== undefined && (
@@ -226,7 +227,7 @@ export function App() {
           </main>
         </div>
 
-        <MobileNav current={route.view} />
+        {!inChat && navigation}
       </div>
     </div>
   );
