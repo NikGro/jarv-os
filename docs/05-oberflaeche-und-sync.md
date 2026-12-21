@@ -326,7 +326,7 @@ Hauptoberfläche unter `http://jarv-os.local` und über Fernzugriff; als **PWA**
 
 ### Empfohlener und erweiterter Modus
 
-Die untere Navigation öffnet Chat, Auslöser und Arbeitsplatz direkt. **Mehr** öffnet eine Menüleiste mit Skills & Tools, Gedächtnis und Einstellungen. Im Chat haben Verlauf und Eingabebereich eigenen Platz. Wo weitere Nachrichten außerhalb des sichtbaren Bereichs liegen, blendet der Verlauf an der entsprechenden Kante weich aus.
+Die untere Navigation öffnet Chat, Auslöser und Arbeitsplatz direkt. **Mehr** öffnet direkt die Übersicht. Über den Einstellungen stehen die Karten für Gedächtnis mit Tresor sowie Skills & Tools. Im Chat haben Verlauf und Eingabebereich eigenen Platz. Wo weitere Nachrichten außerhalb des sichtbaren Bereichs liegen, blendet der Verlauf an der entsprechenden Kante weich aus.
 
 Unter **Einstellungen → Erweiterte Einstellungen** schaltet man die technische Bedienung frei. Modelle, Befehlsfreigaben, Wächterintervalle, Sprachdienste und Umzug erscheinen dann im erweiterten Bereich. Die hinterlegten Werte gelten in beiden Modi. **Auf Empfehlungen zurücksetzen** stellt die technischen Standardwerte wieder her und erhält bereits erteilte Freigaben sowie persönliche Vorlieben. Die Empfehlungen sind „Gefährliche“ für Befehle, lokale Sprachdienste, 30 Minuten für den Herzschlag, 60 Minuten für den Synchronitäts-Wächter, mittlere Eigeninitiative und die empfohlenen Modelle je Rolle.
 

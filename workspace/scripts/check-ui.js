@@ -173,25 +173,22 @@ try {
       await p.waitForTimeout(route.endsWith('creature') ? 2800 : 450);
       assert.deepEqual(errors, []);
       assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
-      if (route === 'settings' && width === 390) {
+      if (route === 'settings' && width < 768) {
         const nav = p.getByRole('navigation', { name: 'Hauptnavigation' });
-        const more = nav.getByRole('button', { name: 'Mehr' });
-        await more.focus();
+        const more = nav.getByRole('link', { name: 'Mehr' });
+        const overview = p.getByRole('navigation', { name: 'Mehr', exact: true });
+        await overview.getByRole('link', { name: 'Werkzeuge' }).click();
+        await p.waitForURL('**/#skills/tools');
         await more.press('Enter');
-        const menu = p.getByRole('dialog', { name: 'Mehr' });
-        await menu.getByRole('link', { name: 'Skills & Tools' }).waitFor();
-        await menu.getByRole('link', { name: 'Gedächtnis' }).waitFor();
-        await p.keyboard.press('Escape');
-        await menu.waitFor({ state: 'hidden' });
-        assert.ok(await more.evaluate((button) => document.activeElement === button));
+        await p.waitForURL('**/#settings');
+        assert.equal(await p.getByRole('dialog').count(), 0);
+        await overview.getByRole('link', { name: 'Entscheidungen' }).click();
+        await p.waitForURL('**/#memory/decisions');
         await more.click();
-        await menu.getByRole('link', { name: 'Einstellungen' }).click();
-        await menu.waitFor({ state: 'hidden' });
-        const settings = p.getByRole('navigation', { name: 'Einstellungen' });
-        await settings.getByRole('link', { name: 'Tresor', exact: true }).click();
+        await overview.getByRole('link', { name: 'Tresor', exact: true }).click();
         await p.getByRole('heading', { name: 'Tresor', exact: true }).first().waitFor();
         await p.getByRole('link', { name: 'Zurück', exact: true }).click();
-        await settings.getByRole('link', { name: 'Tresor', exact: true }).waitFor();
+        await overview.getByRole('link', { name: 'Tresor', exact: true }).waitFor();
       }
       if (route === 'chat') {
         const t = p.locator('textarea:visible').first();

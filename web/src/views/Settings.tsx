@@ -4,6 +4,10 @@ import type { ThemePreference } from '@jarvos/theme';
 import {
   LoaderCircle,
   ArrowLeft,
+  Blocks,
+  Brain,
+  ListChecks,
+  Wrench,
   Bell,
   ChevronRight,
   Clock,
@@ -240,7 +244,66 @@ function sectionLabel(section: SettingsSection): MessageKey {
   return section === 'advanced' ? 'settings.advanced.title' : `settings.section.${section}`;
 }
 
-/** Am Desktop bleibt die Navigation sichtbar. Mobil führt jede Zeile direkt in den Bereich. */
+function MenuLink({
+  href,
+  label,
+  icon: Icon,
+  active = false,
+}: {
+  href: string;
+  label: MessageKey;
+  icon: LucideIcon;
+  active?: boolean;
+}) {
+  const { t } = useI18n();
+  return (
+    <Button
+      asChild
+      variant={active ? 'secondary' : 'ghost'}
+      className="h-auto min-h-11 w-full justify-start gap-3 px-2 py-1.5 text-left whitespace-normal"
+    >
+      <a href={href} aria-current={active ? 'page' : undefined}>
+        <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
+          <Icon aria-hidden="true" />
+        </span>
+        <span className="min-w-0 flex-1">{t(label)}</span>
+        <ChevronRight className="size-4 text-muted-foreground md:hidden" aria-hidden="true" />
+      </a>
+    </Button>
+  );
+}
+
+function MoreSections() {
+  const { t } = useI18n();
+  return (
+    <nav aria-label={t('nav.more')} className="grid gap-5 md:hidden">
+      <section className="grid gap-3">
+        <h2 className="text-xl font-semibold tracking-tight">{t('nav.memory')}</h2>
+        <Card className="gap-0.5 p-1.5">
+          <MenuLink href={routeHref('memory', 'memory')} icon={Brain} label="memory.tab.memory" />
+          <MenuLink
+            href={routeHref('memory', 'decisions')}
+            icon={ListChecks}
+            label="memory.tab.decisions"
+          />
+          <MenuLink
+            href={routeHref('settings', 'vault')}
+            icon={LockKeyhole}
+            label="settings.section.vault"
+          />
+        </Card>
+      </section>
+      <section className="grid gap-3">
+        <h2 className="text-xl font-semibold tracking-tight">{t('nav.skills')}</h2>
+        <Card className="gap-0.5 p-1.5">
+          <MenuLink href={routeHref('skills')} icon={Blocks} label="skills.tab.skills" />
+          <MenuLink href={routeHref('skills', 'tools')} icon={Wrench} label="skills.tab.tools" />
+        </Card>
+      </section>
+    </nav>
+  );
+}
+
 function SectionNav({
   sections,
   active,
@@ -248,35 +311,18 @@ function SectionNav({
   sections: readonly SettingsSection[];
   active: SettingsSection | null;
 }) {
-  const { t } = useI18n();
   return (
     <ul className="grid gap-0.5">
-      {sections.map((section) => {
-        const Icon = sectionIcons[section];
-        return (
-          <li key={section}>
-            <Button
-              asChild
-              variant={active === section ? 'secondary' : 'ghost'}
-              className="h-auto min-h-11 w-full justify-start gap-3 px-2 py-1.5 text-left whitespace-normal"
-            >
-              <a
-                href={routeHref('settings', section)}
-                aria-current={active === section ? 'page' : undefined}
-              >
-                <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
-                  <Icon aria-hidden="true" />
-                </span>
-                <span className="min-w-0 flex-1">{t(sectionLabel(section))}</span>
-                <ChevronRight
-                  className="size-4 text-muted-foreground md:hidden"
-                  aria-hidden="true"
-                />
-              </a>
-            </Button>
-          </li>
-        );
-      })}
+      {sections.map((section) => (
+        <li key={section} className={section === 'vault' ? 'max-md:hidden' : undefined}>
+          <MenuLink
+            href={routeHref('settings', section)}
+            label={sectionLabel(section)}
+            icon={sectionIcons[section]}
+            active={active === section}
+          />
+        </li>
+      ))}
     </ul>
   );
 }
@@ -336,7 +382,9 @@ export function Settings({
       )}
     >
       <div className={cn('grid gap-4 md:sticky md:top-0', chosen && 'max-md:hidden')}>
-        <h1 className="text-2xl font-semibold tracking-tight">{t('settings.title')}</h1>
+        <h1 className="sr-only md:hidden">{t('nav.more')}</h1>
+        <MoreSections />
+        <h2 className="text-xl font-semibold tracking-tight md:text-2xl">{t('settings.title')}</h2>
         <nav className="grid gap-3" aria-label={t('settings.title')}>
           <Card className="p-1.5">
             <SectionNav sections={personalSections} active={chosen} />

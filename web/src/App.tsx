@@ -1,4 +1,4 @@
-import { Activity, useState } from 'react';
+import { Activity, useLayoutEffect, useRef, useState } from 'react';
 import type { MessageKey } from '@jarvos/i18n';
 import { objectsOfKind } from '@jarvos/sdk';
 import {
@@ -15,8 +15,6 @@ import {
 } from 'lucide-react';
 import { ConversationList } from '@/chat/ConversationList';
 import { IconButton } from '@/components/icon-button';
-import { Button } from '@/components/ui/button';
-import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { Creature } from '@/creature/Creature';
 import { Presence } from '@/creature/Presence';
 import { useMood } from '@/creature/useMood';
@@ -34,17 +32,15 @@ import { Skills } from '@/views/Skills';
 import { Settings } from '@/views/Settings';
 import { Workspace } from '@/views/Workspace';
 
-/** Navigation; `short` ist die Beschriftung in der schmalen Leiste am Handy. */
 /** `main`: der wichtigste Ort; im Menü unten auf dem Handy ist er immer leicht hervorgehoben. */
-const nav: Record<View, { key: MessageKey; short?: MessageKey; icon: LucideIcon; main?: boolean }> =
-  {
-    chat: { key: 'nav.chat', icon: MessageCircle, main: true },
-    triggers: { key: 'nav.triggers', icon: Zap },
-    skills: { key: 'nav.skills', icon: Blocks },
-    workspace: { key: 'nav.workspace', icon: SquareTerminal },
-    memory: { key: 'nav.memory', icon: Brain },
-    settings: { key: 'nav.settings', short: 'nav.settings.short', icon: SettingsIcon },
-  };
+const nav: Record<View, { key: MessageKey; icon: LucideIcon; main?: boolean }> = {
+  chat: { key: 'nav.chat', icon: MessageCircle, main: true },
+  triggers: { key: 'nav.triggers', icon: Zap },
+  skills: { key: 'nav.skills', icon: Blocks },
+  workspace: { key: 'nav.workspace', icon: SquareTerminal },
+  memory: { key: 'nav.memory', icon: Brain },
+  settings: { key: 'nav.settings', icon: SettingsIcon },
+};
 
 function ThemeToggle({ className }: { className?: string }) {
   const { t } = useI18n();
@@ -63,7 +59,9 @@ function ThemeToggle({ className }: { className?: string }) {
 
 function NavLink({ view, active, compact }: { view: View; active: boolean; compact?: boolean }) {
   const { t } = useI18n();
-  const { key, short, icon: Icon, main = false } = nav[view];
+  const more = compact && view === 'settings';
+  const { key, icon, main = false } = nav[view];
+  const Icon = more ? Ellipsis : icon;
   return (
     <a
       href={routeHref(view)}
@@ -84,7 +82,7 @@ function NavLink({ view, active, compact }: { view: View; active: boolean; compa
       ) : (
         <Icon className={cn('size-4.5 shrink-0', active && 'text-primary')} />
       )}
-      <span className="max-w-full truncate">{t(compact && short ? short : key)}</span>
+      <span className="max-w-full truncate">{t(more ? 'nav.more' : key)}</span>
     </a>
   );
 }
@@ -104,59 +102,7 @@ function MobileNav({ current }: { current: View }) {
         {mobileViews.map((view) => (
           <NavLink key={view} view={view} active={current === view} compact />
         ))}
-        <Sheet>
-          <SheetTrigger asChild>
-            <Button
-              variant="ghost"
-              className={cn(
-                'group h-auto min-w-0 flex-1 flex-col gap-1 rounded-2xl px-0 py-1.5 text-[10px] text-muted-foreground',
-                moreActive && 'font-semibold text-foreground',
-              )}
-            >
-              <span
-                className={cn(
-                  'grid h-7 w-12 max-w-full place-items-center rounded-full',
-                  moreActive && 'bg-primary/15 text-primary',
-                )}
-              >
-                <Ellipsis className="size-5" aria-hidden="true" />
-              </span>
-              <span className="max-w-full truncate">{t('nav.more')}</span>
-            </Button>
-          </SheetTrigger>
-          <SheetContent
-            side="bottom"
-            closeLabel={t('common.close')}
-            aria-describedby={undefined}
-            className="mx-auto max-w-lg gap-3 bg-card pb-[max(1rem,env(safe-area-inset-bottom))]"
-          >
-            <SheetTitle className="px-2 pt-1">{t('nav.more')}</SheetTitle>
-            <ul className="grid gap-1 overflow-y-auto rounded-xl border p-1">
-              {moreViews.map((view) => {
-                const { key, icon: Icon } = nav[view];
-                return (
-                  <li key={view}>
-                    <SheetClose asChild>
-                      <Button
-                        asChild
-                        variant={current === view ? 'secondary' : 'ghost'}
-                        className="h-auto min-h-11 w-full justify-start gap-3 whitespace-normal"
-                      >
-                        <a
-                          href={routeHref(view)}
-                          aria-current={current === view ? 'page' : undefined}
-                        >
-                          <Icon className="text-primary" aria-hidden="true" />
-                          {t(key)}
-                        </a>
-                      </Button>
-                    </SheetClose>
-                  </li>
-                );
-              })}
-            </ul>
-          </SheetContent>
-        </Sheet>
+        <NavLink view="settings" active={moreActive} compact />
       </div>
     </nav>
   );
@@ -166,6 +112,10 @@ export function App() {
   const { t } = useI18n();
   const { objects } = useJarvState();
   const route = useRoute();
+  const main = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    if (route.view === 'settings') main.current?.scrollTo(0, 0);
+  }, [route.view, route.param]);
   // Besuchte Ansichten behalten ihren Zustand. Unsichtbare Ansichten pausieren ihre Effekte.
   const [visited, setVisited] = useState<Partial<Record<View, string | null>>>({});
   if (visited[route.view] !== route.param) setVisited({ ...visited, [route.view]: route.param });
@@ -208,7 +158,10 @@ export function App() {
           </header>
         )}
 
-        <main className={cn('min-h-0 flex-1', inChat ? 'overflow-hidden' : 'overflow-y-auto')}>
+        <main
+          ref={main}
+          className={cn('min-h-0 flex-1', inChat ? 'overflow-hidden' : 'overflow-y-auto')}
+        >
           {visited.chat !== undefined && (
             <Activity mode={route.view === 'chat' ? 'visible' : 'hidden'}>
               <Chat creatureName={name} param={visited.chat} />
