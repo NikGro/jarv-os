@@ -72,7 +72,7 @@ Unter `http://<rechner>:8040` ein Konto anlegen. Jede Installation gehört einer
 Beim Einrichten oder unter **Mehr → Einstellungen → KI-Anbieter** einen Anbieter auswählen.
 
 - **Claude** über die geführte Anmeldung oder ein eigenes Setup-Token verbinden.
-- **ChatGPT** verwendet den offiziellen Codex-Client. Die Geräteanmeldung muss für das Konto erlaubt sein. Nur den selbst angeforderten Code bei OpenAI eingeben, danach in Jarv-OS „Prüfen und aktivieren“ wählen. Hintergrundarbeit zählt zum Codex-Kontingent.
+- **ChatGPT** verwendet den offiziellen Codex-Client. Die Geräteanmeldung muss für das Konto erlaubt sein. Nur den selbst angeforderten Code bei OpenAI eingeben, danach zu Jarv-OS zurückkehren. Die Verbindung wird nach Bestätigung automatisch aktiviert. Hintergrundarbeit zählt zum Codex-Kontingent.
 - **Gemini** verwendet die Google-API. Ein eigenes Google-Cloud-Projekt mit aktivierter Gemini API und einen OAuth-Webclient einrichten. Die angezeigte Rückleitung `https://<host>/connect/gemini` registrieren. HTTP ist nur auf localhost oder 127.0.0.1 möglich. Projekt-ID, Client-ID und Client-Secret eintragen, bei Google anmelden und in Jarv-OS bestätigen.
 - Alternativ unterstützen OpenAI und Google einen **API-Schlüssel**. API-Aufrufe können auch im Hintergrund Kosten verursachen. Chat-Abos decken diese Kosten nicht ab.
 

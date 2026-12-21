@@ -123,8 +123,8 @@ export function Chat({ creatureName, param }: { creatureName: string; param: str
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <header className="flex shrink-0 items-center gap-1 px-3 pt-2 md:px-6 md:pt-4">
+    <div className="isolate flex h-full min-h-0 flex-col">
+      <header className="relative z-10 flex shrink-0 items-center gap-1 px-3 pt-2 md:px-6 md:pt-4">
         <IconButton
           icon={Menu}
           label={t('chat.conversations')}
@@ -133,7 +133,7 @@ export function Chat({ creatureName, param }: { creatureName: string; param: str
             setDrawerOpen(true);
           }}
         />
-        <h1 className="min-w-0 flex-1 truncate text-center text-sm font-medium text-muted-foreground md:text-left">
+        <h1 className="min-w-0 flex-1 truncate text-center text-sm font-semibold text-foreground md:text-left">
           {conversation?.data.kind === 'main'
             ? t('chat.main')
             : conversation?.data.title || t('chat.untitled')}
@@ -141,7 +141,11 @@ export function Chat({ creatureName, param }: { creatureName: string; param: str
         <Plan creatureName={creatureName} />
         <ConnectionBadge className="md:hidden" />
       </header>
-      {place === 'top' && <Watcher name={creatureName} />}
+      {place === 'top' && (
+        <div className="relative z-10">
+          <Watcher name={creatureName} />
+        </div>
+      )}
 
       <Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>
         <SheetContent side="left" closeLabel={t('common.close')} className="gap-2 pt-5">
@@ -157,14 +161,15 @@ export function Chat({ creatureName, param }: { creatureName: string; param: str
       </Sheet>
 
       <div
-        className="scroll-edges relative flex min-h-0 flex-1 flex-col"
+        className="chat-viewport relative flex min-h-0 flex-1 flex-col"
         data-top={edges.top}
         data-bottom={edges.bottom}
       >
+        <div aria-hidden="true" className="chat-edge chat-edge-top" />
+        <div aria-hidden="true" className="chat-edge chat-edge-bottom" />
         <div
           ref={scroller}
           className="chat-history min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]"
-
           onScroll={onScroll}
         >
           <div ref={content} className="mx-auto w-full max-w-3xl px-4 py-4 md:px-6">
@@ -241,17 +246,15 @@ export function Chat({ creatureName, param }: { creatureName: string; param: str
           </div>
         </div>
       </div>
-      <div className="relative mx-auto grid w-full max-w-3xl min-w-0 shrink-0 gap-1.5 px-3 pt-1.5 pb-3 md:px-6 md:pb-4">
+      <div className="relative z-10 mx-auto grid w-full max-w-3xl min-w-0 shrink-0 gap-1.5 px-3 pt-1.5 pb-3 md:px-6 md:pb-4">
         {!atBottom && (
-          <Button
+          <IconButton
+            icon={ArrowDown}
+            label={t('chat.jump')}
             variant="secondary"
-            size="sm"
-            className="absolute -top-11 left-1/2 -translate-x-1/2 rounded-full border shadow-md"
+            className="absolute -top-11 left-1/2 -translate-x-1/2 border bg-background/85 text-foreground shadow-md backdrop-blur-xl"
             onClick={jumpToBottom}
-          >
-            <ArrowDown />
-            {t('chat.jump')}
-          </Button>
+          />
         )}
         <InstallHint />
         <LimitBanner />

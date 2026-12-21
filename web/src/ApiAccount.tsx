@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffectEvent, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ExternalLink, Unplug } from 'lucide-react';
 import type { AccountStatus, LoginChallenge } from '@jarvos/schema';
 import { Button } from '@/components/ui/button';
@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Field } from '@/components/field';
 import { ErrorNote } from '@/components/error-note';
 import { useI18n } from '@/i18n';
+import { useJarvState } from '@/jarv';
 import { useAction } from '@/useAction';
 
 type Provider = 'openai' | 'gemini';
@@ -122,6 +123,36 @@ function ProviderForm({
   const redirect = location.origin + '/connect/gemini';
   const secure =
     location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname);
+  const { status } = useJarvState();
+  const checking = useRef(false);
+  const connected = useEffectEvent(() => onConnected?.());
+  // Only the tab that initiated device authorization can complete this challenge.
+  // Pause in the background and resume when returning from OpenAI or reconnecting.
+  useEffect(() => {
+    if (!chat || !challenge || status !== 'online' || busy) return;
+    let active = true;
+    const poll = async () => {
+      if (document.hidden || checking.current) return;
+      checking.current = true;
+      const ok = await attempt(() =>
+        client.request('account.provider.finish', { id: challenge.id, cancel: false }),
+      );
+      checking.current = false;
+      if (!active || ok === false) return;
+      setChallenge(null);
+      if (ok) connected();
+    };
+    const resume = () => {
+      void poll();
+    };
+    const timer = window.setInterval(resume, 2000);
+    document.addEventListener('visibilitychange', resume);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', resume);
+    };
+  }, [attempt, busy, challenge, chat, client, status]);
   const finish = async (cancel: boolean) => {
     if (!challenge) return;
     setBusy(true);
@@ -151,21 +182,28 @@ function ProviderForm({
             <ExternalLink />
           </a>
         </Button>
+        {chat && (
+          <p role="status" className="text-sm text-muted-foreground">
+            {t('api.waitChat')}
+          </p>
+        )}
         {waiting && (
           <p role="status" className="text-sm">
             {t('api.waiting')}
           </p>
         )}
         <div className="flex flex-wrap gap-2">
-          <Button
-            variant="secondary"
-            disabled={busy}
-            onClick={() => {
-              void finish(false);
-            }}
-          >
-            {t('api.activate')}
-          </Button>
+          {!chat && (
+            <Button
+              variant="secondary"
+              disabled={busy}
+              onClick={() => {
+                void finish(false);
+              }}
+            >
+              {t('api.activate')}
+            </Button>
+          )}
           <Button
             variant="ghost"
             disabled={busy}

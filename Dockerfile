@@ -80,7 +80,12 @@ COPY packages packages
 COPY core core
 COPY tools tools
 COPY --from=web /app/web/dist web/dist
-RUN apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/lib/apt/lists/*
+# Codex uses the system trust store for device authorization and model requests.
+RUN apt-get update \
+  && apt-get upgrade -y --no-install-recommends \
+  && apt-get install -y --no-install-recommends ca-certificates \
+  && test -s /etc/ssl/certs/ca-certificates.crt \
+  && rm -rf /var/lib/apt/lists/*
 
 ENV NODE_ENV=production \
     JARVOS_DATA_DIR=/data \

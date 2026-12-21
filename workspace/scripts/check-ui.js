@@ -1,4 +1,4 @@
-/* global document, location, innerWidth, innerHeight, MutationObserver */
+/* global getComputedStyle, document, location, innerWidth, innerHeight, MutationObserver */
 import { chromium } from 'playwright-core';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -44,6 +44,7 @@ try {
       notify,
       wire,
       limited = false,
+      deviceChecks = 0,
       summaryCalls = 0;
     await p.routeWebSocket(/.*/, (ws) => {
       wire = ws;
@@ -84,7 +85,8 @@ try {
               params?.provider === 'chatgpt'
                 ? { id: 'test', code: 'TEST-ONLY', url: 'https://auth.openai.com/codex/device' }
                 : { id: 'test', url: 'https://accounts.google.com/' },
-            'account.provider.finish': false,
+            'account.provider.finish':
+              method === 'account.provider.finish' && !params.cancel && ++deviceChecks === 2,
             'account.status': { state: 'missing', limit: limited ? { until: null } : null },
             'history.search': params?.query
               ? [
@@ -218,9 +220,13 @@ try {
         await panel.getByRole('checkbox').check();
         await panel.getByRole('button', { name: 'Mit ChatGPT anmelden' }).click();
         await panel.getByText('TEST-ONLY').waitFor();
-        await panel.getByRole('button', { name: 'Prüfen und aktivieren' }).click();
         await panel.getByRole('status').waitFor();
-        await panel.getByRole('button', { name: 'Abbrechen' }).click();
+        if (width === 390) {
+          await panel.getByText('TEST-ONLY').waitFor({ state: 'hidden' });
+          assert.equal(deviceChecks, 2);
+        } else {
+          await panel.getByRole('button', { name: 'Abbrechen' }).click();
+        }
         await p.getByRole('tab', { name: 'Gemini', exact: true }).click();
         await panel.getByLabel('Google Cloud-Projekt-ID').fill('jarv-test');
         await panel.getByLabel('OAuth Client ID').fill('test.apps.googleusercontent.com');
@@ -253,6 +259,20 @@ try {
       if (route === 'chat') {
         const t = p.locator('textarea:visible').first();
         if (width === 390) {
+          const history = p.locator('.chat-history:visible');
+          await history.evaluate((el) => {
+            el.scrollTop = el.scrollHeight / 3;
+          });
+          await p.locator('.chat-viewport[data-top=true][data-bottom=true]').waitFor();
+          assert.ok(
+            await history.evaluate((el) =>
+              getComputedStyle(el).maskImage.includes('linear-gradient'),
+            ),
+          );
+          await history.evaluate((el) => {
+            el.scrollTop = el.scrollHeight;
+          });
+          await p.locator('.chat-viewport[data-bottom=false]').waitFor();
           await t.fill('Mehrzeiliger Entwurf\n'.repeat(10));
           limited = true;
           wire.send(JSON.stringify({ type: 'notify', topic: 'account' }));
@@ -266,8 +286,11 @@ try {
             const composer = document.querySelector('textarea');
             return (
               composer &&
-              history.getBoundingClientRect().bottom <= composer.getBoundingClientRect().top &&
-              last.getBoundingClientRect().bottom <= history.getBoundingClientRect().bottom + 1
+              last.getBoundingClientRect().bottom <= composer.getBoundingClientRect().top &&
+              last.getBoundingClientRect().bottom <=
+                history.getBoundingClientRect().bottom -
+                  parseFloat(getComputedStyle(history).paddingBottom) +
+                  1
             );
           });
         }
