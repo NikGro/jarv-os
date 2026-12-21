@@ -5,7 +5,9 @@ import type { JarvObject, Proactivity } from '@jarvos/schema';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Jobs } from '../jobs.js';
 import { Store } from '../store.js';
-import { EventWatcher } from './event-watcher.js';
+import { EventWatcher, type EventWatcherOptions } from './event-watcher.js';
+import { discoverEvents } from './event-discovery.js';
+import { defineTool } from './provider.js';
 import type { AgentOutput, AgentProvider, AgentRunInput } from './provider.js';
 
 /** Ein Anbieter, der Mails mit „Rechnung“ für wichtig hält. */
@@ -13,7 +15,15 @@ class FilterProvider implements AgentProvider {
   readonly runs: AgentRunInput[] = [];
   async *run(input: AgentRunInput): AsyncIterable<AgentOutput> {
     this.runs.push(input);
-    if (input.prompt.includes('Rechnung')) {
+    const reporter = input.tools.find(({ name }) => name === 'select_upcoming_event');
+    if (reporter) {
+      const reader = input.tools.find(({ name }) => name === 'list_calendar_events');
+      const output = await reader?.run({}, input.context);
+      if (output) {
+        const [record] = JSON.parse(output) as { key: string; seen: boolean }[];
+        if (record && !record.seen) await reporter.run({ key: record.key }, input.context);
+      }
+    } else if (input.prompt.includes('Rechnung')) {
       await input.tools[0]?.run({ note: 'An invoice is due.' }, input.context);
     }
     yield { type: 'done', sessionId: 'einmalig' };
@@ -28,6 +38,7 @@ function setup(
   proactivity: Proactivity = 'medium',
   dir?: string,
   receive?: (id: string) => boolean,
+  discovery?: EventWatcherOptions['discovery'],
 ) {
   const store = new Store(':memory:');
   const provider = new FilterProvider();
@@ -38,6 +49,7 @@ function setup(
   const woken: { owner: string; title: string; text: string; payload: string }[] = [];
   const watcher = new EventWatcher({
     ...(dir ? { dir } : {}),
+    ...(discovery ? { discovery } : {}),
     provider,
     jobs: new Jobs({ store, open: null }),
     ready: () => true,
@@ -61,6 +73,80 @@ function setup(
     jobs,
   };
 }
+
+const calendar = defineTool({
+  name: 'list_calendar_events',
+  description: 'Read calendar events',
+  input: {},
+  run: () => JSON.stringify([{ id: 'a', account: 'anna', title: 'Rechnung vorbereiten' }]),
+});
+
+it('prüft kommende Ereignisse stündlich, übergibt sie dem Eingang und merkt sie sich nach Neustart', async () => {
+  vi.useFakeTimers({ now: new Date('2026-06-01T10:00:00Z') });
+  const dir = mkdtempSync(join(tmpdir(), 'jarv-discovery-'));
+  const discovery = {
+    owner: () => 'anna',
+    intervalMinutes: () => 60,
+    sources: (owner: string) => ({ owner, tools: [calendar], skills: [] }),
+  };
+  const first = setup('medium', dir, undefined, discovery);
+  try {
+    await first.watcher.discover();
+    await first.watcher.discover();
+    expect(first.provider.runs).toHaveLength(1);
+    expect(first.woken).toHaveLength(0);
+    first.watcher.close();
+
+    const next = setup('medium', dir, undefined, discovery);
+    try {
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(next.woken).toHaveLength(1);
+      expect(next.provider.runs[0]?.prompt).toContain('Mails der Bank nicht melden.');
+      await vi.advanceTimersByTimeAsync(59 * 60_000);
+      await next.watcher.discover();
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(next.provider.runs).toHaveLength(2);
+      expect(next.woken).toHaveLength(1);
+    } finally {
+      next.watcher.close();
+    }
+  } finally {
+    first.watcher.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+it('bietet bei der Ereignissuche keine Schreibwerkzeuge an und akzeptiert nur gelesene Schlüssel', async () => {
+  const write = vi.fn(() => 'geschrieben');
+  const provider: AgentProvider = {
+    async *run(input) {
+      expect(input.tools.map(({ name }) => name)).toEqual([
+        'list_calendar_events',
+        'select_upcoming_event',
+      ]);
+      await input.tools[1]?.run({ key: 'a'.repeat(64) }, input.context);
+      yield { type: 'done', sessionId: 'test' };
+    },
+  };
+  const result = await discoverEvents(
+    provider,
+    {
+      owner: 'anna',
+      skills: [],
+      tools: [
+        calendar,
+        defineTool({ name: 'create_calendar_event', description: 'Write', input: {}, run: write }),
+      ],
+    },
+    'chat',
+    '',
+    new Set(),
+    new Date(),
+    new AbortController().signal,
+  );
+  expect(result).toEqual([]);
+  expect(write).not.toHaveBeenCalled();
+});
 
 describe('Ereignis-Wächter', () => {
   it('weckt den Agenten nur für Wichtiges', async () => {

@@ -20,6 +20,7 @@ const TICK_MS = 20_000;
 const CATCH_UP_MS = 60 * 60_000;
 /** Mindestabstand zwischen zwei Aufrufen desselben Webhooks. */
 const WEBHOOK_COOLDOWN_MS = 60_000;
+const SCHEDULE_BATCH_MS = 60_000;
 const TRUNCATED = '\n… [payload truncated]';
 /** So viele Abläufe desselben Auslösers laufen höchstens gleichzeitig. */
 export const MAX_RUNS = 3;
@@ -165,8 +166,8 @@ export class Proactive {
 
   /** Führt fällige Zeitpläne aus und schlägt, wenn es Zeit ist. */
   tick(): void {
-    this.#drainDeferred();
     const now = this.#now();
+    this.#drainDeferred(now.getTime());
     for (const schedule of this.#schedules()) {
       if (this.#discardClosedTaskSchedule(schedule)) continue;
       const { enabled, nextRunAt } = schedule.data;
@@ -177,7 +178,7 @@ export class Proactive {
         else this.#plan(schedule, true);
         continue;
       }
-      this.#run(schedule, now);
+      this.#run(schedule, now, true);
     }
     for (const id of this.#webhooks.keys()) {
       const hook = this.#store.get(id) as Webhook | undefined;
@@ -187,21 +188,28 @@ export class Proactive {
     this.#heartbeat(now);
   }
 
-  #drainDeferred(): void {
+  #drainDeferred(now: number): void {
     if (!this.#ready() || this.#limited()) return;
     try {
       this.#deferred.drain((batch, payload) => {
         if (this.#store.get(batch.conversationId)?.kind !== 'conversation') return;
+        if (batch.single) {
+          const { title, text, id, payload: details } = batch.single;
+          this.#postEvent(batch.conversationId, 'schedule', title, text, id, details, batch.id);
+          return;
+        }
         this.#postEvent(
           batch.conversationId,
           'schedule',
-          'Auslöser',
-          `${String(batch.count)} queued trigger requests became ready after the usage limit. Review the attached requests in order.`,
+          batch.readyAt === undefined ? 'Auslöser' : 'Zeit-Auslöser',
+          batch.readyAt === undefined
+            ? `${String(batch.count)} queued trigger requests became ready after the usage limit. Review the attached requests in order.`
+            : `${String(batch.count)} scheduled requests arrived within one minute. Review the attached requests in order.`,
           null,
           payload,
           batch.id,
         );
-      });
+      }, now);
     } catch (error) {
       console.error('Vorgemerkte Auslöser werden erneut zugestellt', error);
     }
@@ -326,7 +334,7 @@ export class Proactive {
     return true;
   }
 
-  #run(schedule: Schedule, now: Date): void {
+  #run(schedule: Schedule, now: Date, scheduled = false): void {
     const { repeat } = schedule.data;
     const next =
       repeat.type === 'interval'
@@ -348,7 +356,7 @@ export class Proactive {
       return;
     }
     this.#update(schedule.id, changes);
-    this.#fire(schedule.id, null);
+    this.#fire(schedule.id, null, scheduled);
   }
 
   /**
@@ -358,7 +366,7 @@ export class Proactive {
    * seine Daten dem Ereignis-Wächter. Was der Ablauf sonst ausgibt,
    * bleibt im Arbeitsplatz. Endet er mit Fehler, steht der Grund am Auslöser.
    */
-  #fire(id: string, payload: string | null): void {
+  #fire(id: string, payload: string | null, scheduled = false): void {
     const trigger = this.#store.get(id) as Trigger | undefined;
     if (!trigger || !isTrigger(trigger)) return;
     if (!this.#open) {
@@ -401,13 +409,22 @@ export class Proactive {
           const current = this.#store.get(id) as Trigger | undefined;
           if (!current || !isTrigger(current) || !current.data.enabled) return;
           const { owner, title } = current.data;
-          const details = data ?? payload;
-          if (this.#limited()) {
+          const details = (data ?? payload)?.slice(0, PAYLOAD_LIMIT) ?? null;
+          const limited = this.#limited();
+          if (limited || scheduled) {
             const conversationId = this.#mainConversation(owner);
             if (conversationId)
               this.#deferred.enqueue(
                 conversationId,
                 JSON.stringify({ source: current.kind, title, text, payload: details }),
+                !limited && scheduled
+                  ? {
+                      readyAt:
+                        (Math.floor(this.#now().getTime() / SCHEDULE_BATCH_MS) + 1) *
+                        SCHEDULE_BATCH_MS,
+                      prompt: { id, title, text, payload: details },
+                    }
+                  : undefined,
               );
           } else {
             this.event(owner, current.kind, title, text, id, details);

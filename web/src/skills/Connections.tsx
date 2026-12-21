@@ -1,6 +1,6 @@
 import { ConnectorProvider, type JarvObject } from '@jarvos/schema';
 import { objectsOfKind } from '@jarvos/sdk';
-import { ExternalLink, Plus } from 'lucide-react';
+import { ExternalLink, Plus, Zap } from 'lucide-react';
 import { useState, type SubmitEvent } from 'react';
 import { PasswordField } from '@/auth';
 import { ConfirmButton } from '@/components/confirm-button';
@@ -17,6 +17,16 @@ import { useJarvState, useRemote } from '@/jarv';
 import { useAction } from '@/useAction';
 
 type Connector = JarvObject<'connector'>;
+
+function InstantBadge() {
+  const { t } = useI18n();
+  return (
+    <Badge variant="soft">
+      <Zap aria-hidden="true" />
+      {t('connectors.instant')}
+    </Badge>
+  );
+}
 
 function ConnectorRow({ connector }: { connector: Connector }) {
   const { t } = useI18n();
@@ -45,6 +55,7 @@ function ConnectorRow({ connector }: { connector: Connector }) {
           }
         />
       </div>
+      {state === 'connected' && services.length > 0 && <InstantBadge />}
       {state === 'failed' && connector.data.error && (
         <p className="text-sm break-words text-destructive">{connector.data.error}</p>
       )}
@@ -245,6 +256,7 @@ export function Connections({ catalog }: { catalog: boolean }) {
                   <p className="text-sm leading-relaxed text-muted-foreground">
                     {t(`connectors.about.${provider}`)}
                   </p>
+                  <InstantBadge />
                   <div className="mt-auto flex flex-col gap-2">
                     {enabled === false && (
                       <span className="text-xs text-muted-foreground">

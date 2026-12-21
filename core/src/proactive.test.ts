@@ -138,6 +138,40 @@ describe('Proaktivität', () => {
     expect(events()[0]?.data.event?.payload).toContain('Zweiter Auftrag');
   });
 
+  it('bündelt automatische Zeit-Auslöser einer Minute je Gespräch in einem Modellauftrag', async () => {
+    const workspace = fakeWorkspace({ auto: false });
+    const { store, proactive, advance, events } = setup(undefined, true, workspace.open);
+    proactive.start();
+    for (const title of ['Erster Auftrag', 'Zweiter Auftrag']) {
+      store.dispatch(
+        {
+          type: 'object.create',
+          kind: 'schedule',
+          data: { title, repeat: { type: 'once', at: '2026-12-16T09:01:00Z' }, run: 'test' },
+        },
+        'user',
+      );
+    }
+    await flush();
+    advance(60_000);
+    proactive.tick();
+    expect(workspace.opened).toHaveLength(2);
+    workspace.opened[0]?.on.prompt?.('Erster Auftrag', null);
+    workspace.opened[0]?.on.exit(0, '');
+    advance(59_000);
+    workspace.opened[1]?.on.prompt?.('Zweiter Auftrag', 'Zweite Daten');
+    workspace.opened[1]?.on.exit(0, '');
+    proactive.tick();
+    expect(events()).toHaveLength(0);
+    advance(1_000);
+    proactive.tick();
+    proactive.tick();
+    expect(events()).toHaveLength(1);
+    expect(events()[0]?.data.text).toContain('2 scheduled requests');
+    expect(events()[0]?.data.event?.payload).toContain('Erster Auftrag');
+    expect(events()[0]?.data.event?.payload).toContain('Zweite Daten');
+  });
+
   it('räumt die geplante Fortsetzung beim Schließen der Aufgabe auf', async () => {
     const { store, proactive } = setup();
     const { id: taskId } = store.dispatch(
@@ -193,6 +227,8 @@ describe('Proaktivität', () => {
     expect(events()).toHaveLength(0);
     advance(31 * 60_000);
     proactive.tick();
+    advance(60_000);
+    proactive.tick();
     const [event] = events();
     expect(event?.data).toMatchObject({
       conversationId: main('ben'),
@@ -230,9 +266,11 @@ describe('Proaktivität', () => {
     expect(entry?.stopped).toBe(false);
     expect(store.get(id)?.data).toMatchObject({ enabled: true, nextRunAt: null });
     entry?.on.prompt?.('Erledigt', null);
-    expect(events()[0]?.data.text).toBe('Erledigt');
     entry?.on.exit(0, '');
     expect(store.get(id)).toBeUndefined();
+    advance(60_000);
+    proactive.tick();
+    expect(events()[0]?.data.text).toBe('Erledigt');
   });
 
   it('wiederholt tägliche Zeitpläne und überspringt lange verpasste Läufe', async () => {
@@ -254,6 +292,8 @@ describe('Proaktivität', () => {
     const next = () => (store.get(id) as JarvObject<'schedule'>).data.nextRunAt;
     expect(next()).toBe('2026-12-16T06:00:00.000Z');
     advance(60 * 60_000);
+    proactive.tick();
+    advance(60_000);
     proactive.tick();
     expect(events()).toHaveLength(1);
     expect(next()).toBe('2026-12-17T06:00:00.000Z');

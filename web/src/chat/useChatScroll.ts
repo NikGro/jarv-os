@@ -9,6 +9,7 @@ export function useChatScroll(conversationId: string | undefined, targetId?: str
   const follow = useRef(true);
   const lastScrollTop = useRef(0);
   const [scrollState, setScrollState] = useState({ conversationId, atBottom: true });
+  const [edges, setEdges] = useState({ top: false, bottom: false });
   const atBottom = scrollState.conversationId !== conversationId || scrollState.atBottom;
 
   function setAtBottom(value: boolean) {
@@ -20,6 +21,14 @@ export function useChatScroll(conversationId: string | undefined, targetId?: str
     element?.scrollTo({ top: element.scrollHeight, behavior });
   }, []);
 
+  const updateEdges = useCallback((element: HTMLDivElement) => {
+    const top = element.scrollTop > 2;
+    const bottom = element.scrollHeight - element.scrollTop - element.clientHeight > 2;
+    setEdges((current) =>
+      current.top === top && current.bottom === bottom ? current : { top, bottom },
+    );
+  }, []);
+
   // Beim Gesprächswechsel ans Ende springen und wieder mitlaufen.
   useLayoutEffect(() => {
     const target = targetId
@@ -28,12 +37,13 @@ export function useChatScroll(conversationId: string | undefined, targetId?: str
     if (target) {
       follow.current = false;
       target.scrollIntoView({ block: 'center', inline: 'nearest' });
-      return;
+    } else {
+      follow.current = true;
+      lastScrollTop.current = 0;
+      scrollToBottom('auto');
     }
-    follow.current = true;
-    lastScrollTop.current = 0;
-    scrollToBottom('auto');
-  }, [conversationId, scrollToBottom, targetId]);
+    if (scroller.current) updateEdges(scroller.current);
+  }, [conversationId, scrollToBottom, targetId, updateEdges]);
 
   // Wächst der Inhalt (Text, Widgets, Bilder), folgt der Verlauf, solange er unten stand.
   useEffect(() => {
@@ -42,16 +52,18 @@ export function useChatScroll(conversationId: string | undefined, targetId?: str
     if (!element || !viewport) return;
     const observer = new ResizeObserver(() => {
       if (follow.current) scrollToBottom('auto');
+      updateEdges(viewport);
     });
     observer.observe(element);
     observer.observe(viewport);
     return () => {
       observer.disconnect();
     };
-  }, [scrollToBottom]);
+  }, [scrollToBottom, updateEdges]);
 
   function onScroll(e: UIEvent<HTMLDivElement>) {
     const el = e.currentTarget;
+    updateEdges(el);
     const bottom = el.scrollHeight - el.scrollTop - el.clientHeight < BOTTOM_THRESHOLD;
     // Nur wer selbst nach oben scrollt, hält das Mitlaufen an. Ein eigener Sprung ans
     // Ende kann ankommen, nachdem der Inhalt schon weiter gewachsen ist.
@@ -72,5 +84,5 @@ export function useChatScroll(conversationId: string | undefined, targetId?: str
     scrollToBottom(reducedMotion ? 'auto' : 'smooth');
   }
 
-  return { scroller, content, atBottom, onScroll, followNextMessage, jumpToBottom };
+  return { scroller, content, atBottom, edges, onScroll, followNextMessage, jumpToBottom };
 }

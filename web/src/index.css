@@ -231,6 +231,28 @@
   }
 }
 
+.chat-history {
+  --chat-fade-top: 0px;
+  --chat-fade-bottom: 0px;
+  mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    black var(--chat-fade-top),
+    black calc(100% - var(--chat-fade-bottom)),
+    transparent
+  );
+}
+
 .chat-history[data-top='true'] {
-  mask-image: linear-gradient(to bottom, transparent, black 0.75rem);
+  --chat-fade-top: 1rem;
+}
+
+.chat-history[data-bottom='true'] {
+  --chat-fade-bottom: 1rem;
+}
+
+@media (forced-colors: active) {
+  .chat-history {
+    mask-image: none;
+  }
 }

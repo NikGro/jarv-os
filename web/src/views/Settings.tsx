@@ -213,16 +213,9 @@ export function ModeSettings() {
   );
 }
 
-const sections = [
-  'creature',
-  'appearance',
-  'claude',
-  'access',
-  'vault',
-  'notifications',
-  'speech',
-  'time',
-] as const;
+const personalSections = ['creature', 'appearance', 'notifications', 'speech', 'time'] as const;
+const systemSections = ['claude', 'access', 'vault'] as const;
+const sections = [...personalSections, ...systemSections] as const;
 const advancedSections = ['approvals', 'models', 'watchers', 'engine', 'migration'] as const;
 type SettingsSection = (typeof sections)[number] | (typeof advancedSections)[number] | 'advanced';
 
@@ -265,15 +258,20 @@ function SectionNav({
             <Button
               asChild
               variant={active === section ? 'secondary' : 'ghost'}
-              className="h-11 w-full justify-start gap-3 px-3 text-left"
+              className="h-auto min-h-11 w-full justify-start gap-3 px-2 py-1.5 text-left whitespace-normal"
             >
               <a
                 href={routeHref('settings', section)}
                 aria-current={active === section ? 'page' : undefined}
               >
-                <Icon className="text-muted-foreground" aria-hidden="true" />
-                <span className="min-w-0 flex-1 truncate">{t(sectionLabel(section))}</span>
-                <ChevronRight className="text-muted-foreground md:hidden" aria-hidden="true" />
+                <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
+                  <Icon aria-hidden="true" />
+                </span>
+                <span className="min-w-0 flex-1">{t(sectionLabel(section))}</span>
+                <ChevronRight
+                  className="size-4 text-muted-foreground md:hidden"
+                  aria-hidden="true"
+                />
               </a>
             </Button>
           </li>
@@ -322,6 +320,7 @@ export function Settings({
   const advanced = useAdvancedMode();
   const [route, nested] = (param ?? '').split('/');
   const requested = route === 'advanced' && nested ? nested : route;
+  const inAdvanced = route === 'advanced' || advancedSections.some((section) => section === route);
   const available: readonly SettingsSection[] = advanced
     ? [...sections, 'advanced', ...advancedSections]
     : [...sections, 'advanced'];
@@ -338,14 +337,21 @@ export function Settings({
     >
       <div className={cn('grid gap-4 md:sticky md:top-0', chosen && 'max-md:hidden')}>
         <h1 className="text-2xl font-semibold tracking-tight">{t('settings.title')}</h1>
-        <nav className="grid gap-2" aria-label={t('settings.title')}>
-          <SectionNav sections={sections} active={chosen} />
-          <div className="border-t pt-2">
-            <SectionNav
-              sections={advanced ? ['advanced', ...advancedSections] : ['advanced']}
-              active={chosen}
-            />
-          </div>
+        <nav className="grid gap-3" aria-label={t('settings.title')}>
+          <Card className="p-1.5">
+            <SectionNav sections={personalSections} active={chosen} />
+          </Card>
+          <Card className="p-1.5">
+            <SectionNav sections={systemSections} active={chosen} />
+          </Card>
+          <Card className="p-1.5">
+            <SectionNav sections={['advanced']} active={chosen} />
+            {inAdvanced && advanced && (
+              <div className="hidden border-t pt-1 md:block">
+                <SectionNav sections={advancedSections} active={chosen} />
+              </div>
+            )}
+          </Card>
         </nav>
       </div>
       <div
@@ -357,13 +363,30 @@ export function Settings({
       >
         <header className="flex items-center gap-2">
           <Button variant="ghost" size="icon" className="-ml-2 rounded-full md:hidden" asChild>
-            <a href={routeHref('settings')} aria-label={t('common.back')}>
+            <a
+              href={routeHref(
+                'settings',
+                inAdvanced && chosen !== 'advanced' ? 'advanced' : undefined,
+              )}
+              aria-label={t('common.back')}
+            >
               <ArrowLeft />
             </a>
           </Button>
           <h2 className="text-xl font-semibold tracking-tight">{t(sectionLabel(active))}</h2>
         </header>
-        {active === 'advanced' && <AdvancedControls />}
+        {active === 'advanced' && (
+          <>
+            <AdvancedControls />
+            {advanced && (
+              <Card className="p-1.5 md:hidden">
+                <nav aria-label={t('settings.advanced.title')}>
+                  <SectionNav sections={advancedSections} active={null} />
+                </nav>
+              </Card>
+            )}
+          </>
+        )}
         {active === 'creature' && <CreatureSettings creature={creature} />}
         {active === 'appearance' && <AppearanceSettings />}
         {active === 'claude' && <AccountSettings />}

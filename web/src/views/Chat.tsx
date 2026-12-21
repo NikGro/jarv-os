@@ -99,10 +99,11 @@ export function Chat({ creatureName, param }: { creatureName: string; param: str
   const conversation = activeConversation(objects, param);
   const messages = conversation ? messagesOf(objects, conversation.id) : [];
   const targetId = param?.split('/')[1];
-  const { scroller, content, atBottom, onScroll, followNextMessage, jumpToBottom } = useChatScroll(
-    conversation?.id,
-    messages.some((message) => message.id === targetId) ? targetId : undefined,
-  );
+  const { scroller, content, atBottom, edges, onScroll, followNextMessage, jumpToBottom } =
+    useChatScroll(
+      conversation?.id,
+      messages.some((message) => message.id === targetId) ? targetId : undefined,
+    );
   const busy = messages.some((m) => m.data.status === 'streaming');
   useAutoRead(messages);
   const last = messages.at(-1);
@@ -170,7 +171,8 @@ export function Chat({ creatureName, param }: { creatureName: string; param: str
       <div
         ref={scroller}
         className="chat-history min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]"
-        data-top={place === 'top'}
+        data-top={edges.top}
+        data-bottom={edges.bottom}
         onScroll={onScroll}
       >
         <div ref={content} className="mx-auto w-full max-w-3xl px-4 py-4 md:px-6">

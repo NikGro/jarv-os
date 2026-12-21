@@ -131,10 +131,11 @@ const proactive = new Proactive({
     if (person) eventWatcher.news({ owner: person, label }, data.split('\n'));
   },
 });
+const connectorTools = createConnectorTools(connectors);
 const ownTools = [
   ...createTools(context),
   ...createVaultTools(context.vault),
-  ...createConnectorTools(connectors),
+  ...connectorTools,
   ...createCatalogTools(catalog),
   ...(workspace
     ? [
@@ -191,6 +192,32 @@ const eventWatcher = new EventWatcher({
     ['unchecked', 'working'].includes(account.status().state),
   proactivity: () => currentSettings(store).proactivity,
   rules: (owner) => context.knowledge.read('rules', owner),
+  discovery: {
+    owner: () => access.people()[0]?.id ?? null,
+    intervalMinutes: () => currentSettings(store).discoveryIntervalMinutes,
+    sources: (owner) => {
+      const services = new Set(
+        store
+          .byKind('connector')
+          .filter(({ data }) => data.owner === owner && data.state === 'connected')
+          .flatMap(({ data }) => data.services),
+      );
+      if (!services.size) return null;
+      const available = new Set<string>();
+      if (services.has('calendar')) available.add('list_calendar_events');
+      if (services.has('mail')) available.add('search_mail');
+      if (services.has('tasks')) available.add('list_reminders');
+      const skills = context.skills.list();
+      return {
+        owner,
+        skills,
+        tools: [
+          ...connectorTools.filter(({ name }) => available.has(name)),
+          ...tools.filter(({ name }) => name === 'read_skill' && skills.length > 0),
+        ],
+      };
+    },
+  },
   mainConversation: (owner) => chat.ensureMain(owner),
   wake: (owner, title, text, payload, id) =>
     proactive.event(owner, 'connector', title, text, null, payload, id) !== null,
@@ -251,6 +278,7 @@ if (!access.resetRequired) {
     settlePeople();
   });
   connectors.start();
+  eventWatcher.startDiscovery();
   syncWatcher.start();
   proactive.start();
   sweeper.start();

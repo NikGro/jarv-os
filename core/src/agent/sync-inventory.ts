@@ -47,8 +47,13 @@ export function createSyncInventory(
         const { description, body, files } = skills.read(name);
         entries.push({
           key: `skill/${name}`,
-          fingerprint: hash([description, body, files]),
-          summary: JSON.stringify({ skill: name, description, body: body.slice(0, 600) }),
+          fingerprint: hash([description, body, skills.attachmentFingerprints(name, files)]),
+          summary: JSON.stringify({
+            skill: name,
+            description,
+            body: body.slice(0, 600),
+            attachments: files.slice(0, 20),
+          }),
         });
       }
       for (const kind of ['schedule', 'watcher', 'webhook'] as const) {

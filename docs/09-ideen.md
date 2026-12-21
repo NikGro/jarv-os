@@ -26,7 +26,7 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. **Jet
   - **Nach einer Pause** steht die Aufgabe auf „pausiert“, und Jarv meldet sich einmal im Chat mit dem Stand und dem, woran es hängt; derselbe Stand steht im Inhalt der Aufgabe. Sagt die Person „mach weiter“, ist sie wieder offen und die Zählung beginnt neu.
 - **Aufgaben mit ihrer Fortsetzung verbinden:** Aufgaben haben jetzt Titel, Inhalt und einen Status. Der Aufgaben-Wächter soll den laufenden Stand und die Abnahmekriterien im Inhalt pflegen, pausierte Aufgaben erst nach Aufforderung aufgreifen. Die internen Besitzerfelder gehören noch zum Ein-Konto-Datenmodell.
 - **Ereignis-Wächter mit Eigeninitiative:**
-  - **Stündlich** (im erweiterten Modus einstellbar) schaut er mit einem günstigen Modell selbst nach, was es Neues oder bald Anstehendes gibt: in den verbundenen Konten und über Skills, aus denen Neuigkeiten kommen können. Er entscheidet selbst, was er nachsieht; es gibt keine Liste dafür und keine Auslöser im Hintergrund. Was er schon gesehen hat, merkt er sich, damit er nichts doppelt meldet.
+  - **Stündliche Recherche ausweiten:** Der konfigurierbare Lauf prüft verbundene Konten, liest Skills zur Orientierung und merkt sich bereits ausgewählte Ergebnisse. Quellen aus MCP und Skills zusätzlich anbinden und Wiederholungen zwischen minütlichem Eingang und stündlichem Lauf abfangen.
   - **Abholen jede Minute statt Push:** Die eingebauten Verbindungen werden bereits minütlich ohne KI abgeholt. Push ist bewusst nicht vorgesehen, auch künftig nicht: Abholen funktioniert mit jeder Quelle gleich, braucht keinen zentralen Server und keine öffentliche Adresse. Jeder Konnektor filtert schon an der Quelle ohne KI (bei Mail nur neue Mails im Posteingang, bei Home Assistant nur Benachrichtigungen und Alarme) und meldet Neues in den gemeinsamen Eingang des Ereignis-Wächters. Konnektoren ohne Neuigkeiten (Texterkennung, Suche …) werden nicht abgeholt.
   - **Immer gegen die Entscheidungen:** Bevor er Jarv weckt, prüft er jedes Mal gegen die Entscheidungsliste.
 
@@ -44,16 +44,10 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. **Jet
 - **Eigene MCP-Server:** Im erweiterten Modus lassen sich eigene MCP-Server hinzufügen, per Adresse (entfernter Server über HTTPS, Anmeldung per OAuth oder Schlüssel aus dem Tresor) oder per Befehl (lokaler Server im Arbeitsplatz, etwa als `npx`- oder Python-Paket). Beim Hinzufügen weist ein Hinweis darauf hin, dass ein eigener Server alles tun kann, was seine Werkzeuge erlauben.
 - **Jarv baut MCP-Server selbst:** Möchte die Person über etwas sofort informiert werden, das bisher nur stündlich oder gar nicht ankommt, schlägt Jarv im Chat vor, dafür einen eigenen MCP-Server mit Abonnement zu bauen. Erst nach einem Ja schreibt er ihn im Arbeitsplatz; der Server fragt die Quelle selbst ohne KI ab und meldet Änderungen über das Abonnement. Er steht als eigener MCP-Server in der Konnektoren-Bibliothek, bekommt den Blitz durch dieselbe Erkennung wie alle anderen und lässt sich abschalten und löschen. Zugangsdaten kommen nur aus dem Tresor. Bricht er, etwa weil sich die Quelle ändert, wird er rot und Jarv bekommt Bescheid, um ihn zu reparieren. Das gilt auch im einfachen Modus, weil die Person nur zustimmt und nichts selbst eingibt.
 
-### Synchronitäts-Wächter
-
-- **Bestandsprüfung vertiefen:** Der Wächter prüft Änderungen an Skills, Auslösern, der Crontab und Metadaten sichtbarer Arbeitsdateien gegen die verfügbaren Werkzeuge und Konnektoren. Für Skills auch Inhaltsänderungen in Zusatzdateien erfassen. Sehr große Arbeitsverzeichnisse in Seiten weiterprüfen.
-
 ### Auslöser
 
 - **Drei Arten bleiben:** Zeit, Webhook und Ereignis. Sie unterscheiden sich danach, wer wacht: Bei Zeit hält Jarv-OS die Uhr, beim Webhook hält Jarv-OS eine Adresse bereit, beim Ereignis wacht ein Skript selbst (etwa `tail` auf eine Datei). Die Vorhaben „ohne feste Typen“ und „von Jarv gepflegte Kategorien“ entfallen.
 - **Aufbau einer Karte:** oben, wann ausgelöst wird (bei Zeit Schalter für die üblichen Fälle und ein lesbarer Satz, das rohe Cron-Feld nur im erweiterten Modus), darunter, was dann passiert. Das ist immer ein Skript, das Jarv bei Bedarf mit `jarvos-prompt` weckt. Das Skript ist eingeklappt und nur im erweiterten Modus bearbeitbar. Als lesbare Beschreibung dient der vorhandene Pflichttitel, damit auch von Hand angelegte Auslöser verständlich sind. Ein-Aus-Schalter, „Zuletzt ausgelöst“, manuelle Ausführung und ein eingeklappter Skriptbereich sind vorhanden.
-- **Sonderfälle bei Zeit:**
-  - Mehrere Auslöser in derselben Minute bekommt Jarv gebündelt in einem Lauf.
 - **Sonderfälle beim Webhook:**
   - Die Karte zeigt, ob die Adresse nur im Heimnetz gilt. Aus dem Internet erreichbar wird sie später über den zentralen Server (siehe Zukunft).
 - **Sonderfälle beim Ereignis:**
@@ -66,7 +60,7 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. **Jet
 ### Konto und KI-Anbieter
 
 - **Ein-Konto-Datenmodell:** Oberfläche, HTTP und WebSocket lassen nur noch ein Konto zu. Alte Mehrkonto-Installationen gelangen nach administrativer Bestätigung zur Neueinrichtung per Werksreset. Interne Besitzerfelder und Kompatibilitätsschnittstellen für alte Rollen und Einladungen im Datenmodell abbauen.
-- **KI-Anbieter:** „Claude-Konto“ heißt künftig „KI-Anbieter“. Neben Claude kommen eine Verbindung zu ChatGPT und eine zu Google für Gemini dazu.
+- **KI-Anbieter:** Neben Claude kommen eine Verbindung zu ChatGPT und eine zu Google für Gemini dazu.
 
 ## Zukunft
 

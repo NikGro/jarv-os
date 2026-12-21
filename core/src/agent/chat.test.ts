@@ -127,40 +127,43 @@ function setup(
 }
 
 describe('ChatService', () => {
-  it('holt eine offene Connector-Meldung nach und startet sie nur einmal automatisch', async () => {
-    const script = (): Step[] => [
-      { type: 'text', delta: 'Gelesen' },
-      { type: 'done', sessionId: 's' },
-    ];
-    const { store, chat, conversationId } = setup(script);
-    chat.close();
-    store.dispatch(
-      {
-        type: 'object.create',
-        kind: 'message',
-        data: {
-          conversationId,
-          role: 'event',
-          text: 'Neue Post',
-          event: { source: 'connector', title: 'Post' },
+  it.each(['connector', 'schedule'])(
+    'holt eine offene Meldung (%s) genau einmal nach',
+    async (source) => {
+      const script = (): Step[] => [
+        { type: 'text', delta: 'Gelesen' },
+        { type: 'done', sessionId: 's' },
+      ];
+      const { store, chat, conversationId } = setup(script);
+      chat.close();
+      store.dispatch(
+        {
+          type: 'object.create',
+          kind: 'message',
+          data: {
+            conversationId,
+            role: 'event',
+            text: 'Neue Post',
+            event: { source, title: 'Post' },
+          },
         },
-      },
-      'system',
-      { id: 'delivery-1', conversationId },
-    );
-    const restarted = setup(script, 0, store);
-    await restarted.chat.idle();
-    expect(restarted.provider.runs).toHaveLength(1);
-    expect(restarted.messages().filter((message) => message.role === 'agent')).toMatchObject([
-      { text: 'Gelesen', status: 'done' },
-    ]);
-    restarted.chat.close();
-    const again = setup(script, 0, store);
-    await again.chat.idle();
-    expect(again.provider.runs).toHaveLength(0);
-    again.chat.close();
-    store.close();
-  });
+        'system',
+        { id: 'delivery-1', conversationId },
+      );
+      const restarted = setup(script, 0, store);
+      await restarted.chat.idle();
+      expect(restarted.provider.runs).toHaveLength(1);
+      expect(restarted.messages().filter((message) => message.role === 'agent')).toMatchObject([
+        { text: 'Gelesen', status: 'done' },
+      ]);
+      restarted.chat.close();
+      const again = setup(script, 0, store);
+      await again.chat.idle();
+      expect(again.provider.runs).toHaveLength(0);
+      again.chat.close();
+      store.close();
+    },
+  );
 
   it('behält Fremdinhalte nach einem abgebrochenen Lauf bei einer fortgesetzten Sitzung', async () => {
     let runs = 0;

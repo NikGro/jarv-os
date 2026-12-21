@@ -49,7 +49,7 @@ export function WatcherSettings() {
   const { run, error } = useAction();
   const interval = useIntervalText();
   if (!settings) return null;
-  const { heartbeat, sync, proactivity } = settings.data;
+  const { heartbeat, sync, proactivity, discoveryIntervalMinutes } = settings.data;
   const update = (changes: Record<string, unknown>) => {
     void run({ type: 'object.update', id: settings.id, rev: settings.rev, changes });
   };
@@ -76,6 +76,17 @@ export function WatcherSettings() {
         </Section>
       ))}
       <Section title={t('jobs.watcher.event')}>
+        <Segmented
+          label={t('watchers.discovery.interval')}
+          value={String(discoveryIntervalMinutes)}
+          options={WATCHER_INTERVALS.map((value) => ({
+            value: String(value),
+            label: interval.short(value),
+          }))}
+          onChange={(value) => {
+            update({ discoveryIntervalMinutes: Number(value) });
+          }}
+        />
         <Segmented
           label={t('watchers.proactivity')}
           value={proactivity}

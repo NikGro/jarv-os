@@ -375,6 +375,7 @@ export const WatcherInterval = z.union(WATCHER_INTERVALS.map((minutes) => z.lite
 export type WatcherInterval = z.infer<typeof WatcherInterval>;
 export const DEFAULT_HEARTBEAT_INTERVAL: WatcherInterval = 30;
 export const DEFAULT_SYNC_INTERVAL: WatcherInterval = 60;
+export const DEFAULT_DISCOVERY_INTERVAL: WatcherInterval = 60;
 
 /**
  * Wie sehr Jarv von sich aus auf Meldungen der Konnektoren eingeht, für die niemand einen
@@ -461,6 +462,7 @@ export const SettingsData = z.object({
     .object({ intervalMinutes: WatcherInterval.default(DEFAULT_SYNC_INTERVAL) })
     .default({ intervalMinutes: DEFAULT_SYNC_INTERVAL }),
   proactivity: Proactivity.default(DEFAULT_PROACTIVITY),
+  discoveryIntervalMinutes: WatcherInterval.default(DEFAULT_DISCOVERY_INTERVAL),
   models: ModelChoice.default(DEFAULT_MODELS),
   speech: z
     .object({
@@ -486,6 +488,7 @@ export function recommendedSettings(data: SettingsData) {
     heartbeat: { ...data.heartbeat, intervalMinutes: DEFAULT_HEARTBEAT_INTERVAL },
     sync: { intervalMinutes: DEFAULT_SYNC_INTERVAL },
     proactivity: DEFAULT_PROACTIVITY,
+    discoveryIntervalMinutes: DEFAULT_DISCOVERY_INTERVAL,
     models: DEFAULT_MODELS,
     speech: { ...data.speech, engine: 'local' },
     approvals: { ...data.approvals, mode: 'ask' },

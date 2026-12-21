@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { lstat, opendir, realpath } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
 import { promisify } from 'node:util';
@@ -7,6 +7,15 @@ import { promisify } from 'node:util';
 const readCommand = promisify(execFile);
 const ignored = new Set(['node_modules']);
 const entryLimit = 2000;
+const pageTimeout = 60_000;
+
+type InventoryFile = { path: string; fingerprint: string };
+type InventoryPage = {
+  files: InventoryFile[];
+  truncated: boolean;
+  cursor: string | null;
+  cron: Awaited<ReturnType<typeof cronStatus>>;
+};
 
 async function cronStatus(): Promise<{ fingerprint: string; schedules: string[] } | null> {
   try {
@@ -29,33 +38,80 @@ async function cronStatus(): Promise<{ fingerprint: string; schedules: string[] 
   }
 }
 
-/** Liefert Dateimetadaten aus dem Zuhause. Dateiinhalte und Cron-Befehle bleiben dort. */
-export async function inspectHome(home: string) {
+async function* inventoryFiles(home: string): AsyncGenerator<InventoryFile | undefined, void> {
   const root = await realpath(home);
-  const files: { path: string; fingerprint: string }[] = [];
-  let visited = 0;
-  let truncated = false;
-  async function visit(directory: string): Promise<void> {
+  async function* visit(directory: string): AsyncGenerator<InventoryFile | undefined, void> {
     if ((await realpath(directory)) !== directory) return;
     for await (const entry of await opendir(directory)) {
-      if (++visited > entryLimit) {
-        truncated = true;
-        return;
+      if (entry.name.startsWith('.') || ignored.has(entry.name) || entry.isSymbolicLink()) {
+        yield undefined;
+        continue;
       }
-      if (entry.name.startsWith('.') || ignored.has(entry.name) || entry.isSymbolicLink()) continue;
       const path = join(directory, entry.name);
-      if (entry.isDirectory()) await visit(path);
-      else if (entry.isFile()) {
+      if (entry.isDirectory()) {
+        yield undefined;
+        yield* visit(path);
+      } else if (entry.isFile()) {
         const info = await lstat(path);
-        if (info.isFile())
-          files.push({
-            path: relative(root, path).split(sep).join('/'),
-            fingerprint: [info.size, info.mtimeMs, info.ctimeMs].join('/'),
-          });
-      }
-      if (truncated) return;
+        yield info.isFile()
+          ? {
+              path: relative(root, path).split(sep).join('/'),
+              fingerprint: [info.size, info.mtimeMs, info.ctimeMs].join('/'),
+            }
+          : undefined;
+      } else yield undefined;
     }
   }
-  await visit(root);
-  return { files, truncated, cron: await cronStatus() };
+  yield* visit(root);
+}
+
+/** Ein Fortsetzungstoken gehört zu genau einem laufenden Bestandsdurchgang. */
+export function createInventoryReader(home: string, pageSize = entryLimit) {
+  let scan: ReturnType<typeof inventoryFiles> | undefined;
+  let expected: string | undefined;
+  let expiry: NodeJS.Timeout | undefined;
+  let reading = false;
+
+  async function close() {
+    clearTimeout(expiry);
+    const active = scan;
+    scan = undefined;
+    expected = undefined;
+    await active?.return();
+  }
+
+  async function read(cursor?: string): Promise<InventoryPage | null> {
+    if (reading || (cursor !== undefined && cursor !== expected)) return null;
+    reading = true;
+    clearTimeout(expiry);
+    try {
+      if (cursor === undefined) {
+        await close();
+        scan = inventoryFiles(home);
+      }
+      const active = scan;
+      if (!active) return null;
+      const files: InventoryFile[] = [];
+      for (let visited = 0; visited < pageSize; visited++) {
+        const entry = await active.next();
+        if (entry.done) {
+          await close();
+          return { files, truncated: false, cursor: null, cron: await cronStatus() };
+        }
+        if (entry.value) files.push(entry.value);
+      }
+      expected = randomUUID();
+      expiry = setTimeout(() => {
+        void close().catch(console.warn);
+      }, pageTimeout).unref();
+      return { files, truncated: true, cursor: expected, cron: null };
+    } catch (error) {
+      await close();
+      throw error;
+    } finally {
+      reading = false;
+    }
+  }
+
+  return { read, close };
 }

@@ -227,7 +227,7 @@ export class Store {
     return true;
   }
 
-  pendingConnectorMessages(): JarvObject<'message'>[] {
+  pendingEventMessages(): JarvObject<'message'>[] {
     const rows = this.#db
       .prepare(
         'SELECT o.* FROM connector_deliveries d JOIN objects o ON o.id=d.message_id WHERE d.started=0 ORDER BY d.rowid',

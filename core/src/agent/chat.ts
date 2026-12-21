@@ -123,7 +123,7 @@ export class ChatService {
       if (message.data.role === 'user') this.#nameConversation(message);
       this.#enqueue(message);
     });
-    for (const message of options.store.pendingConnectorMessages()) this.#enqueue(message);
+    for (const message of options.store.pendingEventMessages()) this.#enqueue(message);
   }
 
   /**
@@ -240,8 +240,8 @@ export class ChatService {
       kind: 'message',
       data: { conversationId, role: 'agent', text: '', status: 'streaming', phase: 'thinking' },
     };
-    const connector = !retry && message.data.event?.source === 'connector';
-    const created = connector
+    const queuedEvent = !retry && message.data.role === 'event';
+    const created = queuedEvent
       ? store.dispatch(action, 'agent', { requestId: message.id })
       : store.dispatch(action, 'agent');
     if (!created) return;

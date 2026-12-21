@@ -4,6 +4,7 @@ import { readJson, writeJson, Sealer, type Sealed } from '../sealed.js';
 import { PAYLOAD_LIMIT, type Proactivity } from '@jarvos/schema';
 import { z } from 'zod';
 import type { Jobs } from '../jobs.js';
+import { discoverEvents, type DiscoverySources } from './event-discovery.js';
 import { withRules } from './prompt.js';
 import { defineTool, type AgentProvider } from './provider.js';
 
@@ -41,6 +42,11 @@ interface QueueState {
   inbox: WaitingNews[];
   deliveries: Delivery[];
   received?: [string, string][];
+  discovery?: [string, DiscoveryState][];
+}
+interface DiscoveryState {
+  at: number;
+  seen: string[];
 }
 export interface EventWatcherOptions {
   dir?: string;
@@ -53,6 +59,11 @@ export interface EventWatcherOptions {
   proactivity: () => Proactivity;
   /** Die Regeln der Person aus ihrem Gedächtnis. */
   rules: (owner: string) => string;
+  discovery?: {
+    owner: () => string | null;
+    sources: (owner: string) => DiscoverySources | null;
+    intervalMinutes: () => number;
+  };
   now?: () => Date;
   /** Der Hauptchat der Person, in dem der Durchgang erscheint. */
   mainConversation: (owner: string) => string | null;
@@ -80,6 +91,7 @@ interface Pending {
 }
 
 const MINUTE_MS = 60_000;
+const DISCOVERY_HISTORY = 500;
 
 /**
  * Der Ereignis-Wächter: Was die Verbindungen an Neuem abholen (Mails, Termine, Erinnerungen)
@@ -98,9 +110,13 @@ export class EventWatcher {
   /** Ein Durchgang nach dem anderen, damit sich Meldungen nicht überholen. */
   readonly #inbox: WaitingNews[] = [];
   readonly #received = new Map<string, string>();
+  readonly #discovery = new Map<string, DiscoveryState>();
   readonly #disk: { file: string; sealer: Sealer } | undefined;
   #draining = false;
   #retry: NodeJS.Timeout | undefined;
+  #discovering = false;
+  #nextDiscoveryAttempt = 0;
+  #discoveryTimer: NodeJS.Timeout | undefined;
   readonly #pending = new Map<string, Pending>();
 
   constructor(options: EventWatcherOptions) {
@@ -115,6 +131,8 @@ export class EventWatcher {
         for (const [connectorId, batchId] of state.received ?? [])
           if (options.connectorExists?.(connectorId) !== false)
             this.#received.set(connectorId, batchId);
+        for (const [owner, last] of state.discovery ?? [])
+          if (this.#exists(owner)) this.#discovery.set(owner, last);
         this.#inbox.push(...state.inbox.filter((item) => this.#exists(item.source.owner)));
         for (const d of state.deliveries)
           if (this.#exists(d.owner)) this.#schedule({ ...d, at: this.#now() });
@@ -133,6 +151,7 @@ export class EventWatcher {
     const state: QueueState = {
       inbox: this.#inbox,
       received: [...this.#received],
+      discovery: [...this.#discovery],
       deliveries: [...this.#pending].map(
         ([owner, { sources, items, notes, at, id, attempted }]) => ({
           owner,
@@ -148,6 +167,8 @@ export class EventWatcher {
     writeJson(this.#disk.file, this.#disk.sealer.seal(JSON.stringify(state)));
   }
   prune() {
+    for (const owner of this.#discovery.keys())
+      if (!this.#exists(owner)) this.#discovery.delete(owner);
     for (const id of this.#received.keys())
       if (this.#options.connectorExists?.(id) === false) this.#received.delete(id);
     for (const [owner, item] of this.#pending)
@@ -158,6 +179,87 @@ export class EventWatcher {
     for (const item of [...this.#inbox])
       if (!this.#exists(item.source.owner)) this.#inbox.splice(this.#inbox.indexOf(item), 1);
     this.#save();
+  }
+
+  startDiscovery(): void {
+    if (!this.#options.discovery || this.#discoveryTimer || this.#stopped()) return;
+    this.#discoveryTimer = setInterval(() => {
+      void this.discover().catch((error: unknown) => {
+        console.warn('Ereignissuche fehlgeschlagen', error);
+      });
+    }, MINUTE_MS).unref();
+  }
+
+  async discover(): Promise<void> {
+    const { discovery, ready, proactivity, mainConversation, provider, jobs, rules } =
+      this.#options;
+    if (!discovery || this.#discovering || this.#stopped() || !ready() || proactivity() === 'low')
+      return;
+    const owner = discovery.owner();
+    if (!owner || !this.#exists(owner)) return;
+    const now = this.#now();
+    if (now < this.#nextDiscoveryAttempt) return;
+    const previous = this.#discovery.get(owner);
+    if (previous && now - previous.at < discovery.intervalMinutes() * MINUTE_MS) return;
+    const sources = discovery.sources(owner);
+    if (!sources) return;
+    const conversationId = mainConversation(owner);
+    if (!conversationId) return;
+
+    this.#discovering = true;
+    this.#nextDiscoveryAttempt = now + 15 * MINUTE_MS;
+    let job: string | undefined;
+    const signal = AbortSignal.any([this.#closed.signal, AbortSignal.timeout(90_000)]);
+    try {
+      job = jobs.watcherStarted(conversationId, 'event', 'Upcoming events');
+      const selected = await discoverEvents(
+        provider,
+        sources,
+        conversationId,
+        rules(owner),
+        new Set(previous?.seen),
+        new Date(now),
+        signal,
+      );
+      if (this.#stopped() || !this.#exists(owner)) return;
+      if (!selected || signal.aborted) {
+        jobs.watcherEnded(job, 'failed', 'Event research did not finish.');
+        return;
+      }
+      if (this.#options.proactivity() === 'low') {
+        jobs.watcherEnded(job, 'done', '', { quiet: true });
+        return;
+      }
+      const item: WaitingNews | undefined = selected.length
+        ? {
+            source: { owner, label: 'Upcoming events' },
+            lines: selected.map(({ evidence }) => evidence),
+            dueAt: (Math.floor(this.#now() / MINUTE_MS) + 1) * MINUTE_MS,
+          }
+        : undefined;
+      if (item) this.#inbox.push(item);
+      this.#discovery.set(owner, {
+        at: now,
+        seen: [...(previous?.seen ?? []), ...selected.map(({ key }) => key)].slice(
+          -DISCOVERY_HISTORY,
+        ),
+      });
+      try {
+        this.#save();
+      } catch (error) {
+        if (item) this.#inbox.pop();
+        if (previous) this.#discovery.set(owner, previous);
+        else this.#discovery.delete(owner);
+        throw error;
+      }
+      jobs.watcherEnded(job, 'done', '', { quiet: true });
+      if (item && !this.#retry) void this.#drain();
+    } catch (error) {
+      if (job && !this.#stopped()) jobs.watcherEnded(job, 'failed', 'Event research failed.');
+      throw error;
+    } finally {
+      this.#discovering = false;
+    }
   }
 
   async #drain() {
@@ -434,6 +536,7 @@ export class EventWatcher {
 
   close(): void {
     this.#closed.abort();
+    clearInterval(this.#discoveryTimer);
     clearTimeout(this.#retry);
     for (const { timer } of this.#pending.values()) clearTimeout(timer);
     this.#pending.clear();

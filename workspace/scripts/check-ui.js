@@ -175,9 +175,18 @@ try {
       assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
       if (route === 'settings' && width === 390) {
         const nav = p.getByRole('navigation', { name: 'Hauptnavigation' });
-        await nav.getByRole('link', { name: 'Skills & Tools' }).waitFor();
-        await nav.getByRole('link', { name: 'Gedächtnis' }).waitFor();
-        await nav.getByRole('link', { name: 'Optionen' }).waitFor();
+        const more = nav.getByRole('button', { name: 'Mehr' });
+        await more.focus();
+        await more.press('Enter');
+        const menu = p.getByRole('dialog', { name: 'Mehr' });
+        await menu.getByRole('link', { name: 'Skills & Tools' }).waitFor();
+        await menu.getByRole('link', { name: 'Gedächtnis' }).waitFor();
+        await p.keyboard.press('Escape');
+        await menu.waitFor({ state: 'hidden' });
+        assert.ok(await more.evaluate((button) => document.activeElement === button));
+        await more.click();
+        await menu.getByRole('link', { name: 'Einstellungen' }).click();
+        await menu.waitFor({ state: 'hidden' });
         const settings = p.getByRole('navigation', { name: 'Einstellungen' });
         await settings.getByRole('link', { name: 'Tresor', exact: true }).click();
         await p.getByRole('heading', { name: 'Tresor', exact: true }).first().waitFor();

@@ -11,7 +11,7 @@ import { WebSocketServer, type WebSocket } from 'ws';
 import { Browser, BrowserError } from './browser.js';
 import { execute } from './exec.js';
 import { FilesError, HomeFiles } from './files.js';
-import { inspectHome } from './inventory.js';
+import { createInventoryReader } from './inventory.js';
 import { watch } from './watch.js';
 
 const MAX_BODY = WORKSPACE_TEXT_LIMIT + 64 * 1024;
@@ -82,6 +82,7 @@ const stringRecord = (value: unknown): Record<string, string> =>
 export function createWorkspaceServer({ home, key, chromium }: WorkspaceServerOptions): Server {
   const files = new HomeFiles(home);
   const browser = new Browser(home, chromium);
+  const inventory = createInventoryReader(home);
 
   const routes: Record<string, (body: Record<string, unknown>) => Promise<unknown>> = {
     '/exec': async (body) =>
@@ -90,7 +91,13 @@ export function createWorkspaceServer({ home, key, chromium }: WorkspaceServerOp
         ...(typeof body.timeoutMs === 'number' ? { timeoutMs: body.timeoutMs } : {}),
         env: stringRecord(body.env),
       }),
-    '/files/inventory': () => inspectHome(home),
+    '/files/inventory': async (body) => {
+      const result = await inventory.read(
+        body.cursor === undefined ? undefined : text(body.cursor, 'cursor'),
+      );
+      if (!result) throw new RequestError(409, 'Bestandsprüfung bitte neu beginnen.');
+      return result;
+    },
     '/files/list': (body) => files.list(typeof body.path === 'string' ? body.path : ''),
     '/files/read': (body) => files.read(text(body.path, 'path')),
     '/files/write': async (body) => {
@@ -199,6 +206,9 @@ export function createWorkspaceServer({ home, key, chromium }: WorkspaceServerOp
   };
 
   const sockets = new WebSocketServer({ noServer: true });
+  server.on('close', () => {
+    void inventory.close().catch(console.warn);
+  });
   server.on('upgrade', (request, socket, head) => {
     const url = new URL(request.url ?? '/', 'http://arbeitsplatz');
     const open = channels[url.pathname];

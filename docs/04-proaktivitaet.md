@@ -151,6 +151,8 @@ In der GUI ist offene Arbeit eine Liste mit Fortschritt. Man kann jeden Eintrag 
 - Antworten auf proaktive Ereignisse erscheinen im Chat, und jede Antwort, die etwas zu sagen hat, [meldet sich](05-oberflaeche-und-sync.md#jarv-meldet-sich) als Mitteilung auf den Geräten. Mit Telegram kommt die Nachricht dorthin, wenn das zuletzt der aktive Kanal war.
 - Jarv-OS hat **keine eigenen Ruhezeiten**: Wann Mitteilungen still bleiben, regelt das Gerät mit Fokus oder Schlafmodus.
 
+Automatische Zeit-Auslöser sammeln Aufträge, die im selben Gespräch und in derselben Minute eintreffen. Der Core übergibt den Stapel nach Ablauf der Minute in einem Modelllauf. Ein einzelner Auftrag behält seinen Titel und Bezug zum Auslöser. Manuell gestartete Auslöser laufen direkt. Wartende Aufträge liegen verschlüsselt vor und werden nach einem Neustart weiter zugestellt.
+
 ## Kontingent
 
 Ein fester Anteil des Abo-Kontingents bleibt für direkte Gespräche reserviert. Prüfer, Herzschlag-Vorprüfung und Filter laufen mit Haiku oder ohne Modell. Weil proaktive Antworten im Chat entstehen, wächst dessen Kontext schneller. Die Kompaktierung des SDK fasst ältere Teile zusammen, und Prompt-Caching hält die Kosten niedrig.
@@ -163,8 +165,12 @@ Ausgaben von Zeit-, Webhook- und Skript-Auslösern können Fremdinhalte enthalte
 
 Aufgaben im Plan sind offen, pausiert oder geschlossen. Pausierte Aufgaben bleiben sichtbar und kommen im Herzschlag nicht erneut auf. Bei der Übernahme älterer Aufgaben werden erledigte Aufgaben geschlossen und wartende pausiert. Der Inhalt bleibt erhalten. Einmalige Auslöser, die über die Aufgaben-ID mit einer Fortsetzung verknüpft sind, verschwinden beim Schließen der Aufgabe.
 
+## Vorschau auf kommende Ereignisse
+
+Der Ereignis-Wächter prüft standardmäßig stündlich mit dem schnellen Modell, ob in verbundenen Kalendern, Postfächern und Aufgabenlisten etwas Konkretes zur Vorbereitung ansteht. Er wählt die Quellen selbst aus und kann installierte Skills zur Orientierung lesen. Für die Suche stehen ihm Lesewerkzeuge zur Verfügung. Er prüft die Entscheidungen der Person und gibt nur tatsächlich gelesene Einträge an den gemeinsamen Eingang weiter. Ausgewählte Einträge und der nächste Prüftakt bleiben nach einem Neustart erhalten. Im erweiterten Modus lässt sich das Intervall ändern. Bei niedriger Eigeninitiative pausiert die Suche.
+
 ## Bestandsprüfung des Synchronitäts-Wächters
 
 Der Synchronitäts-Wächter prüft zusätzlich zu Werkzeugaufrufen installierte Skills, Auslöser, die Crontab und Metadaten sichtbarer Dateien im Arbeitsplatz. Pro Durchgang berücksichtigt er bis zu 40 geänderte Einträge. Erfolgreich geprüfte Stände speichert er verschlüsselt und nutzt sie nach einem Neustart weiter. Änderungen an Core-Code, Werkzeugen oder verbundenen Diensten lösen eine erneute Prüfung aus. Ohne geänderten Bestand und ohne neue Werkzeugaufrufe startet kein Modelllauf.
 
-Der Arbeitsplatz scannt bis zu 2.000 Einträge. Er überspringt versteckte Einträge, symbolische Verknüpfungen und `node_modules`. Dateiinhalte und Cron-Befehle bleiben im Arbeitsplatz. Für die Crontab bekommt der Core eine Prüfsumme und die lesbaren Zeitfelder.
+Der Arbeitsplatz scannt den Bestand in Seiten mit jeweils bis zu 2.000 Einträgen. Er überspringt versteckte Einträge, symbolische Verknüpfungen und `node_modules`. Dateiinhalte und Cron-Befehle bleiben im Arbeitsplatz. Für die Crontab bekommt der Core eine Prüfsumme und die lesbaren Zeitfelder. Bei installierten Skills berücksichtigt er auch Inhaltsänderungen der lesbaren Zusatzdateien. Für größere Zusatzdateien verwendet er die Dateimetadaten.

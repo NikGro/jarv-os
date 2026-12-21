@@ -326,9 +326,9 @@ Hauptoberfläche unter `http://jarv-os.local` und über Fernzugriff; als **PWA**
 
 ### Empfohlener und erweiterter Modus
 
-Die untere Navigation öffnet Chat, Auslöser, Skills & Tools, Arbeitsplatz, Gedächtnis und Optionen direkt. Im Chat haben Verlauf und Eingabebereich eigenen Platz. Wenn das Wesen oben steht, läuft der Verlauf an der oberen Kante über wenige Pixel weich aus.
+Die untere Navigation öffnet Chat, Auslöser und Arbeitsplatz direkt. **Mehr** öffnet eine Menüleiste mit Skills & Tools, Gedächtnis und Einstellungen. Im Chat haben Verlauf und Eingabebereich eigenen Platz. Wo weitere Nachrichten außerhalb des sichtbaren Bereichs liegen, blendet der Verlauf an der entsprechenden Kante weich aus.
 
-Unter **Optionen → Erweiterte Einstellungen** schaltet man die technische Bedienung frei. Modelle, Befehlsfreigaben, Wächterintervalle, Sprachdienste und Umzug erscheinen dann in derselben Einstellungsnavigation. Die hinterlegten Werte gelten in beiden Modi. **Auf Empfehlungen zurücksetzen** stellt die technischen Standardwerte wieder her und erhält bereits erteilte Freigaben sowie persönliche Vorlieben. Die Empfehlungen sind „Gefährliche“ für Befehle, lokale Sprachdienste, 30 Minuten für den Herzschlag, 60 Minuten für den Synchronitäts-Wächter, mittlere Eigeninitiative und die empfohlenen Modelle je Rolle.
+Unter **Einstellungen → Erweiterte Einstellungen** schaltet man die technische Bedienung frei. Modelle, Befehlsfreigaben, Wächterintervalle, Sprachdienste und Umzug erscheinen dann im erweiterten Bereich. Die hinterlegten Werte gelten in beiden Modi. **Auf Empfehlungen zurücksetzen** stellt die technischen Standardwerte wieder her und erhält bereits erteilte Freigaben sowie persönliche Vorlieben. Die Empfehlungen sind „Gefährliche“ für Befehle, lokale Sprachdienste, 30 Minuten für den Herzschlag, 60 Minuten für den Synchronitäts-Wächter, mittlere Eigeninitiative und die empfohlenen Modelle je Rolle.
 
 Wesen, Profil, Zugang, Mitteilungen, Darstellung, Sprache und automatisches Vorlesen sind unabhängig von der Bedienung erreichbar. Das Bearbeiten von Dateien und Skills bleibt in der erweiterten Bedienung verfügbar.
 

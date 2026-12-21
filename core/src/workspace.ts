@@ -169,12 +169,26 @@ export class Workspace {
     return [...this.#history];
   }
 
-  inventory(): Promise<{
+  async inventory(): Promise<{
     files: { path: string; fingerprint: string }[];
     truncated: boolean;
     cron: { fingerprint: string; schedules: string[] } | null;
   }> {
-    return this.#call('/files/inventory', {});
+    type Page = {
+      files: { path: string; fingerprint: string }[];
+      truncated: boolean;
+      cursor?: string | null;
+      cron: { fingerprint: string; schedules: string[] } | null;
+    };
+    const files: Page['files'] = [];
+    let cursor: string | undefined;
+    for (;;) {
+      const page: Page = await this.#call('/files/inventory', cursor ? { cursor } : {});
+      for (const file of page.files) files.push(file);
+      // Ältere Arbeitsplätze liefern eine gekürzte Einzelseite ohne Token.
+      if (!page.cursor) return { files, truncated: page.truncated, cron: page.cron };
+      cursor = page.cursor;
+    }
   }
 
   list(path = ''): Promise<WorkspaceEntry[]> {

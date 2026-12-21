@@ -60,8 +60,12 @@ describe('Skills', () => {
     mkdirSync(join(root, 'kaputt'));
     writeFileSync(join(root, 'kaputt', 'SKILL.md'), 'ohne Kopf');
     expect(skills.list().map((s) => s.name)).toEqual(['pdf']);
-    expect(skills.read('pdf').files).toEqual(['scripts/fill.py']);
+    const { files } = skills.read('pdf');
+    expect(files).toEqual(['scripts/fill.py']);
     expect(skills.readFile('pdf', 'scripts/fill.py')).toBe('print(1)');
+    const before = skills.attachmentFingerprints('pdf', files);
+    writeFileSync(join(root, 'pdf', 'scripts', 'fill.py'), 'print(2)');
+    expect(skills.attachmentFingerprints('pdf', files)).not.toEqual(before);
     expect(() => skills.readFile('pdf', '../kaputt/SKILL.md')).toThrow(SkillsError);
     expect(() => skills.read('../etc')).toThrow(SkillsError);
   });

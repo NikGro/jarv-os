@@ -4,6 +4,7 @@ import { objectsOfKind } from '@jarvos/sdk';
 import {
   Blocks,
   Brain,
+  Ellipsis,
   MessageCircle,
   Moon,
   Settings as SettingsIcon,
@@ -14,6 +15,8 @@ import {
 } from 'lucide-react';
 import { ConversationList } from '@/chat/ConversationList';
 import { IconButton } from '@/components/icon-button';
+import { Button } from '@/components/ui/button';
+import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { Creature } from '@/creature/Creature';
 import { Presence } from '@/creature/Presence';
 import { useMood } from '@/creature/useMood';
@@ -83,6 +86,79 @@ function NavLink({ view, active, compact }: { view: View; active: boolean; compa
       )}
       <span className="max-w-full truncate">{t(compact && short ? short : key)}</span>
     </a>
+  );
+}
+
+const mobileViews = ['chat', 'triggers', 'workspace'] as const;
+const moreViews = ['skills', 'memory', 'settings'] as const;
+
+function MobileNav({ current }: { current: View }) {
+  const { t } = useI18n();
+  const moreActive = moreViews.some((view) => view === current);
+  return (
+    <nav
+      className="shrink-0 bg-background px-3 pt-1.5 pb-[calc(0.5rem+env(safe-area-inset-bottom))] md:hidden"
+      aria-label={t('nav.label')}
+    >
+      <div className="mx-auto flex max-w-md items-stretch rounded-3xl border bg-card p-1 shadow-sm">
+        {mobileViews.map((view) => (
+          <NavLink key={view} view={view} active={current === view} compact />
+        ))}
+        <Sheet>
+          <SheetTrigger asChild>
+            <Button
+              variant="ghost"
+              className={cn(
+                'group h-auto min-w-0 flex-1 flex-col gap-1 rounded-2xl px-0 py-1.5 text-[10px] text-muted-foreground',
+                moreActive && 'font-semibold text-foreground',
+              )}
+            >
+              <span
+                className={cn(
+                  'grid h-7 w-12 max-w-full place-items-center rounded-full',
+                  moreActive && 'bg-primary/15 text-primary',
+                )}
+              >
+                <Ellipsis className="size-5" aria-hidden="true" />
+              </span>
+              <span className="max-w-full truncate">{t('nav.more')}</span>
+            </Button>
+          </SheetTrigger>
+          <SheetContent
+            side="bottom"
+            closeLabel={t('common.close')}
+            aria-describedby={undefined}
+            className="mx-auto max-w-lg gap-3 bg-card pb-[max(1rem,env(safe-area-inset-bottom))]"
+          >
+            <SheetTitle className="px-2 pt-1">{t('nav.more')}</SheetTitle>
+            <ul className="grid gap-1 overflow-y-auto rounded-xl border p-1">
+              {moreViews.map((view) => {
+                const { key, icon: Icon } = nav[view];
+                return (
+                  <li key={view}>
+                    <SheetClose asChild>
+                      <Button
+                        asChild
+                        variant={current === view ? 'secondary' : 'ghost'}
+                        className="h-auto min-h-11 w-full justify-start gap-3 whitespace-normal"
+                      >
+                        <a
+                          href={routeHref(view)}
+                          aria-current={current === view ? 'page' : undefined}
+                        >
+                          <Icon className="text-primary" aria-hidden="true" />
+                          {t(key)}
+                        </a>
+                      </Button>
+                    </SheetClose>
+                  </li>
+                );
+              })}
+            </ul>
+          </SheetContent>
+        </Sheet>
+      </div>
+    </nav>
   );
 }
 
@@ -165,14 +241,7 @@ export function App() {
           )}
         </main>
 
-        <nav
-          className="flex shrink-0 rounded-t-[1.75rem] border-t bg-card px-1.5 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] shadow-[0_-8px_24px_-12px_rgb(0_0_0/0.25)] md:hidden"
-          aria-label={t('nav.label')}
-        >
-          {views.map((view) => (
-            <NavLink key={view} view={view} active={route.view === view} compact />
-          ))}
-        </nav>
+        <MobileNav current={route.view} />
       </div>
     </div>
   );

@@ -1,5 +1,7 @@
+import { createHash } from 'node:crypto';
 import {
   existsSync,
+  lstatSync,
   mkdirSync,
   readdirSync,
   readFileSync,
@@ -120,6 +122,21 @@ export class Skills {
     }
     if (statSync(file).size > FILE_LIMIT) throw new SkillsError(`Datei zu groß: ${path}`);
     return readFileSync(file, 'utf8');
+  }
+
+  attachmentFingerprints(name: string, files: readonly string[]): [string, string][] {
+    const dir = this.#dir(name);
+    return files.flatMap((path) => {
+      const file = resolve(dir, path);
+      if (!file.startsWith(dir + sep)) return [];
+      const info = lstatSync(file, { throwIfNoEntry: false });
+      if (!info?.isFile()) return [];
+      const fingerprint =
+        info.size <= FILE_LIMIT
+          ? createHash('sha256').update(readFileSync(file)).digest('hex')
+          : [info.size, info.mtimeMs, info.ctimeMs].join('/');
+      return [[path, fingerprint]];
+    });
   }
 
   /** Legt den Skill an oder ersetzt seine `SKILL.md`; weitere Dateien bleiben. */

@@ -10,6 +10,14 @@ interface Batch {
   payload: string;
   truncated: boolean;
   frozen: boolean;
+  readyAt?: number;
+  single?: ScheduledPrompt;
+}
+interface ScheduledPrompt {
+  id: string;
+  title: string;
+  text: string;
+  payload: string | null;
 }
 
 /** Aufträge warten verschlüsselt, bis danach wieder ein Modelllauf möglich ist. */
@@ -29,9 +37,16 @@ export class DeferredTriggers {
     this.#batches = batches;
   }
 
-  enqueue(conversationId: string, text: string): void {
+  enqueue(
+    conversationId: string,
+    text: string,
+    scheduled?: { readyAt: number; prompt: ScheduledPrompt },
+  ): void {
     const current = this.#batches.find(
-      (batch) => batch.conversationId === conversationId && !batch.frozen,
+      (batch) =>
+        batch.conversationId === conversationId &&
+        batch.readyAt === scheduled?.readyAt &&
+        !batch.frozen,
     );
     const combined = current?.payload ? current.payload + '\n\n' + text : text;
     const batch: Batch = {
@@ -41,6 +56,10 @@ export class DeferredTriggers {
       payload: combined.slice(0, PAYLOAD_LIMIT),
       truncated: current?.truncated === true || combined.length > PAYLOAD_LIMIT,
       frozen: false,
+      ...(scheduled && {
+        readyAt: scheduled.readyAt,
+        ...(!current && { single: scheduled.prompt }),
+      }),
     };
     this.#save(
       current
@@ -49,8 +68,9 @@ export class DeferredTriggers {
     );
   }
 
-  drain(post: (batch: Readonly<Batch>, payload: string) => void): void {
+  drain(post: (batch: Readonly<Batch>, payload: string) => void, now = Infinity): void {
     for (const batch of this.#batches) {
+      if (batch.readyAt !== undefined && batch.readyAt > now) continue;
       // Der Inhalt derselben Zustell-ID bleibt bei Wiederholungen unverändert.
       if (!batch.frozen)
         this.#save(
