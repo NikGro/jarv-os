@@ -182,9 +182,9 @@ export function CreatureNameRow({ creature }: { creature: JarvObject<'creature'>
   const update = (changes: Partial<CreatureData>) =>
     void run({ type: 'object.update', id: creature.id, changes });
   return (
-    <div className="grid w-full max-w-md gap-1">
-      <div className="flex items-end gap-2">
-        <Field label={t('settings.creature.name')} className="flex-1">
+    <div className="grid w-full max-w-md grid-cols-1 gap-1 @container">
+      <div className="flex flex-col gap-2 @min-[20rem]:flex-row @min-[20rem]:items-end">
+        <Field label={t('settings.creature.name')} className="min-w-0 flex-1">
           <Input
             value={nameDraft ?? creature.data.name}
             maxLength={60}

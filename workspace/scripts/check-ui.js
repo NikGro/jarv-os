@@ -1,4 +1,4 @@
-/* global document, location, innerWidth */
+/* global document, location, innerWidth, innerHeight, MutationObserver */
 import { chromium } from 'playwright-core';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -171,12 +171,43 @@ try {
       'settings/creature',
     ]) {
       console.log(width, route);
+      const editor = route === 'settings/creature' && width < 768;
+      if (editor) {
+        // The spinner appears for as little as a single frame.
+        await p.evaluate(() => {
+          const observer = new MutationObserver(() => {
+            const rect = document
+              .querySelector('[role=status] svg.lucide-loader-circle')
+              ?.getBoundingClientRect();
+            if (!rect?.width) return;
+            document.body.dataset.loaderCentered = String(
+              Math.abs(rect.x + rect.width / 2 - innerWidth / 2) <= 2 &&
+                Math.abs(rect.y + rect.height / 2 - innerHeight / 2) <= 2,
+            );
+            observer.disconnect();
+          });
+          observer.observe(document.body, { childList: true, subtree: true });
+        });
+      }
       await p.evaluate((r) => {
         location.hash = r;
       }, route);
       await p.waitForTimeout(route.endsWith('creature') ? 2800 : 450);
       assert.deepEqual(errors, []);
       assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+      if (editor) {
+        assert.equal(await p.getAttribute('body', 'data-loader-centered'), 'true');
+        const cards = p.locator('[data-slot=card]:visible');
+        assert.ok((await cards.count()) >= 4);
+        assert.ok(
+          await cards.evaluateAll((nodes) =>
+            nodes.every((node) => {
+              const { left, right } = node.getBoundingClientRect();
+              return left >= 0 && right <= innerWidth && node.scrollWidth <= node.clientWidth + 1;
+            }),
+          ),
+        );
+      }
       if (route === 'settings' && width < 768) {
         const nav = p.getByRole('navigation', { name: 'Hauptnavigation' });
         const more = nav.getByRole('link', { name: 'Mehr' });

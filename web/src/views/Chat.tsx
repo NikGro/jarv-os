@@ -1,9 +1,10 @@
+import { useNarrow } from '@/useNarrow';
 import type { MessageKey } from '@jarvos/i18n';
 import type { ObjectMap } from '@jarvos/schema';
 import type { Conversation } from '@jarvos/sdk';
 import { mainConversation, messagesOf, newConversationAction, sendAction } from '@jarvos/sdk';
 import { ArrowDown, Menu } from 'lucide-react';
-import { Fragment, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { ConnectForm, needsConnection, useAccount } from '@/account';
 import { LimitBanner } from '@/chat/LimitBanner';
 import { Composer } from '@/chat/Composer';
@@ -33,22 +34,6 @@ const suggestions: MessageKey[] = [
   'chat.suggestion.workspace',
   'chat.suggestion.skills',
 ];
-
-/** Unterhalb dieser Breite (Tailwind md) wird das Wesen oben kleiner. */
-const NARROW_QUERY = '(width < 48rem)';
-
-function useNarrow(): boolean {
-  return useSyncExternalStore(
-    (onChange) => {
-      const query = window.matchMedia(NARROW_QUERY);
-      query.addEventListener('change', onChange);
-      return () => {
-        query.removeEventListener('change', onChange);
-      };
-    },
-    () => window.matchMedia(NARROW_QUERY).matches,
-  );
-}
 
 /**
  * Das Wesen wacht über das Gespräch: Es zeigt allein durch seine Bewegung, ob es nachdenkt,

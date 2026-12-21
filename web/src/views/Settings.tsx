@@ -1,3 +1,4 @@
+import { useNarrow } from '@/useNarrow';
 import { localeNames, locales, type Locale, type MessageKey } from '@jarvos/i18n';
 import { recommendedSettings, type JarvObject } from '@jarvos/schema';
 import type { ThemePreference } from '@jarvos/theme';
@@ -98,7 +99,7 @@ function CreatureSettings({ creature }: { creature: JarvObject<'creature'> | und
       </div>
     );
   return (
-    <div className="grid gap-4">
+    <div className="grid grid-cols-1 gap-4">
       <CreatureEditor creature={creature} />
     </div>
   );
@@ -371,6 +372,7 @@ export function Settings({
     ? [...sections, 'advanced', ...advancedSections]
     : [...sections, 'advanced'];
   const chosen = available.find((section) => section === requested) ?? null;
+  const narrow = useNarrow();
   const active = chosen ?? 'creature';
 
   return (
@@ -438,7 +440,7 @@ export function Settings({
             )}
           </>
         )}
-        {active === 'creature' && <CreatureSettings creature={creature} />}
+        {active === 'creature' && (!narrow || chosen) && <CreatureSettings creature={creature} />}
         {active === 'appearance' && <AppearanceSettings />}
         {active === 'claude' && <AccountSettings />}
         {active === 'models' && <ModelSettings />}
