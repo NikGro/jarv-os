@@ -1,4 +1,4 @@
-import { ApiAccount } from './ApiAccount';
+import { ApiAccount, ProviderPicker } from './ApiAccount';
 import type { AccountState, AccountStatus, UsageWindow } from '@jarvos/schema';
 import { useEffect, useState, type SubmitEvent } from 'react';
 import { ExternalLink, Eye, EyeOff, Loader2, LogIn, RotateCcw, Unplug } from 'lucide-react';
@@ -270,6 +270,13 @@ function StepNumber({ value }: { value: number }) {
 
 /** Verbinden mit Claude: per Knopf, wahlweise mit einem selbst erzeugten Token. */
 export function ConnectForm({ onConnected }: { onConnected?: () => void }) {
+  return (
+    <ProviderPicker onConnected={onConnected}>
+      <ClaudeForm onConnected={onConnected} />
+    </ProviderPicker>
+  );
+}
+function ClaudeForm({ onConnected }: { onConnected?: (() => void) | undefined }) {
   const { t } = useI18n();
   const [manual, setManual] = useState(false);
   return (
@@ -286,7 +293,6 @@ export function ConnectForm({ onConnected }: { onConnected?: () => void }) {
       >
         {manual ? t('account.guided') : t('account.manual')}
       </Button>
-      <ApiAccount />
     </div>
   );
 }
@@ -399,7 +405,7 @@ function ConnectedAccount({ account }: { account: AccountStatus }) {
             setReplacing(true);
           }}
         >
-          {t('account.replace')}
+          {t('api.change')}
         </Button>
         {account.source === 'stored' && (
           <ConfirmButton
@@ -426,27 +432,26 @@ export function AccountSettings() {
   if (account?.provider)
     return (
       <Section>
-        <ApiAccount account={account} />
+        <ApiAccount
+          key={JSON.stringify([account.provider, account.model, account.login])}
+          account={account}
+        >
+          <ClaudeForm />
+        </ApiAccount>
+        {account.login === 'chatgpt' && <UsageWindows />}
       </Section>
     );
   return (
     <Section>
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <p className="min-w-0 flex-1 basis-60 text-sm text-muted-foreground">{t('account.hint')}</p>
+        <span className="font-medium">{needsConnection(account) ? t('api.choose') : 'Claude'}</span>
         {account && <AccountBadge state={account.state} />}
       </div>
       {account?.state === 'rejected' && (
         <p className="text-sm text-destructive">{t('account.rejected_hint')}</p>
       )}
       {account &&
-        (needsConnection(account) ? (
-          <ConnectForm />
-        ) : (
-          <>
-            <ConnectedAccount account={account} />
-            <ApiAccount />
-          </>
-        ))}
+        (needsConnection(account) ? <ConnectForm /> : <ConnectedAccount account={account} />)}
     </Section>
   );
 }

@@ -1,3 +1,4 @@
+import { useAccount } from '@/account';
 import { CLAUDE_MODELS, ClaudeModel, type ModelRole } from '@jarvos/schema';
 import { ErrorNote } from '@/components/error-note';
 import { Section } from '@/components/section';
@@ -28,7 +29,22 @@ export function ModelSettings() {
   const settings = useSettings();
   const advanced = useAdvancedMode();
   const { run, error } = useAction();
-  if (!settings || !advanced) return null;
+  const account = useAccount();
+  if (!settings || !advanced || !account) return null;
+  if (account.provider)
+    return (
+      <Section title={t('settings.models.title')}>
+        <p>
+          {t('api.model')} · {account.model}
+        </p>
+        <p>
+          {t('api.fast')} · {account.fast}
+        </p>
+        <a className="text-sm text-primary underline" href="#settings/claude">
+          {t('settings.section.claude')}
+        </a>
+      </Section>
+    );
   const { models } = settings.data;
   const choose = (role: ModelRole, model: ClaudeModel) => {
     void run({

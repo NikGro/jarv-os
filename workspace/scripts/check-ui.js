@@ -82,6 +82,11 @@ try {
             'people.list': [
               { id: 'p', profile: { home: null }, current: true, onboarded: true, role: 'admin' },
             ],
+            'account.provider.start':
+              params?.provider === 'chatgpt'
+                ? { id: 'test', code: 'TEST-ONLY', url: 'https://auth.openai.com/codex/device' }
+                : { id: 'test', url: 'https://accounts.google.com/' },
+            'account.provider.finish': false,
             'account.status': { state: 'missing', limit: limited ? { until: null } : null },
             'history.search': params?.query
               ? [
@@ -167,6 +172,7 @@ try {
       'memory/journal',
       'memory/decisions',
       'settings',
+      'settings/claude',
       'settings/advanced',
       'settings/creature',
     ]) {
@@ -207,6 +213,27 @@ try {
             }),
           ),
         );
+      }
+      if (route === 'settings/claude') {
+        const panel = p.getByRole('tabpanel').filter({ visible: true }).last();
+        await p.getByRole('tab', { name: 'ChatGPT', exact: true }).click();
+        await panel.getByRole('checkbox').check();
+        await panel.getByRole('button', { name: 'Mit ChatGPT anmelden' }).click();
+        await panel.getByText('TEST-ONLY').waitFor();
+        await panel.getByRole('button', { name: 'Prüfen und aktivieren' }).click();
+        await panel.getByRole('status').waitFor();
+        await panel.getByRole('button', { name: 'Abbrechen' }).click();
+        await p.getByRole('tab', { name: 'Gemini', exact: true }).click();
+        await panel.getByLabel('Google Cloud-Projekt-ID').fill('jarv-test');
+        await panel.getByLabel('OAuth Client ID').fill('test.apps.googleusercontent.com');
+        await panel.getByLabel('OAuth Client Secret').fill('demo');
+        await panel.getByRole('checkbox').check();
+        await panel.getByRole('button', { name: 'Mit Google anmelden' }).click();
+        await panel.getByRole('link', { name: 'Google öffnen' }).waitFor();
+        assert.ok(await panel.evaluate((node) => node.getBoundingClientRect().right <= innerWidth));
+        await panel.getByRole('button', { name: 'Abbrechen' }).click();
+        await panel.getByRole('button', { name: 'API-Schlüssel verwenden' }).click();
+        await panel.getByLabel('API-Schlüssel', { exact: true }).waitFor();
       }
       if (route === 'settings' && width < 768) {
         const nav = p.getByRole('navigation', { name: 'Hauptnavigation' });

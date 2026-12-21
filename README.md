@@ -17,7 +17,7 @@ Jarv-OS nutzt ein Konto pro Installation. Weitere Geräte melden sich mit diesem
 4. In Web und Apps ist der Chat **voller kleiner UI-Elemente**, die an echten, überall synchronen Objekten hängen. In Telegram & Co. antwortet der Agent kanalgerecht, mit demselben Gedächtnis. Sprechen und Vorlesen sind eingebaut.
 5. Der Agent ist **proaktiv und bleibt dran**: Ein fester Aufgaben-Wächter, Zeitpläne und Ereignis-Auslöser (Webhooks, E-Mail, Smart Home) antworten im Chat der Person, mit aktuellem Kontext. Übernommene Arbeit bleibt offen, bis ein unabhängiger Prüfer sie als erledigt bestätigt. Leere Versprechen fängt das System ab.
 
-Angetrieben von **Claude** (Opus, Sonnet und Haiku 5.5, je nach Aufgabe; im erweiterten Modus selbst wählbar) über das eigene Claude-Abo. Deutsch und Englisch von Anfang an, weitere Sprachen folgen.
+Als KI-Anbieter stehen Claude, ChatGPT über Codex und Google Gemini zur Wahl. Deutsch und Englisch von Anfang an, weitere Sprachen folgen.
 
 ## Dokumentation
 
@@ -67,7 +67,16 @@ Auf jedem Linux mit Docker:
 docker compose up -d
 ```
 
-Danach `http://<rechner>:8040` öffnen und als Erstes ein Konto mit Benutzername und Passwort anlegen; weitere Personen bekommen in den Einstellungen unter „Personen“ ein eigenes Konto. Ein Zugang aus der Zeit vor den Konten wird beim Update zum Konto `nutzer` mit dem bisherigen Passwort. Im ersten Gespräch verbindet man das eigene Claude-Abo per Knopf: bei Claude anmelden und den angezeigten Code einfügen, ohne Befehl im Terminal. Compose startet den Core mit der Web-GUI, den Arbeitsplatz (ein eigener Debian-Rechner für den Agenten mit Shell und Dateien, in der Web-GUI zu sehen) sowie Whisper und Piper für Diktat und Vorlesen; die beiden laden beim ersten Start ihre Modelle. Das Mikrofon geben Browser nur über HTTPS oder auf localhost frei. Die Daten des Cores liegen im Volume `jarvos-data`, das Zuhause des Agenten in `jarvos-home`.
+Unter `http://<rechner>:8040` ein Konto anlegen. Jede Installation gehört einer Person. Alte Installationen mit mehreren Konten erfordern nach einer eigenen Datensicherung einen bewussten Werksreset. Jarv-OS führt private Daten nicht zusammen.
+
+Beim Einrichten oder unter **Mehr → Einstellungen → KI-Anbieter** einen Anbieter auswählen.
+
+- **Claude** über die geführte Anmeldung oder ein eigenes Setup-Token verbinden.
+- **ChatGPT** verwendet den offiziellen Codex-Client. Die Geräteanmeldung muss für das Konto erlaubt sein. Nur den selbst angeforderten Code bei OpenAI eingeben, danach in Jarv-OS „Prüfen und aktivieren“ wählen. Hintergrundarbeit zählt zum Codex-Kontingent.
+- **Gemini** verwendet die Google-API. Ein eigenes Google-Cloud-Projekt mit aktivierter Gemini API und einen OAuth-Webclient einrichten. Die angezeigte Rückleitung `https://<host>/connect/gemini` registrieren. HTTP ist nur auf localhost oder 127.0.0.1 möglich. Projekt-ID, Client-ID und Client-Secret eintragen, bei Google anmelden und in Jarv-OS bestätigen.
+- Alternativ unterstützen OpenAI und Google einen **API-Schlüssel**. API-Aufrufe können auch im Hintergrund Kosten verursachen. Chat-Abos decken diese Kosten nicht ab.
+
+Compose startet den Core mit der Web-GUI, den Arbeitsplatz (ein eigener Debian-Rechner für den Agenten mit Shell und Dateien, in der Web-GUI zu sehen) sowie Whisper und Piper für Diktat und Vorlesen; die beiden laden beim ersten Start ihre Modelle. Das Mikrofon geben Browser nur über HTTPS oder auf localhost frei. Die Daten des Cores liegen im Volume `jarvos-data`, das Zuhause des Agenten in `jarvos-home`.
 
 Aufs Handy kommt Jarv-OS als Web-App: Auf Android bietet Jarv-OS selbst an, es auf den Startbildschirm zu legen, auf dem iPhone erklärt es den Weg über „Teilen → Zum Home-Bildschirm“. Installieren lässt es sich nur über HTTPS oder `localhost`, so verlangen es die Browser. Von unterwegs erreicht man Jarv-OS vorerst über einen eigenen Weg ins Heimnetz, etwa ein VPN.
 

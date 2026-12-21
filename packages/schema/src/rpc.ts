@@ -93,7 +93,26 @@ export const ApiConfig = z.object({
   fast: z.string().regex(/^[a-zA-Z0-9._-]{1,100}$/),
 });
 export type ApiConfig = z.infer<typeof ApiConfig>;
+export const ProviderLogin = z.discriminatedUnion('provider', [
+  z.object({ provider: z.literal('chatgpt') }),
+  ApiConfig.pick({ model: true, fast: true }).extend({
+    provider: z.literal('gemini'),
+    origin: z.url().max(512),
+    project: z.string().regex(/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/),
+    clientId: z.string().trim().max(500).endsWith('.apps.googleusercontent.com'),
+    clientSecret: z.string().trim().min(1).max(500),
+  }),
+]);
+export type ProviderLogin = z.infer<typeof ProviderLogin>;
+export interface LoginChallenge {
+  id: string;
+  url: string;
+  code?: string;
+}
 export interface AccountStatus {
+  login?: 'chatgpt' | 'google';
+  fast?: string;
+  claudeAvailable?: boolean;
   provider?: 'openai' | 'gemini';
   model?: string;
   state: AccountState;
@@ -168,6 +187,8 @@ export interface McpEntry {
 }
 export const rpcMethods = {
   'account.api': ApiConfig.nullable(),
+  'account.provider.start': ProviderLogin,
+  'account.provider.finish': z.object({ id: z.uuid(), cancel: z.boolean() }),
   'mcp.catalog': z.object({ query: z.string().max(100) }),
   'mcp.list': z.object({}),
   'mcp.add': McpInput,
@@ -312,6 +333,8 @@ export type RpcParams<M extends RpcMethod> = z.input<(typeof rpcMethods)[M]>;
 
 export interface RpcResults {
   'account.api': AccountStatus;
+  'account.provider.start': LoginChallenge;
+  'account.provider.finish': boolean;
   'mcp.catalog': McpEntry[];
   'mcp.list': McpInfo[];
   'mcp.add': { url: string } | null;

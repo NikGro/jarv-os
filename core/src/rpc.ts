@@ -252,14 +252,30 @@ function createHandlers({
       chat.retry(messageId);
       return null;
     },
+    'account.provider.start': (input) => {
+      if (!providers) throw new RpcError('KI-Anbieter nicht verfügbar.');
+      return providers.logins.start(input);
+    },
+    'account.provider.finish': ({ id, cancel }) => {
+      if (!providers) throw new RpcError('KI-Anbieter nicht verfügbar.');
+      return providers.finish(id, cancel);
+    },
     'account.api': (input) => {
       if (!providers) throw new RpcError('API nicht aktiv.');
       return providers.configure(input);
     },
     'account.status': () => providers?.status() ?? account.status(),
-    'account.connect': ({ token }) => account.connect(token),
+    'account.connect': async ({ token }) => {
+      const result = await account.connect(token);
+      if (providers?.api) await providers.configure(null);
+      return result;
+    },
     'account.login.start': async () => ({ url: await login.start() }),
-    'account.login.finish': ({ code }) => login.finish(code),
+    'account.login.finish': async ({ code }) => {
+      const result = await login.finish(code);
+      if (providers?.api) await providers.configure(null);
+      return result;
+    },
     'account.login.pending': () => ({ url: login.pending() }),
     'account.check': () => account.check(),
     'account.disconnect': () => account.disconnect(),
@@ -289,7 +305,7 @@ function createHandlers({
     'onboarding.hatch': ({ language }, { accountId }) => {
       const { state } = providers?.status() ?? account.status();
       if (state === 'missing' || state === 'rejected') {
-        throw new RpcError('Claude ist noch nicht verbunden.');
+        throw new RpcError('Kein KI-Anbieter verbunden.');
       }
       const first = !access.people().some((p) => p.id !== accountId && p.onboarded);
       return startHatching(store, chat.ensureMain(accountId), {

@@ -19,6 +19,7 @@ export function handleConnect(
   request: IncomingMessage,
   response: ServerResponse,
   mcp?: GoogleCallback,
+  gemini?: GoogleCallback,
 ): boolean {
   const url = new URL(request.url ?? '/', 'http://jarvos');
   const callback =
@@ -26,13 +27,16 @@ export function handleConnect(
       ? google
       : url.pathname === '/connect/mcp'
         ? mcp
-        : undefined;
+        : url.pathname === '/connect/gemini'
+          ? gemini
+          : undefined;
   if (!callback) return false;
   const reply = (status: number, title: string, text: string) => {
     response
       .writeHead(status, {
         'content-type': 'text/html; charset=utf-8',
         'cache-control': 'no-store',
+        'referrer-policy': 'no-referrer',
       })
       .end(page(title, escape(text)));
   };

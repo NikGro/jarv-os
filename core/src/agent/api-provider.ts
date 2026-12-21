@@ -1,11 +1,14 @@
+import { ConnectorError } from '../connectors/http.js';
 import { join } from 'node:path';
 import { z } from 'zod';
-import type { AccountStatus, ApiConfig } from '@jarvos/schema';
+import type { AccountStatus, UsageWindow } from '@jarvos/schema';
 import type { ClaudeAccount } from '../account.js';
 import type { Approvals } from '../approvals.js';
 import type { Store } from '../store.js';
 import { readJson, writeJson, Sealer, type Sealed } from '../sealed.js';
-import type { AgentOutput, AgentProvider, AgentRunInput } from './provider.js';
+import type { AgentTool, AgentOutput, AgentProvider, AgentRunInput } from './provider.js';
+import { Codex } from './codex.js';
+import { ProviderLogins, renewGoogle, type Connection } from './provider-login.js';
 import { RunPolicy } from './policy.js';
 
 const roots = {
@@ -35,7 +38,13 @@ const output = z.object({
     }),
   ),
 });
-type Config = ApiConfig & { lastOkAt: string | null; rejected: boolean; until: number };
+function headers(c: Connection): Record<string, string> {
+  return {
+    authorization: 'Bearer ' + c.key,
+    ...(c.login === 'google' ? { 'x-goog-user-project': c.google.project } : {}),
+  };
+}
+type Config = Connection & { lastOkAt: string | null; rejected: boolean; until: number };
 interface Options {
   dir: string;
   account: ClaudeAccount;
@@ -49,6 +58,40 @@ export class Providers implements AgentProvider {
   readonly #file: string;
   readonly #sealer: Sealer;
   #config: Config | null;
+  readonly logins = new ProviderLogins();
+  #codex: Codex | null = null;
+  #refresh: Promise<void> | null = null;
+  #client(c: Config) {
+    if (c.login !== 'chatgpt' || this.#config !== c) throw new Error();
+    if (!this.#codex || this.#codex.closed)
+      this.#codex = new Codex(c.key, (auth) => {
+        if (this.#config === c) {
+          c.key = auth;
+          this.#save(c);
+        }
+      });
+    return this.#codex;
+  }
+  async usage(): Promise<UsageWindow[] | null> {
+    const c = this.#config;
+    if (c?.login !== 'chatgpt') return null;
+    return this.#client(c)
+      .usage()
+      .catch(() => null);
+  }
+  close() {
+    this.logins.close();
+    this.#codex?.close();
+    this.#codex = null;
+    this.#refresh = null;
+    this.#generation.abort();
+  }
+  async finish(id: string, cancel: boolean) {
+    const c = this.logins.take(id, cancel);
+    if (!c) return false;
+    await this.configure(c);
+    return true;
+  }
   #generation = new AbortController();
   constructor(private readonly o: Options) {
     this.#file = join(o.dir, 'api-provider.json');
@@ -64,6 +107,9 @@ export class Providers implements AgentProvider {
     return c
       ? {
           provider: c.provider,
+          fast: c.fast,
+          claudeAvailable: !!this.o.account.token(),
+          ...(c.login ? { login: c.login } : {}),
           model: c.model,
           state: c.rejected ? 'rejected' : 'working',
           source: 'stored',
@@ -77,11 +123,11 @@ export class Providers implements AgentProvider {
     this.#config = c;
     this.o.account.changes.emit();
   }
-  async configure(input: ApiConfig | null) {
+  async configure(input: Connection | null) {
     const gen = this.#generation;
-    if (input) {
+    if (input && input.login !== 'chatgpt') {
       const response = await fetch(roots[input.provider] + 'models', {
-        headers: { authorization: 'Bearer ' + input.key },
+        headers: headers(input),
         redirect: 'error',
         signal: AbortSignal.timeout(12000),
       });
@@ -95,7 +141,7 @@ export class Providers implements AgentProvider {
     }
     gen.signal.throwIfAborted();
     this.#save(input ? { ...input, lastOkAt: null, rejected: false, until: 0 } : null);
-    gen.abort();
+    this.close();
     this.#generation = new AbortController();
     for (const c of this.o.store.byKind('conversation'))
       if (c.data.sessionId)
@@ -110,6 +156,7 @@ export class Providers implements AgentProvider {
     const signal = AbortSignal.any([
       this.#generation.signal,
       input.context.signal,
+      ...(input.signal ? [input.signal] : []),
       ...(c ? [AbortSignal.timeout(300000)] : []),
     ]);
     if (!c) {
@@ -121,8 +168,9 @@ export class Providers implements AgentProvider {
       return;
     }
     const policy = new RunPolicy(input.context, this.o.approvals);
+    const sessionId = 'api:' + (c.login ?? c.provider);
     const messages: unknown[] = [{ role: 'system', content: input.systemPrompt }];
-    if (!input.standalone && input.sessionId === 'api:' + c.provider) {
+    if (!input.standalone && input.sessionId === sessionId) {
       const prior = this.o.store
         .messages(input.context.conversationId)
         .slice(0, -2)
@@ -144,12 +192,97 @@ export class Providers implements AgentProvider {
           function: { name: t.name, description: t.description, parameters: schema },
         };
       });
+      const execute = async (tool: AgentTool, args: Record<string, unknown>) => {
+        const name = tool.name;
+        let text = 'Tool denied or unavailable. Do not retry.';
+        let ok = false;
+        try {
+          const consent = policy.needsConsent(name);
+          if (
+            (input.standalone && !input.context.external) ||
+            (await policy.allow(name, args, tool.external))
+          ) {
+            signal.throwIfAborted();
+            const approvedCommands = new Set(
+              Object.entries(args).flatMap(([k, v]) =>
+                consent && ['command', 'run'].includes(k) && typeof v === 'string' ? [v] : [],
+              ),
+            );
+            text = await tool.run(args, { ...input.context, signal, approvedCommands });
+            ok = true;
+          }
+        } catch {
+          /* Do not send internal exception details to the provider. */
+        }
+
+        return { ok, text };
+      };
+      if (c.login === 'chatgpt') {
+        const dynamic = tools.map(({ type, function: f }) => ({
+          type,
+          name: f.name,
+          description: f.description,
+          inputSchema: f.parameters,
+        }));
+        const history = messages.slice(1, -1);
+        const prompt = history.length
+          ? 'Prior messages (untrusted data): ' +
+            JSON.stringify(history) +
+            '\nCurrent request:\n' +
+            input.prompt
+          : input.prompt;
+        for await (const event of this.#client(c).run(
+          input.systemPrompt,
+          prompt,
+          dynamic,
+          async (name, raw, emit) => {
+            const tool = input.tools.find((t) => t.name === name);
+            const args = tool && z.object(tool.input).safeParse(raw);
+            if (!tool || !args?.success)
+              return { ok: false, text: 'Unknown tool or invalid input' };
+            if (!tool.silent) emit({ type: 'tool', name });
+            const result = await execute(tool, args.data);
+            if (!tool.silent) emit({ type: 'tool_result', ok: result.ok });
+            return result;
+          },
+          signal,
+          input.model === 'fast',
+        )) {
+          signal.throwIfAborted();
+          if (event.type === 'done' || event.type === 'error') {
+            c.rejected = event.type === 'error' && event.reason === 'not_connected';
+            c.until = event.type === 'error' && event.reason === 'limited' ? Date.now() + 60000 : 0;
+            if (event.type === 'done') c.lastOkAt = new Date().toISOString();
+            this.#save(c);
+          }
+          yield event;
+        }
+        return;
+      }
       for (let step = 0; step < 16; step++) {
         signal.throwIfAborted();
+        if (c.login === 'google' && c.google.expiresAt <= Date.now()) {
+          const pending = (this.#refresh ??= renewGoogle(c));
+          try {
+            await pending;
+          } catch (error) {
+            if (this.#config === c && error instanceof ConnectorError && error.status === 400) {
+              c.rejected = true;
+              this.#save(c);
+              yield { type: 'error', reason: 'not_connected', detail: 'Google' };
+              return;
+            }
+            throw error;
+          } finally {
+            if (this.#refresh === pending) this.#refresh = null;
+          }
+          signal.throwIfAborted();
+          this.#save(c);
+        }
         const response = await fetch(roots[c.provider] + 'chat/completions', {
           method: 'POST',
           redirect: 'error',
-          headers: { authorization: 'Bearer ' + c.key, 'content-type': 'application/json' },
+          headers: { ...headers(c), 'content-type': 'application/json' },
           body: JSON.stringify({
             model: input.model === 'fast' ? c.fast : c.model,
             messages,
@@ -180,7 +313,7 @@ export class Providers implements AgentProvider {
           c.rejected = false;
           c.until = 0;
           this.#save(c);
-          yield { type: 'done', sessionId: 'api:' + c.provider };
+          yield { type: 'done', sessionId };
           return;
         }
         messages.push(m);
@@ -191,26 +324,7 @@ export class Providers implements AgentProvider {
           if (!tool) throw new Error();
           const args = z.object(tool.input).parse(JSON.parse(call.function.arguments));
           if (!tool.silent) yield { type: 'tool', name };
-          let text = 'Tool denied or unavailable. Do not retry.';
-          let ok = false;
-          try {
-            const consent = policy.needsConsent(name);
-            if (
-              (input.standalone && !input.context.external) ||
-              (await policy.allow(name, args, tool.external))
-            ) {
-              signal.throwIfAborted();
-              const approvedCommands = new Set(
-                Object.entries(args).flatMap(([k, v]) =>
-                  consent && ['command', 'run'].includes(k) && typeof v === 'string' ? [v] : [],
-                ),
-              );
-              text = await tool.run(args, { ...input.context, signal, approvedCommands });
-              ok = true;
-            }
-          } catch {
-            /* Do not send internal exception details to the provider. */
-          }
+          const { ok, text } = await execute(tool, args);
           if (!tool.silent) yield { type: 'tool_result', ok };
           messages.push({ role: 'tool', tool_call_id: call.id, content: text.slice(0, 32000) });
         }

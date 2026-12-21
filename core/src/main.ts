@@ -307,7 +307,11 @@ const taskWatcher = new TaskWatcher({
   chat: (owner) => chat.ensureMain(owner),
   busy: () => chat.busy || !['working', 'unchecked'].includes(provider.status().state),
   reserve: async () => {
-    if (provider.api) return provider.status().limit === null;
+    if (provider.api)
+      return (
+        provider.status().limit === null &&
+        !(await provider.usage())?.some((w) => w.kind === 'seven_day' && w.utilization >= 80)
+      );
     const token = account.token();
     if (!token || provider.status().limit) return false;
     const windows = await readClaudeUsage(token, claude);
@@ -385,7 +389,7 @@ const server = createCoreServer(store, access, {
     },
     providers: provider,
     usage: () => {
-      if (provider.api) return Promise.resolve(null);
+      if (provider.api) return provider.usage();
       const token = account.token();
       return token ? readClaudeUsage(token, claude) : Promise.resolve(null);
     },
@@ -395,6 +399,7 @@ const server = createCoreServer(store, access, {
     speech,
   }),
   webhook: (id, key, payload) => proactive.webhook(id, key, payload),
+  geminiCallback: (state, code) => provider.logins.callback(state, code),
   mcpCallback: (state, code) => mcp.finish(state, code),
   googleCallback: (state, code) => connectors.finishGoogle(state, code),
   topics: {
@@ -417,6 +422,7 @@ server.listen(config.port, config.host, () => {
 
 const shutdown = (): void => {
   proactive.stop();
+  provider.close();
   taskWatcher.close();
   sweeper.stop();
   watchers.stop();
