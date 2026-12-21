@@ -14,8 +14,8 @@ const CHUNK_BYTES = SPEECH_SAMPLE_RATE * 2;
  * Andere Sprachen nutzen die Standardstimme des Dienstes.
  */
 const voices: Record<CreatureVoice, Record<string, string>> = {
-  warm: { de: 'de_DE-thorsten-medium', en: 'en_US-ryan-medium' },
-  clear: { de: 'de_DE-kerstin-low', en: 'en_US-lessac-medium' },
+  warm: { de: 'de_DE-thorsten-high', en: 'en_US-ryan-medium' },
+  clear: { de: 'de_DE-kerstin-medium', en: 'en_US-lessac-medium' },
   bright: { de: 'de_DE-ramona-low', en: 'en_US-amy-medium' },
   deep: { de: 'de_DE-karlsson-low', en: 'en_GB-alan-medium' },
 };

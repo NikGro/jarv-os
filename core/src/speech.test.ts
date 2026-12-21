@@ -67,8 +67,14 @@ describe('Sprach-Pipeline', () => {
     const audio = await speech.synthesize('Hallo', 'de');
     expect(audio.subarray(0, 4).toString()).toBe('RIFF');
     expect(audio.readUInt32LE(24)).toBe(22050);
-    expect(audio.subarray(44).toString('utf8', 0, 21)).toBe('de_DE-thorsten-medium');
-    expect(audio.length).toBe(44 + 21 + 10);
+    expect(audio.subarray(44, 44 + 'de_DE-thorsten-high'.length).toString()).toBe(
+      'de_DE-thorsten-high',
+    );
+    expect(audio.length).toBe(44 + 'de_DE-thorsten-high'.length + 10);
+    const clear = await speech.synthesize('Hallo', 'de-DE', 'clear');
+    expect(clear.subarray(44, 44 + 'de_DE-kerstin-medium'.length).toString()).toBe(
+      'de_DE-kerstin-medium',
+    );
     const deep = await speech.synthesize('Hello', 'en-GB', 'deep');
     expect(deep.subarray(44).toString('utf8', 0, 17)).toBe('en_GB-alan-medium');
   });
