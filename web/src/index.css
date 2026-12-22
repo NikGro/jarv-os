@@ -266,11 +266,13 @@
       top: 0;
       --overlap: var(--under-top);
       --direction: to top;
+      --strength: 0.5;
     }
     .edge-bottom {
       bottom: 0;
       --overlap: var(--under-bottom);
       --direction: to bottom;
+      --strength: 1;
     }
     .edge::before,
     .edge::after,
@@ -278,8 +280,8 @@
       content: '';
       position: absolute;
       inset: 0;
-      -webkit-backdrop-filter: blur(var(--edge-blur));
-      backdrop-filter: blur(var(--edge-blur));
+      -webkit-backdrop-filter: blur(calc(var(--edge-blur) * var(--strength)));
+      backdrop-filter: blur(calc(var(--edge-blur) * var(--strength)));
       mask-image: linear-gradient(var(--direction), transparent var(--start), black var(--end));
     }
     .edge::before {
