@@ -172,7 +172,7 @@ export function ModeSettings({
   if (!settings) return null;
   return (
     <Section title={title}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <Segmented
           label={t('settings.advanced.title')}
           value={settings.data.advanced ? 'show' : 'hide'}
