@@ -1,0 +1,17 @@
+{
+  "$schema": "https://unpkg.com/knip@5/schema.json",
+  "ignoreExportsUsedInFile": true,
+  "ignore": ["parked/**"],
+  "ignoreBinaries": ["python3"],
+  "ignoreUnresolved": ["tsx"],
+  "workspaces": {
+    ".": {},
+    "core": {
+      "entry": ["src/move-server.ts", "src/**/*.test.ts"],
+      "ignoreDependencies": ["@openai/codex"]
+    },
+    "workspace": { "entry": ["scripts/*.js", "src/**/*.test.ts"] },
+    "web": { "entry": ["src/**/*.test.ts"] },
+    "packages/*": { "entry": ["src/**/*.test.ts"] }
+  }
+}

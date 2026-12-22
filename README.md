@@ -91,7 +91,7 @@ Voraussetzungen: Node.js 22 (siehe `.nvmrc`), pnpm 10, Python 3 (für die Doku-P
 ```sh
 pnpm install
 pnpm dev      # startet Core (Port 8040) und Web-GUI (http://localhost:5173)
-pnpm check    # Format, Lint, Typen, Tests, Doku-Links
+pnpm check    # Format, Lint, Typen, ungenutzter Code, Tests, Doku-Links
 pnpm build    # baut die Web-GUI; der Core liefert sie danach selbst auf Port 8040 aus
 ```
 

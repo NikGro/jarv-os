@@ -23,6 +23,7 @@ type JObject = {
 - **Jede Änderung** ist ein **Event** im Event-Log (`object.created`, `object.patched`, `object.deleted`) mit Urheber.
 - Der **Agent ändert Objekte über dieselben Tools**, die auch die GUI nutzt. Es gibt keine Hintertür.
 - **Clients abonnieren** Objekte und Abfragen und bekommen **Patches** (JSON-Patch) in Echtzeit über WebSocket.
+- **Verläufe kommen in Stücken:** Beim Verbinden schickt der Core je Gespräch die jüngsten 100 Nachrichten. Ältere lädt die Oberfläche beim Hochscrollen nach, bei einem Suchtreffer gleich bis zur gefundenen Nachricht. So bleibt das Öffnen schnell, egal wie lang die Gespräche werden. Große Nachrichten und die Dateien der Web-GUI gehen komprimiert über die Leitung.
 - **Anfragen neben den Aktionen:** Was keine Objekte sind (Charakter, Über dich, Memory, Entscheidungen, Suche, Skills) und Steuerbefehle wie „Antwort stoppen“ laufen als Anfrage mit Antwort über dieselbe Verbindung (`request`/`response`, Methoden und Parameter als zod-Schemas in `@jarvos/schema`). Ändert sich etwas davon, schickt der Core eine kurze Benachrichtigung (`notify` mit Thema wie `memory` oder `skills`), und offene Ansichten laden neu.
 - **Konflikte:** optimistisch mit `rev`, Merge auf Feldebene. Für gemeinsam bearbeitete Texte später ggf. CRDT (Yjs).
 - **Offline** in den Apps: lokaler Cache + Event-Replay ab der letzten bekannten Revision

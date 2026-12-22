@@ -19,9 +19,13 @@ export const ClientMessage = z.discriminatedUnion('type', [
 ]);
 export type ClientMessage = z.infer<typeof ClientMessage>;
 
+/** So viele Nachrichten je Gespräch kommen auf einmal; ältere lädt der Client nach. */
+export const HISTORY_PAGE = 100;
+
 /** Nachrichten vom Core an den Client. */
 export type ServerMessage =
-  | { type: 'snapshot'; seq: number; objects: ObjectMap }
+  /** `older` nennt die Gespräche, zu denen es ältere Nachrichten gibt (`chat.history`). */
+  | { type: 'snapshot'; seq: number; objects: ObjectMap; older: string[] }
   | { type: 'patch'; seq: number; ops: PatchOperation[] }
   | { type: 'result'; requestId: string; ok: true; id: string }
   | { type: 'result'; requestId: string; ok: false; error: string }

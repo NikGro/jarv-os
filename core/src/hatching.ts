@@ -96,10 +96,5 @@ export function checkHatchingTopic(store: Store, topic: HatchingTopic): Hatching
 }
 
 function hatchingIn(store: Store, conversationId: string): Message | undefined {
-  return Object.values(store.objects).find(
-    (o): o is Message =>
-      o.kind === 'message' &&
-      (o as Message).data.conversationId === conversationId &&
-      (o as Message).data.event?.source === 'hatching',
-  );
+  return store.messages(conversationId).find(({ data }) => data.event?.source === 'hatching');
 }

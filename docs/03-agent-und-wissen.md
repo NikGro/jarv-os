@@ -52,7 +52,7 @@ Ereignis → Kontext bauen → Modell → [Tool-Aufrufe → Berechtigung → Aus
 - **Kennt Jarv-OS:** Der System-Prompt enthält eine kurze, gepflegte Übersicht aller Bereiche (Chat und Plan, Auslöser, Skills & Tools, Arbeitsplatz, Gedächtnis, Einstellungen, empfohlener und erweiterter Modus), damit der Agent sie von sich aus anbietet und auf die richtige Stelle in der Oberfläche verweist (`JARV_OS_GUIDE` in `core/src/agent/prompt.ts`, bei neuen Bereichen mitpflegen). Bei Auslösern wählt er nach dem Anlass statt nach der Uhr: Webhook, wenn das andere System eine Adresse aufrufen kann, Skript-Auslöser für Ereignisströme und Logs, Zeitpläne für Termine und Zeiten, einen Zeitplan, dessen Ablauf selbst nachsieht, nur, wo nichts von selbst meldet, und Filter-Skript und Verzögerung als Bausteine an jedem Auslöser; eigene Cron-Jobs und Abfrageschleifen baut er nicht.
 - **Sprache intern:** System-Prompt und Werkzeugbeschreibungen sind englisch und gelten für alle Sprachen. Der Agent antwortet in der Sprache des Nutzers.
 - **Keine sinnlosen Negativauskünfte:** Der Agent spricht über das, was er kann und getan hat. Was er nicht tut oder bewusst meidet, erwähnt er nur, wenn danach gefragt wird oder es für den nächsten Schritt wichtig ist. Dasselbe gilt für die Texte der Oberfläche.
-- **Wissen im Prompt:** Charakter, Über dich, Memory, Entscheidungen, als Lagebild Titel und Zeit der zuletzt aktiven Gespräche und Hintergrundaufgaben, dazu die Liste der Skills (nur Name und Beschreibung). Für alles Weitere hat der Agent Werkzeuge: Gespräche durchsuchen, Skills lesen. Notizen, Recherchen und Projektdateien legt er als Dateien in seinem Zuhause im Arbeitsplatz ab.
+- **Wissen im Prompt:** Charakter, Über dich, Memory, Entscheidungen und die Liste der Skills (nur Name und Beschreibung); an jeder Nachricht das [Lagebild](#kontext-management). Für alles Weitere hat der Agent Werkzeuge: Gespräche durchsuchen, Skills lesen. Notizen, Recherchen und Projektdateien legt er als Dateien in seinem Zuhause im Arbeitsplatz ab.
 - **Sitzungen:** Jedes Gespräch merkt sich die Sitzung von Claude Code und setzt sie fort. Die Daten von Claude Code liegen im Datenverzeichnis von Jarv-OS, nicht im Home-Verzeichnis.
 
 ## Wissen: Charakter, Über dich, Memory und Entscheidungen
@@ -236,10 +236,11 @@ Dateiinhalte und Cron-Befehle verlassen den Arbeitsplatz dabei nicht: Er liefert
 
 ## Kontext-Management
 
-- **Fester Kopf:** Charakter + Über dich + Memory + Entscheidungen + **Lagebild** (Datum, Uhrzeit, Ort des Gesprächs, verbundene Konten, zuletzt aktive Gespräche und Hintergrundaufgaben)
-- **Dynamisch:** die Skills (Name/Beschreibung), Suchtreffer aus früheren Gesprächen
+- **Fester Kopf:** Anleitung zu Jarv-OS, Charakter, Über dich, Memory, Entscheidungen, Ort des Gesprächs, verbundene Konten und die Skills (Name/Beschreibung). Er ändert sich nur, wenn sich daran etwas ändert
+- **Lagebild an der Nachricht:** Uhrzeit, Projekte, zuletzt aktive andere Gespräche und Hintergrundaufgaben, im Projekt die letzten Nachrichten des Chats. Claude bekommt je Gespräch nur die Teile, die sich seit der letzten Nachricht geändert haben, und nach einer Verdichtung wieder alles; ChatGPT und Gemini bekommen es jedes Mal ganz
 - **Gesprächsverlauf** mit **Verdichtung:** Claude Code fasst das Gespräch zusammen, sobald es **25 % des Kontextfensters** füllt. Der Wert ist fest und nicht einstellbar; bei einem großen Fenster bleibt so viel Verlauf, und lange Gespräche bleiben schnell und schonen das Kontingent. Objekte werden per Referenz statt Volltext eingebunden
-- **Prompt-Caching:** stabile Teile vorne. Das schont auch das Abo-Kontingent.
+- **Prompt-Caching:** Der Anbieter liest einen gleichbleibenden Anfang vergünstigt aus dem Cache. Deshalb steht nichts Wechselndes im System-Prompt und die Werkzeugliste ist in jedem Lauf dieselbe; sonst würde jede Nachricht den ganzen Verlauf neu bezahlen. Gespart wird nur an doppelt Gelesenem, nicht an Anleitung, Werkzeugen oder Wächtern
+- **Budgets:** Tests begrenzen die Größe von System-Prompt und Werkzeugbeschreibungen (siehe [Revision](../CONTRIBUTING.md#revision-die-neubau-frage))
 
 ## Modelle und KI-Anbieter
 

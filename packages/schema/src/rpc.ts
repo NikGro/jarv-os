@@ -16,6 +16,7 @@ import {
   Channel,
   ObjectId,
   type ConnectorProvider,
+  type ObjectMap,
   type JobState,
   type JobType,
   type WatcherKind,
@@ -41,6 +42,13 @@ export interface Decision {
   category: string;
   text: string;
   until: string | null;
+}
+
+/** Ein Stück Verlauf mit den Objekten, auf die seine Nachrichten verweisen. */
+export interface HistoryPage {
+  objects: ObjectMap;
+  /** Ob es noch ältere Nachrichten gibt. */
+  older: boolean;
 }
 
 export interface HistoryHit {
@@ -225,6 +233,12 @@ export const rpcMethods = {
   'migration.cancel': z.object({}),
   /** Die Werkzeuge, die der Agent gerade hat. */
   'tools.list': z.object({}),
+  /** Ältere Nachrichten vor `before`; mit `until` mindestens bis zu dieser zurück. */
+  'chat.history': z.object({
+    conversationId: ObjectId,
+    before: ObjectId,
+    until: ObjectId.optional(),
+  }),
   'chat.stop': z.object({ conversationId: ObjectId }),
   'chat.retry': z.object({ messageId: ObjectId }),
   'triggers.run': z.object({ id: ObjectId }),
@@ -339,6 +353,7 @@ export interface RpcResults {
   'migration.finish': MoveStatus;
   'migration.cancel': MoveStatus;
   'tools.list': ToolInfo[];
+  'chat.history': HistoryPage;
   'chat.stop': null;
   'chat.retry': null;
   'triggers.run': null;

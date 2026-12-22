@@ -180,6 +180,7 @@ const provider: Providers = new Providers({
   account,
   store,
   dir: join(config.dataDir, 'geheim'),
+  claudeUsage: (token) => readClaudeUsage(token, claude),
   claude: new ClaudeProvider({
     ...claude,
     credentials: account,
@@ -279,17 +280,12 @@ const taskWatcher = new TaskWatcher({
   dir: join(config.dataDir, 'geheim'),
   chat: () => chat.ensureMain(),
   busy: () => chat.busy || !['working', 'unchecked'].includes(provider.status().state),
-  reserve: async () => {
-    if (provider.api)
-      return (
-        provider.status().limit === null &&
-        !(await provider.usage())?.some((w) => w.kind === 'seven_day' && w.utilization >= 80)
-      );
-    const token = account.token();
-    if (!token || provider.status().limit) return false;
-    const windows = await readClaudeUsage(token, claude);
-    return !windows?.some((w) => w.kind === 'seven_day' && w.utilization >= 80);
-  },
+  // Der Rest der Woche ab 80 Prozent bleibt dem Chat.
+  reserve: async () =>
+    provider.status().limit === null &&
+    !(await provider.usage(10 * 60_000))?.some(
+      (w) => w.kind === 'seven_day' && w.utilization >= 80,
+    ),
   rules: () => knowledge.rules(),
   notify: (id) => announceReply(store, id),
 });
@@ -356,11 +352,7 @@ const server = createCoreServer(store, access, {
       return Promise.resolve();
     },
     providers: provider,
-    usage: () => {
-      if (provider.api) return provider.usage();
-      const token = account.token();
-      return token ? readClaudeUsage(token, claude) : Promise.resolve(null);
-    },
+    usage: () => provider.usage(60_000),
     login,
     access,
     workspace,

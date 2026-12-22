@@ -5,7 +5,12 @@ import type { JarvObject } from '@jarvos/schema';
 import type { Store } from '../store.js';
 import type { Jobs } from '../jobs.js';
 import { readJson, writeJson } from '../sealed.js';
-import type { AgentProvider, AgentTool } from './provider.js';
+import {
+  backgroundContext,
+  runInBackground,
+  type AgentProvider,
+  type AgentTool,
+} from './provider.js';
 
 type Task = JarvObject<'task'>;
 type State = { runs: number; stalls: number; updated: number; pending: boolean; suffix?: string };
@@ -123,8 +128,7 @@ export class TaskWatcher {
         controller.abort();
     });
     const context = {
-      conversationId,
-      signal,
+      ...backgroundContext(conversationId, signal),
       attach: (id: string) => {
         if (store.get(id)?.kind !== 'approval') return;
         const message = store.dispatch(
@@ -137,8 +141,6 @@ export class TaskWatcher {
         );
         this.o.notify(message.id);
       },
-      offerChoices: () => undefined,
-      gesture: () => undefined,
     };
     const evidence = new TaskEvidence();
     const run = async (
@@ -146,12 +148,10 @@ export class TaskWatcher {
       report = '',
       observations?: Awaited<ReturnType<TaskEvidence['verify']>>,
     ) => {
-      let text = '';
-      for await (const out of provider.run({
+      const text = await runInBackground(provider, {
+        name: 'Aufgaben-Wächter',
         context,
         signal,
-        sessionId: null,
-        standalone: true,
         model: judge ? 'fast' : 'worker',
         tools: judge
           ? []
@@ -173,11 +173,8 @@ export class TaskWatcher {
           report,
           observations,
         }),
-      })) {
-        if (out.type === 'text') text += out.delta;
-        if (out.type === 'done' && text.trim()) return text.slice(0, 12000);
-        if (out.type === 'error') break;
-      }
+      });
+      if (text) return text.slice(0, 12000);
       throw new Error('Kein Ergebnis');
     };
     let status: Task['data']['status'] = 'paused';

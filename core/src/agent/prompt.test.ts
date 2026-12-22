@@ -4,18 +4,17 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { Knowledge } from '../knowledge.js';
 import { Skills } from '../skills.js';
-import { buildSystemPrompt } from './prompt.js';
+import { buildSituation, buildSystemPrompt } from './prompt.js';
+import type { Situation } from './provider.js';
 
 type Context = Parameters<typeof buildSystemPrompt>[0];
 
 function prompt(
   conversation: Context['conversation'] = { kind: 'main', title: '', brief: '' },
   {
-    projects = [],
-    mainContext = [],
     connectors = [],
     proactivity = 'medium',
-  }: Partial<Pick<Context, 'projects' | 'mainContext' | 'connectors' | 'proactivity'>> = {},
+  }: Partial<Pick<Context, 'connectors' | 'proactivity'>> = {},
 ) {
   const dir = join(mkdtempSync(join(tmpdir(), 'jarvos-')), 'wissen');
   const knowledge = new Knowledge(dir);
@@ -30,17 +29,25 @@ function prompt(
   return buildSystemPrompt({
     agentName: 'Jarv',
     knowledge,
-    activity: [],
     skills,
-    now: new Date('2026-05-01T08:00:00Z'),
-    timeZone: 'Europe/Berlin',
     conversation,
-    projects,
-    mainContext,
     connectors,
     proactivity,
   });
 }
+
+const situation = (changes: Partial<Parameters<typeof buildSituation>[0]>) =>
+  JSON.stringify(
+    buildSituation({
+      conversation: { kind: 'main' },
+      activity: [],
+      now: new Date('2026-05-01T08:00:00Z'),
+      timeZone: 'Europe/Berlin',
+      projects: [],
+      mainContext: [],
+      ...changes,
+    }),
+  );
 
 describe('buildSystemPrompt', () => {
   it('kennt Gedächtnis und Entscheidungen der Person', () => {
@@ -57,7 +64,8 @@ describe('buildSystemPrompt', () => {
   });
 
   it('zeigt im Chat die Projekte', () => {
-    const text = prompt(undefined, {
+    expect(prompt()).toContain('This is the chat');
+    const text = situation({
       projects: [
         {
           id: 'p1',
@@ -68,20 +76,21 @@ describe('buildSystemPrompt', () => {
         },
       ],
     });
-    expect(text).toContain('This is the chat');
-    expect(text).toContain(
+    expect((JSON.parse(text) as Situation)["This person's projects"]).toBe(
       '- "Umzug" (p1): Plant den Umzug im März.; 12 messages, last activity 2026-04-01',
     );
   });
 
   it('gibt Projekten Auftrag und den Kontext aus dem Chat', () => {
-    const text = prompt(
-      { kind: 'project', title: 'Umzug', brief: 'Plant den Umzug im März.' },
-      { mainContext: ['- 2026-04-30 08:00 user: Der Umzug ist doch erst im April.'] },
-    );
+    const text = prompt({ kind: 'project', title: 'Umzug', brief: 'Plant den Umzug im März.' });
     expect(text).toContain('project titled "Umzug"');
     expect(text).toContain('Brief: Plant den Umzug im März.');
-    expect(text).toContain('Der Umzug ist doch erst im April.');
+    expect(
+      situation({
+        conversation: { kind: 'project' },
+        mainContext: ['- 2026-04-30 08:00 user: Der Umzug ist doch erst im April.'],
+      }),
+    ).toContain('Der Umzug ist doch erst im April.');
   });
 
   it('nennt die verbundenen Konten und die Proaktivität', () => {

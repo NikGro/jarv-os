@@ -65,6 +65,7 @@ it('verknüpft Google nur mit gültigem State, PKCE und Bestätigung, erneuert v
       dir,
       store,
       account,
+      claudeUsage: () => Promise.resolve(null),
       claude: {
         run: () => {
           throw new Error();

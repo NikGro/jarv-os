@@ -413,7 +413,6 @@ export const ConnectorData = z.object({
   services: z.array(ConnectorService),
   state: z.enum(['connected', 'failed']).default('connected'),
   error: z.string().max(500).nullable().default(null),
-  lastSyncAt: z.iso.datetime({ offset: true }).nullable().default(null),
 });
 
 /** Die Claude-Modelle, aus denen man im erweiterten Modus wählt. */

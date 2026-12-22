@@ -5,6 +5,7 @@ import {
   Action,
   createId,
   diff,
+  HISTORY_PAGE,
   objectKinds,
   parseObjectData,
   pointer,
@@ -13,6 +14,7 @@ import {
   type JarvObject,
   type NewEvent,
   type ObjectKind,
+  type HistoryPage,
   type ObjectMap,
   type PatchOperation,
 } from '@jarvos/schema';
@@ -99,7 +101,9 @@ export class Store {
 
   constructor(path: string, now: () => Date = () => new Date()) {
     this.#db = new DatabaseSync(path);
-    this.#db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
+    this.#db.exec(
+      'PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON;',
+    );
     this.#db.exec(SCHEMA);
     this.#db.exec(
       "CREATE INDEX IF NOT EXISTS idx_kind ON objects(kind); CREATE INDEX IF NOT EXISTS idx_messages_chat ON objects(json_extract(data,'$.conversationId'),created_at) WHERE kind='message';",
@@ -119,6 +123,58 @@ export class Store {
   get objects(): ObjectMap {
     const rows = this.#db.prepare('SELECT * FROM objects').all() as unknown as ObjectRow[];
     return Object.fromEntries(rows.map((row) => [row.id, toObject(row)]));
+  }
+
+  /**
+   * Der Zustand für einen Client, der sich verbindet: alles außer dem alten Teil der Verläufe.
+   * So bleibt das Verbinden schnell, egal wie lang die Gespräche werden.
+   */
+  snapshot(): { objects: ObjectMap; older: string[] } {
+    const rows = this.#db
+      .prepare(
+        "SELECT * FROM objects WHERE kind NOT IN ('message', 'approval', 'secret_request', 'file')",
+      )
+      .all() as unknown as ObjectRow[];
+    const objects: ObjectMap = Object.fromEntries(rows.map((row) => [row.id, toObject(row)]));
+    const older: string[] = [];
+    for (const { id } of this.byKind('conversation')) {
+      const page = this.history(id);
+      Object.assign(objects, page.objects);
+      if (page.older) older.push(id);
+    }
+    return { objects, older };
+  }
+
+  /**
+   * Die jüngsten Nachrichten eines Gesprächs, vor `before`, falls angegeben, samt den Objekten,
+   * auf die sie verweisen. Mit `until` reicht das Stück bis kurz vor diese Nachricht zurück.
+   */
+  history(conversationId: string, before?: string, until?: string): HistoryPage {
+    const inConversation = "kind='message' AND json_extract(data,'$.conversationId')=?";
+    const position = '(SELECT created_at,rowid FROM objects WHERE id=?)';
+    const { distance } = this.#db
+      .prepare(
+        `SELECT COUNT(*) AS distance FROM objects WHERE ${inConversation}
+         AND (created_at,rowid)>=${position} AND (created_at,rowid)<${position}`,
+      )
+      .get(conversationId, until ?? null, before ?? null) as { distance: number };
+    const limit = distance + HISTORY_PAGE;
+    const rows = this.#db
+      .prepare(
+        `SELECT * FROM objects WHERE ${inConversation}
+         ${before ? `AND (created_at,rowid)<${position}` : ''}
+         ORDER BY created_at DESC,rowid DESC LIMIT ?`,
+      )
+      .all(conversationId, ...(before ? [before] : []), limit + 1) as unknown as ObjectRow[];
+    const objects: ObjectMap = {};
+    for (const message of rows.slice(0, limit).reverse().map(toObject)) {
+      objects[message.id] = message;
+      for (const { id } of (message as JarvObject<'message'>).data.attachments) {
+        const attached = this.get(id);
+        if (attached) objects[id] = attached;
+      }
+    }
+    return { objects, older: rows.length > limit };
   }
 
   byKind<K extends ObjectKind>(kind: K): JarvObject<K>[] {
@@ -240,8 +296,8 @@ export class Store {
     return searchHistory(this.#db, query);
   }
 
-  recentActivity(): string[] {
-    return recentActivity(this.#db);
+  recentActivity(currentConversation: string): string[] {
+    return recentActivity(this.#db, currentConversation);
   }
 
   /** Meldet jede erfolgreiche Änderung, egal ob von einem Client, dem Agenten oder dem System. */

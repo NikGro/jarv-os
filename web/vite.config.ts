@@ -19,8 +19,6 @@ export default defineConfig({
             { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
             // three.js lädt erst mit dem ersten 3D-Wesen
             { name: 'three', test: /node_modules[\\/]three[\\/]/ },
-            // Leaflet lädt erst mit der ersten Karte
-            { name: 'leaflet', test: /node_modules[\\/]leaflet[\\/]/ },
             { name: 'vendor', test: /node_modules[\\/]/ },
           ],
         },

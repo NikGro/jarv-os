@@ -53,6 +53,7 @@ it('schaltet erst nach ChatGPT-Bestätigung um und trennt die Modellsitzungen', 
       dir,
       store,
       account,
+      claudeUsage: () => Promise.resolve(null),
       claude: {
         run: () => {
           throw new Error();

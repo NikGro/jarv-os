@@ -60,6 +60,7 @@ function setup(
   script: (input: AgentRunInput) => Step[],
   flushIntervalMs = 0,
   store = new Store(':memory:'),
+  now = () => new Date(),
 ) {
   const dir = join(mkdtempSync(join(tmpdir(), 'jarvos-')), 'wissen');
   ensureSettings(store);
@@ -86,6 +87,7 @@ function setup(
     },
     tools: createTools(context),
     flushIntervalMs,
+    now,
   });
   const conversationId = chat.ensureMain();
   const send = async (text: string) => {
@@ -275,14 +277,14 @@ describe('ChatService', () => {
     expect(knowledge.read('character')).toBe('Siezt alle.');
   });
 
-  it('zeigt Titel aus der jüngsten Aktivität im Prompt', async () => {
+  it('zeigt Titel aus der jüngsten Aktivität in der Lage', async () => {
     const { send, store, provider } = setup(() => [{ type: 'done', sessionId: 's' }]);
     store.dispatch(
       { type: 'object.create', kind: 'conversation', data: { title: 'Steuer' } },
       'user',
     );
     await send('Danke');
-    expect(provider.runs[0]?.systemPrompt).toContain('conversation: Steuer');
+    expect(JSON.stringify(provider.runs[0]?.situation)).toContain('conversation: Steuer');
   });
 
   it('meldet fehlenden Zugang als eigenen Fehler', async () => {
@@ -554,9 +556,27 @@ it('meldet den Widerspruch einer Auslöserentscheidung auch nach Neustart nur ei
   for (let i = 0; i < 2; i++) {
     const tool = new TriggerConflicts(dir, knowledge).tool(event, (text) => {
       notes.push(text);
-    })[0];
-    if (!tool) throw new Error();
+    });
     await tool.run({ decision: 'Keine Post' }, context);
   }
   expect(notes).toHaveLength(1);
+});
+
+it('lässt System-Prompt und Werkzeuge über Nachrichten hinweg gleich, damit der Cache greift', async () => {
+  let minute = 0;
+  const { send, emit, provider } = setup(
+    () => [{ type: 'done', sessionId: 'a' }],
+    0,
+    undefined,
+    () => new Date(Date.UTC(2026, 4, 1, 8, minute++)),
+  );
+  await send('Hallo');
+  await emit('Waschmaschine fertig');
+  await send('Danke');
+  const fixed = provider.runs.map(({ systemPrompt, tools }) =>
+    JSON.stringify([systemPrompt, tools.map(({ name }) => name)]),
+  );
+  expect(new Set(fixed).size).toBe(1);
+  const times = provider.runs.map(({ situation }) => situation?.['Current time']);
+  expect(new Set(times).size).toBe(3);
 });

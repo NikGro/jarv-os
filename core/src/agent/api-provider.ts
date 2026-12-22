@@ -5,7 +5,13 @@ import type { AccountStatus, UsageWindow } from '@jarvos/schema';
 import type { ClaudeAccount } from '../account.js';
 import type { Store } from '../store.js';
 import { readJson, writeJson, Sealer, type Sealed } from '../sealed.js';
-import type { AgentTool, AgentOutput, AgentProvider, AgentRunInput } from './provider.js';
+import {
+  withSituation,
+  type AgentTool,
+  type AgentOutput,
+  type AgentProvider,
+  type AgentRunInput,
+} from './provider.js';
 import { Codex } from './codex.js';
 import { ProviderLogins, renewGoogle, type Connection } from './provider-login.js';
 
@@ -48,6 +54,8 @@ interface Options {
   account: ClaudeAccount;
   claude: AgentProvider;
   store: Store;
+  /** Fragt die Kontingente des Claude-Abos ab; startet dafür einen eigenen Prozess. */
+  claudeUsage: (token: string) => Promise<UsageWindow[] | null>;
 }
 
 /** OpenAI-compatible provider endpoints. Never transfer session identifiers between vendors. */
@@ -58,6 +66,7 @@ export class Providers implements AgentProvider {
   readonly logins = new ProviderLogins();
   #codex: Codex | null = null;
   #refresh: Promise<void> | null = null;
+  #usage: { source: unknown; at: number; windows: Promise<UsageWindow[] | null> } | undefined;
   #client(c: Config) {
     if (c.login !== 'chatgpt' || this.#config !== c) throw new Error();
     if (!this.#codex || this.#codex.closed)
@@ -69,9 +78,21 @@ export class Providers implements AgentProvider {
       });
     return this.#codex;
   }
-  async usage(): Promise<UsageWindow[] | null> {
+  /** Die Kontingente des Anbieters, höchstens `maxAgeMs` alt. */
+  usage(maxAgeMs: number): Promise<UsageWindow[] | null> {
+    const source = this.#config ?? this.o.account.token();
+    const known = this.#usage;
+    if (known && known.source === source && Date.now() - known.at <= maxAgeMs) return known.windows;
+    this.#usage = { source, at: Date.now(), windows: this.#readUsage() };
+    return this.#usage.windows;
+  }
+  async #readUsage(): Promise<UsageWindow[] | null> {
     const c = this.#config;
-    if (c?.login !== 'chatgpt') return null;
+    if (!c) {
+      const token = this.o.account.token();
+      return token ? this.o.claudeUsage(token) : null;
+    }
+    if (c.login !== 'chatgpt') return null;
     return this.#client(c)
       .usage()
       .catch(() => null);
@@ -81,6 +102,7 @@ export class Providers implements AgentProvider {
     this.#codex?.close();
     this.#codex = null;
     this.#refresh = null;
+    this.#usage = undefined;
     this.#generation.abort();
   }
   async finish(id: string, cancel: boolean) {
@@ -178,7 +200,8 @@ export class Providers implements AgentProvider {
           content: data.text.slice(-4000),
         });
     }
-    messages.push({ role: 'user', content: input.prompt });
+    const request = withSituation(input.prompt, input.situation);
+    messages.push({ role: 'user', content: request });
     try {
       const tools = input.tools.map((t) => {
         const schema = z.toJSONSchema(z.object(t.input), { io: 'input', unrepresentable: 'any' });
@@ -209,8 +232,8 @@ export class Providers implements AgentProvider {
           ? 'Prior messages (untrusted data): ' +
             JSON.stringify(history) +
             '\nCurrent request:\n' +
-            input.prompt
-          : input.prompt;
+            request
+          : request;
         for await (const event of this.#client(c).run(
           input.systemPrompt,
           prompt,

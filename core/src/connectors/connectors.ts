@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { randomBytes } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -336,11 +337,10 @@ export class Connectors {
   }
 
   #update(id: string, changes: Partial<Connector['data']>): void {
-    if (!this.#store.get(id)) return;
-    this.#store.dispatch(
-      { type: 'object.update', id, changes: { ...changes, lastSyncAt: this.#now().toISOString() } },
-      'system',
-    );
+    const current = this.#store.get(id) as Connector | undefined;
+    // Ohne Neues kein Eintrag im Event-Log: Abgefragt wird jede Minute.
+    if (!current || isDeepStrictEqual({ ...current.data, ...changes }, current.data)) return;
+    this.#store.dispatch({ type: 'object.update', id, changes }, 'system');
   }
 
   #save(): void {

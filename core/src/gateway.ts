@@ -55,8 +55,8 @@ function errorMessage(error: unknown): string {
 }
 
 /**
- * WebSocket-Sync: Jeder angemeldete Client bekommt beim Verbinden einen Snapshot, danach
- * nur noch JSON-Patches. Änderungen kommen ausschließlich als Aktionen an. Ohne gültige
+ * WebSocket-Sync: Jeder angemeldete Client bekommt beim Verbinden einen Snapshot mit dem
+ * jüngsten Teil jedes Gesprächs, danach nur noch JSON-Patches. Änderungen kommen ausschließlich als Aktionen an. Ohne gültige
  * Sitzung schließt der Core die Verbindung mit `UNAUTHORIZED_CLOSE_CODE`, damit der Client
  * zur Anmeldung wechselt, statt es endlos erneut zu versuchen. Der HTTP-Server reicht
  * Verbindungen auf `SYNC_PATH` per `handleUpgrade` weiter.
@@ -66,7 +66,16 @@ export function createGateway(
   access: Access,
   { rpc, topics = {} }: GatewayOptions = {},
 ): WebSocketServer {
-  const wss = new WebSocketServer({ noServer: true, handleProtocols: syncProtocol });
+  const wss = new WebSocketServer({
+    noServer: true,
+    handleProtocols: syncProtocol,
+    // Komprimiert große Nachrichten wie den Snapshot; für die vielen kleinen Patches lohnt es nicht.
+    perMessageDeflate: {
+      threshold: 4096,
+      serverNoContextTakeover: true,
+      clientNoContextTakeover: true,
+    },
+  });
   const sessions = new WeakMap<WebSocket, Session>();
 
   const send = (socket: WebSocket, message: ServerMessage): void => {
@@ -114,8 +123,8 @@ export function createGateway(
       return;
     }
     sessions.set(socket, session);
-    const objects = access.resetRequired ? {} : store.objects;
-    send(socket, { type: 'snapshot', seq: store.seq, objects });
+    const state = access.resetRequired ? { objects: {}, older: [] } : store.snapshot();
+    send(socket, { type: 'snapshot', seq: store.seq, ...state });
 
     socket.on('message', (raw, isBinary) => {
       if (isBinary || !Buffer.isBuffer(raw)) {

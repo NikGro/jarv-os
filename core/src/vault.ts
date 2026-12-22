@@ -219,10 +219,9 @@ export class Vault {
    * des Gesprächs durch einen Verweis auf den Eintrag.
    */
   scrub(conversationId: string, secret: string, name: string): void {
-    for (const message of Object.values(this.#store.objects)) {
-      if (message.kind !== 'message') continue;
-      const { data } = message as JarvObject<'message'>;
-      if (data.conversationId !== conversationId || !data.text.includes(secret)) continue;
+    for (const message of this.#store.messages(conversationId)) {
+      const { data } = message;
+      if (!data.text.includes(secret)) continue;
       this.#store.dispatch(
         {
           type: 'object.update',
@@ -263,9 +262,7 @@ export class Vault {
   }
 
   #requests(): JarvObject<'secret_request'>[] {
-    return Object.values(this.#store.objects).filter(
-      (o): o is JarvObject<'secret_request'> => o.kind === 'secret_request',
-    );
+    return this.#store.byKind('secret_request');
   }
 
   #own(id: string): StoredEntry {

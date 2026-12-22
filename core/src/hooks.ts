@@ -1,7 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { WebhookResult } from './proactive.js';
 
-export const HOOKS_PATH = '/hooks';
 const MAX_BODY = 64 * 1024;
 
 /** Nimmt einen Webhook-Aufruf an; `key` ist der Schlüssel des Webhooks. */

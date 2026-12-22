@@ -20,7 +20,8 @@ it.each(['openai', 'gemini'] as const)(
         throw new Error('No fallback');
       },
     };
-    const fresh = () => new Providers({ dir, store, claude, account });
+    const fresh = () =>
+      new Providers({ dir, store, claude, account, claudeUsage: () => Promise.resolve(null) });
     const key = 'test-only-placeholder';
     const mock = vi
       .fn<typeof fetch>()

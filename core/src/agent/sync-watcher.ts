@@ -5,7 +5,13 @@ import { readJson, Sealer, writeJson, type Sealed } from '../sealed.js';
 import { findSettings } from '../settings.js';
 import type { Store } from '../store.js';
 import { withRules } from './prompt.js';
-import { defineTool, type AgentProvider, type AgentTool, type RunContext } from './provider.js';
+import {
+  defineTool,
+  runInBackground,
+  type AgentProvider,
+  type AgentTool,
+  type RunContext,
+} from './provider.js';
 
 /** Werkzeuge, mit denen der Agent an den Wegen von Jarv-OS vorbei arbeiten kann. */
 const WATCHED = new Set(['run_command', 'start_background_process', 'write_file']);
@@ -225,49 +231,24 @@ export class SyncWatcher {
         return 'Noted.';
       },
     });
-    let failed = true;
-    try {
-      for await (const output of provider.run({
-        prompt: withRules(
-          rules(),
-          [
-            this.#options.capabilities?.() ?? '',
-            !inventory.length && asked ? `The person last wrote:\n${asked.slice(0, 1000)}` : '',
-            `${inventory.length ? 'Changed inventory' : 'Workspace calls'}:\n${listed}`,
-          ]
-            .filter(Boolean)
-            .join('\n\n'),
-        ),
-        systemPrompt: SYSTEM_PROMPT,
-        sessionId: null,
-        tools: [noteTool],
-        context: {
-          conversationId,
-          signal: this.#closed.signal,
-          attach: () => undefined,
-          offerChoices: () => undefined,
-          gesture: () => undefined,
-        },
-        signal: this.#closed.signal,
-        model: 'fast',
-        standalone: true,
-      })) {
-        if (output.type === 'done') {
-          failed = false;
-          break;
-        }
-        if (output.type === 'error') {
-          console.error(
-            `Synchronitäts-Wächter fehlgeschlagen (${output.reason}): ${output.detail}`,
-          );
-          failed = true;
-          break;
-        }
-      }
-    } catch (error) {
-      console.error('Synchronitäts-Wächter abgebrochen', error);
-      failed = true;
-    }
+    const finished = await runInBackground(provider, {
+      name: 'Synchronitäts-Wächter',
+      conversationId,
+      signal: this.#closed.signal,
+      tools: [noteTool],
+      systemPrompt: SYSTEM_PROMPT,
+      prompt: withRules(
+        rules(),
+        [
+          this.#options.capabilities?.() ?? '',
+          !inventory.length && asked ? `The person last wrote:\n${asked.slice(0, 1000)}` : '',
+          `${inventory.length ? 'Changed inventory' : 'Workspace calls'}:\n${listed}`,
+        ]
+          .filter(Boolean)
+          .join('\n\n'),
+      ),
+    });
+    const failed = finished === null;
     if (this.#stopped() || !store.get(conversationId)) return;
     if (!failed) {
       for (const { key, fingerprint } of inventory) this.#inventory.set(key, fingerprint);

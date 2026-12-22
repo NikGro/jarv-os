@@ -8,12 +8,14 @@ import {
 } from '@anthropic-ai/claude-agent-sdk';
 import { DEFAULT_MODELS, type ModelChoice, type UsageWindow } from '@jarvos/schema';
 import { TOKEN_ENV, type Credentials, type Verdict } from '../account.js';
-import type {
-  AgentOutput,
-  AgentProvider,
-  AgentRunInput,
-  AgentTool,
-  RunContext,
+import {
+  withSituation,
+  type AgentOutput,
+  type AgentProvider,
+  type AgentRunInput,
+  type AgentTool,
+  type RunContext,
+  type Situation,
 } from './provider.js';
 
 const SERVER_NAME = 'jarvos';
@@ -315,6 +317,9 @@ export async function readClaudeUsage(
  * eigenständigen Läufen); sonst arbeitet der Agent mit Jarv-OS-Werkzeugen.
  */
 export class ClaudeProvider implements AgentProvider {
+  /** Was jede Sitzung vom Stand der Umgebung schon weiß; mitgeschickt wird nur Geändertes. */
+  readonly #told = new Map<string, Situation>();
+
   constructor(private readonly options: ClaudeProviderOptions) {}
 
   async *run(input: AgentRunInput): AsyncIterable<AgentOutput> {
@@ -333,9 +338,17 @@ export class ClaudeProvider implements AgentProvider {
       abortController.abort();
     });
 
+    const known = this.#told.get(input.sessionId ?? '') ?? {};
+    const news = Object.fromEntries(
+      Object.entries(input.situation ?? {}).filter(([title, body]) => known[title] !== body),
+    );
+    // Bricht der Lauf ab, ist offen, was die Sitzung gesehen hat; dann kommt alles noch einmal.
+    if (input.sessionId) this.#told.delete(input.sessionId);
+    let compacted = false;
+
     const models = this.options.models();
     const messages = query({
-      prompt: input.prompt,
+      prompt: withSituation(input.prompt, news),
       options: {
         model: models[input.model ?? 'main'],
         systemPrompt: input.systemPrompt,
@@ -361,9 +374,14 @@ export class ClaudeProvider implements AgentProvider {
       for await (const message of messages) {
         const limit = limitOf(message);
         if (limit !== undefined) credentials.limit(limit, token);
+        // Beim Verdichten kann der Stand verloren gehen; danach kommt er einmal vollständig.
+        if (message.type === 'system' && message.subtype === 'compact_boundary') compacted = true;
         const output = mapSdkMessage(message);
         if (!output) continue;
-        if (output.type === 'done') credentials.report(true, token);
+        if (output.type === 'done') {
+          credentials.report(true, token);
+          if (input.situation && !compacted) this.#told.set(output.sessionId, input.situation);
+        }
         if (output.type === 'error' && output.reason === 'not_connected')
           credentials.report(false, token);
         yield output;

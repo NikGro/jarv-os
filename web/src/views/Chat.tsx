@@ -59,6 +59,30 @@ function Watcher({ name, beside = false }: { name: string; beside?: boolean }) {
   );
 }
 
+/** Unsichtbare Marke über dem Verlauf: Kommt sie in die Nähe, laden ältere Nachrichten nach. */
+function OlderMessages({ load }: { load: () => Promise<void> }) {
+  const mark = useRef<HTMLDivElement>(null);
+  const latest = useRef(load);
+  useEffect(() => {
+    latest.current = load;
+  });
+  useEffect(() => {
+    const element = mark.current;
+    if (!element) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry?.isIntersecting) void latest.current().catch(() => undefined);
+      },
+      { root: element.closest('.edge-content'), rootMargin: '1000px 0px 0px' },
+    );
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+    };
+  }, []);
+  return <div ref={mark} aria-hidden="true" />;
+}
+
 /** Das offene Gespräch: aus dem Link, sonst der Hauptchat. */
 export function activeConversation(objects: ObjectMap, param: string | null): Conversation | null {
   if (param) {
@@ -79,7 +103,7 @@ export function Chat({
   navigation: ReactNode;
 }) {
   const { t, locale } = useI18n();
-  const { objects, status } = useJarvState();
+  const { objects, older, status } = useJarvState();
   const account = useAccount();
   const { run, attempt, error, client } = useAction();
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -89,6 +113,7 @@ export function Chat({
   // Im Chat steht der Name des Wesens im Kopf, in einem Projekt dessen Titel.
   const project = conversation?.data.kind === 'project' ? conversation : null;
   const targetId = param?.split('/')[1];
+  const targetLoaded = messages.some((message) => message.id === targetId);
   const {
     scroller,
     content,
@@ -99,10 +124,13 @@ export function Chat({
     onScroll,
     followNextMessage,
     jumpToBottom,
-  } = useChatScroll(
-    conversation?.id,
-    messages.some((message) => message.id === targetId) ? targetId : undefined,
-  );
+  } = useChatScroll(conversation?.id, messages[0]?.id, targetLoaded ? targetId : undefined);
+  // Verweist der Link auf eine ältere Nachricht, etwa aus der Suche, kommt der Verlauf bis dorthin.
+  const searchedId = conversation && !targetLoaded ? conversation.id : undefined;
+  useEffect(() => {
+    if (searchedId && targetId && status === 'online')
+      void client.loadOlder(searchedId, targetId).catch(() => undefined);
+  }, [searchedId, targetId, status, client]);
   const busy = messages.some((m) => m.data.status === 'streaming');
   useAutoRead(messages);
   const last = messages.at(-1);
@@ -234,32 +262,40 @@ export function Chat({
                 )}
               </div>
             ) : (
-              <ol className="grid grid-cols-[minmax(0,1fr)] gap-6" aria-live="polite">
-                {groupByDay(messages, (m) => m.createdAt).map(([day, group]) => (
-                  <Fragment key={day}>
-                    <li
-                      className="flex items-center gap-3 text-xs text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border"
-                      aria-hidden="true"
-                    >
-                      {formatDay(group[0]?.createdAt ?? day, locale)}
-                    </li>
-                    {group.map((message) => (
-                      <MessageView
-                        key={message.id}
-                        message={message}
-                        creatureName={creatureName}
-                        isLast={message.id === last?.id}
-                        onChoice={(text) => void send(text)}
-                        onRetry={() =>
-                          void attempt(() =>
-                            client.request('chat.retry', { messageId: message.id }),
-                          )
-                        }
-                      />
-                    ))}
-                  </Fragment>
-                ))}
-              </ol>
+              <>
+                {conversation && older.includes(conversation.id) && status === 'online' && (
+                  <OlderMessages
+                    key={messages[0]?.id}
+                    load={() => client.loadOlder(conversation.id)}
+                  />
+                )}
+                <ol className="grid grid-cols-[minmax(0,1fr)] gap-6" aria-live="polite">
+                  {groupByDay(messages, (m) => m.createdAt).map(([day, group]) => (
+                    <Fragment key={day}>
+                      <li
+                        className="flex items-center gap-3 text-xs text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border"
+                        aria-hidden="true"
+                      >
+                        {formatDay(group[0]?.createdAt ?? day, locale)}
+                      </li>
+                      {group.map((message) => (
+                        <MessageView
+                          key={message.id}
+                          message={message}
+                          creatureName={creatureName}
+                          isLast={message.id === last?.id}
+                          onChoice={(text) => void send(text)}
+                          onRetry={() =>
+                            void attempt(() =>
+                              client.request('chat.retry', { messageId: message.id }),
+                            )
+                          }
+                        />
+                      ))}
+                    </Fragment>
+                  ))}
+                </ol>
+              </>
             )}
           </div>
         </div>

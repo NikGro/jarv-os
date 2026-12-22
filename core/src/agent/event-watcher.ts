@@ -6,7 +6,7 @@ import { z } from 'zod';
 import type { Jobs } from '../jobs.js';
 import { discoverEvents, type DiscoverySources } from './event-discovery.js';
 import { withRules } from './prompt.js';
-import { defineTool, type AgentProvider } from './provider.js';
+import { defineTool, runInBackground, type AgentProvider } from './provider.js';
 
 /** Was „wichtig genug" je Stufe der Proaktivität heißt. */
 const THRESHOLDS: Record<Exclude<Proactivity, 'low'>, string> = {
@@ -328,38 +328,15 @@ export class EventWatcher {
         return 'Noted.';
       },
     });
-    let failed = true;
-    try {
-      for await (const output of provider.run({
-        prompt: withRules(decisions, `New from ${label}:\n${listed}`),
-        systemPrompt: SYSTEM_PROMPT(level),
-        sessionId: null,
-        tools: [notifyTool],
-        context: {
-          conversationId,
-          signal: this.#closed.signal,
-          attach: () => undefined,
-          offerChoices: () => undefined,
-          gesture: () => undefined,
-        },
-        signal: this.#closed.signal,
-        model: 'fast',
-        standalone: true,
-      })) {
-        if (output.type === 'done') {
-          failed = false;
-          break;
-        }
-        if (output.type === 'error') {
-          console.error(`Ereignis-Wächter fehlgeschlagen (${output.reason}): ${output.detail}`);
-          failed = true;
-          break;
-        }
-      }
-    } catch (error) {
-      console.error('Ereignis-Wächter abgebrochen', error);
-      failed = true;
-    }
+    const finished = await runInBackground(provider, {
+      name: 'Ereignis-Wächter',
+      conversationId,
+      signal: this.#closed.signal,
+      tools: [notifyTool],
+      systemPrompt: SYSTEM_PROMPT(level),
+      prompt: withRules(decisions, `New from ${label}:\n${listed}`),
+    });
+    let failed = finished === null;
     if (this.#stopped()) return false;
     if (notes.length && this.#pending?.attempted) failed = true;
     if (!failed)

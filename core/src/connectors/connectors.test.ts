@@ -87,7 +87,7 @@ describe('Verbindungen', () => {
     mails.unshift({ id: 'm2', at: 2000 });
     await connectors.poll();
     expect(news).toEqual([['anna@example.org', ['New mail from : "Mail m2" — ']]]);
-    expect(list()[0]?.data.lastSyncAt).not.toBeNull();
+    expect(list()[0]).toMatchObject({ rev: 1, data: { state: 'connected' } });
   });
 
   it('nimmt eine Rückleitung nur einmal und nicht nach Ablauf an', async () => {
@@ -141,7 +141,7 @@ describe('Verbindungen', () => {
 });
 
 it('verliert bei Kalenderfehlern keine bereits abgeholten Mails', async () => {
-  const { connectors, news, list } = setup();
+  const { connectors, news, list, dir } = setup();
   const mails = [{ id: 'm1', at: 1000 }];
   let outage = false;
   googleApi(mails, () => outage);
@@ -149,7 +149,7 @@ it('verliert bei Kalenderfehlern keine bereits abgeholten Mails', async () => {
     new URL(connectors.startGoogle('https://jarv.example.org')).searchParams.get('state') ?? '';
   await connectors.finishGoogle(state, 'code');
   await vi.waitFor(() => {
-    expect(list()[0]?.data.lastSyncAt).not.toBeNull();
+    expect(readFileSync(join(dir, 'konnektoren.json'), 'utf8')).not.toContain('"cursors":{}');
   });
   await connectors.poll();
   mails.unshift({ id: 'm2', at: 2000 });

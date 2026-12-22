@@ -75,7 +75,8 @@ export function searchHistory(db: DatabaseSync, query: string): HistoryHit[] {
     .all(phrases) as unknown as HistoryHit[];
 }
 
-export function recentActivity(db: DatabaseSync): string[] {
+/** Zuletzt aktive Gespräche und Hintergrundarbeit, ohne das laufende Gespräch und die Wächter. */
+export function recentActivity(db: DatabaseSync, current: string): string[] {
   const rows = db
     .prepare(
       `WITH conversations AS (
@@ -86,14 +87,14 @@ export function recentActivity(db: DatabaseSync): string[] {
          SELECT created_at FROM objects WHERE kind='message'
            AND json_extract(data,'$.conversationId')=conversations.id
          ORDER BY created_at DESC LIMIT 1
-       ), created_at) AS at FROM conversations
+       ), created_at) AS at FROM conversations WHERE id<>?
        UNION ALL
        SELECT json_extract(job.data,'$.title'), 'job', job.updated_at
        FROM objects job JOIN conversations c ON json_extract(job.data,'$.conversationId')=c.id
-       WHERE job.kind='job'
+       WHERE job.kind='job' AND json_extract(job.data,'$.type')<>'watcher'
        ORDER BY at DESC LIMIT 10`,
     )
-    .all() as { title: string | null; kind: string; at: string }[];
+    .all(current) as { title: string | null; kind: string; at: string }[];
   return rows.map(
     ({ title, kind, at }) => `- ${at.slice(0, 16).replace('T', ' ')} ${kind}: ${title || 'Chat'}`,
   );

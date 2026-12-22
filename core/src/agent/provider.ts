@@ -27,9 +27,23 @@ export interface AgentTool<Shape extends z.ZodRawShape = z.ZodRawShape> {
   run: (args: z.infer<z.ZodObject<Shape>>, context: RunContext) => string | Promise<string>;
 }
 
+/** Der wechselnde Stand der Umgebung zu einer Nachricht: Überschrift → Inhalt. */
+export type Situation = Record<string, string>;
+
+export const SITUATION_TITLE = '[Current state from Jarv-OS]';
+
+/** Stellt den Stand der Umgebung vor die Nachricht; ohne `sections` bleibt sie, wie sie ist. */
+export function withSituation(prompt: string, sections: Situation = {}): string {
+  const lines = Object.entries(sections).map(([title, body]) => `${title}:\n${body}`);
+  return lines.length ? `${SITUATION_TITLE}\n${lines.join('\n')}\n[Message]\n${prompt}` : prompt;
+}
+
 export interface AgentRunInput {
   prompt: string;
+  /** Bleibt über einen Verlauf möglichst gleich, damit der Prompt-Cache greift. */
   systemPrompt: string;
+  /** Was sich von Nachricht zu Nachricht ändert. */
+  situation?: Situation;
   /** Sitzung, die fortgesetzt wird; `null` beginnt eine neue. */
   sessionId: string | null;
   tools: readonly AgentTool[];
@@ -65,4 +79,70 @@ export interface AgentProvider {
 /** Hilft beim Definieren eines Werkzeugs mit sauber abgeleiteten Typen. */
 export function defineTool<Shape extends z.ZodRawShape>(tool: AgentTool<Shape>): AgentTool {
   return tool as unknown as AgentTool;
+}
+
+/** Der Rahmen eines Laufs, hinter dem keine Antwort im Chat steht. */
+export function backgroundContext(conversationId: string, signal: AbortSignal): RunContext {
+  return {
+    conversationId,
+    signal,
+    attach: () => undefined,
+    offerChoices: () => undefined,
+    gesture: () => undefined,
+  };
+}
+
+export interface BackgroundRun {
+  /** Wer läuft; steht bei Fehlern im Log. */
+  name: string;
+  systemPrompt: string;
+  prompt: string;
+  signal: AbortSignal;
+  conversationId?: string;
+  tools?: readonly AgentTool[];
+  model?: ModelRole;
+  /** Ersetzt den stillen Rahmen, etwa um Freigaben zu zeigen. */
+  context?: RunContext;
+}
+
+/**
+ * Ein eigenständiger Lauf im Hintergrund, etwa für einen Wächter: ohne Sitzung und, wenn nicht
+ * anders gewünscht, mit dem schnellen Modell. Gibt den Text zurück, bei Fehlern oder Abbruch `null`.
+ */
+export async function runInBackground(
+  provider: AgentProvider,
+  {
+    name,
+    systemPrompt,
+    prompt,
+    signal,
+    conversationId = '',
+    tools = [],
+    model = 'fast',
+    context = backgroundContext(conversationId, signal),
+  }: BackgroundRun,
+): Promise<string | null> {
+  let text = '';
+  try {
+    for await (const output of provider.run({
+      prompt,
+      systemPrompt,
+      sessionId: null,
+      standalone: true,
+      tools,
+      context,
+      signal,
+      model,
+    })) {
+      if (output.type === 'text') text += output.delta;
+      if (output.type === 'done') return signal.aborted ? null : text.trim();
+      if (output.type === 'error') {
+        console.error(`${name} fehlgeschlagen (${output.reason}): ${output.detail}`);
+        return null;
+      }
+    }
+  } catch (error) {
+    if (!signal.aborted) console.error(`${name} abgebrochen`, error);
+  }
+  return null;
 }

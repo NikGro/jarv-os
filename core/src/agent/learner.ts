@@ -5,7 +5,12 @@ import type { Knowledge } from '../knowledge.js';
 import type { Skills } from '../skills.js';
 import type { Store } from '../store.js';
 import { skillsOverview } from './prompt.js';
-import type { AgentProvider, AgentTool, RunContext } from './provider.js';
+import {
+  runInBackground,
+  type AgentProvider,
+  type AgentTool,
+  type RunContext,
+} from './provider.js';
 
 /** So lange muss ein Gespräch nach einer Antwort still sein, bevor der Wächter darauf schaut. */
 export const LEARN_DELAY_MS = 2 * 60_000;
@@ -135,40 +140,15 @@ export class Learner {
         } satisfies AgentTool,
       ];
     });
-    const context: RunContext = {
+    const finished = await runInBackground(provider, {
+      name: 'Lern-Wächter',
       conversationId,
       signal: this.#closed.signal,
-      attach: () => undefined,
-      offerChoices: () => undefined,
-      gesture: () => undefined,
-    };
-
-    let failed = true;
-    try {
-      for await (const output of provider.run({
-        prompt: `The exchange to review:\n\n${messages.map(line).join('\n\n')}`,
-        systemPrompt: systemPrompt(knowledge, skills),
-        sessionId: null,
-        tools: watched,
-        context,
-        signal: this.#closed.signal,
-        model: 'fast',
-        standalone: true,
-      })) {
-        if (output.type === 'done') {
-          failed = false;
-          break;
-        }
-        if (output.type === 'error') {
-          console.error(`Lern-Wächter fehlgeschlagen (${output.reason}): ${output.detail}`);
-          failed = true;
-          break;
-        }
-      }
-    } catch (error) {
-      console.error('Lern-Wächter abgebrochen', error);
-      failed = true;
-    }
+      tools: watched,
+      systemPrompt: systemPrompt(knowledge, skills),
+      prompt: `The exchange to review:\n\n${messages.map(line).join('\n\n')}`,
+    });
+    const failed = finished === null;
     jobs.watcherEnded(
       job,
       failed ? 'failed' : 'done',

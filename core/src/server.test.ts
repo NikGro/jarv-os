@@ -1,13 +1,13 @@
 import { legacyAccess } from './legacy-access.fixture.js';
 import { mkdtempSync } from 'node:fs';
-import type { AddressInfo } from 'node:net';
+import type { AddressInfo, Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Server } from 'node:http';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import WebSocket from 'ws';
-import { SESSION_COOKIE, SYNC_PATH, UNAUTHORIZED_CLOSE_CODE } from '@jarvos/schema';
-import { JarvClient, objectsOfKind, type ClientState } from '@jarvos/sdk';
+import { HISTORY_PAGE, SESSION_COOKIE, SYNC_PATH, UNAUTHORIZED_CLOSE_CODE } from '@jarvos/schema';
+import { JarvClient, messagesOf, objectsOfKind, type ClientState } from '@jarvos/sdk';
 import { Access } from './access.js';
 import { ClaudeAccount } from './account.js';
 import { ChatService } from './agent/chat.js';
@@ -40,12 +40,15 @@ interface TestCore {
   /** Adresse für HTTP-Anfragen. */
   origin: string;
   access: Access;
+  store: Store;
   /** Token einer bereits angemeldeten App-Sitzung. */
   token: string;
   chat: ChatService;
   /** Wie oft Jarv-OS zurückgesetzt wurde. */
   reset: ReturnType<typeof vi.fn>;
   server: Server;
+  /** Kappt alle Verbindungen, wie ein Neustart. */
+  disconnect: () => void;
 }
 
 async function startCore(multiple = false): Promise<TestCore> {
@@ -125,6 +128,8 @@ async function startCore(multiple = false): Promise<TestCore> {
       access: access.changes,
     },
   });
+  const sockets = new Set<Socket>();
+  server.on('connection', (socket) => sockets.add(socket));
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   cleanups.push(
     () =>
@@ -146,8 +151,12 @@ async function startCore(multiple = false): Promise<TestCore> {
     url: `ws://127.0.0.1:${String(port)}${SYNC_PATH}`,
     origin: `http://127.0.0.1:${String(port)}`,
     access,
+    store,
     token,
     server,
+    disconnect: () => {
+      for (const socket of sockets) socket.destroy();
+    },
   };
 }
 
@@ -212,6 +221,44 @@ describe('Sync zwischen Core und Clients', () => {
       const state = await waitFor(client, (s) => s.objects[id]?.rev === 2);
       expect(state.objects[id]?.data).toMatchObject({ title: 'Fahrrad', status: 'closed' });
     }
+  });
+
+  it('schickt lange Verläufe in Stücken und hält Nachgeladenes über ein Neuverbinden', async () => {
+    const core = await startCore();
+    const conversationId = core.chat.ensureMain();
+    const ids = Array.from(
+      { length: 2 * HISTORY_PAGE + 50 },
+      (_, i) =>
+        core.store.dispatch(
+          {
+            type: 'object.create',
+            kind: 'message',
+            data: { conversationId, role: 'agent', text: String(i) },
+          },
+          'agent',
+        ).id,
+    );
+    const client = connect(core);
+    const held = () => messagesOf(client.state.objects, conversationId).map(({ id }) => id);
+    await waitFor(client, (s) => s.status === 'online');
+    expect(held()).toEqual(ids.slice(-HISTORY_PAGE));
+    expect(client.state.older).toEqual([conversationId]);
+
+    // Eine Änderung an einer Nachricht, die hier fehlt, geht folgenlos vorbei.
+    core.store.dispatch({ type: 'object.update', id: ids[0], changes: { text: 'neu' } }, 'system');
+    await client.loadOlder(conversationId);
+    expect(held()).toEqual(ids.slice(-2 * HISTORY_PAGE));
+
+    const loaded = held();
+    core.disconnect();
+    await waitFor(client, (s) => s.status === 'connecting');
+    await waitFor(client, (s) => s.status === 'online');
+    expect(held()).toEqual(loaded);
+
+    await client.loadOlder(conversationId, ids[0]);
+    expect(held()).toEqual(ids);
+    expect(client.state.objects[ids[0] ?? '']?.data).toMatchObject({ text: 'neu' });
+    expect(client.state.older).toEqual([]);
   });
 
   it('meldet ungültige Aktionen nur dem Absender', async () => {

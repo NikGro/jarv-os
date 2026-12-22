@@ -207,6 +207,8 @@ function createHandlers({
       connectors.remove(id);
       return null;
     },
+    'chat.history': ({ conversationId, before, until }) =>
+      store.history(conversationId, before, until),
     'chat.stop': ({ conversationId }) => {
       requireObject(conversationId);
       chat.stop(conversationId);

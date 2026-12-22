@@ -3,13 +3,21 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type UIEvent
 /** Ab diesem Abstand vom Ende gilt der Verlauf als „hochgescrollt“. */
 const BOTTOM_THRESHOLD = 120;
 
-export function useChatScroll(conversationId: string | undefined, targetId?: string) {
+export function useChatScroll(
+  conversationId: string | undefined,
+  firstId: string | undefined,
+  targetId?: string,
+) {
   const scroller = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const follow = useRef(true);
   const lastScrollTop = useRef(0);
   /** Die unterste Scrollposition nach dem letzten Layout, also so, wie sie zu sehen war. */
   const lastEnd = useRef(0);
+  /** Die oberste Nachricht und wo sie stand, bevor ältere darüber erscheinen. */
+  const first = useRef<{ conversationId: string | undefined; element: HTMLElement; top: number }>(
+    null,
+  );
   const [scrollState, setScrollState] = useState({ conversationId, atBottom: true });
   const header = useRef<HTMLDivElement>(null);
   const footer = useRef<HTMLDivElement>(null);
@@ -56,6 +64,18 @@ export function useChatScroll(conversationId: string | undefined, targetId?: str
       observer.disconnect();
     };
   }, [keepUp]);
+
+  // Erscheinen oben ältere Nachrichten, bleibt stehen, was die Person gerade liest.
+  useLayoutEffect(() => {
+    const element = scroller.current;
+    const before = first.current;
+    if (element && before?.conversationId === conversationId && before?.element.isConnected) {
+      if (!follow.current)
+        element.scrollTop = lastScrollTop.current + before.element.offsetTop - before.top;
+    }
+    const top = firstId && document.getElementById('message-' + firstId);
+    first.current = top ? { conversationId, element: top, top: top.offsetTop } : null;
+  }, [conversationId, firstId]);
 
   // Beim Gesprächswechsel ans Ende springen und wieder mitlaufen.
   useLayoutEffect(() => {

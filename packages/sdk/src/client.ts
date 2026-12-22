@@ -3,6 +3,7 @@ import {
   TOKEN_PROTOCOL_PREFIX,
   UNAUTHORIZED_CLOSE_CODE,
   applyPatch,
+  parsePointer,
   type Action,
   type ClientMessage,
   type JarvObject,
@@ -21,7 +22,10 @@ export type ConnectionStatus = 'connecting' | 'online' | 'offline' | 'unauthoriz
 export interface ClientState {
   status: ConnectionStatus;
   seq: number;
+  /** Von jedem Gespräch der jüngste Teil und was mit `loadOlder` dazukam. */
   objects: ObjectMap;
+  /** Gespräche, zu denen der Core noch ältere Nachrichten hat. */
+  older: readonly string[];
 }
 
 /** Was der Client von einer Verbindung braucht; ein WebSocket erfüllt es von selbst. */
@@ -60,10 +64,11 @@ interface Pending {
  * Er übernimmt Snapshot und Patches und schickt Änderungen nur als Aktionen.
  */
 export class JarvClient {
-  #state: ClientState = { status: 'connecting', seq: 0, objects: {} };
+  #state: ClientState = { status: 'connecting', seq: 0, objects: {}, older: [] };
   readonly #listeners = new Set<(state: ClientState) => void>();
   readonly #topicListeners = new Set<(topic: Topic) => void>();
   readonly #pending = new Map<string, Pending>();
+  readonly #loading = new Map<string, Promise<void>>();
   #socket: SyncSocket | undefined;
   #closed = false;
   #requestCounter = 0;
@@ -109,6 +114,29 @@ export class JarvClient {
     return this.#send((requestId) => ({ type: 'request', requestId, method, params })) as Promise<
       RpcResults[M]
     >;
+  }
+
+  /** Lädt ältere Nachrichten eines Gesprächs nach, mit `until` mindestens bis zu dieser. */
+  loadOlder(conversationId: string, until?: string): Promise<void> {
+    const running = this.#loading.get(conversationId);
+    if (running) return until ? running.then(() => this.loadOlder(conversationId, until)) : running;
+    if (until && until in this.#state.objects) return Promise.resolve();
+    const before = objectsOfKind(this.#state.objects, 'message').find(
+      ({ data }) => data.conversationId === conversationId,
+    )?.id;
+    if (!before || !this.#state.older.includes(conversationId)) return Promise.resolve();
+    const loading = this.request('chat.history', { conversationId, before, until })
+      .then((page) => {
+        this.#update({
+          objects: { ...page.objects, ...this.#state.objects },
+          older: page.older
+            ? this.#state.older
+            : this.#state.older.filter((id) => id !== conversationId),
+        });
+      })
+      .finally(() => this.#loading.delete(conversationId));
+    this.#loading.set(conversationId, loading);
+    return loading;
   }
 
   #send(build: (requestId: string) => ClientMessage): Promise<unknown> {
@@ -158,7 +186,7 @@ export class JarvClient {
       this.#rejectPending(new Error('Verbindung zum Core getrennt'));
       if (event.code === UNAUTHORIZED_CLOSE_CODE && !this.#closed) {
         // Ohne Anmeldung hilft erneutes Verbinden nicht; die Objekte gehören niemandem mehr.
-        this.#update({ status: 'unauthorized', seq: 0, objects: {} });
+        this.#update({ status: 'unauthorized', seq: 0, objects: {}, older: [] });
         return;
       }
       this.#update({ status: this.#closed ? 'offline' : 'connecting' });
@@ -178,12 +206,19 @@ export class JarvClient {
     switch (message.type) {
       case 'snapshot':
         this.#reconnectDelay = this.#options.reconnectDelayMs;
-        this.#update({ status: 'online', seq: message.seq, objects: message.objects });
+        this.#update({ status: 'online', seq: message.seq, ...withLoaded(this.#state, message) });
         break;
       case 'patch':
         this.#update({
           seq: message.seq,
-          objects: applyPatch(this.#state.objects, message.ops),
+          objects: applyPatch(
+            this.#state.objects,
+            // Änderungen an älteren Nachrichten, die hier nicht geladen sind, gehen vorbei.
+            message.ops.filter(({ path }) => {
+              const [id = '', ...rest] = parsePointer(path);
+              return rest.length === 0 || id in this.#state.objects;
+            }),
+          ),
         });
         break;
       case 'result':
@@ -213,6 +248,37 @@ export class JarvClient {
     this.#state = { ...this.#state, ...changes };
     for (const listener of this.#listeners) listener(this.#state);
   }
+}
+
+/** Was der Snapshot nur für den jüngsten Teil eines Gesprächs enthält. */
+const historyKinds = new Set<ObjectKind>(['message', 'approval', 'secret_request', 'file']);
+
+/**
+ * Ein neuer Snapshot, ergänzt um nachgeladene ältere Nachrichten, damit ein Neuverbinden
+ * niemanden aus dem Verlauf wirft. Sie bleiben nur, wo sie lückenlos an den Snapshot anschließen.
+ */
+function withLoaded(
+  before: ClientState,
+  { objects, older }: Pick<ClientState, 'objects' | 'older'>,
+): Pick<ClientState, 'objects' | 'older'> {
+  const starts = new Map<string, string>();
+  for (const { id, createdAt, data } of objectsOfKind(objects, 'message')) {
+    if (!starts.has(data.conversationId) && older.includes(data.conversationId))
+      starts.set(data.conversationId, id in before.objects ? createdAt : '');
+  }
+  const kept = Object.entries(before.objects).filter(([, { kind, createdAt, data }]) => {
+    if (!historyKinds.has(kind)) return false;
+    const start = 'conversationId' in data && starts.get(data.conversationId);
+    return start && createdAt <= start;
+  });
+  if (kept.length === 0) return { objects, older };
+  const extended = new Set(
+    kept.map(([, { data }]) => ('conversationId' in data ? data.conversationId : null)),
+  );
+  return {
+    objects: { ...Object.fromEntries(kept), ...objects },
+    older: older.filter((id) => !extended.has(id) || before.older.includes(id)),
+  };
 }
 
 /** Alle Objekte einer Art, nach Erstellungszeit sortiert. */

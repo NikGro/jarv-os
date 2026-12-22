@@ -16,7 +16,7 @@ import type { Workspace } from './workspace.js';
 
 /** Legt beim ersten Start das Wesen an, damit die Oberfläche nie ohne Akzentfarbe ist. */
 export function ensureCreature(store: Store): void {
-  const exists = Object.values(store.objects).some((object) => object.kind === 'creature');
+  const exists = store.byKind('creature').length > 0;
   if (!exists) {
     store.dispatch(
       {

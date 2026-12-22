@@ -24,7 +24,7 @@ jobs:
           python-version: '3.12'
       - run: pnpm install --frozen-lockfile
       - run: test -x "$JARVOS_CHROMIUM" && jq --version
-      - name: Format, Lint, Typen, Tests, Doku-Links
+      - name: Format, Lint, Typen, ungenutzter Code, Tests, Doku-Links
         run: pnpm check
       - name: Web-GUI bauen
         run: pnpm build

@@ -3,7 +3,17 @@ import { chromium } from 'playwright-core';
 import http from 'node:http';
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
+import { gzipSync } from 'node:zlib';
 import { MessageData, SettingsData } from '@jarvos/schema';
+// Budget: Was der Browser vor der ersten Ansicht lädt, ohne das 3D-Wesen, komprimiert.
+const FIRST_LOAD_KB = 370;
+const index = fs.readFileSync('../web/dist/index.html', 'utf8');
+const firstLoad = [...index.matchAll(/(?:src|href)="(\/assets\/[^"]+\.(?:js|css))"/g)].reduce(
+  (sum, [, path]) => sum + gzipSync(fs.readFileSync('../web/dist' + path)).length / 1024,
+  0,
+);
+console.log(`Erstes Laden: ${firstLoad.toFixed(0)} von ${FIRST_LOAD_KB} KB`);
+assert.ok(firstLoad > 100 && firstLoad < FIRST_LOAD_KB, `Erstes Laden: ${firstLoad.toFixed(0)} KB`);
 const srv = http
   .createServer((req, res) => {
     const path = req.url === '/' ? '/index.html' : req.url;
@@ -22,6 +32,17 @@ const srv = http
     res.end(fs.readFileSync('../web/dist' + path));
   })
   .listen(8080, '127.0.0.1');
+/** Nachrichten m<from> bis vor m<to>, im Minutenabstand. */
+const chatMessages = (from, to) =>
+  Object.fromEntries(
+    Array.from({ length: to - from }, (_, n) => {
+      const i = from + n;
+      const createdAt = new Date(Date.UTC(2026, 0, 1, 10, i)).toISOString();
+      const text = i === 23 ? 'Letzte Testnachricht' : `Testnachricht ${i + 1}`;
+      const data = MessageData.parse({ conversationId: 'q', role: 'agent', text });
+      return [`m${i}`, { id: `m${i}`, kind: 'message', createdAt, updatedAt: createdAt, data }];
+    }),
+  );
 const b = await chromium.launch({
   executablePath: process.env.JARVOS_CHROMIUM || '/usr/bin/chromium',
   args: ['--disable-webgl'],
@@ -43,7 +64,8 @@ try {
       wire,
       limited = false,
       deviceChecks = 0,
-      summaryCalls = 0;
+      summaryCalls = 0,
+      releaseHistory;
     await p.routeWebSocket(/.*/, (ws) => {
       wire = ws;
       ws.onMessage((m) => {
@@ -64,6 +86,23 @@ try {
         if (method === 'history.summarize') {
           assert.deepEqual(params, { query: 'Testnachricht 5', language: 'de' });
           summaryCalls++;
+        }
+        // Die ersten älteren Nachrichten kommen sofort, die nächsten erst auf Zuruf.
+        if (method === 'chat.history') {
+          const first = params.before === 'm10';
+          const page = first ? chatMessages(0, 10) : chatMessages(-20, 0);
+          const respond = () =>
+            ws.send(
+              JSON.stringify({
+                type: 'response',
+                requestId,
+                ok: true,
+                result: { objects: page, older: first },
+              }),
+            );
+          if (first) respond();
+          else releaseHistory = respond;
+          return;
         }
         const result =
           {
@@ -127,24 +166,24 @@ try {
         },
       };
       if (width === 390) {
-        for (let i = 0; i < 24; i++) {
-          const id = `m${i}`;
-          objects[id] = {
-            id,
-            kind: 'message',
-            data: MessageData.parse({
-              conversationId: 'q',
-              role: 'agent',
-              text: i === 23 ? 'Letzte Testnachricht' : `Testnachricht ${i + 1}`,
-            }),
-          };
-        }
+        Object.assign(objects, chatMessages(10, 24));
       }
       for (const o of Object.values(objects)) {
-        o.createdAt = '2026-01-01T10:00:00Z';
+        o.createdAt ??= '2026-01-01T10:00:00Z';
         o.updatedAt = o.createdAt;
       }
-      setTimeout(() => ws.send(JSON.stringify({ type: 'snapshot', seq: 1, objects })), 100);
+      setTimeout(
+        () =>
+          ws.send(
+            JSON.stringify({
+              type: 'snapshot',
+              seq: 1,
+              objects,
+              older: width === 390 ? ['q'] : [],
+            }),
+          ),
+        100,
+      );
     });
     await p.goto('http://127.0.0.1:8080/#chat');
     p.setDefaultTimeout(10000);
@@ -284,6 +323,15 @@ try {
               );
             }),
           );
+          // Erscheinen oben ältere Nachrichten, bleibt die gelesene Stelle stehen.
+          const topOf = (id) =>
+            p.evaluate((name) => document.getElementById(name).getBoundingClientRect().top, id);
+          await p.waitForTimeout(100);
+          const readingAt = await topOf('message-m8');
+          releaseHistory();
+          await p.locator('#message-m-20').waitFor({ state: 'attached' });
+          await p.waitForTimeout(100);
+          assert.ok(Math.abs((await topOf('message-m8')) - readingAt) <= 1);
           // Das Eingabefeld wächst, bevor das Scrollen ans Ende gemeldet ist: Der Verlauf muss folgen.
           await history.evaluate((el, text) => {
             const input = document.querySelector('textarea');

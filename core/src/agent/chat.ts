@@ -7,8 +7,9 @@ import type { Skills } from '../skills.js';
 import { mainChatExcerpt, projectsOf } from '../projects.js';
 import { currentSettings } from '../settings.js';
 import { ActionError, type Store } from '../store.js';
-import { buildSystemPrompt, SILENT_REPLY } from './prompt.js';
+import { buildSituation, buildSystemPrompt, SILENT_REPLY } from './prompt.js';
 import type { AgentProvider, AgentTool, RunContext } from './provider.js';
+import type { TriggerConflicts } from './trigger-conflicts.js';
 
 export interface ChatServiceOptions {
   store: Store;
@@ -26,7 +27,7 @@ export interface ChatServiceOptions {
   /** Meldet eine fertige Antwort auf ein Ereignis, die nicht still blieb. */
   onEventReply?: (reply: EventReply) => void;
   /** Meldet jede fertige Antwort, die nicht still blieb, z. B. für den Lern-Wächter. */
-  conflicts?: import('./trigger-conflicts.js').TriggerConflicts['tool'];
+  conflicts?: TriggerConflicts['tool'];
   onLimit?: (message: JarvObject<'message'>) => void;
   onReply?: (conversationId: string) => void;
   /** Hinweise des Synchronitäts-Wächters, die der nächste Lauf im Gespräch mitbekommt. */
@@ -88,7 +89,8 @@ type Conversation = JarvObject<'conversation'>;
  * Jeder abgeschlossene Lauf wird gemeldet (`onReply`); ins Journal kommt das Gespräch zusammengefasst, sobald es still wird (siehe `Learner`).
  */
 export class ChatService {
-  readonly #options: Required<ChatServiceOptions>;
+  readonly #options: Required<Omit<ChatServiceOptions, 'conflicts'>> &
+    Pick<ChatServiceOptions, 'conflicts'>;
   readonly #queues = new Map<string, Promise<void>>();
   readonly #running = new Map<string, AbortController>();
   readonly #unsubscribe: () => void;
@@ -100,7 +102,6 @@ export class ChatService {
       now: () => new Date(),
       timeZone: () => 'UTC',
       onEventReply: () => undefined,
-      conflicts: () => [],
       onLimit: () => undefined,
       onReply: () => undefined,
       notes: () => [],
@@ -223,8 +224,8 @@ export class ChatService {
   }
 
   async #respond(message: Message, retry: boolean): Promise<void> {
-    const { store, knowledge, skills, jobs, provider, tools, flushIntervalMs, now, timeZone } =
-      this.#options;
+    const { store, knowledge, skills, jobs, provider, tools, conflicts } = this.#options;
+    const { flushIntervalMs, now, timeZone } = this.#options;
     const { conversationId } = message.data;
     const conversation = store.get(conversationId) as Conversation | undefined;
     if (!conversation || this.#closed.signal.aborted) return;
@@ -292,23 +293,30 @@ export class ChatService {
         systemPrompt: buildSystemPrompt({
           agentName,
           knowledge,
-          activity: store.recentActivity(),
           skills,
-          now: now(),
-          timeZone: timeZone(),
           conversation: conversation.data,
-          projects: main ? projectsOf(store) : [],
-          mainContext,
           connectors: store.byKind('connector').map(({ data }) => data),
           proactivity: currentSettings(store).proactivity,
+        }),
+        situation: buildSituation({
+          conversation: conversation.data,
+          activity: store.recentActivity(conversationId),
+          now: now(),
+          timeZone: timeZone(),
+          projects: main ? projectsOf(store) : [],
+          mainContext,
         }),
         sessionId: conversation.data.sessionId,
         tools: [
           ...tools,
-          ...this.#options.conflicts(message.data, (text) => {
-            reply.text += '\n\n' + text + '\n\n';
-            flush();
-          }),
+          ...(conflicts
+            ? [
+                conflicts(message.data, (text) => {
+                  reply.text += '\n\n' + text + '\n\n';
+                  flush();
+                }),
+              ]
+            : []),
         ],
         context,
         signal: abort.signal,

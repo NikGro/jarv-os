@@ -16,8 +16,32 @@ Diese Regeln gelten für alle Beiträge, von Menschen wie von KI-Agenten.
 3. Begriffe sind überall einheitlich (siehe Glossar unten).
 4. Keine Reste: nichts Veraltetes, nichts Doppeltes, keine TODOs ohne Eintrag in den offenen Fragen.
 5. Der Agent kennt sein Umfeld: Kommt in Jarv-OS etwas dazu oder ändert sich, steht es im System-Prompt (`JARV_OS_GUIDE` in `core/src/agent/prompt.ts`), damit er es von sich aus anbietet.
-6. Alle Prüfungen laufen grün: `pnpm check` (Format, Lint, Typen, Tests, Doku-Links).
+6. Alle Prüfungen laufen grün: `pnpm check` (Format, Lint, Typen, ungenutzter Code, Tests mit Budgets, Doku-Links).
 7. Ein Commit pro abgeschlossenem Schritt mit aussagekräftiger Nachricht.
+
+## Revision: die Neubau-Frage
+
+Viele kleine Änderungen lassen Code langsam von dem wegdriften, was man heute bauen würde. Dagegen hilft zweierlei:
+
+**Automatisch bei jeder Prüfung.** Reißt eine Änderung eine dieser Grenzen, wird zuerst gekürzt; angehoben wird sie nur mit Begründung im Commit.
+
+| Was | Wo |
+|-----|-----|
+| System-Prompt und Werkzeuge bleiben von Nachricht zu Nachricht gleich | `core/src/agent/chat.test.ts` |
+| Größe von System-Prompt und Werkzeugbeschreibungen | `core/src/agent/budget.test.ts` |
+| Verläufe kommen in begrenzten Stücken | `core/src/server.test.ts` |
+| Größe der Web-GUI beim ersten Laden | `workspace/scripts/check-ui.js` |
+| Ungenutzte Dateien, Exporte und Abhängigkeiten | `pnpm unused` (knip) |
+
+**Von Hand vor einem größeren Abschluss**, etwa einer Version. `git diff --stat <letzte Revision>..` zeigt, welche Bereiche sich stark geändert haben; nur diese werden angesehen, höchstens drei. Je Bereich:
+
+1. Beschreiben, was er für die Person tut, ohne in den Code zu sehen.
+2. In ein paar Sätzen skizzieren, wie man genau das heute von null bauen würde.
+3. Mit dem Code vergleichen: Was ist doppelt, was wächst ohne Grenze, was läuft oder kostet Token ohne Nutzen, was braucht niemand mehr?
+4. Umbauen, was spürbar einfacher, schneller oder sparsamer wird, ohne dass sich Aussehen und Bedienung ändern. Reine Geschmacksfragen bleiben, wie sie sind.
+5. Was sich messen lässt, bekommt eine Grenze in der Tabelle oben.
+
+Der Commit einer Revision beginnt mit `refactor: Revision`, damit die nächste ihren Anfang findet.
 
 ## Best Practices für den Code
 

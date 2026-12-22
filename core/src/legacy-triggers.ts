@@ -1,4 +1,4 @@
-import { PROMPT_COMMAND } from '@jarvos/schema';
+import { PROMPT_COMMAND, type JarvObject } from '@jarvos/schema';
 import type { Store } from './store.js';
 
 /** Felder, die Auslöser vor dem freien Ablauf hatten. */
@@ -47,10 +47,8 @@ export function legacyCommand({ command, pattern, ignoreCase }: LegacyTrigger): 
  */
 export function migrateTriggers(store: Store): number {
   let count = 0;
-  for (const object of Object.values(store.objects)) {
-    if (object.kind !== 'schedule' && object.kind !== 'webhook' && object.kind !== 'watcher') {
-      continue;
-    }
+  const kinds = ['schedule', 'webhook', 'watcher'] as const;
+  for (const object of kinds.flatMap((kind): JarvObject[] => store.byKind(kind))) {
     const data = object.data as LegacyTrigger;
     if (typeof data.run === 'string') continue;
     const command = object.kind === 'watcher' ? legacyCommand(data) : null;

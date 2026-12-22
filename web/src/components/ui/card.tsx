@@ -38,18 +38,4 @@ function CardDescription({ className, ...props }: ComponentProps<'p'>) {
   );
 }
 
-function CardContent({ className, ...props }: ComponentProps<'div'>) {
-  return <div data-slot="card-content" className={cn('grid gap-3', className)} {...props} />;
-}
-
-function CardFooter({ className, ...props }: ComponentProps<'div'>) {
-  return (
-    <div
-      data-slot="card-footer"
-      className={cn('flex flex-wrap items-center gap-2', className)}
-      {...props}
-    />
-  );
-}
-
-export { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle };
+export { Card, CardDescription, CardHeader, CardTitle };
