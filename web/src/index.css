@@ -62,22 +62,26 @@
     @apply border-border outline-ring/60;
   }
 
+  /*
+   * Läuft die installierte App unter der Statusleiste durch, ist der Bildschirmbereich von iOS um
+   * deren Höhe zu klein und schneidet unten ab. Die Seite selbst ist deshalb so hoch wie die App.
+   */
   html,
   body {
-    @apply h-full;
+    @apply h-(--app-height);
   }
 
   /*
-   * Fest verankert, deckend und ganz oben ohne eigenen Weichzeichner (dafür liegt ::after davor):
-   * Sonst legt iOS über den oberen Rand der installierten App seinen eigenen, auch über Symbole
-   * und Wesen.
+   * Haftet oben, deckt, ist nicht höher als dieser Bereich und hat ganz oben keinen eigenen
+   * Weichzeichner (dafür liegt ::after davor): Sonst legt iOS über den oberen Rand seinen eigenen,
+   * auch über Symbole und Wesen. Die Ansichten darin sind so hoch wie die App.
    */
   #root {
-    @apply fixed inset-x-0 top-0 isolate h-(--app-height) bg-background;
+    @apply sticky top-0 isolate h-dvh bg-background;
   }
   #root::before {
     content: '';
-    @apply pointer-events-none absolute inset-0 -z-10;
+    @apply pointer-events-none absolute inset-x-0 top-0 -z-10 h-(--app-height);
     background-image: radial-gradient(
       70rem 40rem at 70% -20%,
       var(--background-glow),
