@@ -11,7 +11,7 @@ import { findSettings, type Settings } from './settings.js';
 import type { Store } from './store.js';
 import { fromWallClock, wallClock } from './time.js';
 
-type DangerousRisk = Exclude<ApprovalRisk, 'command'>;
+type DangerousRisk = Exclude<ApprovalRisk, 'command' | 'mcp'>;
 type Settled = Exclude<ApprovalState, 'pending'>;
 
 /** Erkennungsmuster für gefährliche Befehle, je Gefahr. */
@@ -61,8 +61,9 @@ export function riskOf(command: string): DangerousRisk | null {
 export const SESSION_IDLE_MS = 60 * 60_000;
 
 export interface ApprovalRequest {
-  external?: boolean;
   command: string;
+  /** Gefahr, die der Aufrufer schon kennt, etwa bei einem MCP-Werkzeug. */
+  risk?: ApprovalRisk | undefined;
   conversationId: string;
   /** Hängt die Rückfrage als Widget an die laufende Antwort. */
   attach: (id: string) => void;
@@ -126,20 +127,20 @@ export class Approvals {
     conversationId,
     attach,
     signal,
-    external = false,
+    risk: known,
   }: ApprovalRequest): Promise<ApprovalVerdict> {
     const { mode, grants } = this.#settings().data.approvals;
     if (signal?.aborted) return { ok: false, state: 'expired' };
-    if (!external && mode === 'open') return { ok: true };
-    const risk = riskOf(command) ?? (external || mode === 'strict' ? 'command' : null);
+    if (mode === 'open') return { ok: true };
+    const risk = known ?? riskOf(command) ?? (mode === 'strict' ? 'command' : null);
     if (!risk) return { ok: true };
-    if (!external && this.#granted(risk, conversationId, grants)) return { ok: true };
+    if (this.#granted(risk, conversationId, grants)) return { ok: true };
 
     const id = this.#store.dispatch(
       {
         type: 'object.create',
         kind: 'approval',
-        data: { conversationId, command, risk, external },
+        data: { conversationId, command, risk },
       },
       'agent',
     ).id;
@@ -153,7 +154,7 @@ export class Approvals {
   decide(id: string, decision: ApprovalScope | 'deny'): void {
     const approval = this.#store.get(id) as JarvObject<'approval'> | undefined;
     if (approval?.kind !== 'approval' || approval.data.state !== 'pending') return;
-    if (decision === 'deny' || (approval.data.external && decision !== 'once')) {
+    if (decision === 'deny') {
       this.#settle(id, 'denied', null);
       return;
     }

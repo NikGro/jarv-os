@@ -33,6 +33,7 @@ export default defineConfig({
       '/connect': { target: core },
       '/auth': { target: core },
       '/speech': { target: core },
+      '/files': { target: core },
       '/device': { target: core },
     },
   },

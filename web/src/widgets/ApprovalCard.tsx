@@ -53,9 +53,7 @@ export function ApprovalCard({
       </code>
       {pending ? (
         <div className="grid gap-2">
-          <p className="text-xs text-muted-foreground">
-            {t(approval.data.external ? 'approval.external' : 'approval.shared')}
-          </p>
+          <p className="text-xs text-muted-foreground">{t('approval.shared')}</p>
           <div className="flex flex-wrap gap-2">
             <Button
               onClick={() => {
@@ -75,19 +73,18 @@ export function ApprovalCard({
             </Button>
           </div>
           <div className="flex flex-wrap gap-2">
-            {!approval.data.external &&
-              wider.map((option) => (
-                <Button
-                  key={option}
-                  size="sm"
-                  variant="outline"
-                  onClick={() => {
-                    decide(option);
-                  }}
-                >
-                  {t(`approval.${option}`)}
-                </Button>
-              ))}
+            {wider.map((option) => (
+              <Button
+                key={option}
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  decide(option);
+                }}
+              >
+                {t(`approval.${option}`)}
+              </Button>
+            ))}
           </div>
         </div>
       ) : (

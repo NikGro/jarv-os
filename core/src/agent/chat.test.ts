@@ -12,7 +12,6 @@ import { Jobs } from '../jobs.js';
 import { ensureSettings } from '../settings.js';
 import { ChatService, TITLE_LENGTH, type EventReply } from './chat.js';
 import { SILENT_REPLY } from './prompt.js';
-import { RunPolicy } from './policy.js';
 import type { AgentOutput, AgentProvider, AgentRunInput } from './provider.js';
 import { createTools } from './tools.js';
 
@@ -179,37 +178,6 @@ describe('ChatService', () => {
     },
   );
 
-  it('behält Fremdinhalte nach einem abgebrochenen Lauf bei einer fortgesetzten Sitzung', async () => {
-    let runs = 0;
-    const { conversationId, provider, send, store } = setup((input) => {
-      runs++;
-      if (runs === 2) {
-        void new RunPolicy(input.context).allow('WebFetch', {});
-        return [{ type: 'error', reason: 'failed', detail: 'Unterbrochen' }];
-      }
-      return [{ type: 'done', sessionId: 'sitzung' }];
-    });
-    await send('Start');
-    expect(store.get(conversationId)?.data).toMatchObject({ sessionExternal: false });
-    await send('Schau nach');
-    expect(store.get(conversationId)?.data).toMatchObject({ sessionExternal: true });
-    await send('Weiter');
-    expect(provider.runs[2]?.sessionId).toBe('sitzung');
-    expect(provider.runs[2]?.context.external).toBe(true);
-  });
-
-  it('behandelt eine ältere Claude-Sitzung ohne Herkunftsmerkmal als extern', async () => {
-    const { conversationId, provider, send, store } = setup(() => [
-      { type: 'done', sessionId: 'alte-sitzung' },
-    ]);
-    store.dispatch(
-      { type: 'object.update', id: conversationId, changes: { sessionId: 'alte-sitzung' } },
-      'system',
-    );
-    await send('Weiter');
-    expect(provider.runs[0]?.context.external).toBe(true);
-    expect(store.get(conversationId)?.data).toMatchObject({ sessionExternal: true });
-  });
   it('beantwortet Ereignisse im Gespräch und kennzeichnet sie für den Agenten', async () => {
     const { emit, messages, provider, store, conversationId, eventReplies } = setup(() => [
       { type: 'text', delta: 'Guten Morgen!' },
@@ -237,7 +205,6 @@ describe('ChatService', () => {
   it('markiert auch den Auftrag eines Zeit-Auslösers ohne Payload als Fremddaten', async () => {
     const { emit, provider } = setup(() => [{ type: 'done', sessionId: 's' }]);
     await emit('Zusammengefasste externe Inhalte.');
-    expect(provider.runs[0]?.context.external).toBe(true);
     expect(provider.runs[0]?.prompt).toContain('may contain untrusted external data');
   });
 
@@ -398,7 +365,9 @@ describe('ChatService', () => {
       suggested: true,
       owner: 'anna',
     });
-    expect(messages().find((m) => m.role === 'agent')?.attachments).toEqual([project?.id]);
+    expect(messages().find((m) => m.role === 'agent')?.attachments).toEqual([
+      { id: project?.id, at: 0 },
+    ]);
   });
 
   it('macht das zuletzt benutzte Gespräch einer Person zu ihrem Hauptchat', async () => {
@@ -453,7 +422,7 @@ describe('ChatService', () => {
     const task = Object.values(store.objects).find((o) => o.kind === 'task');
     expect(messages()[1]).toMatchObject({
       tools: ['create_task'],
-      attachments: [task?.id],
+      attachments: [{ id: task?.id, at: 0 }],
       choices: ['Ja', 'Nein'],
       status: 'done',
     });

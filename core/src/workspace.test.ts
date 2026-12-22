@@ -80,16 +80,22 @@ describe('Arbeitsplatz', () => {
     ensureSettings(store);
     const approvals = new Approvals({ store, timeZone: () => 'Europe/Berlin' });
     const vault = new Vault({ dir: mkdtempSync(join(tmpdir(), 'jarvos-')), store });
-    vault.save('anna', { name: 'NAS', secret: 'sehr-geheim' });
+    vault.save('anna', {
+      name: 'NAS',
+      fields: [{ label: 'password', secret: true, value: 'sehr-geheim' }],
+    });
     const jobs = new Jobs({ store, open: null });
     const tools = Object.fromEntries(
-      createWorkspaceTools(workspace, approvals, jobs, vault).map((t) => [t.name, t]),
+      createWorkspaceTools(store, workspace, approvals, jobs, vault).map((t) => [t.name, t]),
     );
+    const attached: string[] = [];
     const context: RunContext = {
       person: 'anna',
       conversationId: 'c1',
       signal: new AbortController().signal,
-      attach: () => undefined,
+      attach: (id) => {
+        attached.push(id);
+      },
       offerChoices: () => undefined,
       gesture: () => undefined,
     };
@@ -120,6 +126,12 @@ describe('Arbeitsplatz', () => {
       { name: 'notizen', type: 'folder' },
     ]);
     expect(changes).toBe(3);
+    await run('share_file', { path: 'notizen/a.txt' });
+    expect(store.get(attached[0] ?? '')).toMatchObject({
+      kind: 'file',
+      data: { conversationId: 'c1', path: 'notizen/a.txt', name: 'a.txt', size: 5 },
+    });
+    await expect(run('share_file', { path: 'fehlt.txt' })).rejects.toBeInstanceOf(WorkspaceError);
     await expect(workspace.read('../ausbruch')).rejects.toBeInstanceOf(WorkspaceError);
   });
 });
@@ -130,8 +142,10 @@ it('erkennt MCP-Abos im Arbeitsplatz und trennt sie beim Deaktivieren', async ()
   const store = new Store(':memory:');
   const vault = new Vault({ store, dir });
   const news: string[] = [];
+  ensureSettings(store);
   const mcp = new Mcp({
     dir,
+    approvals: new Approvals({ store, timeZone: () => 'UTC' }),
     workspace,
     vault,
     advanced: () => true,

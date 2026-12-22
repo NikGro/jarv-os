@@ -329,7 +329,7 @@ export class Store {
             ? (
                 this.#db
                   .prepare(
-                    "SELECT id FROM objects WHERE kind IN ('message', 'approval', 'secret_request', 'job') AND json_extract(data, '$.conversationId') = ?",
+                    "SELECT id FROM objects WHERE kind IN ('message', 'approval', 'secret_request', 'file', 'job') AND json_extract(data, '$.conversationId') = ?",
                   )
                   .all(object.id) as { id: string }[]
               ).map((row) => row.id)

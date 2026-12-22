@@ -1,3 +1,5 @@
+import { FILE_DOWNLOAD_PATH } from '@jarvos/schema';
+
 /** Pfade und Anzeige für den Arbeitsplatz, ohne Abhängigkeit von der Oberfläche. */
 
 /** Die Reiter des Arbeitsplatzes, in dieser Reihenfolge. */
@@ -28,6 +30,11 @@ export function parentOf(path: string): string {
 /** Verbindet Ordner und Name zu einem Pfad relativ zum Zuhause. */
 export function joinPath(folder: string, name: string): string {
   return [folder, name.trim().replace(/^\/+|\/+$/g, '')].filter(Boolean).join('/');
+}
+
+/** Die Adresse, unter der eine Datei herunterlädt. */
+export function downloadHref(path: string): string {
+  return `${FILE_DOWNLOAD_PATH}?path=${encodeURIComponent(path)}`;
 }
 
 /** Dateigröße für Menschen, z. B. „12 KB“. */

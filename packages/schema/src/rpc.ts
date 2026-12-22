@@ -9,7 +9,7 @@ import type {
 } from './workspace.js';
 import { WORKSPACE_TEXT_LIMIT } from './workspace.js';
 import type { SpeechStatus } from './speech.js';
-import { VaultInput, type VaultEntry } from './vault.js';
+import { VAULT_FIELD_LIMIT, VaultInput, type VaultEntry } from './vault.js';
 import {
   ApprovalScope,
   type ApprovalRisk,
@@ -275,13 +275,13 @@ export const rpcMethods = {
   /** Legt einen Eintrag an oder ändert ihn. */
   'vault.save': VaultInput,
   'vault.delete': z.object({ id: z.string().min(1).max(100) }),
-  /** Zeigt das Passwort eines Eintrags; nur für die Person, der er gehört. */
-  'vault.reveal': z.object({ id: z.string().min(1).max(100) }),
+  /** Zeigt ein geheimes Feld eines Eintrags; nur für die Person, der er gehört. */
+  'vault.reveal': z.object({ id: z.string().min(1).max(100), label: z.string().max(60) }),
   /** Beantwortet die Bitte des Agenten um ein Passwort; `null` lehnt ab. */
   'vault.answer': z.object({
     id: ObjectId,
-    secret: z.string().min(1).max(4000).nullable(),
-    username: z.string().trim().max(200).optional(),
+    /** Die Werte in der Reihenfolge der erbetenen Felder. */
+    values: z.array(z.string().max(8000)).max(VAULT_FIELD_LIMIT).nullable(),
   }),
   /** Welche Anbieter sich verbinden lassen. */
   'connectors.available': z.object({}),

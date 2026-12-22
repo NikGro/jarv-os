@@ -3,10 +3,12 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   SECRET_REQUEST_TIMEOUT_MS,
+  VAULT_FIELD_LIMIT,
   VaultInput,
   type JarvObject,
   type SecretRequestState,
   type VaultEntry,
+  type VaultFieldRequest,
 } from '@jarvos/schema';
 import { Emitter } from './emitter.js';
 import { readJson, Sealer, writeJson, type Sealed } from './sealed.js';
@@ -18,9 +20,21 @@ export class VaultError extends Error {}
 /** So viele Nutzungen merkt sich ein Eintrag. */
 const USE_LIMIT = 20;
 
-interface StoredEntry extends VaultEntry {
+/** Ein Feld auf der Platte: Geheimnisse verschlüsselt, alles andere lesbar. */
+interface StoredField {
+  label: string;
+  value: string | Sealed;
+}
+
+interface StoredEntry extends Omit<VaultEntry, 'fields'> {
   /** Das Konto, dem der Eintrag gehört. */
   owner: string;
+  fields: StoredField[];
+}
+
+/** So sahen Einträge aus, als jeder genau einen Benutzernamen und ein Passwort hatte. */
+interface LegacyEntry extends Omit<StoredEntry, 'fields'> {
+  username: string;
   secret: Sealed;
 }
 
@@ -30,9 +44,9 @@ export interface SecretRequest {
   owner: string;
   conversationId: string;
   name: string;
-  username: string;
+  fields: VaultFieldRequest[];
   reason: string;
-  /** Hängt das Eingabefeld an die laufende Antwort. */
+  /** Hängt das Formular an die laufende Antwort. */
   attach: (id: string) => void;
   signal?: AbortSignal | undefined;
 }
@@ -45,9 +59,10 @@ export interface VaultOptions {
 }
 
 /**
- * Der Passwort-Tresor. Jede Person hat ihre eigenen Einträge; die Passwörter liegen
- * verschlüsselt auf der Platte, der Schlüssel in einer eigenen Datei daneben. Der Agent
- * sieht nur Namen und Benutzernamen und gibt Passwörter als Umgebungsvariablen an Befehle.
+ * Der Passwort-Tresor. Jede Person hat ihre eigenen Einträge mit so vielen Feldern, wie der
+ * Dienst verlangt. Geheime Felder liegen verschlüsselt auf der Platte, der Schlüssel in einer
+ * eigenen Datei daneben. Der Agent sieht Beschriftungen und offene Felder und gibt
+ * Geheimnisse als Umgebungsvariablen an Befehle.
  */
 export class Vault {
   /** Meldet Änderungen, damit offene Tresor-Ansichten neu laden. */
@@ -80,7 +95,7 @@ export class Vault {
     this.#save();
   }
 
-  /** Die Einträge einer Person, nach Namen sortiert, ohne Passwörter. */
+  /** Die Einträge einer Person, nach Namen sortiert, ohne Geheimnisse. */
   list(owner: string): VaultEntry[] {
     return this.#entries
       .filter((entry) => entry.owner === owner)
@@ -90,28 +105,35 @@ export class Vault {
 
   /** Legt einen Eintrag an oder ändert ihn. Ein Name kommt je Person nur einmal vor. */
   save(owner: string, input: VaultInput): VaultEntry {
-    const { id, name, username, note, secret } = VaultInput.parse(input);
+    const { id, name, note, fields } = VaultInput.parse(input);
+    if (new Set(fields.map(({ label }) => label)).size < fields.length) {
+      throw new VaultError('Jede Beschriftung kommt nur einmal vor.');
+    }
     const existing = id ? this.#own(owner, id) : this.#byName(owner, name);
     const clash = this.#byName(owner, name);
     if (clash && clash !== existing) throw new VaultError(`„${name}“ gibt es im Tresor schon.`);
+    const stored = fields.map(({ label, secret, value }): StoredField => {
+      if (!secret) return { label, value: value.trim() };
+      if (value) return { label, value: this.#sealer.seal(value) };
+      const kept = existing?.fields.find((f) => f.label === label && isSecret(f));
+      if (!kept) throw new VaultError(`„${label}“ fehlt noch.`);
+      return kept;
+    });
     const at = this.#now().toISOString();
     if (existing) {
-      Object.assign(existing, { name, username, note, updatedAt: at });
-      if (secret) existing.secret = this.#sealer.seal(secret);
+      Object.assign(existing, { name, note, fields: stored, updatedAt: at });
       this.#save();
       return publicEntry(existing);
     }
-    if (!secret) throw new VaultError('Ein neuer Eintrag braucht ein Passwort.');
     const entry: StoredEntry = {
       id: randomUUID(),
       owner,
       name,
-      username,
       note,
+      fields: stored,
       createdAt: at,
       updatedAt: at,
       uses: [],
-      secret: this.#sealer.seal(secret),
     };
     this.#entries.push(entry);
     this.#save();
@@ -124,29 +146,43 @@ export class Vault {
     this.#save();
   }
 
-  /** Das Passwort eines Eintrags für die Person selbst, etwa zum Nachschauen. */
-  reveal(owner: string, id: string): string {
-    return this.#sealer.open(this.#own(owner, id).secret);
-  }
-
-  /** Das Passwort für den Agenten; die Nutzung wird mit ihrem Zweck vermerkt. */
-  use(owner: string, name: string, purpose: string): string {
-    const entry = this.#byName(owner, name);
-    if (!entry) throw new VaultError(`„${name}“ steht nicht im Tresor.`);
-    entry.uses = [{ at: this.#now().toISOString(), purpose }, ...entry.uses].slice(0, USE_LIMIT);
-    this.#save();
-    return this.#sealer.open(entry.secret);
+  /** Ein geheimes Feld für die Person selbst, etwa zum Nachschauen. */
+  reveal(owner: string, id: string, label: string): string {
+    return this.#value(this.#own(owner, id), label);
   }
 
   /**
-   * Bittet die Person im Chat um ein Passwort und wartet auf ihre Antwort. Der Wert geht
+   * Ein Wert für den Agenten; die Nutzung wird mit ihrem Zweck vermerkt. `reference` ist der
+   * Name des Eintrags (dann gilt sein erstes Geheimnis) oder „Name/Beschriftung“.
+   */
+  use(owner: string, reference: string, purpose: string): string {
+    const slash = reference.lastIndexOf('/');
+    const whole = this.#byName(owner, reference);
+    const entry = whole ?? (slash > 0 ? this.#byName(owner, reference.slice(0, slash)) : undefined);
+    if (!entry) throw new VaultError(`„${reference}“ steht nicht im Tresor.`);
+    const value = this.#value(entry, whole ? undefined : reference.slice(slash + 1).trim());
+    entry.uses = [{ at: this.#now().toISOString(), purpose }, ...entry.uses].slice(0, USE_LIMIT);
+    this.#save();
+    return value;
+  }
+
+  #value(entry: StoredEntry, label?: string): string {
+    const field = entry.fields.find((f) =>
+      label === undefined ? isSecret(f) : f.label.toLocaleLowerCase() === label.toLocaleLowerCase(),
+    );
+    if (!field) throw new VaultError(`„${entry.name}“ hat dieses Feld nicht.`);
+    return typeof field.value === 'string' ? field.value : this.#sealer.open(field.value);
+  }
+
+  /**
+   * Bittet die Person im Chat um Zugangsdaten und wartet auf ihre Antwort. Die Werte gehen
    * über `answer` direkt in den Tresor, nie in den Verlauf.
    */
   async request({
     owner,
     conversationId,
     name,
-    username,
+    fields,
     reason,
     attach,
     signal,
@@ -155,7 +191,7 @@ export class Vault {
       {
         type: 'object.create',
         kind: 'secret_request',
-        data: { conversationId, owner, name, username, reason },
+        data: { conversationId, owner, name, fields, reason },
       },
       'agent',
     ).id;
@@ -163,23 +199,34 @@ export class Vault {
     return this.#wait(id, signal);
   }
 
-  /** Die Antwort auf eine Bitte: ein Passwort, oder `null` zum Ablehnen. */
-  answer(owner: string, id: string, secret: string | null, username?: string): void {
+  /** Die Antwort auf eine Bitte: die Werte der Felder in ihrer Reihenfolge, `null` lehnt ab. */
+  answer(owner: string, id: string, values: string[] | null): void {
     const request = this.#store.get(id) as JarvObject<'secret_request'> | undefined;
     if (request?.kind !== 'secret_request' || request.data.owner !== owner) {
       throw new VaultError('Diese Bitte gibt es nicht mehr.');
     }
     if (request.data.state !== 'pending') return;
-    if (secret === null) {
+    if (values === null) {
       this.#settle(id, 'declined');
       return;
     }
-    const existing = this.#byName(owner, request.data.name);
+    const { name, fields } = request.data;
+    const existing = this.#byName(owner, name);
+    // Was der Eintrag schon hat und worum niemand bat, bleibt erhalten.
+    const others = existing
+      ? publicEntry(existing).fields.filter((f) => !fields.some(({ label }) => label === f.label))
+      : [];
     this.save(owner, {
       ...(existing ? { id: existing.id, note: existing.note } : {}),
-      name: request.data.name,
-      username: username ?? request.data.username,
-      secret,
+      name,
+      fields: [
+        ...fields.map(({ label, secret }, index) => ({
+          label,
+          secret,
+          value: values[index] ?? '',
+        })),
+        ...others,
+      ].slice(0, VAULT_FIELD_LIMIT),
     });
     this.#settle(id, 'saved');
   }
@@ -250,7 +297,15 @@ export class Vault {
   }
 
   #load(): StoredEntry[] {
-    return readJson<{ entries: StoredEntry[] }>(this.#file, { entries: [] }).entries;
+    const { entries } = readJson<{ entries: (StoredEntry | LegacyEntry)[] }>(this.#file, {
+      entries: [],
+    });
+    return entries.map((entry) => {
+      if ('fields' in entry) return entry;
+      const { username, secret, ...rest } = entry;
+      const login = username ? [{ label: 'username', value: username }] : [];
+      return { ...rest, fields: [...login, { label: 'password', value: secret }] };
+    });
   }
 
   #save(): void {
@@ -259,6 +314,20 @@ export class Vault {
   }
 }
 
-function publicEntry({ id, name, username, note, createdAt, updatedAt, uses }: StoredEntry) {
-  return { id, name, username, note, createdAt, updatedAt, uses: [...uses] };
+const isSecret = (field: StoredField): boolean => typeof field.value !== 'string';
+
+function publicEntry({ id, name, note, fields, createdAt, updatedAt, uses }: StoredEntry) {
+  return {
+    id,
+    name,
+    note,
+    fields: fields.map(({ label, value }) =>
+      typeof value === 'string'
+        ? { label, secret: false, value }
+        : { label, secret: true, value: '' },
+    ),
+    createdAt,
+    updatedAt,
+    uses: [...uses],
+  };
 }

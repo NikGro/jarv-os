@@ -224,9 +224,11 @@ function createHandlers({
       vault.remove(accountId, id);
       return null;
     },
-    'vault.reveal': ({ id }, { accountId }) => ({ secret: vault.reveal(accountId, id) }),
-    'vault.answer': ({ id, secret, username }, { accountId }) => {
-      vault.answer(accountId, id, secret, username);
+    'vault.reveal': ({ id, label }, { accountId }) => ({
+      secret: vault.reveal(accountId, id, label),
+    }),
+    'vault.answer': ({ id, values }, { accountId }) => {
+      vault.answer(accountId, id, values);
       return null;
     },
     'connectors.available': () => connectors.available(),

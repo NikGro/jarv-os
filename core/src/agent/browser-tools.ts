@@ -56,7 +56,12 @@ export function createBrowserTools(workspace: Workspace, vault: Vault): AgentToo
       input: {
         selector: Selector,
         text: z.string().max(10_000).optional(),
-        secret: z.string().min(1).max(80).optional().describe('Name of a vault entry'),
+        secret: z
+          .string()
+          .min(1)
+          .max(141)
+          .optional()
+          .describe('Vault entry, or "name/label" for one of its fields'),
         submit: z.boolean().optional().describe('Press Enter afterwards'),
       },
       run: async ({ selector, text, secret, submit }, context) => {

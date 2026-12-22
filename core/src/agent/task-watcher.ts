@@ -132,7 +132,6 @@ export class TaskWatcher {
     const context = {
       conversationId,
       person,
-      external: true,
       signal,
       attach: (id: string) => {
         if (store.get(id)?.kind !== 'approval') return;

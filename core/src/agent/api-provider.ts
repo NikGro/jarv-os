@@ -3,13 +3,11 @@ import { join } from 'node:path';
 import { z } from 'zod';
 import type { AccountStatus, UsageWindow } from '@jarvos/schema';
 import type { ClaudeAccount } from '../account.js';
-import type { Approvals } from '../approvals.js';
 import type { Store } from '../store.js';
 import { readJson, writeJson, Sealer, type Sealed } from '../sealed.js';
 import type { AgentTool, AgentOutput, AgentProvider, AgentRunInput } from './provider.js';
 import { Codex } from './codex.js';
 import { ProviderLogins, renewGoogle, type Connection } from './provider-login.js';
-import { RunPolicy } from './policy.js';
 
 const roots = {
   openai: 'https://api.openai.com/v1/',
@@ -50,7 +48,6 @@ interface Options {
   account: ClaudeAccount;
   claude: AgentProvider;
   store: Store;
-  approvals: Approvals;
 }
 
 /** OpenAI-compatible provider endpoints. Never transfer session identifiers between vendors. */
@@ -167,7 +164,6 @@ export class Providers implements AgentProvider {
       });
       return;
     }
-    const policy = new RunPolicy(input.context, this.o.approvals);
     const sessionId = 'api:' + (c.login ?? c.provider);
     const messages: unknown[] = [{ role: 'system', content: input.systemPrompt }];
     if (!input.standalone && input.sessionId === sessionId) {
@@ -193,29 +189,13 @@ export class Providers implements AgentProvider {
         };
       });
       const execute = async (tool: AgentTool, args: Record<string, unknown>) => {
-        const name = tool.name;
-        let text = 'Tool denied or unavailable. Do not retry.';
-        let ok = false;
         try {
-          const consent = policy.needsConsent(name);
-          if (
-            (input.standalone && !input.context.external) ||
-            (await policy.allow(name, args, tool.external))
-          ) {
-            signal.throwIfAborted();
-            const approvedCommands = new Set(
-              Object.entries(args).flatMap(([k, v]) =>
-                consent && ['command', 'run'].includes(k) && typeof v === 'string' ? [v] : [],
-              ),
-            );
-            text = await tool.run(args, { ...input.context, signal, approvedCommands });
-            ok = true;
-          }
+          signal.throwIfAborted();
+          return { ok: true, text: await tool.run(args, { ...input.context, signal }) };
         } catch {
-          /* Do not send internal exception details to the provider. */
+          // Einzelheiten interner Fehler gehen nicht an den Anbieter.
+          return { ok: false, text: 'Tool failed. Do not retry.' };
         }
-
-        return { ok, text };
       };
       if (c.login === 'chatgpt') {
         const dynamic = tools.map(({ type, function: f }) => ({

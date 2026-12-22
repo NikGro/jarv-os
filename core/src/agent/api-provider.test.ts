@@ -15,13 +15,12 @@ it.each(['openai', 'gemini'] as const)(
     const dir = mkdtempSync(join(tmpdir(), 'api-test-'));
     const store = new Store(':memory:');
     const account = new ClaudeAccount(dir, () => Promise.reject(new Error()), {});
-    const approvals = new Approvals({ store, timeZone: () => 'UTC' });
     const claude = {
       run: () => {
         throw new Error('No fallback');
       },
     };
-    const fresh = () => new Providers({ dir, store, approvals, claude, account });
+    const fresh = () => new Providers({ dir, store, claude, account });
     const key = 'test-only-placeholder';
     const mock = vi
       .fn<typeof fetch>()

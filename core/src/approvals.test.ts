@@ -55,9 +55,9 @@ function setup(mode: ApprovalMode = 'ask', advanced = true) {
   ).id;
   const approvals = new Approvals({ store, timeZone: () => 'Europe/Berlin', now: () => now });
   const attached: string[] = [];
-  const check = (command: string, external = false) =>
+  const check = (command: string, risk?: 'mcp') =>
     approvals.check({
-      external,
+      risk,
       command,
       conversationId,
       attach: (id) => {
@@ -174,13 +174,21 @@ describe('Freigaben', () => {
   });
 });
 
-it('erzwingt bei Fremddaten eine einzelne Zustimmung auch im offenen Modus', async () => {
-  const { check, answer, store } = setup('open');
-  const first = check('write_rules', true);
-  await answer('always');
-  expect(await first).toEqual({ ok: false, state: 'denied' });
-  const next = check('write_rules', true);
-  await answer('once');
-  expect(await next).toEqual({ ok: true });
-  store.close();
+describe('MCP-Werkzeuge', () => {
+  it('laufen im offenen Modus ohne Rückfrage', async () => {
+    const { check, attached, store } = setup('open');
+    expect(await check('Demo: send', 'mcp')).toEqual({ ok: true });
+    expect(await check('rm -rf a')).toEqual({ ok: true });
+    expect(attached).toEqual([]);
+    store.close();
+  });
+
+  it('fragen sonst einmal und merken sich „für immer“', async () => {
+    const { check, answer, store } = setup('ask');
+    const first = check('Demo: send', 'mcp');
+    expect((await answer('always')).data.risk).toBe('mcp');
+    expect(await first).toEqual({ ok: true });
+    expect(await check('Demo: delete', 'mcp')).toEqual({ ok: true });
+    store.close();
+  });
 });

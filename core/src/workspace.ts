@@ -6,6 +6,7 @@ import {
   type BrowserView,
   COMMAND_HISTORY_LIMIT,
   COMMAND_HISTORY_OUTPUT,
+  FILE_DOWNLOAD_PATH,
   WATCH_PATH,
   WatchOutput,
   type CommandRecord,
@@ -86,21 +87,26 @@ export class Workspace {
     }
   }
 
-  async #call<T>(path: string, body: unknown, timeoutMs = REQUEST_TIMEOUT_MS): Promise<T> {
+  async #post(path: string, body: unknown, signal: AbortSignal): Promise<Response> {
     let response: Response;
     try {
       response = await fetch(new URL(path, this.url), {
         method: 'POST',
         headers: { authorization: `Bearer ${this.key}`, 'content-type': 'application/json' },
         body: JSON.stringify(body),
-        signal: AbortSignal.timeout(timeoutMs),
+        signal,
       });
     } catch {
       throw new WorkspaceError('Der Arbeitsplatz antwortet nicht.');
     }
-    const result = (await response.json().catch(() => ({}))) as { result?: T; error?: string };
-    if (!response.ok) throw new WorkspaceError(result.error ?? response.statusText);
-    return result.result as T;
+    if (response.ok) return response;
+    const { error } = (await response.json().catch(() => ({}))) as { error?: string };
+    throw new WorkspaceError(error ?? response.statusText);
+  }
+
+  async #call<T>(path: string, body: unknown, timeoutMs = REQUEST_TIMEOUT_MS): Promise<T> {
+    const response = await this.#post(path, body, AbortSignal.timeout(timeoutMs));
+    return ((await response.json()) as { result: T }).result;
   }
 
   /**
@@ -197,6 +203,16 @@ export class Workspace {
 
   read(path: string): Promise<WorkspaceFile> {
     return this.#call('/files/read', { path });
+  }
+
+  /** Der Inhalt einer Datei beliebiger Größe, Stück für Stück. */
+  async download(
+    path: string,
+    signal: AbortSignal,
+  ): Promise<{ body: ReadableStream<Uint8Array>; size: number }> {
+    const { body, headers } = await this.#post(FILE_DOWNLOAD_PATH, { path }, signal);
+    if (!body) throw new WorkspaceError('Der Arbeitsplatz antwortet nicht.');
+    return { body, size: Number(headers.get('content-length')) };
   }
 
   async write(path: string, content: string, expected?: string): Promise<void> {

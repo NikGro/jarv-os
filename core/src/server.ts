@@ -6,11 +6,13 @@ import { handleAuth } from './auth.js';
 import { handleConnect, type GoogleCallback } from './connect-http.js';
 import { handleDevice, type SelfAddresses } from './device.js';
 import { createGateway, type GatewayOptions } from './gateway.js';
+import { handleFiles } from './files-http.js';
 import { handleHooks, type WebhookHandler } from './hooks.js';
 import { serveStatic } from './static.js';
 import { handleSpeech } from './speech-http.js';
 import type { Speech } from './speech.js';
 import type { Store } from './store.js';
+import type { Workspace } from './workspace.js';
 
 /** Legt beim ersten Start das Wesen an, damit die Oberfläche nie ohne Akzentfarbe ist. */
 export function ensureCreature(store: Store): void {
@@ -36,6 +38,8 @@ export interface CoreServerOptions extends GatewayOptions {
   googleCallback?: GoogleCallback;
   mcpCallback?: GoogleCallback;
   geminiCallback?: GoogleCallback;
+  /** Arbeitsplatz, aus dem sich Dateien herunterladen lassen. */
+  workspace?: Workspace | undefined;
   /** Sprach-Pipeline für Diktat und Vorlesen. */
   speech?: Speech | undefined;
   /** Eigene Adressen für den Bildschirm am Gerät; `/health` nennt dann die Kennung des Laufs. */
@@ -95,6 +99,7 @@ export function createCoreServer(
           )
         )
           return;
+        if (options.workspace && handleFiles(options.workspace, access, request, response)) return;
         if (options.speech && handleSpeech(options.speech, access, request, response)) return;
       }
       if (options.webDir && serveStatic(options.webDir, request, response)) return;

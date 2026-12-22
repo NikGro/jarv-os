@@ -272,26 +272,14 @@ export class ChatService {
     );
     const { owner } = conversation.data;
     const main = conversation.data.kind === 'main';
-    let external = conversation.data.sessionExternal === true;
-    const markExternal = () => {
-      if (external) return;
-      store.dispatch(
-        { type: 'object.update', id: conversationId, changes: { sessionExternal: true } },
-        'system',
-      );
-      external = true;
-    };
     const context: RunContext = {
       ...(message.data.role === 'user' ? { userMessage: message.data.text } : {}),
-      get external() {
-        return external;
-      },
-      markExternal,
       person: owner,
       conversationId,
       signal: abort.signal,
       attach: (id) => {
-        if (!reply.attachments.includes(id)) reply.attachments.push(id);
+        if (!reply.attachments.some((a) => a.id === id))
+          reply.attachments.push({ id, at: reply.text.length });
         flush();
       },
       offerChoices: (choices) => {
@@ -316,15 +304,6 @@ export class ChatService {
             .byKind('conversation')
             .find(({ data }) => data.kind === 'main' && data.owner === owner);
       const mainContext = mainChatExcerpt(store, mainConversation);
-      if (
-        (conversation.data.sessionId && conversation.data.sessionExternal !== false) ||
-        message.data.event?.payload ||
-        externalEventSources.has(message.data.event?.source ?? '') ||
-        notes.length ||
-        (mainContext.length && mainConversation?.data.sessionExternal !== false)
-      ) {
-        markExternal();
-      }
       for await (const output of provider.run({
         prompt: withNotes(promptFor(message), notes),
         systemPrompt: buildSystemPrompt({
@@ -420,7 +399,7 @@ export class ChatService {
                 {
                   type: 'object.update',
                   id: conversationId,
-                  changes: { sessionId: output.sessionId, sessionExternal: external },
+                  changes: { sessionId: output.sessionId },
                 },
                 'agent',
               );

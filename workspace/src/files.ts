@@ -1,3 +1,4 @@
+import type { ReadStream } from 'node:fs';
 import { mkdir, open, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join, normalize, relative, sep } from 'node:path';
 import { WORKSPACE_TEXT_LIMIT, type WorkspaceEntry, type WorkspaceFile } from '@jarvos/schema';
@@ -85,6 +86,23 @@ export class HomeFiles {
     } finally {
       await handle.close();
     }
+  }
+
+  /** Öffnet eine Datei beliebiger Größe zum Herunterladen. */
+  async open(path: string): Promise<{ stream: ReadStream; size: number }> {
+    const handle = await open(this.resolve(path)).catch(() => {
+      throw new FilesError(`Datei nicht gefunden: ${path}`);
+    });
+    const info = await handle.stat();
+    if (!info.isFile()) {
+      await handle.close();
+      throw new FilesError(`Keine Datei: ${path}`);
+    }
+    // `end` hält die angekündigte Länge ein, auch wenn die Datei gerade weiter wächst.
+    const stream = info.size
+      ? handle.createReadStream({ end: info.size - 1 })
+      : handle.createReadStream();
+    return { stream, size: info.size };
   }
 
   #writes = Promise.resolve();

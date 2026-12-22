@@ -1,18 +1,17 @@
 import type { ClientObject } from '@jarvos/schema';
-import { KeyRound, LockKeyhole } from 'lucide-react';
+import { LockKeyhole } from 'lucide-react';
 import { useState, type SubmitEvent } from 'react';
-import { PasswordField } from '@/auth';
 import { ErrorNote } from '@/components/error-note';
-import { Field } from '@/components/field';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { useI18n } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { useAction } from '@/useAction';
+import { VaultFields } from '@/vault/VaultFields';
 
 /**
- * Die Bitte des Agenten um ein Passwort. Was die Person eintippt, geht direkt in ihren
- * Tresor und nie in den Chat; danach zeigt die Karte nur noch, wie es ausging.
+ * Die Bitte des Agenten um Zugangsdaten, mit genau den Feldern, die der Dienst verlangt. Was
+ * die Person eintippt, geht direkt in ihren Tresor und nie in den Chat; danach zeigt die
+ * Karte nur noch, wie es ausging.
  */
 export function SecretRequestCard({
   request,
@@ -24,14 +23,13 @@ export function SecretRequestCard({
   const { t } = useI18n();
   const { attempt, client, error } = useAction();
   const { name, reason, state } = request.data;
-  const [username, setUsername] = useState(request.data.username);
-  const [secret, setSecret] = useState('');
+  const [fields, setFields] = useState(request.data.fields);
   const pending = state === 'pending';
-  const answer = (value: string | null) =>
-    void attempt(() => client.request('vault.answer', { id: request.id, secret: value, username }));
+  const answer = (values: string[] | null) =>
+    void attempt(() => client.request('vault.answer', { id: request.id, values }));
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
-    answer(secret);
+    answer(fields.map(({ value }) => value));
   };
 
   return (
@@ -56,28 +54,16 @@ export function SecretRequestCard({
       </div>
       {pending ? (
         <form className="grid gap-3" onSubmit={submit}>
-          <Field label={t('vault.username')}>
-            <Input
-              value={username}
-              autoComplete="off"
-              autoCapitalize="none"
-              spellCheck={false}
-              onChange={(e) => {
-                setUsername(e.target.value);
-              }}
-            />
-          </Field>
-          <PasswordField
-            label={t('vault.secret')}
-            value={secret}
-            onChange={setSecret}
-            autoComplete="current-password"
-            hint={t('vault.request.hint')}
+          <VaultFields
+            fields={fields}
             autoFocus
+            onChange={(index, value) => {
+              setFields(fields.map((field, i) => (i === index ? { ...field, value } : field)));
+            }}
           />
+          <p className="text-xs text-muted-foreground">{t('vault.request.hint')}</p>
           <div className="flex flex-wrap gap-2">
-            <Button type="submit" disabled={!secret}>
-              <KeyRound />
+            <Button type="submit" disabled={fields.some(({ value }) => !value.trim())}>
               {t('vault.request.save')}
             </Button>
             <Button

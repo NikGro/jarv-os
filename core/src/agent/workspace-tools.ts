@@ -2,6 +2,7 @@ import type { CommandResult } from '@jarvos/schema';
 import { z } from 'zod';
 import type { Approvals } from '../approvals.js';
 import type { Jobs } from '../jobs.js';
+import type { Store } from '../store.js';
 import type { Vault } from '../vault.js';
 import type { Workspace } from '../workspace.js';
 import { approve } from './approve.js';
@@ -28,6 +29,7 @@ export function formatCommandResult(result: CommandResult): string {
  * Tresor bekommen sie als Umgebungsvariablen.
  */
 export function createWorkspaceTools(
+  store: Store,
   workspace: Workspace,
   approvals: Approvals,
   jobs: Jobs,
@@ -110,6 +112,26 @@ export function createWorkspaceTools(
       run: async ({ path, content }) => {
         await workspace.write(path, content);
         return `Saved ${path}`;
+      },
+    }),
+    defineTool({
+      name: 'share_file',
+      description:
+        'Offer the user a file from your workspace home for download. It appears in the chat as a card with a download button, at this point of your reply. Use it whenever the user wants to have a file (documents, images, archives, exports), instead of pasting its content or naming its path. Pack folders into an archive first.',
+      input: { path: z.string().min(1).max(1000).describe('Relative to your home') },
+      run: async ({ path }, context) => {
+        const { path: file, size } = await workspace.read(path);
+        const name = file.split('/').at(-1) ?? file;
+        const { id } = store.dispatch(
+          {
+            type: 'object.create',
+            kind: 'file',
+            data: { conversationId: context.conversationId, path: file, name, size },
+          },
+          'agent',
+        );
+        context.attach(id);
+        return `The user sees ${name} with a download button.`;
       },
     }),
   ];

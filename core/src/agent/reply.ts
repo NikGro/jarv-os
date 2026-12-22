@@ -11,7 +11,7 @@ export function bufferedReply(
   const reply = {
     text: '',
     tools: [] as string[],
-    attachments: [] as string[],
+    attachments: [] as ObjectData<'message'>['attachments'],
     choices: [] as string[],
     gestures: [] as ObjectData<'message'>['gestures'],
     phase: 'thinking' as ReplyPhase | null,

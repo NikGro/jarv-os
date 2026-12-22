@@ -41,10 +41,11 @@ export function isVisible(store: Store, object: JarvObject, accountId: string): 
   switch (object.kind) {
     case 'message':
     case 'approval':
+    case 'file':
     case 'job':
       return conversationVisible(
         store,
-        (object as JarvObject<'message' | 'approval' | 'job'>).data.conversationId,
+        (object as JarvObject<'message' | 'approval' | 'file' | 'job'>).data.conversationId,
         accountId,
       );
     default:
@@ -58,7 +59,7 @@ function conversationVisible(store: Store, id: string, accountId: string): boole
 }
 
 /** Was nur der Core an einem Objekt festlegt, nie eine Person über eine Aktion. */
-const systemFields = ['owner', 'kind', 'state', 'error', 'sessionId', 'sessionExternal'];
+const systemFields = ['owner', 'kind', 'state', 'error', 'sessionId'];
 
 /**
  * Prüft eine Aktion einer Person: Fremdes bleibt unberührt, Neues gehört immer der Person,
@@ -71,15 +72,13 @@ export function ownAction(store: Store, action: Action, accountId: string): Acti
   if (kind === 'secret_request') {
     throw new ActionError('Passwörter gibt man im Feld der Bitte ein.');
   }
+  if (kind === 'file') throw new ActionError('Dateien bietet nur der Agent an.');
   if (kind === 'job') throw new ActionError('Hintergrundarbeit stoppt man über ihren Knopf.');
   if (kind === 'connector') throw new ActionError('Verbindungen richtet man über ihre Knöpfe ein.');
   if (action.type === 'object.create') {
     if (ownable.has(action.kind)) {
       const data = typeof action.data === 'object' && action.data !== null ? action.data : {};
-      const extra =
-        action.kind === 'conversation'
-          ? { kind: 'project', sessionId: null, sessionExternal: undefined }
-          : {};
+      const extra = action.kind === 'conversation' ? { kind: 'project', sessionId: null } : {};
       return { ...action, data: { ...data, ...extra, owner: accountId } };
     }
     if (action.kind === 'message') {

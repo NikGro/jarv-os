@@ -149,6 +149,7 @@ const mcp = new Mcp({
   dir: join(config.dataDir, 'geheim'),
   workspace: workspace ?? null,
   vault: context.vault,
+  approvals,
   advanced: () => currentSettings(store).advanced,
   news: (owner, label, text) => {
     eventWatcher.news({ owner, label }, [text]);
@@ -167,7 +168,7 @@ const ownTools = [
   ...createCatalogTools(catalog),
   ...(workspace
     ? [
-        ...createWorkspaceTools(workspace, approvals, jobs, context.vault),
+        ...createWorkspaceTools(store, workspace, approvals, jobs, context.vault),
         ...createBrowserTools(workspace, context.vault),
       ]
     : []),
@@ -184,11 +185,9 @@ const toolInfo: ToolInfo[] = [
 ];
 const provider: Providers = new Providers({
   account,
-  approvals,
   store,
   dir: join(config.dataDir, 'geheim'),
   claude: new ClaudeProvider({
-    approvals,
     ...claude,
     credentials: account,
     models: () => currentSettings(store).models,
@@ -372,6 +371,7 @@ const server = createCoreServer(store, access, {
   webDir: config.webDir,
   addresses: new SelfAddresses({ port: config.port, publicUrls: config.publicUrls }),
   speech,
+  workspace,
   rpc: createRpcHandler({
     ...context,
     provider,

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { CreatureVoice, SpeechEngine } from './speech.js';
-import { SecretRequestState } from './vault.js';
+import { SecretRequestState, VAULT_FIELD_LIMIT, VaultFieldRequest } from './vault.js';
 
 /** Kennung eines Objekts. */
 export const ObjectId = z.string().min(1);
@@ -262,6 +262,7 @@ export type ApprovalMode = z.infer<typeof ApprovalMode>;
  */
 export const ApprovalRisk = z.enum([
   'command',
+  'mcp',
   'delete',
   'disk',
   'permissions',
@@ -297,7 +298,6 @@ export type ApprovalState = z.infer<typeof ApprovalState>;
  * entschieden wird über `approvals.decide`, nie über eine Aktion.
  */
 export const ApprovalData = z.object({
-  external: z.boolean().optional(),
   conversationId: ObjectId,
   command: z.string().min(1).max(4000),
   risk: ApprovalRisk,
@@ -306,8 +306,21 @@ export const ApprovalData = z.object({
 });
 
 /**
- * Eine Bitte des Agenten um ein Passwort. Sie hängt als maskiertes Feld an seiner Antwort;
- * der Wert geht über `vault.answer` direkt in den Tresor und steht nie im Verlauf.
+ * Eine Datei aus dem Arbeitsplatz, die der Agent zum Herunterladen anbietet. Die Karte zeigt
+ * auf die Datei selbst; Größe und Name gelten für den Zeitpunkt des Angebots.
+ */
+export const FileData = z.object({
+  conversationId: ObjectId,
+  /** Relativ zum Zuhause. */
+  path: z.string().min(1).max(1000),
+  name: z.string().min(1).max(300),
+  size: z.number().int().min(0),
+});
+
+/**
+ * Eine Bitte des Agenten um Zugangsdaten. Sie hängt als Formular mit den Feldern, die er
+ * braucht, an seiner Antwort; was die Person eingibt, geht über `vault.answer` direkt in den
+ * Tresor und steht nie im Verlauf.
  */
 export const SecretRequestData = z.object({
   conversationId: ObjectId,
@@ -315,7 +328,7 @@ export const SecretRequestData = z.object({
   owner: z.string(),
   /** Unter diesem Namen landet es im Tresor, z. B. „Stadtwerke“. */
   name: z.string().trim().min(1).max(80),
-  username: z.string().trim().max(200).default(''),
+  fields: z.array(VaultFieldRequest).max(VAULT_FIELD_LIMIT).default([]),
   /** Wofür der Agent es braucht, in einem Satz. */
   reason: z.string().trim().max(500).default(''),
   state: SecretRequestState.default('pending'),
@@ -518,8 +531,6 @@ export const ConversationData = z.object({
   suggested: z.boolean().default(false),
   channel: Channel.default('web'),
   sessionId: z.string().nullable().default(null),
-  /** Bei Sitzungen aus der Zeit vor der Herkunftsprüfung fehlt das Merkmal. */
-  sessionExternal: z.boolean().optional(),
   /** Das Konto, dem das Gespräch gehört; nur diese Person sieht es. Ohne: für alle. */
   owner: z.string().nullable().default(null),
 });
@@ -595,7 +606,7 @@ export const MessageEvent = z.object({
 /**
  * Eine Nachricht in einem Gespräch. Antworten des Agenten werden live fortgeschrieben.
  * `tools` nennt die benutzten Werkzeuge, `attachments` verweist auf Objekte, die als
- * Live-Widget unter der Antwort erscheinen, `choices` sind Antworten zum Antippen.
+ * Live-Widget an ihrer Stelle im Text erscheinen, `choices` sind Antworten zum Antippen.
  * `phase` und `gestures` steuern das Wesen, solange die Antwort entsteht.
  */
 /** Was der Lern-Wächter nach einer Antwort abgelegt hat: Wissen über die Person oder einen Skill. */
@@ -606,6 +617,17 @@ export const Learned = z.object({
 });
 export type Learned = z.infer<typeof Learned>;
 
+/**
+ * Ein Objekt an einer Antwort. `at` ist die Länge des Textes, als es dazukam: Dort erscheint
+ * es, und was der Agent danach schreibt, steht darunter. `null` heißt am Ende; so gelten
+ * auch Verweise aus der Zeit, als hier nur die Kennung stand.
+ */
+export const MessageAttachment = z.preprocess(
+  (value) => (typeof value === 'string' ? { id: value } : value),
+  z.object({ id: ObjectId, at: z.number().int().min(0).nullable().default(null) }),
+);
+export type MessageAttachment = z.output<typeof MessageAttachment>;
+
 export const MessageData = z.object({
   conversationId: ObjectId,
   /** `event`: Ein Auslöser weckt den Agenten im Hauptchat. */
@@ -615,7 +637,7 @@ export const MessageData = z.object({
   status: z.enum(['streaming', 'done', 'stopped', 'error']).default('done'),
   error: MessageError.nullable().default(null),
   tools: z.array(z.string().max(100)).default([]),
-  attachments: z.array(ObjectId).default([]),
+  attachments: z.array(MessageAttachment).default([]),
   choices: z.array(z.string().trim().min(1).max(200)).max(MAX_CHOICES).default([]),
   phase: ReplyPhase.nullable().default(null),
   gestures: z.array(Gesture).max(MAX_GESTURES).default([]),
@@ -637,6 +659,7 @@ export const objectKinds = {
   approval: ApprovalData,
   job: JobData,
   secret_request: SecretRequestData,
+  file: FileData,
   connector: ConnectorData,
 } as const;
 

@@ -75,7 +75,6 @@ export function createCollectionTools(
   return tools.map((tool) => ({
     name: tool.name,
     description: tool.description,
-    external: true,
     input: shapeOf(tool.input),
     run: async (args: Record<string, unknown>) => {
       const env: Record<string, string> = { JARVOS_INPUT: JSON.stringify(args) };

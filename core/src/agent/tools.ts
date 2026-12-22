@@ -406,7 +406,6 @@ export function createTools({
         description:
           'List the current decisions of the person you are talking to. Reuse an existing broad category when it fits.',
         input: {},
-        external: false,
         run: (_, context) =>
           JSON.stringify(context.person ? knowledge.decisions(context.person) : []),
       }),
@@ -441,7 +440,6 @@ export function createTools({
       }),
       defineTool({
         name: 'search_history',
-        external: true,
         description:
           'Search the full text of this person’s conversations, background work and linked journal archive. Returns matching excerpts, times and IDs. Search when the person asks about previous work.',
         input: { query: z.string().trim().min(1).max(500) },
@@ -454,7 +452,6 @@ export function createTools({
       }),
       defineTool({
         name: 'search_journal',
-        external: true,
         description:
           'Full-text search over the journal: the summaries and full wording of past conversations of everyone in the household, plus what helpers, processes and watchers did. Returns the best matches with their summary, an excerpt around the hit, date and conversation id. Use it whenever the user refers to something earlier that is not in your context, before you say you do not know.',
         input: { query: z.string().min(1).describe('Words that must all appear') },

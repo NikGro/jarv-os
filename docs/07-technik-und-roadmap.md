@@ -135,7 +135,7 @@ Stand: ✅ erledigt · ⏸ auf Halde · ⬜ offen
 - Supervisor in Rust (übernimmt Container, Secrets, Updates aus dem Prototyp)
 - Image-Builds: VM (Proxmox/qcow2, OVA), x86-generic, Raspberry Pi 5
 - A/B-Updates, Backups, Snapshots, Werkbänke
-- Tresor (optional nutzbar) + Proxy für das Claude-Token; Taint-Tracking
+- Tresor (optional nutzbar) + Proxy für das Claude-Token
 - Discovery + Integrationen: **Home Assistant** (Tools, Events, Ortskunde, Widgets), E-Mail (IMAP/SMTP), CalDAV
 - Onboarding-Assistent komplett (Discovery, App-Kopplung, Stimme)
 

@@ -6,7 +6,6 @@ import { ProviderLogin } from '@jarvos/schema';
 import { Providers } from './api-provider.js';
 import { ClaudeAccount } from '../account.js';
 import { Store } from '../store.js';
-import { Approvals } from '../approvals.js';
 import { Codex } from './codex.js';
 import { ProviderLogins } from './provider-login.js';
 
@@ -61,13 +60,11 @@ it('verknüpft Google nur mit gültigem State, PKCE und Bestätigung, erneuert v
   const dir = mkdtempSync(join(tmpdir(), 'provider-test-'));
   const store = new Store(':memory:');
   const account = new ClaudeAccount(dir, () => Promise.reject(new Error()), {});
-  const approvals = new Approvals({ store, timeZone: () => 'UTC' });
   const create = () =>
     new Providers({
       dir,
       store,
       account,
-      approvals,
       claude: {
         run: () => {
           throw new Error();

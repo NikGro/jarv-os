@@ -2,14 +2,14 @@ import type { WorkspaceEntry } from '@jarvos/schema';
 import {
   ArrowLeft,
   CornerLeftUp,
-  File,
+  Download,
   FilePlus,
   Folder,
   FolderPlus,
   Pencil,
   RotateCw,
 } from 'lucide-react';
-import { useState, type ReactNode, type SubmitEvent } from 'react';
+import { createElement, useState, type ReactNode, type SubmitEvent } from 'react';
 import { useAdvancedMode } from '@/settings';
 import { ConfirmButton } from '@/components/confirm-button';
 import { EmptyState } from '@/components/page';
@@ -25,7 +25,8 @@ import { useRemote } from '@/jarv';
 import { cn } from '@/lib/utils';
 import { navigate, routeHref } from '@/router';
 import { useAction } from '@/useAction';
-import { formatSize, joinPath, parentOf } from '@/workspace/paths';
+import { fileIcon } from '@/workspace/file-kind';
+import { downloadHref, formatSize, joinPath, parentOf } from '@/workspace/paths';
 
 const folderHref = (path: string) => routeHref('workspace', path ? `files/${path}` : 'files');
 const fileHref = (path: string) => routeHref('workspace', `file/${path}`);
@@ -126,14 +127,13 @@ function EntryRow({ entry, editable }: { entry: WorkspaceEntry; editable: boolea
   const { t, locale } = useI18n();
   const { attempt, error, client } = useAction();
   const folder = entry.type === 'folder';
-  const EntryIcon = folder ? Folder : File;
   return (
     <li className="group">
       <div className="flex items-center gap-1">
         <a href={folder ? folderHref(entry.path) : fileHref(entry.path)} className={rowLink}>
-          <EntryIcon
-            className={cn('size-4.5 shrink-0', folder ? 'text-primary' : 'text-muted-foreground')}
-          />
+          {createElement(folder ? Folder : fileIcon(entry.name), {
+            className: cn('size-4.5 shrink-0', folder ? 'text-primary' : 'text-muted-foreground'),
+          })}
           <span className="min-w-0 flex-1 truncate">{entry.name}</span>
           <span className="text-xs text-muted-foreground tabular-nums">
             {folder ? '' : formatSize(entry.size, locale)}
@@ -273,26 +273,43 @@ export function FileView({ path }: { path: string }) {
             </Button>
           </>
         ) : (
-          editable && (
-            <>
-              <IconButton
-                icon={Pencil}
-                label={t('common.edit')}
-                disabled={content === null}
-                onClick={() => {
-                  setDraft(content ?? '');
-                }}
-              />
-              <ConfirmButton
-                label={t('workspace.files.delete_file')}
-                onConfirm={() =>
-                  void attempt(() => client.request('workspace.delete', { path })).then((ok) => {
-                    if (ok !== undefined) navigate('workspace', `files/${parentOf(path)}`);
-                  })
-                }
-              />
-            </>
-          )
+          <>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="rounded-full text-muted-foreground"
+              asChild
+            >
+              <a
+                href={downloadHref(path)}
+                download
+                aria-label={t('workspace.files.download')}
+                title={t('workspace.files.download')}
+              >
+                <Download />
+              </a>
+            </Button>
+            {editable && (
+              <>
+                <IconButton
+                  icon={Pencil}
+                  label={t('common.edit')}
+                  disabled={content === null}
+                  onClick={() => {
+                    setDraft(content ?? '');
+                  }}
+                />
+                <ConfirmButton
+                  label={t('workspace.files.delete_file')}
+                  onConfirm={() =>
+                    void attempt(() => client.request('workspace.delete', { path })).then((ok) => {
+                      if (ok !== undefined) navigate('workspace', `files/${parentOf(path)}`);
+                    })
+                  }
+                />
+              </>
+            )}
+          </>
         )}
       </FileHeader>
       {file.error ? (

@@ -36,6 +36,8 @@ import { routeHref } from '@/router';
 import { ReadAloudButton, useSpeaking } from '@/speech/ReadAloud';
 import { ApprovalCard } from '@/widgets/ApprovalCard';
 import { ProjectCard } from '@/widgets/ProjectCard';
+import { replySegments } from '@/chat/segments';
+import { FileCard } from '@/widgets/FileCard';
 import { TaskItem } from '@/widgets/TaskItem';
 
 const errorKeys = {
@@ -95,6 +97,7 @@ const toolKeys: Record<string, MessageKey | null> = {
   read_objects: 'chat.tool.read_objects',
   show_objects: null,
   offer_choices: null,
+  share_file: null,
   gesture: null,
   create_task: 'chat.tool.create_task',
   update_task: 'chat.tool.update_task',
@@ -144,6 +147,7 @@ function Attachment({ id, creatureName }: { id: string; creatureName: string }) 
   if (object?.kind === 'conversation') {
     return <ProjectCard conversation={object as ClientObject<'conversation'>} />;
   }
+  if (object?.kind === 'file') return <FileCard file={object as ClientObject<'file'>} />;
   if (object?.kind === 'approval') {
     return (
       <ApprovalCard approval={object as ClientObject<'approval'>} creatureName={creatureName} />
@@ -160,7 +164,7 @@ function Attachment({ id, creatureName }: { id: string; creatureName: string }) 
   return <p className="text-sm text-muted-foreground">{t('chat.attachment.gone')}</p>;
 }
 
-/** Was der Agent an seine Antwort hängt: Aufgaben als Liste aufklappbarer Karten, dann den Rest. */
+/** Was der Agent an einer Stelle anhängt: Aufgaben als Liste aufklappbarer Karten, dann den Rest. */
 function Attachments({ ids, creatureName }: { ids: readonly string[]; creatureName: string }) {
   const { objects } = useJarvState();
   const tasks = ids
@@ -262,6 +266,7 @@ export function MessageView({
   }
 
   const streaming = status === 'streaming';
+  const segments = replySegments(text, attachments);
   const chips = toolChips(tools, t);
   const working = streaming && !text;
 
@@ -302,14 +307,19 @@ export function MessageView({
           </span>
         </p>
       )}
-      {text && <Markdown text={text} streaming={streaming} />}
-      {streaming && text && (
+      {segments.map((segment, index) =>
+        segment.kind === 'text' ? (
+          <Markdown key={index} text={segment.text} streaming={streaming} />
+        ) : (
+          <Attachments key={index} ids={segment.ids} creatureName={creatureName} />
+        ),
+      )}
+      {streaming && segments.at(-1)?.kind === 'text' && (
         <span
           className="-mt-1.5 inline-block h-[1.1em] w-2 animate-pulse rounded-sm bg-primary"
           aria-hidden="true"
         />
       )}
-      {attachments.length > 0 && <Attachments ids={attachments} creatureName={creatureName} />}
       {learned.length > 0 && <LearnedNote learned={learned} />}
       {status === 'stopped' && <p className="text-sm text-muted-foreground">{t('chat.stopped')}</p>}
       {error && (

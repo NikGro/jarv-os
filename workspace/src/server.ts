@@ -1,7 +1,9 @@
 import { timingSafeEqual } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import { pipeline } from 'node:stream/promises';
 import {
   BrowserAction,
+  FILE_DOWNLOAD_PATH,
   WATCH_PATH,
   WatchStart,
   WORKSPACE_TEXT_LIMIT,
@@ -144,26 +146,35 @@ export function createWorkspaceServer({ home, key, chromium }: WorkspaceServerOp
       return;
     }
     const route = routes[path];
-    if (!route || request.method !== 'POST') {
+    if ((!route && path !== FILE_DOWNLOAD_PATH) || request.method !== 'POST') {
       send(404, { error: 'Unbekannt.' });
       return;
     }
+    /** Der Inhalt einer Datei geht unverändert hinaus, alles andere als JSON. */
+    const answer = async (body: Record<string, unknown>) => {
+      if (route) {
+        send(200, { result: await route(body) });
+        return;
+      }
+      const { stream, size } = await files.open(text(body.path, 'path'));
+      response.writeHead(200, {
+        'content-type': 'application/octet-stream',
+        'content-length': size,
+      });
+      await pipeline(stream, response);
+    };
     readJson(request)
-      .then(route)
-      .then(
-        (result) => {
-          send(200, { result });
-        },
-        (error: unknown) => {
-          if (error instanceof RequestError) send(error.status, { error: error.message });
-          else if (error instanceof FilesError || error instanceof BrowserError)
-            send(400, { error: error.message });
-          else {
-            console.error('Anfrage fehlgeschlagen', error);
-            send(500, { error: 'Interner Fehler' });
-          }
-        },
-      );
+      .then(answer)
+      .catch((error: unknown) => {
+        if (response.headersSent) response.destroy();
+        else if (error instanceof RequestError) send(error.status, { error: error.message });
+        else if (error instanceof FilesError || error instanceof BrowserError)
+          send(400, { error: error.message });
+        else {
+          console.error('Anfrage fehlgeschlagen', error);
+          send(500, { error: 'Interner Fehler' });
+        }
+      });
   });
 
   /** Ein laufender Befehl: Die erste Nachricht sagt, welcher; er endet mit der Verbindung. */

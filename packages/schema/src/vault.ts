@@ -7,11 +7,35 @@ const VaultName = z
   .max(80)
   .regex(/^[^{}]+$/, 'Geschweifte Klammern gehen im Namen nicht.');
 
-/** Ein Eintrag im Tresor ohne das Geheimnis selbst, so wie Oberfläche und Agent ihn sehen. */
+/**
+ * Beschriftung eines Feldes. `username` und `password` zeigt die Oberfläche übersetzt, alles
+ * andere wörtlich, z. B. „Client-ID“.
+ */
+const FieldLabel = z.string().trim().min(1).max(60);
+
+/** Ein Feld, um das der Agent bittet; `secret` maskiert die Eingabe und verschlüsselt den Wert. */
+export const VaultFieldRequest = z.object({
+  label: FieldLabel,
+  secret: z.boolean().default(true),
+  /** Vorbelegung eines offenen Feldes, etwa der bekannte Benutzername. */
+  value: z.string().trim().max(200).default(''),
+});
+export type VaultFieldRequest = z.infer<typeof VaultFieldRequest>;
+
+/** Ein gespeichertes Feld; ein Geheimnis trägt hier nie seinen Wert. */
+export interface VaultField {
+  label: string;
+  secret: boolean;
+  value: string;
+}
+
+export const VAULT_FIELD_LIMIT = 6;
+
+/** Ein Eintrag im Tresor ohne die Geheimnisse selbst, so wie Oberfläche und Agent ihn sehen. */
 export interface VaultEntry {
   id: string;
   name: string;
-  username: string;
+  fields: VaultField[];
   note: string;
   createdAt: string;
   updatedAt: string;
@@ -19,13 +43,17 @@ export interface VaultEntry {
   uses: { at: string; purpose: string }[];
 }
 
-/** Anlegen oder ändern; ohne `secret` bleibt beim Ändern das bisherige Passwort. */
+/** Anlegen oder ändern; ein geheimes Feld ohne `value` behält beim Ändern seinen Wert. */
 export const VaultInput = z.object({
   id: z.string().min(1).max(100).optional(),
   name: VaultName,
-  username: z.string().trim().max(200).default(''),
   note: z.string().trim().max(1000).default(''),
-  secret: z.string().min(1).max(4000).optional(),
+  fields: z
+    .array(
+      z.object({ label: FieldLabel, secret: z.boolean(), value: z.string().max(8000).default('') }),
+    )
+    .min(1)
+    .max(VAULT_FIELD_LIMIT),
 });
 export type VaultInput = z.input<typeof VaultInput>;
 

@@ -4,7 +4,6 @@ import { tmpdir } from 'node:os';
 import { it, expect, vi } from 'vitest';
 import { ClaudeAccount } from '../account.js';
 import { Store } from '../store.js';
-import { Approvals } from '../approvals.js';
 import { Providers } from './api-provider.js';
 import type { AgentOutput } from './provider.js';
 
@@ -49,13 +48,11 @@ it('schaltet erst nach ChatGPT-Bestätigung um und trennt die Modellsitzungen', 
   const dir = mkdtempSync(join(tmpdir(), 'chatgpt-test-'));
   const store = new Store(':memory:');
   const account = new ClaudeAccount(dir, () => Promise.reject(new Error()), {});
-  const approvals = new Approvals({ store, timeZone: () => 'UTC' });
   const create = () =>
     new Providers({
       dir,
       store,
       account,
-      approvals,
       claude: {
         run: () => {
           throw new Error();
@@ -78,7 +75,6 @@ it('schaltet erst nach ChatGPT-Bestätigung um und trennt die Modellsitzungen', 
     const next = create();
     expect(next.status()).toMatchObject({ login: 'chatgpt' });
     expect(readFileSync(join(dir, 'api-provider.json'), 'utf8')).not.toContain(test.auth);
-    const markExternal = vi.fn();
     const events = [];
     for await (const event of next.run({
       prompt: 'test',
@@ -92,12 +88,10 @@ it('schaltet erst nach ChatGPT-Bestätigung um und trennt die Modellsitzungen', 
         attach: vi.fn(),
         gesture: vi.fn(),
         offerChoices: vi.fn(),
-        markExternal,
       },
     }))
       events.push(event);
     expect(events.at(-1)).toEqual({ type: 'done', sessionId: 'api:chatgpt' });
-    expect(markExternal).toHaveBeenCalledOnce();
     await next.configure(null);
     expect(create().api).toBe(false);
   } finally {
