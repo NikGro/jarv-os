@@ -20,6 +20,10 @@ export interface Config {
   workspaceUrl: string | undefined;
   /** Gemeinsamer Schlüssel mit dem Arbeitsplatz; der Core legt ihn an. */
   workspaceKeyFile: string;
+  /** Projekt-Server für Umzug und App, z. B. `https://relay.example.org`. */
+  relayUrl: string | undefined;
+  /** Gemeinsamer Ordner mit dem Betriebssystem; fehlt, wenn Jarv-OS nur als Container läuft. */
+  systemDir: string | undefined;
   /** Whisper und Piper im Wyoming-Protokoll, z. B. `tcp://whisper:10300`. */
   speechRecognitionUrl: string | undefined;
   speechSynthesisUrl: string | undefined;
@@ -51,6 +55,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     workspaceUrl: env.JARVOS_WORKSPACE_URL || undefined,
     workspaceKeyFile:
       env.JARVOS_WORKSPACE_KEY_FILE ?? join(dataDir, 'geheim', 'arbeitsplatz-schluessel'),
+    relayUrl: env.JARVOS_RELAY_URL || undefined,
+    systemDir: env.JARVOS_SYSTEM_DIR || undefined,
     speechRecognitionUrl: env.JARVOS_STT_URL || undefined,
     speechSynthesisUrl: env.JARVOS_TTS_URL || undefined,
     publicUrls: (env.JARVOS_PUBLIC_URL ?? '')

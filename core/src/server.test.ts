@@ -21,6 +21,7 @@ import { Skills } from './skills.js';
 import { Approvals } from './approvals.js';
 import { Jobs } from './jobs.js';
 import { Proactive } from './proactive.js';
+import { loadDeviceKey, RemoteLink } from './remote.js';
 import { createRpcHandler } from './rpc.js';
 import { createCoreServer, ensureCreature } from './server.js';
 import { Store } from './store.js';
@@ -100,6 +101,11 @@ async function startCore(multiple = false): Promise<TestCore> {
       return () => undefined;
     },
   });
+  const remote = new RemoteLink({
+    relayUrl: undefined,
+    key: loadDeviceKey(join(dir, 'geheim', 'geraet-schluessel')),
+    accept: () => undefined,
+  });
   const server = createCoreServer(store, access, {
     webhook: (id, key, payload) => proactive.webhook(id, key, payload),
     rpc: createRpcHandler({
@@ -120,6 +126,7 @@ async function startCore(multiple = false): Promise<TestCore> {
       reset,
       login: new ClaudeLogin(account),
       access,
+      remote,
     }),
     topics: {
       memory: context.knowledge.changes,

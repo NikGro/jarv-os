@@ -19,7 +19,7 @@ const SORTING_TOOLS = new Set([
 
 export interface MigrationOptions {
   inbox?: string;
-  relay?: string;
+  relay?: string | undefined;
   knowledge: Knowledge;
   skills: Skills;
   journal: Journal;

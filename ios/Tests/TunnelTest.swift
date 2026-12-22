@@ -1,0 +1,42 @@
+import Foundation
+
+/// Öffnet den Tunnel mit einem Kopplungs-Link und lädt die Oberfläche hindurch.
+@main
+struct TunnelTest {
+    static func main() async throws {
+        guard let pairing = URL(string: CommandLine.arguments[1]).flatMap(Pairing.init(link:)) else {
+            fatalError("Kopplungs-Link ist ungültig")
+        }
+        let (statuses, continuation) = AsyncStream<Tunnel.Status>.makeStream()
+        let tunnel = Tunnel(pairing: pairing) { continuation.yield($0) }
+        tunnel.wake()
+        Task {
+            try await Task.sleep(for: .seconds(20))
+            fatalError("Der Tunnel ist nach 20 Sekunden nicht fertig")
+        }
+        for await status in statuses where status == .ready { break }
+
+        // Mehrere Verbindungen gleichzeitig, dazu Antworten mit und ohne Inhalt.
+        try await withThrowingTaskGroup(of: Void.self) { group in
+            for index in 0..<20 {
+                group.addTask {
+                    let path = index % 2 == 0 ? "health" : "auth/status"
+                    let (data, response) = try await URLSession.shared.data(from: Tunnel.origin.appending(path: path))
+                    precondition((response as? HTTPURLResponse)?.statusCode == 200)
+                    precondition(try JSONSerialization.jsonObject(with: data) is [String: Any])
+                }
+            }
+            try await group.waitForAll()
+        }
+
+        // Eine Anfrage, die größer ist als das Fenster: Der Core lehnt sie ab, der Tunnel hält.
+        var large = URLRequest(url: Tunnel.origin.appending(path: "auth/login"))
+        large.httpMethod = "POST"
+        large.setValue("application/json", forHTTPHeaderField: "content-type")
+        _ = try? await URLSession.shared.upload(for: large, from: Data(count: 1_000_000))
+        let (_, response) = try await URLSession.shared.data(from: Tunnel.origin.appending(path: "health"))
+        precondition((response as? HTTPURLResponse)?.statusCode == 200)
+        tunnel.stop()
+        print("Tunnel in Ordnung: \(pairing.address)")
+    }
+}

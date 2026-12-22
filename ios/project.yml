@@ -1,0 +1,42 @@
+# XcodeGen erzeugt daraus das Xcode-Projekt (ios/build.sh). Die Version kommt aus version.json.
+name: JarvOS
+options:
+  bundleIdPrefix: org.jarvos
+  deploymentTarget:
+    iOS: '17.0'
+settings:
+  SWIFT_VERSION: '5.0'
+  MARKETING_VERSION: ${JARVOS_APP_VERSION}
+  CURRENT_PROJECT_VERSION: 1
+  DEVELOPMENT_LANGUAGE: de
+targets:
+  JarvOS:
+    type: application
+    platform: iOS
+    sources: [Sources]
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: org.jarvos.app
+      TARGETED_DEVICE_FAMILY: '1,2'
+      ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: Jarv-OS
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleURLTypes:
+          - CFBundleURLName: org.jarvos.pair
+            CFBundleURLSchemes: [jarvos]
+        CFBundleLocalizations: [de, en]
+        UILaunchScreen: { UIColorName: LaunchBackground }
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        ITSAppUsesNonExemptEncryption: false
+        # Der Tunnel verschlüsselt selbst; im Heimnetz gibt es dafür kein Zertifikat.
+        NSAppTransportSecurity: { NSAllowsLocalNetworking: true }
+        NSLocalNetworkUsageDescription: Jarv-OS verbindet sich zuhause direkt mit deinem Gerät.
+        NSMicrophoneUsageDescription: Damit du Jarv etwas diktieren kannst.
+        NSCameraUsageDescription: Damit du Jarv ein Foto schicken kannst.

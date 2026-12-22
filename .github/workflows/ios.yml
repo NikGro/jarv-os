@@ -1,0 +1,58 @@
+name: iPhone-App
+
+# Prüft den Tunnel der App gegen Core und Projekt-Server und baut sie unsigniert. Nennt
+# ios/version.json auf main eine neue Version, ersetzt sie die im Release „ios“, aus dem SideStore
+# sie lädt.
+on:
+  push:
+    paths:
+      - 'ios/**'
+      - 'packages/tunnel/**'
+      - 'core/src/remote.ts'
+      - 'core/src/tunnel.ts'
+      - '.github/workflows/ios.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  app:
+    runs-on: macos-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Tunnel gegen Core und Projekt-Server prüfen
+        run: ios/test.sh
+      - name: App bauen
+        run: |
+          brew install xcodegen
+          ios/build.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: Jarv-OS-ipa
+          path: ios/build/Jarv-OS.ipa
+      - name: Version veröffentlichen
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(jq -r .version ios/version.json)
+          gh release view ios >/dev/null 2>&1 ||
+            gh release create ios --target "$GITHUB_SHA" --latest=false --title "iPhone-App" \
+              --notes "Die iPhone-App für SideStore. Einrichten unter Einstellungen → iPhone-App."
+          current=$(gh release download ios -p sidestore-source.json -O - 2>/dev/null |
+            jq -r '.apps[0].versions[0].version' || true)
+          if [ "$current" = "$version" ]; then
+            echo "Version $version ist schon veröffentlicht."
+            exit 0
+          fi
+          python3 ios/sidestore_source.py ios/build/Jarv-OS.ipa "$GITHUB_REPOSITORY" > sidestore-source.json
+          gh release upload ios ios/build/Jarv-OS.ipa sidestore-source.json --clobber

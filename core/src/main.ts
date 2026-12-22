@@ -36,6 +36,7 @@ import { announceReply } from './announce.js';
 import { Approvals } from './approvals.js';
 import { Proactive } from './proactive.js';
 import { currentSettings, ensureSettings } from './settings.js';
+import { loadDeviceKey, RemoteLink } from './remote.js';
 import { createRpcHandler } from './rpc.js';
 import { SelfAddresses } from './device.js';
 import { createCoreServer, ensureCreature } from './server.js';
@@ -44,6 +45,7 @@ import { Speech } from './speech.js';
 import { Store } from './store.js';
 import { requestReset, completeReset } from './reset.js';
 import { Sweeper } from './sweeper.js';
+import { System } from './system.js';
 import { Vault } from './vault.js';
 import { Watchers, type OpenWatch } from './watchers.js';
 import { ensureWorkspaceKey, Workspace } from './workspace.js';
@@ -111,6 +113,12 @@ const catalog = new SkillCatalog(context.skills);
 const speech = new Speech({
   recognitionUrl: config.speechRecognitionUrl,
   synthesisUrl: config.speechSynthesisUrl,
+});
+const system = config.systemDir === undefined ? undefined : new System(config.systemDir);
+const remote = new RemoteLink({
+  relayUrl: config.relayUrl,
+  key: loadDeviceKey(join(config.dataDir, 'geheim', 'geraet-schluessel')),
+  accept: (stream) => server.emit('connection', stream),
 });
 const claude = { workDir: dir('zuhause'), configDir: dir('claude') };
 
@@ -190,7 +198,7 @@ const provider: Providers = new Providers({
 const learner = new Learner({ ...context, provider, tools });
 const migration = new Migration({
   inbox: join(config.dataDir, 'geheim', 'umzug.db'),
-  relay: process.env.JARVOS_RELAY_URL ?? '',
+  relay: config.relayUrl,
   ...context,
   provider,
   tools,
@@ -332,6 +340,7 @@ if (workspace && !access.resetRequired) {
 
 const server = createCoreServer(store, access, {
   webDir: config.webDir,
+  remote,
   addresses: new SelfAddresses({ port: config.port, publicUrls: config.publicUrls }),
   speech,
   workspace,
@@ -357,6 +366,8 @@ const server = createCoreServer(store, access, {
     access,
     workspace,
     speech,
+    system,
+    remote,
   }),
   webhook: (id, key, payload) => proactive.webhook(id, key, payload),
   geminiCallback: (state, code) => provider.logins.callback(state, code),
@@ -368,6 +379,8 @@ const server = createCoreServer(store, access, {
     account: account.changes,
     access: access.changes,
     vault: context.vault.changes,
+    remote: remote.changes,
+    ...(system && { system: system.changes }),
     ...(workspace && {
       workspace: workspace.changes,
       commands: workspace.commands,
@@ -377,6 +390,7 @@ const server = createCoreServer(store, access, {
 });
 server.listen(config.port, config.host, () => {
   console.log(`Jarv-OS Core läuft auf http://${config.host}:${String(config.port)}`);
+  remote.start();
 });
 
 const shutdown = (): void => {
@@ -395,6 +409,8 @@ const shutdown = (): void => {
   connectors.close();
   chat.close();
   login.cancel();
+  system?.close();
+  remote.close();
   server.close(() => {
     context.journal.close();
     store.close();

@@ -1,0 +1,7 @@
+"setup.title" = "Mit deinem Jarv-OS verbinden";
+"setup.hint" = "Öffne Jarv-OS an einem anderen Bildschirm, dort Einstellungen → iPhone-App, und scanne den QR-Code mit der Kamera. Oder füge den kopierten Link ein.";
+"pair.question" = "Mit diesem Jarv-OS verbinden?";
+"pair.confirm" = "Verbinden";
+"cancel" = "Abbrechen";
+"unreachable" = "Jarv-OS ist gerade nicht erreichbar. Die App versucht es weiter.";
+"unpair" = "Neu koppeln";

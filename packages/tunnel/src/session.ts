@@ -4,7 +4,7 @@ import { hkdf } from '@noble/hashes/hkdf.js';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { equalBytes } from '@noble/ciphers/utils.js';
 import { concatBytes, utf8ToBytes } from '@noble/hashes/utils.js';
-import type { DeviceKey } from './keys.js';
+import { tunnelKeyOf, type DeviceKey } from './keys.js';
 
 /**
  * Ende-zu-Ende-Verschlüsselung zwischen App und Gerät, durch den Projekt-Server hindurch.
@@ -56,20 +56,23 @@ function deriveKeys(
   shared: Uint8Array,
   clientEphemeral: Uint8Array,
   deviceEphemeral: Uint8Array,
-  devicePublic: Uint8Array,
+  deviceStatic: Uint8Array,
 ) {
-  const salt = sha256(concatBytes(clientEphemeral, deviceEphemeral, devicePublic));
+  const salt = sha256(concatBytes(clientEphemeral, deviceEphemeral, deviceStatic));
   const keys = hkdf(sha256, shared, salt, INFO, 2 * KEY_LENGTH);
   return { toDevice: keys.slice(0, KEY_LENGTH), toClient: keys.slice(KEY_LENGTH) };
 }
 
-/** Die App beginnt: `hello` geht an das Gerät, `finish` nimmt dessen Antwort entgegen. */
-export function startClientHandshake(devicePublicKey: Uint8Array): {
+/**
+ * Die App beginnt: `hello` geht an das Gerät, `finish` nimmt dessen Antwort entgegen.
+ * `deviceStatic` ist der Schlüssel aus dem QR-Code. In der App steht dasselbe in Swift
+ * (`ios/Sources/Tunnel.swift`).
+ */
+export function startClientHandshake(deviceStatic: Uint8Array): {
   hello: Uint8Array;
   finish(reply: Uint8Array): TunnelSession;
 } {
   const ephemeral = x25519.keygen();
-  const deviceStatic = ed25519.utils.toMontgomery(devicePublicKey);
   return {
     hello: ephemeral.publicKey,
     finish(reply) {
@@ -79,7 +82,7 @@ export function startClientHandshake(devicePublicKey: Uint8Array): {
         x25519.getSharedSecret(ephemeral.secretKey, deviceStatic),
         x25519.getSharedSecret(ephemeral.secretKey, deviceEphemeral),
       );
-      const keys = deriveKeys(shared, ephemeral.publicKey, deviceEphemeral, devicePublicKey);
+      const keys = deriveKeys(shared, ephemeral.publicKey, deviceEphemeral, deviceStatic);
       const session = createSession(keys.toDevice, keys.toClient);
       const confirmation = session.open(reply.slice(32));
       if (!equalBytes(confirmation, CONFIRMATION)) {
@@ -101,7 +104,7 @@ export function acceptHandshake(
     x25519.getSharedSecret(ed25519.utils.toMontgomerySecret(key.secretKey), hello),
     x25519.getSharedSecret(ephemeral.secretKey, hello),
   );
-  const keys = deriveKeys(shared, hello, ephemeral.publicKey, key.publicKey);
+  const keys = deriveKeys(shared, hello, ephemeral.publicKey, tunnelKeyOf(key.publicKey));
   const session = createSession(keys.toClient, keys.toDevice);
   const reply = concatBytes(ephemeral.publicKey, session.seal(CONFIRMATION));
   return { reply, session };

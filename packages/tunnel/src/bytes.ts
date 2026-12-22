@@ -1,7 +1,7 @@
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 const LOOKUP = new Map(Array.from(ALPHABET, (char, index) => [char, index]));
 
-/** Base64url ohne Auffüllung; läuft ohne `Buffer`, also auch in React Native. */
+/** Base64url ohne Auffüllung. */
 export function toBase64Url(bytes: Uint8Array): string {
   let out = '';
   for (let i = 0; i < bytes.length; i += 3) {

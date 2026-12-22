@@ -27,8 +27,10 @@ import type { Skills } from './skills.js';
 import type { Speech } from './speech.js';
 import type { Migration } from './agent/migration.js';
 import type { Proactive } from './proactive.js';
+import type { RemoteLink } from './remote.js';
 import { findSettings } from './settings.js';
 import type { Store } from './store.js';
+import type { System } from './system.js';
 import type { Workspace } from './workspace.js';
 
 /** Fehler, die auf eine ungültige Anfrage zurückgehen und dem Client gezeigt werden dürfen. */
@@ -62,6 +64,9 @@ export interface RpcContext {
   /** Fehlt, wenn kein Arbeitsplatz eingerichtet ist. */
   workspace?: Workspace | undefined;
   speech?: Speech | undefined;
+  /** Fehlt, wenn Jarv-OS nur als Container läuft. */
+  system?: System | undefined;
+  remote: RemoteLink;
 }
 
 type Handlers = {
@@ -96,6 +101,8 @@ function createHandlers({
   access,
   workspace,
   speech,
+  system,
+  remote,
 }: RpcContext): Handlers {
   const requireObject = (id: string): void => {
     if (!store.get(id)) throw new RpcError('Nicht gefunden.');
@@ -254,6 +261,13 @@ function createHandlers({
     'access.current': () => access.current(),
     'system.reset': async () => {
       await reset();
+      return null;
+    },
+    'remote.status': ({ local }) => remote.status(local),
+    'system.status': () => system?.status() ?? null,
+    'system.update': ({ request }) => {
+      if (!system) throw new RpcError('Jarv-OS läuft hier nicht als Betriebssystem.');
+      system.request(request);
       return null;
     },
     'onboarding.finish': () => {

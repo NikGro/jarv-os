@@ -25,6 +25,7 @@ RUN --mount=type=cache,id=pnpm,target=/pnpm-store pnpm install --frozen-lockfile
 COPY tsconfig.base.json ./
 COPY packages packages
 COPY web web
+COPY ios/version.json ios/
 RUN pnpm --filter @jarvos/web build
 
 # Arbeitsplatz: ein eigener Linux-Rechner für den Agenten. Er läuft als Nutzer jarv ohne

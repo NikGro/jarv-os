@@ -12,6 +12,8 @@ import { z } from 'zod';
  */
 export const RELAY_DEVICE_PATH = '/device';
 export const RELAY_CLIENT_PATH = '/connect/';
+/** Hier nimmt das Gerät selbst den Tunnel einer App an, die im Heimnetz ist. */
+export const TUNNEL_PATH = '/tunnel';
 /** Größte Nachricht, die der Projekt-Server weiterreicht. */
 export const RELAY_MAX_PAYLOAD = 1024 * 1024;
 
@@ -54,29 +56,3 @@ export function decodeFrame(frame: Uint8Array): { channel: number; payload: Uint
   const channel = new DataView(frame.buffer, frame.byteOffset, frame.byteLength).getUint32(0);
   return { channel, payload: frame.subarray(4) };
 }
-
-/**
- * Die erste Nachricht im Tunnel sagt, was die App will: den Sync mit ihrem Token oder
- * die Kopplung mit dem Code aus dem QR-Code.
- */
-export const TunnelRequest = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('sync'), token: z.string().min(1).max(200) }),
-  z.object({
-    type: z.literal('pair'),
-    code: z.string().min(1).max(200),
-    name: z.string().trim().min(1).max(80),
-  }),
-]);
-export type TunnelRequest = z.infer<typeof TunnelRequest>;
-
-/**
- * Antworten des Geräts außerhalb des Syncs. Ihr Präfix unterscheidet sie von den
- * Nachrichten des Syncs, die sonst unverändert durch den Tunnel laufen.
- */
-export const TunnelReply = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('tunnel.paired'), token: z.string() }),
-  /** Der Sync wurde beendet, mit dem Schließcode des Cores (z. B. 4401). */
-  z.object({ type: z.literal('tunnel.closed'), code: z.number().int() }),
-  z.object({ type: z.literal('tunnel.error'), message: z.string() }),
-]);
-export type TunnelReply = z.infer<typeof TunnelReply>;

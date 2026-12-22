@@ -1,9 +1,9 @@
 # Projekt-Server
 
-Der zentrale Server neben den Jarv-OS-Geräten. Geräte halten eine ausgehende Verbindung zu ihm, deshalb braucht zuhause niemand eine Portfreigabe oder einen Tunnel. Er speichert nichts.
+Der zentrale Server neben den Jarv-OS-Geräten. Geräte halten eine ausgehende Verbindung zu ihm, deshalb braucht zuhause niemand eine Portfreigabe. Er speichert nichts.
 
 - **Umzug** (`/moves/`): nimmt die Daten eines früheren Assistenten entgegen und reicht sie an das eigene Jarv-OS weiter, siehe [Kapitel 3](../docs/03-agent-und-wissen.md). Diese Daten kann der Server beim Durchreichen lesen.
-- **Apps** (`/device`, `/connect/`): reicht Ende-zu-Ende-verschlüsselte Nachrichten zwischen App und Gerät weiter und sieht nur Bytes, siehe [Kapitel 5](../docs/05-oberflaeche-und-sync.md#verbindung-zwischen-jarv-os-und-dem-handy). Die Gegenstelle im Core kommt mit der App.
+- **Apps** (`/device`, `/connect/`): reicht Ende-zu-Ende-verschlüsselte Nachrichten zwischen App und Gerät weiter und sieht nur Bytes, siehe [Kapitel 5](../docs/05-oberflaeche-und-sync.md#verbindung-zwischen-jarv-os-und-dem-handy).
 
 ## Betreiben
 

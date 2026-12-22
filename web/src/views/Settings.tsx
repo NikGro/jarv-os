@@ -1,6 +1,6 @@
 import { useNarrow } from '@/useNarrow';
 import { localeNames, locales, type Locale, type MessageKey } from '@jarvos/i18n';
-import { recommendedSettings, type JarvObject } from '@jarvos/schema';
+import { recommendedSettings, type JarvObject, type SystemStatus } from '@jarvos/schema';
 import type { ThemePreference } from '@jarvos/theme';
 import {
   LoaderCircle,
@@ -12,9 +12,11 @@ import {
   Eraser,
   KeyRound,
   Mic,
+  PackageCheck,
   PawPrint,
   ShieldAlert,
   ShieldCheck,
+  Smartphone,
   LockKeyhole,
   SunMoon,
   type LucideIcon,
@@ -30,6 +32,7 @@ import { VaultSettings } from '@/vault/VaultSettings';
 import { MigrationSettings } from '@/migration/MigrationSettings';
 import { AccessSettings, FactoryResetSettings } from '@/auth';
 import { Page, PageHeader } from '@/components/page';
+import { BadgeDot } from '@/components/badge-dot';
 import { ConfirmButton } from '@/components/confirm-button';
 import { ErrorNote } from '@/components/error-note';
 import { Section } from '@/components/section';
@@ -50,6 +53,9 @@ import { routeHref } from '@/router';
 import { useAdvancedMode, useSettings } from '@/settings';
 import { SpeechSettings } from '@/speech/SpeechSettings';
 import { VoiceSettings } from '@/speech/VoiceSettings';
+import { AppSettings } from '@/app/AppSettings';
+import { nativeApp } from '@/app/native';
+import { UpdateSettings } from '@/system/UpdateSettings';
 import { useThemePreference } from '@/theme';
 import { TimeSettings } from '@/time';
 import { useAction } from '@/useAction';
@@ -198,8 +204,7 @@ export function ModeSettings({
 }
 
 const personalSections = ['creature', 'appearance', 'notifications', 'speech', 'time'] as const;
-const systemSections = ['claude', 'access', 'vault'] as const;
-const sections = [...personalSections, ...systemSections] as const;
+const systemSections = ['claude', 'access', 'vault', 'app', 'updates'] as const;
 const advancedSections = [
   'approvals',
   'models',
@@ -208,7 +213,11 @@ const advancedSections = [
   'migration',
   'reset',
 ] as const;
-type SettingsSection = (typeof sections)[number] | (typeof advancedSections)[number] | 'advanced';
+type SettingsSection =
+  | (typeof personalSections)[number]
+  | (typeof systemSections)[number]
+  | (typeof advancedSections)[number]
+  | 'advanced';
 
 const sectionIcons: Record<SettingsSection, LucideIcon> = {
   creature: PawPrint,
@@ -220,6 +229,8 @@ const sectionIcons: Record<SettingsSection, LucideIcon> = {
   notifications: Bell,
   speech: Mic,
   time: Clock,
+  app: Smartphone,
+  updates: PackageCheck,
   migration: Truck,
   reset: Eraser,
   models: Workflow,
@@ -237,11 +248,14 @@ function MenuLink({
   label,
   icon: Icon,
   active = false,
+  badge = false,
 }: {
   href: string;
   label: MessageKey;
   icon: LucideIcon;
   active?: boolean;
+  /** Ein Punkt, weil dahinter ein Update wartet. */
+  badge?: boolean;
 }) {
   const { t } = useI18n();
   return (
@@ -255,6 +269,7 @@ function MenuLink({
           <Icon aria-hidden="true" />
         </span>
         <span className="min-w-0 flex-1">{t(label)}</span>
+        {badge && <BadgeDot label={t('updates.badge')} />}
         <ChevronRight className="size-4 text-muted-foreground md:hidden" aria-hidden="true" />
       </a>
     </Button>
@@ -282,9 +297,11 @@ function MoreSections() {
 function SectionNav({
   sections,
   active,
+  update = false,
 }: {
   sections: readonly SettingsSection[];
   active: SettingsSection | null;
+  update?: boolean;
 }) {
   return (
     <ul className="grid gap-0.5">
@@ -295,6 +312,7 @@ function SectionNav({
             label={sectionLabel(section)}
             icon={sectionIcons[section]}
             active={active === section}
+            badge={update && section === 'updates'}
           />
         </li>
       ))}
@@ -333,18 +351,30 @@ function ResetAdvanced() {
 export function Settings({
   creature,
   param,
+  system,
+  update,
 }: {
   creature: JarvObject<'creature'> | undefined;
   param: string | null;
+  /** Fehlt, wenn Jarv-OS nur als Container läuft. */
+  system: SystemStatus | null;
+  /** Ob ein Update ansteht. */
+  update: boolean;
 }) {
   const { t } = useI18n();
   const advanced = useAdvancedMode();
   const [route, nested] = (param ?? '').split('/');
   const requested = route === 'advanced' && nested ? nested : route;
   const inAdvanced = route === 'advanced' || advancedSections.some((section) => section === route);
-  const available: readonly SettingsSection[] = advanced
-    ? [...sections, 'advanced', ...advancedSections]
-    : [...sections, 'advanced'];
+  const shownSystemSections = systemSections.filter(
+    (name) => name !== 'updates' || system || nativeApp(),
+  );
+  const available: readonly SettingsSection[] = [
+    ...personalSections,
+    ...shownSystemSections,
+    'advanced',
+    ...(advanced ? advancedSections : []),
+  ];
   const chosen = available.find((section) => section === requested) ?? null;
   const narrow = useNarrow();
   const active = chosen ?? 'creature';
@@ -368,7 +398,7 @@ export function Settings({
             <SectionNav sections={personalSections} active={chosen} />
           </Card>
           <Card className="p-1.5">
-            <SectionNav sections={systemSections} active={chosen} />
+            <SectionNav sections={shownSystemSections} active={chosen} update={update} />
           </Card>
           <Card className="p-1.5">
             <SectionNav sections={['advanced']} active={chosen} />
@@ -424,6 +454,8 @@ export function Settings({
         )}
         {active === 'speech' && <SpeechSettings />}
         {active === 'time' && <TimeSettings />}
+        {active === 'app' && <AppSettings />}
+        {active === 'updates' && <UpdateSettings system={system} />}
         {active === 'reset' && <FactoryResetSettings />}
         {active === 'migration' && (
           <MigrationSettings creatureName={creature?.data.name ?? t('app.name')} />

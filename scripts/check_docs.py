@@ -39,12 +39,9 @@ def anchors(path: Path) -> set[str]:
 
 
 def markdown_files() -> list[Path]:
-    """Alle Markdown-Dateien des Repos, die Git kennt oder kennen würde (ohne Ignoriertes).
-
-    `parked/` bleibt außen vor: Dort liegt Code auf Halde, dessen Doku den Stand von damals zeigt.
-    """
+    """Alle Markdown-Dateien des Repos, die Git kennt oder kennen würde (ohne Ignoriertes)."""
     output = subprocess.run(
-        ["git", "ls-files", "--cached", "--others", "--exclude-standard", "*.md", ":!parked/"],
+        ["git", "ls-files", "--cached", "--others", "--exclude-standard", "*.md"],
         cwd=ROOT,
         capture_output=True,
         text=True,

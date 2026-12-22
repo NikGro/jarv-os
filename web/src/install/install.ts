@@ -1,3 +1,4 @@
+import { nativeApp } from '@/app/native';
 import { useSyncExternalStore } from 'react';
 
 /** Merkt sich pro Gerät, dass der Hinweis weggeklickt wurde. */
@@ -30,6 +31,7 @@ window.addEventListener('appinstalled', () => {
 /** Ob die Seite schon als installierte App läuft. */
 function standalone(): boolean {
   return (
+    nativeApp() !== null ||
     window.matchMedia('(display-mode: standalone)').matches ||
     (navigator as Navigator & { standalone?: boolean }).standalone === true
   );

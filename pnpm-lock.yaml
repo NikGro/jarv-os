@@ -56,6 +56,9 @@ importers:
       '@jarvos/theme':
         specifier: workspace:*
         version: link:../packages/theme
+      '@jarvos/tunnel':
+        specifier: workspace:*
+        version: link:../packages/tunnel
       '@modelcontextprotocol/sdk':
         specifier: 1.32.2
         version: 1.32.2(zod@4.6.7)

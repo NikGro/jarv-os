@@ -1,6 +1,8 @@
 import { Server, type RequestListener } from 'node:http';
 import { SYNC_PATH } from '@jarvos/schema';
 import { defaultCreatureColor } from '@jarvos/theme';
+import { RELAY_MAX_PAYLOAD, TUNNEL_PATH } from '@jarvos/tunnel';
+import { WebSocketServer } from 'ws';
 import type { Access } from './access.js';
 import { handleAuth } from './auth.js';
 import { handleConnect, type GoogleCallback } from './connect-http.js';
@@ -11,6 +13,7 @@ import { handleHooks, type WebhookHandler } from './hooks.js';
 import { serveStatic } from './static.js';
 import { handleSpeech } from './speech-http.js';
 import type { Speech } from './speech.js';
+import type { RemoteLink } from './remote.js';
 import type { Store } from './store.js';
 import type { Workspace } from './workspace.js';
 
@@ -38,6 +41,8 @@ export interface CoreServerOptions extends GatewayOptions {
   googleCallback?: GoogleCallback;
   mcpCallback?: GoogleCallback;
   geminiCallback?: GoogleCallback;
+  /** Nimmt Apps an, die im Heimnetz direkt verbunden sind. */
+  remote?: RemoteLink;
   /** Arbeitsplatz, aus dem sich Dateien herunterladen lassen. */
   workspace?: Workspace | undefined;
   /** Sprach-Pipeline für Diktat und Vorlesen. */
@@ -75,6 +80,7 @@ export function createCoreServer(
   options: CoreServerOptions = {},
 ): Server {
   const gateway = createGateway(store, access, options);
+  const tunnels = new WebSocketServer({ noServer: true, maxPayload: RELAY_MAX_PAYLOAD });
   const server = new CoreServer(
     (request, response) => {
       if (request.url === '/health') {
@@ -107,7 +113,7 @@ export function createCoreServer(
     },
     () => {
       gateway.close();
-      for (const client of gateway.clients) client.terminate();
+      for (const client of [...gateway.clients, ...tunnels.clients]) client.terminate();
     },
   );
   server.on('upgrade', (request, socket, head) => {
@@ -115,6 +121,11 @@ export function createCoreServer(
     if (pathname === SYNC_PATH) {
       gateway.handleUpgrade(request, socket, head, (client) => {
         gateway.emit('connection', client, request);
+      });
+    } else if (pathname === TUNNEL_PATH && options.remote) {
+      const { remote } = options;
+      tunnels.handleUpgrade(request, socket, head, (app) => {
+        remote.acceptLocal(app);
       });
     } else {
       socket.end('HTTP/1.1 404 Not Found\r\n\r\n');

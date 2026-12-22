@@ -9,6 +9,8 @@ import type {
 } from './workspace.js';
 import { WORKSPACE_TEXT_LIMIT } from './workspace.js';
 import type { SpeechStatus } from './speech.js';
+import type { RemoteStatus } from './remote.js';
+import { SystemRequest, type SystemStatus } from './system.js';
 import { VAULT_FIELD_LIMIT, VaultInput, type VaultEntry } from './vault.js';
 import {
   ApprovalScope,
@@ -267,6 +269,20 @@ export const rpcMethods = {
   'account.usage': z.object({}),
   'access.current': z.object({}),
   'system.reset': z.object({ confirmation: z.literal('reset') }),
+  /**
+   * Wie die App dieses Gerät erreicht. `local` ist die Adresse, unter der die Oberfläche gerade
+   * offen ist; `null`, wenn ein Handy sie nicht erreichen kann.
+   */
+  'remote.status': z.object({
+    local: z
+      .url({ protocol: /^https?$/ })
+      .max(200)
+      .nullable(),
+  }),
+  /** Der Zustand des Betriebssystems; `null`, wenn Jarv-OS nur als Container läuft. */
+  'system.status': z.object({}),
+  /** Sucht nach einem Update oder installiert es; danach startet das Gerät neu. */
+  'system.update': z.object({ request: SystemRequest }),
   'onboarding.finish': z.object({}),
   /** Startet das erste Gespräch mit dem Agenten im Hauptchat, falls es noch keins gab. */
   'onboarding.hatch': z.object({ language: z.string().min(2).max(35) }),
@@ -378,6 +394,9 @@ export interface RpcResults {
   'account.usage': UsageWindow[] | null;
   'access.current': AccountInfo;
   'system.reset': null;
+  'remote.status': RemoteStatus;
+  'system.status': SystemStatus | null;
+  'system.update': null;
   'onboarding.finish': null;
   'onboarding.hatch': { conversationId: string; started: boolean };
   'access.sessions': SessionInfo[];
@@ -411,5 +430,7 @@ export const Topic = z.enum([
   'commands',
   'vault',
   'browser',
+  'system',
+  'remote',
 ]);
 export type Topic = z.infer<typeof Topic>;

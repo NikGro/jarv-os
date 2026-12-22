@@ -3,15 +3,18 @@ import {
   acceptHandshake,
   createDeviceKey,
   decodeFrame,
-  decodeInvite,
   deviceIdOf,
   deviceKeyFromSecret,
   encodeFrame,
   encodeInvite,
   fromBase64Url,
   signChallenge,
+  decodeStreamFrame,
+  encodeStreamFrame,
   startClientHandshake,
+  StreamKind,
   toBase64Url,
+  tunnelKeyOf,
   verifyChallenge,
 } from './index.js';
 
@@ -42,7 +45,7 @@ describe('Tunnel', () => {
 
   it('verschlüsselt in beide Richtungen, nur mit dem echten Gerät', () => {
     const device = createDeviceKey();
-    const client = startClientHandshake(device.publicKey);
+    const client = startClientHandshake(tunnelKeyOf(device.publicKey));
     const { reply, session: deviceSession } = acceptHandshake(device, client.hello);
     const clientSession = client.finish(reply);
 
@@ -54,14 +57,14 @@ describe('Tunnel', () => {
     expect(read.decode(clientSession.open(deviceSession.seal(text.encode('hallo'))))).toBe('hallo');
 
     // Ein anderes Gerät kann sich nicht für dieses ausgeben.
-    const victim = startClientHandshake(device.publicKey);
+    const victim = startClientHandshake(tunnelKeyOf(device.publicKey));
     const impostor = acceptHandshake(createDeviceKey(), victim.hello);
     expect(() => victim.finish(impostor.reply)).toThrow();
   });
 
   it('lehnt wiederholte oder veränderte Nachrichten ab', () => {
     const device = createDeviceKey();
-    const client = startClientHandshake(device.publicKey);
+    const client = startClientHandshake(tunnelKeyOf(device.publicKey));
     const { reply, session } = acceptHandshake(device, client.hello);
     const clientSession = client.finish(reply);
     const sealed = clientSession.seal(text.encode('einmal'));
@@ -72,26 +75,29 @@ describe('Tunnel', () => {
     expect(() => session.open(tampered)).toThrow();
   });
 
-  it('rahmt Kanäle und liest Kopplungs-Links', () => {
-    const frame = encodeFrame(70_000, new Uint8Array([1, 2, 3]));
-    expect(decodeFrame(frame)).toEqual({ channel: 70_000, payload: new Uint8Array([1, 2, 3]) });
+  it('rahmt Kanäle und Verbindungen', () => {
+    const payload = new Uint8Array([1, 2, 3]);
+    expect(decodeFrame(encodeFrame(70_000, payload))).toEqual({ channel: 70_000, payload });
+    const frame = { stream: 70_000, kind: StreamKind.credit, payload };
+    expect(decodeStreamFrame(encodeStreamFrame(frame))).toEqual(frame);
+    expect(() => decodeStreamFrame(new Uint8Array(4))).toThrow();
+  });
 
+  it('nennt im Kopplungs-Link Schlüssel, Kennung und Adressen', () => {
     const { publicKey } = createDeviceKey();
-    const link = encodeInvite({
-      publicKey,
-      code: 'abc',
-      local: 'http://jarv-os.local:8040',
-      relay: 'wss://relay.example.org',
+    const link = new URL(
+      encodeInvite({
+        publicKey,
+        local: 'http://jarv-os.local',
+        relay: 'https://relay.example.org',
+      }),
+    );
+    expect(link.protocol).toBe('jarvos:');
+    expect(Object.fromEntries(link.searchParams)).toEqual({
+      k: toBase64Url(tunnelKeyOf(publicKey)),
+      d: deviceIdOf(publicKey),
+      l: 'http://jarv-os.local',
+      r: 'https://relay.example.org',
     });
-    expect(link.startsWith('jarvos://pair?')).toBe(true);
-    expect(decodeInvite(link)).toEqual({
-      publicKey,
-      code: 'abc',
-      local: 'http://jarv-os.local:8040',
-      relay: 'wss://relay.example.org',
-    });
-    expect(decodeInvite('jarvos://pair?k=abc&c=x&l=http://a')).toBeNull();
-    expect(decodeInvite(`jarvos://pair?k=${toBase64Url(publicKey)}&c=x`)).toBeNull();
-    expect(decodeInvite('https://example.org')).toBeNull();
   });
 });

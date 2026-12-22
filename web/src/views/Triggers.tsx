@@ -1,4 +1,4 @@
-import { webhookScope } from '@/lib/webhook-scope';
+import { hostScope } from '@/lib/host-scope';
 import cronstrue from 'cronstrue';
 import 'cronstrue/locales/de.js';
 import { CronExpression, type JarvObject, type Repeat } from '@jarvos/schema';
@@ -319,7 +319,7 @@ function WebhookRow({ webhook }: { webhook: Webhook }) {
         />
       </div>
       <p className="text-xs text-muted-foreground">
-        {t(`triggers.webhook.${webhookScope(location.hostname)}`)} {t('triggers.webhook.secret')}
+        {t(`triggers.webhook.${hostScope(location.hostname)}`)} {t('triggers.webhook.secret')}
       </p>
       <ErrorNote error={error} />
     </Row>

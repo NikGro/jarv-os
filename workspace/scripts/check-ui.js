@@ -64,6 +64,7 @@ try {
       wire,
       limited = false,
       deviceChecks = 0,
+      systemRequest,
       summaryCalls = 0,
       releaseHistory;
     await p.routeWebSocket(/.*/, (ws) => {
@@ -83,6 +84,7 @@ try {
           }, 650);
           return;
         }
+        if (method === 'system.update') systemRequest = params.request;
         if (method === 'history.summarize') {
           assert.deepEqual(params, { query: 'Testnachricht 5', language: 'de' });
           summaryCalls++;
@@ -107,6 +109,14 @@ try {
         const result =
           {
             'access.current': { onboarded: true, resetRequired: false },
+            'system.status': {
+              version: '1.0',
+              available: '1.1',
+              notes: 'Neuigkeiten der Testversion',
+              state: 'idle',
+              checkedAt: null,
+            },
+            'remote.status': { state: 'online', link: 'jarvos://pair?k=test&d=test' },
             'account.provider.start':
               params?.provider === 'chatgpt'
                 ? { id: 'test', code: 'TEST-ONLY', url: 'https://auth.openai.com/codex/device' }
@@ -204,6 +214,8 @@ try {
       'settings',
       'settings/claude',
       'settings/advanced',
+      'settings/app',
+      'settings/updates',
       'settings/creature',
     ]) {
       console.log(width, route);
@@ -243,6 +255,18 @@ try {
             }),
           ),
         );
+      }
+      if (route === 'settings/app') {
+        await p.getByRole('img', { name: 'QR-Code zum Koppeln der App' }).waitFor();
+        await p.getByText('Auch unterwegs erreichbar').waitFor();
+      }
+      if (route === 'settings/updates') {
+        await p.getByText('Neuigkeiten der Testversion').waitFor();
+        await p.getByRole('button', { name: 'Aktualisieren' }).click();
+        await p.waitForTimeout(100);
+        assert.equal(systemRequest, 'install');
+        // Ein Punkt in der Navigation weist den Weg.
+        assert.ok((await p.getByRole('img', { name: 'Update verfügbar' }).count()) > 0);
       }
       if (route === 'settings/claude') {
         const panel = p

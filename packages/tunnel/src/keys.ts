@@ -20,6 +20,11 @@ export function deviceKeyFromSecret(secretKey: Uint8Array): DeviceKey {
   return { secretKey, publicKey: ed25519.getPublicKey(secretKey) };
 }
 
+/** Der X25519-Schlüssel des Geräts, mit dem die App den Tunnel aufbaut. */
+export function tunnelKeyOf(publicKey: Uint8Array): Uint8Array {
+  return ed25519.utils.toMontgomery(publicKey);
+}
+
 /** Die öffentliche Kennung eines Geräts: die ersten 16 Byte von SHA-256 seines Schlüssels. */
 export function deviceIdOf(publicKey: Uint8Array): string {
   return toBase64Url(sha256(publicKey).slice(0, 16));
