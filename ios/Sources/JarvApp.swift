@@ -95,28 +95,6 @@ struct RootView: View {
     }
 }
 
-private struct SetupView: View {
-    let model: AppModel
-
-    var body: some View {
-        VStack(spacing: 20) {
-            Image("Logo").resizable().scaledToFit().frame(width: 96).clipShape(RoundedRectangle(cornerRadius: 22))
-            Text("setup.title").font(.title2.bold())
-            Text("setup.hint").foregroundStyle(.secondary)
-            PasteButton(payloadType: String.self) { texts in
-                let pairing = texts.first
-                    .flatMap { URL(string: $0.trimmingCharacters(in: .whitespacesAndNewlines)) }
-                    .flatMap(Pairing.init(link:))
-                Task { @MainActor in model.proposed = pairing }
-            }
-            .buttonBorderShape(.capsule)
-        }
-        .multilineTextAlignment(.center)
-        .padding(32)
-        .frame(maxWidth: 440)
-    }
-}
-
 private struct ConnectingView: View {
     @ObservedObject var model: AppModel
 

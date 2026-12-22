@@ -740,7 +740,7 @@
   "app.install.action": "In SideStore öffnen",
   "app.pair.title": "Mit diesem Gerät koppeln",
   "app.pair.qr": "QR-Code zum Koppeln der App",
-  "app.pair.hint": "Scanne den Code mit der Kamera des iPhones. Danach meldest du dich in der App einmal an wie im Browser.",
+  "app.pair.hint": "Scanne den Code in der App oder mit der Kamera des iPhones. Danach meldest du dich in der App einmal an wie im Browser.",
   "app.pair.open": "In der App öffnen",
   "app.pair.copy": "Link kopieren",
   "app.pair.loopback": "Diese Seite ist über localhost geöffnet, dorthin kommt das iPhone nicht. Öffne Jarv-OS über seine Adresse im Heimnetz.",

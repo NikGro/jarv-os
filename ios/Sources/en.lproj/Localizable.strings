@@ -1,5 +1,11 @@
 "setup.title" = "Connect to your Jarv-OS";
-"setup.hint" = "Open Jarv-OS on another screen, go to Settings → iPhone app and scan the QR code with the camera. Or paste the copied link.";
+"setup.hint" = "Open Jarv-OS on another screen, go to Settings → iPhone app and point the camera at the QR code.";
+"setup.invalid" = "This is not from Jarv-OS. Use the QR code or link from Settings → iPhone app.";
+"setup.link" = "Or with a link";
+"setup.link.placeholder" = "Copied link";
+"setup.scanner" = "Camera for the QR code";
+"setup.camera.denied" = "The app needs the camera to scan.";
+"setup.camera.settings" = "Open settings";
 "pair.question" = "Connect to this Jarv-OS?";
 "pair.confirm" = "Connect";
 "cancel" = "Cancel";
