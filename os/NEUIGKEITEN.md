@@ -1,0 +1,3 @@
+- Jarv-OS läuft als eigenes Betriebssystem in einer VM.
+- Updates kommen über **Einstellungen → Updates**; ein Punkt an „Mehr“ zeigt, wenn eines wartet.
+- Startet eine neue Version nicht sauber, kehrt das Gerät von selbst zur bisherigen zurück.

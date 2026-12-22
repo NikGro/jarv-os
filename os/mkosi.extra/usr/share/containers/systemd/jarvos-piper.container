@@ -1,0 +1,16 @@
+[Unit]
+Description=Jarv-OS Sprachausgabe
+
+[Container]
+ContainerName=piper
+Image=localhost/wyoming-piper
+Pull=never
+Exec=--voice de_DE-thorsten-medium
+Network=jarvos.network
+Volume=/var/lib/jarvos/piper:/data
+
+[Service]
+Restart=always
+
+[Install]
+WantedBy=multi-user.target

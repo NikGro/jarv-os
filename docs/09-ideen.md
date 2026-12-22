@@ -7,9 +7,9 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. **Jet
 - **Stimmen anhören:** Es gibt nur noch „Warm“ und „Klar“, beide aus den natürlichsten Piper-Modellen. Ob sie freundlich genug klingen, muss ein Mensch entscheiden; sonst eine andere Sprachausgabe suchen.
 - **ChatGPT und Gemini mit echten Konten erproben:** Die Anmeldung und die Läufe sind bisher nur mit nachgestellten Antworten getestet.
 - **Umstellung auf den produktiven Betrieb**, in dieser Reihenfolge:
-  1. **Projekt-Server** als Docker-Container auf der Synology unter eigener Subdomain, siehe [`relay/`](../relay/README.md).
-  2. **Jarv-OS als VM** auf der Synology statt als Container, mit einem Abbild aus der CI, das sich selbst aktualisiert. Die Daten der heutigen Installation ziehen mit um.
-  3. **iPhone-App** über SideStore, verbunden über den Projekt-Server. Die Android-App folgt später.
+  1. **Projekt-Server** unter eigener Subdomain öffentlich erreichbar machen (DNS und Zertifikat).
+  2. **Jarv-OS als VM** auf der Synology statt als Container; die Daten der heutigen Installation ziehen mit um.
+  3. **iPhone-App** auf einem echten iPhone erproben.
 
 ## Zukunft
 
@@ -23,10 +23,6 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. **Jet
 - **Empfohlene Geräte** für Jarv-OS, gern mit Affiliate-Links, die das Projekt mitfinanzieren.
 - **Spenden:** ein kleiner Bereich mit den laufenden Kosten und einem Spendenziel.
 
-### Betriebssystem und Updates
-
-- **Updates in der Oberfläche:** sobald Jarv-OS als Betriebssystem läuft, ein eigener Punkt „Updates“ in den Einstellungen, wie bei Home Assistant. Im Browser, auch am Handy, zeigt er die Version des Systems und anstehende Updates mit Neuerungen und einem Knopf zum Aktualisieren. In der App steht zusätzlich deren Version; für ein App-Update führt der Knopf in den App Store (bis dahin zu SideStore). Steht ein Update an, weist ein kleiner Punkt den Weg dorthin: an „Mehr“, an den Einstellungen und am Punkt „Updates“.
-
 ### GitHub
 
 - Mehr Screenshots und Bilder in README und Doku.
@@ -37,7 +33,8 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. **Jet
 
 ### Apps
 
-- **Native Apps für iOS und Android** mit React Native/Expo, sobald die Web-Oberfläche eine solide Basis ist: auf iOS mit Liquid-Glass-Elementen, auf Android mit den nativen Material-Elementen. Die erste iOS-App (Koppeln per QR-Code, Chat, Aufgaben, Mitteilungen über den Hintergrundabruf, Installation über SideStore) liegt in der Git-Geschichte und kann als Ausgangspunkt dienen.
+- **Mehr Natives in der iPhone-App:** Mitteilungen (ohne Apple-Pushes nur über den Hintergrundabruf), Widgets, Live Activities, Teilen-Menü und Navigation mit Liquid-Glass-Elementen.
+- **Android-App** als dieselbe Hülle um die Web-GUI.
 
 ### Verbindungen
 

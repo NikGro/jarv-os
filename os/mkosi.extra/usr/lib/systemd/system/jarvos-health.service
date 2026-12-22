@@ -1,0 +1,14 @@
+[Unit]
+Description=Prüfen, ob Jarv-OS sauber gestartet ist
+After=jarvos-core.service jarvos-workspace.service
+Before=boot-complete.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/jarvos/health
+TimeoutStartSec=15min
+
+[Install]
+RequiredBy=boot-complete.target
+WantedBy=multi-user.target

@@ -1,0 +1,11 @@
+[Unit]
+Description=Regelmäßig nach Updates suchen
+
+[Timer]
+Unit=jarvos-update@check.service
+OnBootSec=2min
+OnUnitInactiveSec=6h
+RandomizedDelaySec=15min
+
+[Install]
+WantedBy=timers.target

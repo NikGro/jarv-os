@@ -1,0 +1,34 @@
+# Dieselben Grenzen wie in compose.yaml.
+[Unit]
+Description=Jarv-OS Core und Web-GUI
+
+[Container]
+ContainerName=jarvos
+Image=localhost/jarv-os
+Pull=never
+Network=jarvos.network
+PublishPort=80:8040
+DropCapability=all
+NoNewPrivileges=true
+ReadOnly=true
+Tmpfs=/tmp:size=512m,mode=1777
+Tmpfs=/home/node:size=256m,mode=1777
+PodmanArgs=--memory=3g
+StopTimeout=20
+Environment=JARVOS_WORKSPACE_URL=http://workspace:7070
+Environment=JARVOS_WORKSPACE_KEY_FILE=/run/jarvos/arbeitsplatz-schluessel
+Environment=JARVOS_STT_URL=tcp://whisper:10300
+Environment=JARVOS_TTS_URL=tcp://piper:10200
+Environment=JARVOS_SYSTEM_DIR=/run/jarvos-system
+EnvironmentFile=/var/lib/jarvos/jarvos.env
+Volume=/var/lib/jarvos/data:/data
+Volume=/run/jarvos/key:/run/jarvos
+Volume=/run/jarvos/system/status:/run/jarvos-system/status:ro
+Volume=/run/jarvos/system/requests:/run/jarvos-system/requests
+
+[Service]
+Restart=always
+TimeoutStartSec=300
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,14 @@
+[Transfer]
+ProtectVersion=%A
+Verify=no
+
+[Source]
+Type=url-file
+Path=https://github.com/NikGro/jarv-os/releases/latest/download/
+MatchPattern=jarv-os_@v.root.raw.xz
+
+[Target]
+Type=partition
+Path=auto
+MatchPattern=jarv-os_@v
+MatchPartitionType=root

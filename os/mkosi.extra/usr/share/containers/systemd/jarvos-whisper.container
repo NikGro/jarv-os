@@ -1,0 +1,15 @@
+[Unit]
+Description=Jarv-OS Spracherkennung
+
+[Container]
+ContainerName=whisper
+Image=localhost/wyoming-whisper
+Pull=never
+Network=jarvos.network
+Volume=/var/lib/jarvos/whisper:/data
+
+[Service]
+Restart=always
+
+[Install]
+WantedBy=multi-user.target

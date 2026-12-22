@@ -1,0 +1,71 @@
+name: Betriebssystem
+
+# Baut das Abbild, startet es in einer VM und veröffentlicht es, sobald os/mkosi.version auf main
+# eine neue Version nennt. Installierte Geräte finden sie dann unter Einstellungen → Updates.
+on:
+  push:
+    paths:
+      - 'os/**'
+      - '.github/workflows/os.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: os-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      # Wie in checks.yml: der offizielle Spiegel von Google ohne das Limit von Docker Hub.
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+        with:
+          driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
+          buildkitd-config-inline: |
+            [registry."docker.io"]
+              mirrors = ["mirror.gcr.io"]
+      - name: Core-Image bauen
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: .
+          load: true
+          tags: jarv-os:latest
+          cache-from: type=gha,scope=core
+      - name: Arbeitsplatz-Image bauen
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: .
+          target: workspace
+          load: true
+          tags: jarv-os-workspace:latest
+          cache-from: |
+            type=gha,scope=workspace
+            type=gha,scope=core
+      - name: Abbild bauen
+        run: |
+          docker compose pull whisper piper
+          os/build.sh
+      - name: Abbild starten und von innen prüfen
+        run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends qemu-system-x86 ovmf
+          sudo os/test.sh 10
+      - name: Version veröffentlichen
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v$(cat os/mkosi.version)"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "$tag ist schon veröffentlicht."
+            exit 0
+          fi
+          cd os/build
+          gh release create "$tag" --target "$GITHUB_SHA" --title "Jarv-OS ${tag#v}" \
+            --notes-file NEUIGKEITEN.md --latest \
+            NEUIGKEITEN.md SHA256SUMS ./*.qcow2.xz ./*.root.raw.xz ./*.efi

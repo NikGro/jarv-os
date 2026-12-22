@@ -1,0 +1,8 @@
+[Unit]
+Description=Aufträge des Cores annehmen (%i)
+
+[Path]
+PathExists=/run/jarvos/system/requests/%i
+
+[Install]
+WantedBy=multi-user.target

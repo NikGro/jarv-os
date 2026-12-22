@@ -1,0 +1,16 @@
+#!/bin/sh
+# Wartet, bis der Core antwortet und der Arbeitsplatz läuft. Schafft es eine frisch installierte
+# Version nicht, startet das Gerät neu; nach drei Versuchen nimmt es wieder die bisherige.
+set -eu
+for _ in $(seq 60); do
+  if curl -fs -m 5 -o /dev/null http://127.0.0.1/health &&
+    systemctl -q is-active jarvos-workspace.service; then
+    exit 0
+  fi
+  sleep 5
+done
+echo 'Jarv-OS ist nicht erreichbar.' >&2
+if [ "$(/usr/lib/systemd/systemd-bless-boot status)" = indeterminate ]; then
+  systemctl reboot
+fi
+exit 1

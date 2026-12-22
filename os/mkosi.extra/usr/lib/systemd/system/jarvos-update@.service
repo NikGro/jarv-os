@@ -1,0 +1,9 @@
+[Unit]
+Description=Jarv-OS-Update (%i)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/jarvos/update %i
+TimeoutStartSec=2h

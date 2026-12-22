@@ -58,15 +58,27 @@ flowchart TB
 
 **Ziel:** ein Gerät, das man nicht pflegen muss.
 
-- **Unveränderliches, image-basiertes Linux** mit A/B-Partitionen. Ein Update schreibt das inaktive Slot. Bootet das neue System nicht sauber, fällt es automatisch zurück. Werkzeuge: RAUC (wie HAOS) oder `systemd-sysupdate`.
-- **Minimaler Inhalt:** Kernel, systemd, Incus (Arbeitsplätze) und Podman (Core & Erweiterungen), Netzwerk (NetworkManager), Avahi/mDNS, Firewall, Zeitsync. Mehr nicht.
-- **Daten-Partition** mit Btrfs oder ZFS für Snapshots von Arbeitsplätzen und Backups.
+- **Unveränderliches Debian-Abbild**, gebaut mit `mkosi` in [`os/`](../os/mkosi.conf): ein schreibgeschütztes erofs mit zwei Systemplätzen (A/B). Der Kernel startet als einzelnes UKI über systemd-boot.
+- **Minimaler Inhalt:** Kernel, systemd (Netzwerk, mDNS, Zeit) und Podman. Core, Arbeitsplatz, Whisper und Piper liegen als Container-Images fest im Abbild; beim Start wird nichts nachgeladen. Mit dem Supervisor kommt Incus für die Arbeitsplätze dazu.
+- **Datenpartition** mit Btrfs unter `/var`, angelegt beim ersten Start auf dem freien Platz. Die Daten von Jarv-OS liegen in `/var/lib/jarvos/{data,home,whisper,piper}`, eigene Einstellungen in `/var/lib/jarvos/jarvos.env`.
+- **Im Heimnetz** meldet sich das Gerät als `http://jarv-os.local`.
 - **Zielplattformen** (in dieser Reihenfolge):
   1. VM-Images (Proxmox, UTM, VirtualBox): ideal für Early Adopters und zum Entwickeln
   2. x86-Mini-PCs (Intel N100 o. ä.): das empfohlene Gerät
   3. Raspberry Pi 5 (8 GB) mit NVMe
   4. Später vielleicht eigene Hardware (wie bei „Home Assistant Green“)
-- **Zusätzlich „Jarv-OS Supervised“:** eine Installationsvariante auf einem bestehenden Debian. Das ist vor allem für die frühe Entwicklung gedacht, weil man damit Monate gewinnt, bevor das eigene Image stabil ist.
+- **Zusätzlich „Jarv-OS Supervised“:** eine Installationsvariante auf einem bestehenden Debian.
+
+### Updates
+
+Es gibt **eine Version für alles** (Kalenderversion in `os/mkosi.version`). Ändert sich irgendein Teil, etwa der Core, Whisper oder der Kernel, entsteht ein neues Gesamtabbild, und die Oberfläche zeigt ein einziges Update.
+
+1. Die CI baut das Abbild, startet es in einer VM, prüft es von innen und veröffentlicht es als GitHub-Release, sobald `main` eine neue Version nennt. GitHub nimmt je Datei höchstens 2 GB; passt das gepackte Abbild nicht mehr darunter, liefert es der Projekt-Server aus, statt dass Teile wegfallen. Was neu ist, steht in `os/NEUIGKEITEN.md`.
+2. Das Gerät sucht täglich mit `systemd-sysupdate` nach einer neuen Version. Dateien werden per HTTPS geladen und gegen ihre Prüfsummen geprüft.
+3. Auf Knopfdruck schreibt es die neue Version auf den freien Systemplatz und startet neu.
+4. Beim Start prüft `jarvos-health.service`, ob Core und Arbeitsplatz antworten. Gelingt das in drei Versuchen nicht, startet das Gerät wieder die bisherige Version.
+
+Der Core hat keine Rechte am System. Über einen gemeinsamen Ordner liest er den Zustand und legt genau zwei Aufträge ab: suchen und installieren. In der Oberfläche steht das unter **Einstellungen → Updates** (siehe [Kapitel 5](05-oberflaeche-und-sync.md)).
 
 ## Schicht 1 · Der Supervisor („der Kern“)
 
@@ -83,7 +95,7 @@ Aufgaben:
 | **Updates** | OS (A/B), Core, Erweiterungen; mit Rückfall |
 | **Backups** | Verschlüsselt, vollständig oder partiell, lokal, NAS oder Cloud |
 | **Hardware & Discovery** | mDNS/SSDP-Scan im Heimnetz, USB-Geräte, Speicher |
-| **Fernzugriff** | Ausgehende Verbindung zum Projekt-Server, der Ende-zu-Ende-verschlüsselte Nachrichten an die App weiterreicht (kommt mit der App, der Server läuft schon); Kopplung per QR-Code (siehe [Kapitel 5](05-oberflaeche-und-sync.md#verbindung-zwischen-jarv-os-und-dem-handy)) |
+| **Fernzugriff** | Ausgehende Verbindung zum Projekt-Server, der Ende-zu-Ende-verschlüsselte Nachrichten an die App weiterreicht; Kopplung per QR-Code (siehe [Kapitel 5](05-oberflaeche-und-sync.md#verbindung-zwischen-jarv-os-und-dem-handy)) |
 
 **Sprache:** Rust oder Go. Der Supervisor ist klein, stabil und gut auditierbar.
 
@@ -125,17 +137,17 @@ Warum Incus:
 
 Die Grenze zum Kern ist trotzdem hart: unprivilegierte Container (User-Namespaces), kein Zugriff auf den Incus-Socket, eigenes Netzwerk mit Regeln. Wer mehr Isolation möchte, stellt in den Einstellungen „Werkbänke als VM“ ein.
 
-### Der Arbeitsplatz heute: ein Container im Compose-Betrieb
+### Der Arbeitsplatz heute: ein eigener Container
 
-Solange es kein OS-Image gibt, läuft das Zuhause als **eigener Docker-Container** neben dem Core (`docker compose up`). Darin arbeitet der **Arbeitsplatz-Dienst** (`workspace/`, Paket `@jarvos/workspace`):
+Bis es den Supervisor gibt, läuft das Zuhause als **eigener Container** neben dem Core, im Betriebssystem mit Podman, sonst mit `docker compose`. Darin arbeitet der **Arbeitsplatz-Dienst** (`workspace/`, Paket `@jarvos/workspace`):
 
 - **Debian mit Shell und Werkzeugen** (bash, git, curl, Python, Node, jq, ripgrep, Tesseract für Texterkennung, poppler-utils für PDFs, Chromium …). Der Dienst läuft als Nutzer `jarv` ohne Root-Rechte. Programme installiert der Agent mit pip oder npm in sein Zuhause, das in einem eigenen Volume liegt.
-- **Eine kleine HTTP-API** im internen Compose-Netz: Befehle ausführen (mit Zeitlimit; bei Ablauf wird die ganze Prozessgruppe beendet), Dateien auflisten, lesen, schreiben, anlegen und löschen, den Browser steuern, außerdem Beobachter per WebSocket. Alle Pfade bleiben im Zuhause.
+- **Eine kleine HTTP-API** im internen Container-Netz: Befehle ausführen (mit Zeitlimit; bei Ablauf wird die ganze Prozessgruppe beendet), Dateien auflisten, lesen, schreiben, anlegen und löschen, den Browser steuern, außerdem Beobachter per WebSocket. Alle Pfade bleiben im Zuhause.
 - **Ein gemeinsamer Schlüssel:** Der Core legt ihn beim Start in einem Volume an, das nur Core und Arbeitsplatz einbinden. Ohne ihn lehnt der Dienst jede Anfrage ab. Der Arbeitsplatz sieht weder die Daten noch die Zugangsdaten des Cores.
 - **Ein Browser ohne Fenster:** Chromium, gesteuert mit `playwright-core`. Er startet bei der ersten Aktion, behält Anmeldungen und Cookies im Zuhause (`~/.jarvos/browser`) und schließt nach zehn Minuten Ruhe. Nach jeder Aktion meldet er Adresse, Titel, die Seite als Baum der Bedienelemente (ARIA-Snapshot, gekürzt) und ein Bildschirmfoto.
 - **Der Core als einziger Weg hinein:** Der Agent bekommt die Werkzeuge `run_command`, `start_background_process`, `stop_background_process`, `list_files`, `read_file` und `write_file`, für den Browser `browser_open`, `browser_click`, `browser_type`, `browser_press`, `browser_back`, `browser_read` und `browser_close`, dazu die Werkzeug-Sammlung (siehe [Kapitel 3](03-agent-und-wissen.md#fähigkeiten-skills-und-werkzeuge)). Der Core merkt sich, was der Browser zuletzt gezeigt hat, für den Reiter „Desktop“. Der Core führt die letzten Befehle mit Ausgabe als Verlauf, den die Web-GUI live im Terminal zeigt. Dateien und die eigene Shell (im erweiterten Modus) reicht er nach Prüfung der Sitzung durch.
 
-Im OS-Image tritt ein Incus-System-Container an die Stelle des Docker-Containers. Die API bleibt dieselbe, nur der Supervisor übernimmt das Starten, die Snapshots und die Werkbänke.
+Mit dem Supervisor tritt ein Incus-System-Container an seine Stelle. Die API bleibt dieselbe, nur der Supervisor übernimmt das Starten, die Snapshots und die Werkbänke.
 
 ### Das Zuhause (Hauptumgebung)
 

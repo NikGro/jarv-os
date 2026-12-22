@@ -1,0 +1,20 @@
+# Zuletzt der Kernel: Erst mit ihm wird die neue Version startbar. Sie bekommt drei Versuche,
+# sauber zu starten (jarvos-health.service), sonst gilt wieder die bisherige.
+[Transfer]
+ProtectVersion=%A
+Verify=no
+
+[Source]
+Type=url-file
+Path=https://github.com/NikGro/jarv-os/releases/latest/download/
+MatchPattern=jarv-os_@v.efi
+
+[Target]
+Type=regular-file
+Path=/EFI/Linux
+PathRelativeTo=boot
+MatchPattern=jarv-os_@v+@l-@d.efi jarv-os_@v+@l.efi jarv-os_@v.efi
+Mode=0444
+TriesLeft=3
+TriesDone=0
+InstancesMax=2

@@ -51,7 +51,8 @@ jarv-os/
 ├── Dockerfile, compose.yaml # Start per docker compose auf jedem Linux (Core mit Web-GUI, Arbeitsplatz, Sprache)
 ├── scripts/                # Doku-Prüfung (check_docs.py)
 ├── .github/workflows/      # CI: alle Prüfungen und die Images bei jedem Push
-├── parked/                 # Auf Halde: iOS-App und Kopplung für später, nicht gebaut und nicht geprüft
+├── ios/                    # iPhone-App (Swift): zeigt die Web-GUI des Geräts, zuhause und unterwegs
+├── os/                     # Betriebssystem-Abbild (mkosi), Updates und Boot-Test
 ├── CONTRIBUTING.md         # Arbeitsregeln, Best Practices, Glossar
 ├── CLAUDE.md               # Hinweise für Claude als Mitarbeiter
 └── LICENSE                 # Apache-2.0
@@ -61,7 +62,9 @@ Die vollständige geplante Struktur steht in [Kapitel 7](docs/07-technik-und-roa
 
 ## Ausprobieren
 
-Auf jedem Linux mit Docker:
+**Als Betriebssystem in einer VM:** Das neueste [Release](https://github.com/NikGro/jarv-os/releases/latest) enthält ein fertiges VM-Abbild (`jarv-os_<version>.qcow2.xz`, entpacken mit `xz -d`). Die VM braucht UEFI, 4 GB Arbeitsspeicher und 64 GB Platz. Nach dem Start erreicht man sie unter `http://jarv-os.local`. Updates kommen als eines für alles unter **Einstellungen → Updates**; startet eine neue Version nicht sauber, kehrt das Gerät zur bisherigen zurück.
+
+**Auf jedem Linux mit Docker:**
 
 ```sh
 docker compose up -d
@@ -76,9 +79,9 @@ Beim Einrichten oder unter **Mehr → Einstellungen → KI-Anbieter** einen Anbi
 - **Gemini** verwendet die Google-API. Ein eigenes Google-Cloud-Projekt mit aktivierter Gemini API und einen OAuth-Webclient einrichten. Die angezeigte Rückleitung `https://<host>/connect/gemini` registrieren. HTTP ist nur auf localhost oder 127.0.0.1 möglich. Projekt-ID, Client-ID und Client-Secret eintragen, bei Google anmelden und in Jarv-OS bestätigen.
 - Alternativ unterstützen OpenAI und Google einen **API-Schlüssel**. API-Aufrufe können auch im Hintergrund Kosten verursachen. Chat-Abos decken diese Kosten nicht ab.
 
-Compose startet den Core mit der Web-GUI, den Arbeitsplatz (ein eigener Debian-Rechner für den Agenten mit Shell und Dateien, in der Web-GUI zu sehen) sowie Whisper und Piper für Diktat und Vorlesen; die beiden laden beim ersten Start ihre Modelle. Das Mikrofon geben Browser nur über HTTPS oder auf localhost frei. Die Daten des Cores liegen im Volume `jarvos-data`, das Zuhause des Agenten in `jarvos-home`.
+Beide Wege starten den Core mit der Web-GUI, den Arbeitsplatz (ein eigener Debian-Rechner für den Agenten mit Shell und Dateien, in der Web-GUI zu sehen) sowie Whisper und Piper für Diktat und Vorlesen; die beiden laden beim ersten Start ihre Modelle. Das Mikrofon geben Browser nur über HTTPS oder auf localhost frei. Die Daten des Cores liegen unter Compose im Volume `jarvos-data`, das Zuhause des Agenten in `jarvos-home`; im Betriebssystem in `/var/lib/jarvos`.
 
-Aufs Handy kommt Jarv-OS als Web-App: Auf Android bietet Jarv-OS selbst an, es auf den Startbildschirm zu legen, auf dem iPhone erklärt es den Weg über „Teilen → Zum Home-Bildschirm“. Installieren lässt es sich nur über HTTPS oder `localhost`, so verlangen es die Browser. Von unterwegs erreicht man Jarv-OS vorerst über einen eigenen Weg ins Heimnetz, etwa ein VPN.
+Aufs Handy kommt Jarv-OS als Web-App: Auf Android bietet Jarv-OS selbst an, es auf den Startbildschirm zu legen, auf dem iPhone erklärt es den Weg über „Teilen → Zum Home-Bildschirm“. Installieren lässt es sich nur über HTTPS oder `localhost`, so verlangen es die Browser. Die iPhone-App braucht kein HTTPS und erreicht Jarv-OS auch von unterwegs, wenn ein [Projekt-Server](relay/README.md) eingerichtet ist. Im Browser geht das nur über einen eigenen Weg ins Heimnetz, etwa ein VPN.
 
 Hängt ein Bildschirm am Gerät, zeigt dessen Browser unter `http://localhost:8040/#/geraet` den Startbildschirm mit QR-Codes. Die Adresse im Heimnetz, die er anbietet, nennt man über `JARVOS_PUBLIC_URL`, z. B. `JARVOS_PUBLIC_URL=http://jarv-os.local:8040` (mehrere mit Komma getrennt); ohne nimmt Jarv-OS die Adressen seiner Netzwerkkarten. Angezeigt wird nur, was Jarv-OS unter der Adresse selbst erreicht.
 
@@ -105,6 +108,14 @@ Der Core speichert seine Daten in `core/data/` (änderbar mit `JARVOS_DATA_DIR`)
 
 **Zugang zu Claude:** in der Web-GUI verbinden (leeres Gespräch oder Einstellungen). Alternativ liest der Core das Token aus `CLAUDE_CODE_OAUTH_TOKEN`; ein in der Web-GUI eingegebenes Token hat Vorrang.
 
+## Betriebssystem-Abbild
+
+`docker compose build && os/build.sh` baut das Abbild nach `os/build/`, `os/test.sh` startet es in QEMU und prüft es von innen. Eine neue Version entsteht, indem man `os/mkosi.version` erhöht und `os/NEUIGKEITEN.md` anpasst; den Rest erledigt die CI. Der Aufbau steht in [Kapitel 2](docs/02-architektur.md#schicht-0--das-host-os).
+
+## iPhone-App
+
+`ios/build.sh` baut die App auf einem Mac, `ios/test.sh` prüft ihren Tunnel gegen Core und Projekt-Server; beides macht auch die CI. Neu veröffentlicht wird sie nur, wenn sich `ios/version.json` ändert: Die Oberfläche kommt vom Gerät, deshalb braucht die App selten ein Update.
+
 ## Tests und Betrieb
 
 Für den vollständigen Testlauf sind jq und Chromium erforderlich. Setze JARVOS_CHROMIUM auf den absoluten Browserpfad. Nach pnpm check und pnpm build startet im Verzeichnis workspace der Befehl node --import tsx scripts/check-ui.js den UI-Test mit synthetischen Daten. Der Port 8080 auf Loopback muss frei sein.
@@ -119,8 +130,9 @@ Jede Änderung wird direkt sauber umgesetzt, nie gestapelt, und nach jedem Schri
 
 ## Status
 
-Phase 0 (Fundament) läuft. Das geht heute, alles per `docker compose up`:
+Phase 0 (Fundament) läuft. Das geht heute:
 
+- **Betriebssystem:** ein unveränderliches VM-Abbild mit einem Update für alles, oder `docker compose` auf jedem Linux.
 - **Chat:** ein fester Chat und Projekte für größere Themen, mit Markdown, lebenden Karten, Antwortknöpfen und UI-Bausteinen mitten in der Antwort. Aufgaben sind der gemeinsame Plan. Alle Gespräche lassen sich im Wortlaut durchsuchen.
 - **Wesen:** eine 3D-Figur mit Fell, die mitdenkt, arbeitet und schläft, gestaltet im Baukasten; die Akzentfarbe der Oberfläche folgt ihr.
 - **Gedächtnis:** Charakter, Über dich, Memory und eine Liste der Entscheidungen, an die sich alle Wächter halten. Nach einer Gesprächspause legt der Lern-Wächter ab, was er gelernt hat.
@@ -129,8 +141,8 @@ Phase 0 (Fundament) läuft. Das geht heute, alles per `docker compose up`:
 - **Arbeitsplatz:** ein Debian-Container mit Shell, Dateien und Chromium. Man sieht live, was Jarv dort tut; eine eigene Shell gibt es bewusst nicht. Gefährliche Befehle brauchen eine Freigabe, Passwörter kommen aus dem Tresor, ohne dass Jarv sie sieht.
 - **KI-Anbieter:** Claude, ChatGPT oder Gemini.
 - **Sprache:** Diktieren und Vorlesen, auf dem Gerät mit Whisper und Piper oder über den Browser. Oberfläche in Deutsch und Englisch.
-- **Handy:** als installierbare Web-App. Die iOS-App liegt vorerst auf Halde in [`parked/`](parked/README.md).
-- **Projekt-Server:** ein eigener kleiner Container für den Umzug früherer Assistenten und später die App unterwegs, siehe [`relay/`](relay/README.md).
+- **Handy:** als installierbare Web-App oder als iPhone-App über SideStore, einzurichten unter **Einstellungen → iPhone-App**.
+- **Projekt-Server:** ein eigener kleiner Container für den Umzug früherer Assistenten und die iPhone-App unterwegs, siehe [`relay/`](relay/README.md).
 
 Den genauen Stand zeigt die [Roadmap](docs/07-technik-und-roadmap.md#phase-0--fundament-prototyp), die Grundsatzentscheidungen stehen in [Kapitel 0](docs/00-entscheidungen.md), offene Fragen in [Kapitel 8](docs/08-offene-fragen.md).
 

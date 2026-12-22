@@ -1,0 +1,24 @@
+# Der Arbeitsplatz des Agenten: kennt weder die Daten des Cores noch das System darunter.
+[Unit]
+Description=Jarv-OS Arbeitsplatz
+
+[Container]
+ContainerName=workspace
+Image=localhost/jarv-os-workspace
+Pull=never
+Network=jarvos.network
+DropCapability=all
+NoNewPrivileges=true
+ReadOnly=true
+Tmpfs=/tmp:size=1g,mode=1777
+PodmanArgs=--memory=4g
+StopTimeout=5
+Volume=/var/lib/jarvos/home:/home/jarv
+Volume=/run/jarvos/key:/run/jarvos:ro
+
+[Service]
+Restart=always
+TimeoutStartSec=300
+
+[Install]
+WantedBy=multi-user.target

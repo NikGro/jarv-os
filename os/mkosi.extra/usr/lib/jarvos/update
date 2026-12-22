@@ -1,0 +1,49 @@
+#!/bin/sh
+# Sucht nach einem Update (check) oder installiert es (install). Der Core sieht nur den Zustand
+# in status/ und legt Aufträge in requests/ ab; hier entscheidet sich, was daraus wird.
+set -eu
+request=$1
+dir=/run/jarvos/system
+source=https://github.com/NikGro/jarv-os/releases/latest/download
+. /etc/os-release
+
+rm -f "$dir/requests/$request"
+exec 9>/run/jarvos/update.lock
+flock 9
+
+previous() { jq -r "$1 // empty" "$dir/status/status.json" 2>/dev/null || true; }
+available=$(previous .available)
+notes=$(previous .notes)
+checked=$(previous .checkedAt)
+report() {
+  jq -n --arg version "$IMAGE_VERSION" --arg available "$available" --arg notes "$notes" \
+    --arg state "$1" --arg checked "$checked" '{
+      version: $version, notes: $notes, state: $state,
+      available: (if $available == "" then null else $available end),
+      checkedAt: (if $checked == "" then null else $checked end)
+    }' > "$dir/status/new"
+  mv "$dir/status/new" "$dir/status/status.json"
+}
+
+case $request in
+  check)
+    report checking
+    # Ohne neue Version endet check-new mit einem Fehler und ohne Ausgabe.
+    if curl -fsSL -m 60 --retry 3 -o /dev/null "$source/SHA256SUMS"; then
+      available=$(/usr/lib/systemd/systemd-sysupdate check-new) || available=
+      notes=
+      [ -z "$available" ] || notes=$(curl -fsSL -m 60 "$source/NEUIGKEITEN.md") || notes=
+      checked=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+    fi
+    report idle
+    ;;
+  install)
+    report installing
+    if /usr/lib/systemd/systemd-sysupdate update; then
+      systemctl reboot
+    else
+      report failed
+      exit 1
+    fi
+    ;;
+esac

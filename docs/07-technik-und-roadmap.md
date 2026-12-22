@@ -4,15 +4,15 @@
 
 | Komponente | Empfehlung | Begründung |
 |-----------|------------|------------|
-| **Host-OS** | Debian-Basis, gebaut mit `mkosi`; A/B-Updates via RAUC oder `systemd-sysupdate`; Btrfs-Datenpartition | Breite Hardware-Unterstützung, bewährte Update-Mechanik, Snapshots |
+| **Host-OS** | Debian-Basis, gebaut mit `mkosi`; A/B-Updates mit `systemd-sysupdate`; Btrfs-Datenpartition | Breite Hardware-Unterstützung, bewährte Update-Mechanik, Snapshots |
 | **Arbeitsplätze** | **Incus** (System-Container, optional VMs) auf Btrfs | Fühlt sich wie ein eigener Rechner an, Snapshots/Klone eingebaut, eine API für Container und VMs |
-| **Core & Erweiterungen** | Podman (rootless) + Quadlets (systemd) | Kein Daemon mit Root, sauber mit systemd integriert |
+| **Core & Erweiterungen** | Podman + Quadlets (systemd) | Kein Daemon mit Root, sauber mit systemd integriert |
 | **Supervisor** | **Rust** | Klein, sicher, langlebig; harte Sicherheitsgrenze |
 | **Core** | **TypeScript** (Node.js) auf Basis des **Claude Agent SDK** | **Gemeinsame Typen mit dem Frontend**: Objekt- und Widget-Schemas (zod) werden einmal definiert und in Core, Web, Apps und Tool-Definitionen genutzt. Das ist der stärkste Hebel für „Frontend und Backend synchron“ |
 | **Datenhaltung** | SQLite (WAL, eingebautes `node:sqlite`) + `sqlite-vec` für Embeddings + Volltextsuche (FTS5); Dateien für Wissen und Skills | Appliance-tauglich, ein File, einfaches Backup |
 | **Sync-Protokoll** | WebSocket, JSON-Patch, Revisions; später optional CRDT (Yjs) für Text | Einfach anzufangen, erweiterbar |
 | **Web-GUI** | React + Vite, Bausteine aus **shadcn/ui** (Radix + Tailwind CSS), Symbole von Lucide, Schrift Figtree, Karten mit Leaflet und OpenStreetMap; Farben aus `@jarvos/theme` als CSS-Variablen | Zugängliche, geprüfte Bausteine statt eigener; einheitliche Abstände und Höhen auf allen Seiten. Wiederverwendbar in PWA und Telegram Mini App |
-| **Apps** | Expo / React Native, mit nativen Modulen für Live Activities, Widgets, Share-Extension | Ein Team, zwei Plattformen, geteilte Widget-Logik |
+| **Apps** | Kleine native Hülle (iPhone: Swift, SwiftUI, WKWebView) um die Web-GUI des Geräts; Mitteilungen, Widgets und Live Activities kommen als native Teile dazu | Eine Oberfläche für alles, App und System passen immer zusammen |
 | **Avatar** | Prozedurales 3D-Wesen in **three.js** (WebGL), Fell per Shell-Texturing; in den Apps über `expo-gl`; 2D-Figur (SVG) ohne WebGL | Keine Modelldateien und keine 3D-Artists nötig, Farbe und Stimmungen direkt im Code; gleiches Aussehen überall; vorgerenderte Clips für Widgets & Co. |
 | **Browser im Arbeitsplatz** | Chromium mit `playwright-core`; Steuerung über eigene Tools (ARIA-Snapshot + Bildschirmfoto); später Stream via WebRTC (z. B. Neko/KasmVNC-artig) oder noVNC | Nativ, beobachtbar, übernehmbar |
 | **Mehrsprachigkeit** | Übersetzungsschlüssel im ICU-MessageFormat, gemeinsames Paket `packages/i18n`; Web/Apps mit i18next bzw. FormatJS, Supervisor (Rust) liest dieselben Dateien; Formatierung über `Intl` | Eine Quelle für alle Oberflächen; neue Sprache = neue Datei |
@@ -20,7 +20,7 @@
 | **Sprache** | Eine Pipeline auf dem Gerät für alle Kanäle: STT `faster-whisper`/`whisper.cpp`, TTS Piper, VAD Silero; austauschbar gegen Anthropic-Sprachdienste, sobald es sie gibt | Überall gleich, ohne Konto, Audio bleibt zuhause |
 | **Modelle** | Claude Opus 5.5 / Sonnet 5.5 / Haiku 5.5 über das Abo des Nutzers; Claude Code läuft im Hintergrund, gesteuert vom Agent SDK | Je Rolle empfohlen, im erweiterten Modus wählbar (siehe [Kapitel 3](03-agent-und-wissen.md#modelle-und-ki-anbieter)) |
 | **Kanäle** | Telegram zuerst (Bot API, Inline-Knöpfe, Sprachnachrichten), dann Matrix/Signal, E-Mail | Telegram hat die beste Bot-UX |
-| **Fernzugriff & Katalog** | Kleiner Projekt-Server: Weiterleitung Ende-zu-Ende-verschlüsselter Nachrichten (WebSocket), später Katalog. Ein Container, selbst betreibbar | Kein Tunnel, keine Bastelei, geringe Kosten |
+| **Fernzugriff & Katalog** | Kleiner Projekt-Server: Weiterleitung Ende-zu-Ende-verschlüsselter Bytes (WebSocket), später Katalog. Ein Container, selbst betreibbar | Keine Portfreigabe, keine Bastelei, geringe Kosten |
 
 ### Warum TypeScript und das Claude Agent SDK?
 
@@ -32,7 +32,7 @@
 
 ```
 jarv-os/
-├── os/                     # Image-Build (mkosi), RAUC-Konfiguration, Board-Support
+├── os/                     # Betriebssystem-Abbild (mkosi), Updates, Boot-Test
 ├── supervisor/             # Rust: Container, Secrets, Netz, Updates, Backups, Discovery
 ├── core/                   # TS: Gateway, Store (Event-Log), Wissen, Agent
 │   ├── agent/              # Anbindung an Claude (Agent SDK), Modellrollen, Werkzeuge, Prompt, Chat
@@ -48,15 +48,14 @@ jarv-os/
 │   ├── tunnel/             # Geräteschlüssel, Ende-zu-Ende-Handschlag, Protokoll des Projekt-Servers
 │   └── avatar/             # Zustandsmaschine, prozedurale 3D-Figur, Fell-Shader, Render-Pipeline für Clips
 ├── web/                    # Web-GUI / PWA / Telegram Mini App
-├── apps/mobile/            # Expo (iOS + Android), vorerst in parked/
+├── ios/                    # iPhone-App (Swift): Hülle um die Web-GUI mit eigenem Tunnel
 ├── workspace/              # Arbeitsplatz-Dienst (Befehle, Dateien, Browser, laufende Befehle mit jarvos-prompt); später Images für Zuhause und Werkbänke
 ├── relay/                  # Projekt-Server: Umzug früherer Assistenten, verschlüsselte Nachrichten zwischen App und Gerät, später Katalog
 ├── extensions/             # offizielle Integrationen, Kanäle, MCP-Pakete
 ├── skills/builtin/         # mitgelieferte Skills
 ├── evals/                  # Eval-Suite pro Anbieter/Modellrolle
 ├── scripts/                # Prüf- und Hilfsskripte (z. B. check_docs.py)
-├── parked/                 # Code auf Halde für spätere Vorhaben, nicht gebaut und nicht geprüft
-├── Dockerfile, compose.yaml # Jarv-OS ohne eigenes OS-Image auf jedem Linux
+├── Dockerfile, compose.yaml # Images von Core und Arbeitsplatz; Jarv-OS ohne eigenes Abbild auf jedem Linux
 ├── .github/workflows/      # CI: Format, Lint, Typen, Tests, Doku-Prüfung
 └── docs/
 ```
@@ -94,7 +93,7 @@ Stand: ✅ erledigt · ⏸ auf Halde · ⬜ offen
 - ✅ Ein Arbeitsplatz mit Shell und Dateien: eigener Debian-Container ohne Root-Rechte, Werkzeuge `run_command`, `list_files`, `read_file`, `write_file`, dazu Hintergrundprozesse; Ansicht „Arbeitsplatz“ mit Dateibrowser und Terminal, das live zeigt, was der Agent ausführt; Editor im erweiterten Modus, bewusst ohne eigene Shell. Im OS-Image tritt Incus an die Stelle des Containers.
 - ✅ Jarv meldet sich im Chat: proaktive Antworten mit Inhalt erscheinen als Mitteilung, die den Chat öffnet (Browser pro Gerät); stille Zeiten regelt das Gerät
 - ✅ Projekt-Server als Container: vermittelt den Umzug früherer Assistenten und reicht Ende-zu-Ende-verschlüsselte Nachrichten zwischen App und Gerät weiter
-- ⏸ Kopplung der App per QR-Code und die Gegenstelle im Core: gebaut, liegen mit der iOS-App auf Halde in `parked/`
+- ✅ Verschlüsselter Tunnel zwischen App und Core, zuhause direkt und unterwegs über den Projekt-Server; Kopplung per QR-Code
 - ✅ Diktat und Vorlesen im Web: Mikrofon im Chat, Vorlesen-Knopf an jeder Antwort, auf Wunsch automatisch; wählbar Whisper und Piper auf dem Gerät (Wyoming-Container im Compose-Betrieb) oder die Sprache des Browsers
 - ✅ Hintergrundarbeit: Helfer (Subagenten mit Sonnet 5.5) und Hintergrundprozesse im Arbeitsplatz, sichtbar im Arbeitsplatz unter „Wächter“
 - ✅ UI-Bausteine im Chat: Callout, Kennzahlen, Fortschritt, Liste, Schritte, Plaketten, Link-Karten, Balken, Akkordeon, Bild, Karte und Reiter als `ui`-Codeblock mitten in der Antwort, mit Textfassung für andere Kanäle
@@ -105,7 +104,7 @@ Stand: ✅ erledigt · ⏸ auf Halde · ⬜ offen
 - ✅ MCP-Server: Bibliothek aus der MCP Registry, eigene Server per Adresse oder Befehl, Abonnements mit Blitz-Symbol, von Jarv gebaute Server
 - ✅ Tresor im Core: Einträge mit mehreren Feldern verschlüsselt, Formular mit den nötigen Feldern im Chat, Übergabe an Befehle und Hintergrundprozesse als Umgebungsvariablen mit geschwärzter Ausgabe, Eintippen im Browser, Ansicht in den Einstellungen
 - ✅ Standard-Werkzeuge: Websuche und Seiten lesen (Claude Code), Chromium im Arbeitsplatz mit Werkzeugen zum Öffnen, Klicken und Tippen, Reiter „Desktop“ mit dem letzten Bildschirmfoto; Werkzeug-Sammlung `tools/` für Beiträge per Pull-Request, mitgeliefert Texterkennung (Tesseract)
-- ⏸ iOS-App (React Native/Expo) über SideStore: gebaut, liegt auf Halde in `parked/`
+- ✅ iPhone-App über SideStore, die die Web-GUI des Geräts zeigt
 - ✅ Web-App fürs Handy: installierbar, auf Android mit Knopf, auf dem iPhone mit Anleitung
 - ✅ Skill-Katalog: Skills von Anthropic und OpenAI lesen und bewusst übernehmen (mit Quelle, aktualisierbar), Suche für den Agenten
 - ✅ Umzugsdienst mit Einmalpasswort, Dateiübertragung und automatischem oder manuellem Abschluss. Öffentlicher Betrieb erst mit konfiguriertem Projektserver.
@@ -131,8 +130,9 @@ Stand: ✅ erledigt · ⏸ auf Halde · ⬜ offen
 *Ziel: Flashen, starten, fertig.*
 
 - Supervisor in Rust (übernimmt Container, Secrets, Updates aus dem Prototyp)
-- Image-Builds: VM (Proxmox/qcow2, OVA), x86-generic, Raspberry Pi 5
-- A/B-Updates, Backups, Snapshots, Werkbänke
+- ✅ VM-Abbild (qcow2) mit A/B-Updates aus der Oberfläche
+- Abbilder für x86-Mini-PCs und Raspberry Pi 5
+- Backups, Snapshots, Werkbänke
 - Tresor (optional nutzbar) + Proxy für das Claude-Token
 - Discovery + Integrationen: **Home Assistant** (Tools, Events, Ortskunde, Widgets), E-Mail (IMAP/SMTP), CalDAV
 - Onboarding-Assistent komplett (Discovery, App-Kopplung, Stimme)
