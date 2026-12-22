@@ -74,7 +74,7 @@ flowchart TB
 Es gibt **eine Version für alles** (Kalenderversion in `os/mkosi.version`). Ändert sich irgendein Teil, etwa der Core, Whisper oder der Kernel, entsteht ein neues Gesamtabbild, und die Oberfläche zeigt ein einziges Update.
 
 1. Die CI baut das Abbild, startet es in einer VM, prüft es von innen und veröffentlicht es als GitHub-Release, sobald `main` eine neue Version nennt. GitHub nimmt je Datei höchstens 2 GB; passt das gepackte Abbild nicht mehr darunter, liefert es der Projekt-Server aus, statt dass Teile wegfallen. Was neu ist, steht in `os/NEUIGKEITEN.md`.
-2. Das Gerät sucht täglich mit `systemd-sysupdate` nach einer neuen Version. Dateien werden per HTTPS geladen und gegen ihre Prüfsummen geprüft.
+2. Das Gerät sucht kurz nach dem Start und dann alle sechs Stunden mit `systemd-sysupdate` nach einer neuen Version. Dateien werden per HTTPS geladen und gegen ihre Prüfsummen geprüft.
 3. Auf Knopfdruck schreibt es die neue Version auf den freien Systemplatz und startet neu.
 4. Beim Start prüft `jarvos-health.service`, ob Core und Arbeitsplatz antworten. Gelingt das in drei Versuchen nicht, startet das Gerät wieder die bisherige Version.
 

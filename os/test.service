@@ -13,6 +13,8 @@ ExecStart=systemctl is-active jarvos-health.service
 ExecStart=sh -exc 'for name in jarvos workspace whisper piper; do podman ps --format "{{.Names}}" | grep -qx "$$name"; done'
 ExecStart=curl -fsS http://127.0.0.1/auth/status
 ExecStart=podman exec jarvos node -e "fetch('http://workspace:7070/health').then((r) => process.exit(r.ok ? 0 : 1))"
+# Die laufende Version steht schon vor der ersten Suche fest.
+ExecStart=jq -e .version /run/jarvos/system/status/status.json
 # Der Core liest den Zustand des Systems und kann Aufträge ablegen, mehr nicht.
 ExecStart=/usr/lib/jarvos/update check
 ExecStart=podman exec jarvos sh -exc 'cat /run/jarvos-system/status/status.json; touch /run/jarvos-system/requests/check; ! touch /run/jarvos-system/status/x'

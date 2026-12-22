@@ -1,5 +1,6 @@
 #!/bin/sh
-# Sucht nach einem Update (check) oder installiert es (install). Der Core sieht nur den Zustand
+# Nennt beim Start die laufende Version (start), sucht nach einem Update (check) oder installiert
+# es (install). Der Core sieht nur den Zustand
 # in status/ und legt Aufträge in requests/ ab; hier entscheidet sich, was daraus wird.
 set -eu
 request=$1
@@ -26,6 +27,9 @@ report() {
 }
 
 case $request in
+  start)
+    report idle
+    ;;
   check)
     report checking
     # Ohne neue Version endet check-new mit einem Fehler und ohne Ausgabe.

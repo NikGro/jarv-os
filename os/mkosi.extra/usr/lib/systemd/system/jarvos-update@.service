@@ -7,3 +7,6 @@ After=network-online.target
 Type=oneshot
 ExecStart=/usr/lib/jarvos/update %i
 TimeoutStartSec=2h
+
+[Install]
+WantedBy=multi-user.target
