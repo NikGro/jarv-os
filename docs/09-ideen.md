@@ -6,10 +6,7 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. **Jet
 
 - **Stimmen anhören:** Es gibt nur noch „Warm“ und „Klar“, beide aus den natürlichsten Piper-Modellen. Ob sie freundlich genug klingen, muss ein Mensch entscheiden; sonst eine andere Sprachausgabe suchen.
 - **ChatGPT und Gemini mit echten Konten erproben:** Die Anmeldung und die Läufe sind bisher nur mit nachgestellten Antworten getestet.
-- **Umstellung auf den produktiven Betrieb**, in dieser Reihenfolge:
-  1. **Projekt-Server** unter eigener Subdomain öffentlich erreichbar machen (DNS und Zertifikat).
-  2. **Jarv-OS als VM** auf der Synology statt als Container; die Daten der heutigen Installation ziehen mit um.
-  3. **iPhone-App** auf einem echten iPhone erproben.
+- **iPhone-App auf einem echten iPhone erproben:** Installieren über SideStore, zuhause und unterwegs. Der Tunnel ist bisher nur auf einem Mac gegen Core und Projekt-Server geprüft.
 
 ## Zukunft
 

@@ -62,7 +62,7 @@ Die vollständige geplante Struktur steht in [Kapitel 7](docs/07-technik-und-roa
 
 ## Ausprobieren
 
-**Als Betriebssystem in einer VM:** Das neueste [Release](https://github.com/NikGro/jarv-os/releases/latest) enthält ein fertiges VM-Abbild (`jarv-os_<version>.qcow2.xz`, entpacken mit `xz -d`). Die VM braucht UEFI, 4 GB Arbeitsspeicher und 64 GB Platz. Nach dem Start erreicht man sie unter `http://jarv-os.local`. Updates kommen als eines für alles unter **Einstellungen → Updates**; startet eine neue Version nicht sauber, kehrt das Gerät zur bisherigen zurück.
+**Als Betriebssystem in einer VM:** Das neueste [Release](https://github.com/NikGro/jarv-os/releases/latest) enthält ein fertiges VM-Abbild (`jarv-os_<version>.qcow2.xz`, entpacken mit `xz -d`). Die VM braucht UEFI, 4 GB Arbeitsspeicher und 64 GB Platz. Auf einer Synology importiert man es im Virtual Machine Manager als Festplatten-Image und wählt beim Anlegen der VM die Firmware UEFI. Nach dem Start erreicht man sie unter `http://jarv-os.local`. Updates kommen als eines für alles unter **Einstellungen → Updates**; startet eine neue Version nicht sauber, kehrt das Gerät zur bisherigen zurück.
 
 **Auf jedem Linux mit Docker:**
 
@@ -119,8 +119,6 @@ Der Core speichert seine Daten in `core/data/` (änderbar mit `JARVOS_DATA_DIR`)
 ## Tests und Betrieb
 
 Für den vollständigen Testlauf sind jq und Chromium erforderlich. Setze JARVOS_CHROMIUM auf den absoluten Browserpfad. Nach pnpm check und pnpm build startet im Verzeichnis workspace der Befehl node --import tsx scripts/check-ui.js den UI-Test mit synthetischen Daten. Der Port 8080 auf Loopback muss frei sein.
-
-Für die Synology liegt die Vorlage scripts/aktualisieren.sh neben dem auszucheckenden Ordner quelle am Installationsort. Sie wartet auf die erfolgreiche Push-Prüfung für den konkreten Main-Commit. Die Images werden lokal aus diesem Stand gebaut. Änderungen an Compose erfordern eine separat geprüfte Prüfsumme im installierten Skript. Vorherige Images ersetzen keine Datensicherung. Vor Änderungen am Datenformat die gestoppten Dienste und ihre Volumes gemeinsam sichern. Beim Rücksprung auch das passende Datenformat wiederherstellen.
 
 Der Core übernimmt beim Start weiterhin ältere Einzelkonto-Zugänge, früheres Nutzerwissen, Regeln und Notizbuch, alte Auslöser sowie das frühere Archiv-Schema. Die vorherige produktive Revision `4d8dc89` ist ein getesteter Ausgangspunkt. Für weiter zurückliegende Stände gilt die Unterstützung für diese bekannten Datenformate.
 
