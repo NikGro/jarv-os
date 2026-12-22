@@ -65,4 +65,4 @@ jobs:
             exit 0
           fi
           python3 ios/sidestore_source.py ios/build/Jarv-OS.ipa "$GITHUB_REPOSITORY" > sidestore-source.json
-          gh release upload ios ios/build/Jarv-OS.ipa sidestore-source.json --clobber
+          gh release upload ios ios/build/Jarv-OS.ipa ios/build/start/*.png sidestore-source.json --clobber

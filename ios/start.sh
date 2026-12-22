@@ -19,6 +19,6 @@ sleep 20
 for mode in light dark; do
   xcrun simctl ui "$phone" appearance "$mode"
   sleep 3
-  xcrun simctl io "$phone" screenshot "build/start/$mode.png"
+  xcrun simctl io "$phone" screenshot "build/start/start-$mode.png"
 done
 xcrun simctl spawn "$phone" launchctl list | grep org.jarvos.app

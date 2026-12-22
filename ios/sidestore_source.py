@@ -4,7 +4,7 @@
 Aufruf: python3 ios/sidestore_source.py <ipa> <owner/repo> > sidestore-source.json
 
 SideStore liest sie unter https://github.com/<owner/repo>/releases/download/ios/sidestore-source.json
-und lädt die .ipa aus derselben Veröffentlichung.
+und lädt die .ipa und die Bilder (ios/start.sh) aus derselben Veröffentlichung.
 """
 
 import json
@@ -31,6 +31,7 @@ def source(ipa: Path, repo: str) -> dict:
                 "localizedDescription": "Dein persönlicher Agent auf dem iPhone, zuhause und unterwegs.",
                 "iconURL": icon,
                 "tintColor": "e4540b",
+                "screenshots": [f"{release}/start-{mode}.png" for mode in ("light", "dark")],
                 "versions": [
                     {
                         "version": VERSION,
