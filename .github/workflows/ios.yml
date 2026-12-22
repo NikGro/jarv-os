@@ -18,7 +18,8 @@ permissions:
 
 jobs:
   app:
-    runs-on: macos-latest
+    # Intel: Auf die Macs mit Apple-Chip wartet man bei GitHub oft vergeblich.
+    runs-on: macos-15-intel
     permissions:
       contents: write
     steps:
