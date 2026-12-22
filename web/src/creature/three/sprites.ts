@@ -1,11 +1,16 @@
-import { CanvasTexture } from 'three';
+import { CanvasTexture, RepeatWrapping } from 'three';
 
 // Kleine Bilder für Begleitzeichen, zur Laufzeit auf eine Leinwand gezeichnet.
 
-function spriteTexture(draw: (ctx: CanvasRenderingContext2D, size: number) => void): CanvasTexture {
+/** Gezeichnet wird immer auf 128 × 128; `pixels` bestimmt, wie fein das Bild wird. */
+function spriteTexture(
+  draw: (ctx: CanvasRenderingContext2D, size: number) => void,
+  pixels = 128,
+): CanvasTexture {
   const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 128;
+  canvas.width = canvas.height = pixels;
   const ctx = canvas.getContext('2d');
+  ctx?.scale(pixels / 128, pixels / 128);
   if (ctx) draw(ctx, 128);
   return new CanvasTexture(canvas);
 }
@@ -20,25 +25,46 @@ export function letterTexture(letter: string) {
   });
 }
 
-export function workScreenTexture() {
+/** Rahmen und Glas des Bildschirms, durch den die Augen sichtbar bleiben. */
+export function screenTexture() {
   return spriteTexture((ctx) => {
-    ctx.fillStyle = 'rgba(7, 42, 60, 0.62)';
+    ctx.shadowColor = '#5fe0f5';
+    ctx.shadowBlur = 7;
+    ctx.fillStyle = 'rgba(24, 116, 146, 0.34)';
     ctx.strokeStyle = '#8ee6f2';
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.roundRect(4, 22, 120, 84, 11);
+    ctx.roundRect(8, 8, 112, 112, 12);
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = '#b7f4ff';
-    for (const [y, indent, width] of [
-      [40, 0, 62],
-      [52, 8, 77],
-      [64, 8, 54],
-      [76, 15, 58],
-      [88, 0, 39],
-    ] as const)
-      ctx.fillRect(17 + indent, y, width, 3);
-  });
+  }, 256);
+}
+
+/** Codezeilen, die sich nahtlos wiederholen, damit sie durchlaufen können. */
+export function codeTexture() {
+  const texture = spriteTexture((ctx, size) => {
+    const lines = [
+      [0, 30, 22],
+      [10, 44, 18],
+      [10, 20, 40],
+      [20, 52, 0],
+      [20, 26, 30],
+      [10, 16, 0],
+      [0, 40, 26],
+      [10, 58, 12],
+      [0, 14, 0],
+    ] as const;
+    const step = size / lines.length;
+    lines.forEach(([indent, first, second], i) => {
+      const y = (i + 0.5) * step - 2;
+      ctx.fillStyle = '#b7f4ff';
+      ctx.fillRect(8 + indent, y, first, 4);
+      ctx.fillStyle = '#ffd98a';
+      ctx.fillRect(14 + indent + first, y, second, 4);
+    });
+  }, 256);
+  texture.wrapT = RepeatWrapping;
+  return texture;
 }
 
 export function starTexture() {

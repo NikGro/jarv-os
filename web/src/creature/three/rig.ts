@@ -11,23 +11,19 @@ import {
   TorusGeometry,
   Vector3,
   type Object3D,
+  type Texture,
 } from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { createAccessory, fabric, wool } from '@/creature/three/accessories';
 import { createFur, type Fur } from '@/creature/three/fur';
 import { defaultLook, type RigLook } from '@/creature/three/look';
-import {
-  createAccessory,
-  createEyes,
-  createGlasses,
-  disposeTree,
-  fabric,
-  furMeshes,
-} from '@/creature/three/parts';
+import { createEyes, createGlasses, disposeTree, furMeshes } from '@/creature/three/parts';
 import {
   bulbTexture,
+  codeTexture,
   letterTexture,
   starTexture,
-  workScreenTexture,
+  screenTexture,
 } from '@/creature/three/sprites';
 import { FACE_FUR, placeFacing, Surface, textures } from '@/creature/three/surface';
 
@@ -41,7 +37,8 @@ export interface Rig {
   gaze: Group;
   eyes: Group[];
   loadingEyes: Object3D[];
-  workScreen: Sprite;
+  /** Durchscheinender Bildschirm vor den Augen; über ihn läuft Code. */
+  workScreen: { group: Group; frame: Sprite; code: Sprite };
   eyesClosed: Object3D;
   eyesHappy: Object3D;
   brows: Object3D;
@@ -125,12 +122,20 @@ export function createRig(look: RigLook = defaultLook): Rig {
     gaze.add(placeFacing(mount, spot.position, spot.normal));
     return arc;
   });
-  const workScreen = new Sprite(
-    new SpriteMaterial({ map: workScreenTexture(), transparent: true, depthWrite: false }),
-  );
-  workScreen.position.set(0, face.y - 0.14, 1.17);
-  workScreen.scale.set(0.85, 0.85, 1);
-  body.add(workScreen);
+  const screenPart = (map: Texture, scale: [number, number], order: number) => {
+    const part = new Sprite(new SpriteMaterial({ map, transparent: true, depthWrite: false }));
+    part.scale.set(...scale, 1);
+    part.renderOrder = order;
+    return part;
+  };
+  const workScreen = {
+    group: new Group(),
+    frame: screenPart(screenTexture(), [1.12, 0.78], 1),
+    code: screenPart(codeTexture(), [0.94, 0.6], 2),
+  };
+  workScreen.group.position.set(0, face.y, 1.2);
+  workScreen.group.add(workScreen.frame, workScreen.code);
+  body.add(workScreen.group);
   const pair = (points: (x: number, y: number, side: number) => [number, number][]) => {
     const group = new Group();
     for (const [i, [x, y]] of centers.entries()) {
@@ -162,8 +167,9 @@ export function createRig(look: RigLook = defaultLook): Rig {
 
   // Extras
   const trim = fabric('#4f7bd9');
+  const yarn = wool('#4f7bd9');
   for (const item of look.accessories)
-    body.add(createAccessory(item, surface, { trim, color: look.accessoryColor }));
+    body.add(createAccessory(item, surface, { trim, wool: yarn, color: look.accessoryColor }));
 
   // Begleitzeichen über und neben dem Kopf
   const peak = surface.peak + surface.furLength;
@@ -274,8 +280,9 @@ export function createRig(look: RigLook = defaultLook): Rig {
       const light = seen.l < 0.22;
       dark.color.set(light ? '#f1ece4' : eyeColor);
       ink.color.set(light ? '#f1ece4' : '#160f0c');
-      if (look.accessoryColor) trim.color.set(look.accessoryColor);
-      else trim.color.setHSL(opposite, 0.55, 0.55);
+      for (const cloth of [trim, yarn])
+        if (look.accessoryColor) cloth.color.set(look.accessoryColor);
+        else cloth.color.setHSL(opposite, 0.55, 0.55);
     },
     setShells(count) {
       for (const { shellGeometry, uniforms } of fur) {

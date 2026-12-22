@@ -10,14 +10,12 @@ const TIMEOUT_MS = 120_000;
 const CHUNK_BYTES = SPEECH_SAMPLE_RATE * 2;
 
 /**
- * Piper-Stimmen je Stimme des Wesens und Sprache; Piper lädt eine Stimme beim ersten Gebrauch.
- * Andere Sprachen nutzen die Standardstimme des Dienstes.
+ * Piper-Stimmen je Stimme des Wesens und Sprache, nur aus natürlich klingenden Modellen. Piper
+ * lädt eine Stimme beim ersten Gebrauch. Andere Sprachen nutzen die Standardstimme des Dienstes.
  */
 const voices: Record<CreatureVoice, Record<string, string>> = {
-  warm: { de: 'de_DE-thorsten-high', en: 'en_US-ryan-medium' },
-  clear: { de: 'de_DE-kerstin-medium', en: 'en_US-lessac-medium' },
-  bright: { de: 'de_DE-thorsten_emotional-medium', en: 'en_US-amy-medium' },
-  deep: { de: 'de_DE-thorsten-medium', en: 'en_GB-alan-medium' },
+  warm: { de: 'de_DE-thorsten-high', en: 'en_US-ryan-high' },
+  clear: { de: 'de_DE-kerstin-medium', en: 'en_US-lessac-high' },
 };
 
 export interface SpeechOptions {
@@ -108,14 +106,7 @@ export class Speech {
           type: 'synthesize',
           data: {
             text,
-            ...(name
-              ? {
-                  voice: {
-                    name,
-                    ...(name === 'de_DE-thorsten_emotional-medium' ? { speaker: 'amused' } : {}),
-                  },
-                }
-              : {}),
+            ...(name ? { voice: { name } } : {}),
           },
         },
       ],

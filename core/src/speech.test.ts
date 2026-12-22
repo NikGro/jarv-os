@@ -75,14 +75,8 @@ describe('Sprach-Pipeline', () => {
     expect(clear.subarray(44, 44 + 'de_DE-kerstin-medium'.length).toString()).toBe(
       'de_DE-kerstin-medium',
     );
-    expect((await speech.synthesize('Hallo', 'de', 'bright')).subarray(44).toString()).toContain(
-      'de_DE-thorsten_emotional-medium',
-    );
-    expect((await speech.synthesize('Hallo', 'de', 'deep')).subarray(44).toString()).toContain(
-      'de_DE-thorsten-medium',
-    );
-    const deep = await speech.synthesize('Hello', 'en-GB', 'deep');
-    expect(deep.subarray(44).toString('utf8', 0, 17)).toBe('en_GB-alan-medium');
+    const english = await speech.synthesize('Hello', 'en-GB', 'clear');
+    expect(english.subarray(44).toString()).toContain('en_US-lessac-high');
   });
 
   it('meldet fehlende und nicht erreichbare Dienste', async () => {
@@ -134,7 +128,7 @@ describe('Sprach-Pipeline', () => {
       body: JSON.stringify({ text: 'Hello', language: 'en', voice: 'clear' }),
     });
     expect(spoken.headers.get('content-type')).toBe('audio/wav');
-    expect((await spoken.arrayBuffer()).byteLength).toBe(44 + 'en_US-lessac-medium'.length + 10);
+    expect((await spoken.arrayBuffer()).byteLength).toBe(44 + 'en_US-lessac-high'.length + 10);
 
     const invalid = await fetch(`${origin}${SPEECH_SYNTHESIZE_PATH}`, {
       method: 'POST',

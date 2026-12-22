@@ -20,9 +20,9 @@ export type SpeechEngine = z.infer<typeof SpeechEngine>;
 
 /**
  * Die Stimme des Wesens beim Vorlesen über Jarv-OS, je Sprache eine passende Piper-Stimme:
- * `warm` und `deep` männlich, `clear` und `bright` weiblich.
+ * `warm` männlich, `clear` weiblich.
  */
-export const CREATURE_VOICES = ['warm', 'clear', 'bright', 'deep'] as const;
+export const CREATURE_VOICES = ['warm', 'clear'] as const;
 export const CreatureVoice = z.enum(CREATURE_VOICES);
 export type CreatureVoice = z.infer<typeof CreatureVoice>;
 

@@ -224,7 +224,8 @@ class Stage {
       const reach = Math.max(window.innerWidth, window.innerHeight) / 2;
       look = { x: Math.max(-1, Math.min(1, dx / reach)), y: Math.max(-1, Math.min(1, dy / reach)) };
     }
-    const dt = Math.min((now - entry.last) / 1000, 0.1);
+    // Das erste Bild trägt die Zeit seines Beginns und kann vor der Anmeldung liegen
+    const dt = Math.min(Math.max(now - entry.last, 0) / 1000, 0.1);
     entry.last = now;
     updatePose(entry.pose, this.#rig, { mood, now, dt, look, motion, cue });
     this.#rig.setShells(shellsFor(rect.width));
