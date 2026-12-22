@@ -11,8 +11,8 @@ swiftc -swift-version 5 -parse-as-library -o "$work/test" \
   ios/Sources/Pairing.swift ios/Sources/Session.swift ios/Sources/Link.swift \
   ios/Sources/Tunnel.swift ios/Tests/TunnelTest.swift
 
-node --import tsx relay/src/main.ts & relay=$!
-node --import tsx core/src/main.ts & core=$!
+(cd relay && exec node --import tsx src/main.ts) & relay=$!
+(cd core && exec node --import tsx src/main.ts) & core=$!
 trap 'kill $relay $core' EXIT
 for _ in $(seq 30); do
   curl -fsS http://127.0.0.1:8940/health && break
