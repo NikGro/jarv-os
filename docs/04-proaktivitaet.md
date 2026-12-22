@@ -6,7 +6,7 @@ Proaktive Nachrichten wirken oft „dumm“, wenn sie in einer frischen, leeren 
 
 > **Aufgaben-Wächter, Zeitpläne und Ereignis-Auslöser lösen ihre Antwort im Chat aus**, mit dem aktuellen, frischen Kontext.
 
-- **Chat:** Jede Person hat genau einen, fest und dauerhaft (siehe [Chat und Projekte](05-oberflaeche-und-sync.md#chat-und-projekte)). Auslöser und Aufgaben gehören einer Person; ihre Ereignisse kommen in deren Chat. Was aus der Zeit vor den Konten niemandem gehört, gehört der ersten Person.
+- **Chat:** Es gibt genau einen, fest und dauerhaft (siehe [Chat und Projekte](05-oberflaeche-und-sync.md#chat-und-projekte)). Ereignisse von Auslösern und Aufgaben kommen dorthin.
 - Ein Auslöser erscheint dort als kleine **Ereigniskarte** (z. B. `⏰ Zeitplan: Morgenbriefing` oder `✉️ Neue Mail von Stadtwerke`), und der Agent antwortet direkt darunter, so als hätte man ihm gerade etwas gesagt.
 - **Läuft gerade ein Gespräch**, wartet das Ereignis, bis der Agent seine aktuelle Antwort fertig hat, und kommt dann dran. Dringendes (z. B. Wasseralarm) darf sofort dazwischen.
 - **Größere Arbeit** (eine lange Recherche, ein Build, ein Bericht) gibt der Agent an **Helfer** ab, die parallel arbeiten, oder startet sie als **Hintergrundprozess**. Ist ein Prozess fertig, kommt sein Ergebnis als Ereignis zurück ins Gespräch, und der Agent formuliert die Nachricht mit dem aktuellen Kontext. Kurz gesagt: Die Arbeit läuft im Hintergrund, die Antwort kommt im Gespräch.
@@ -28,12 +28,14 @@ Jeder Auslöser (**umgesetzt**) hat genau **einen Anlass**: eine **Zeit**, einen
 
 ### Zeit
 
-Einmalig oder wiederkehrend („Werktags 7:00 Morgenbriefing“, „In 2 Stunden“, „Alle 30 Minuten“). Der Agent legt sie selbst an (`create_schedule`), wenn er gebeten wird oder etwas für später zusagt; seine Anweisungen verbieten ihm, ein Wiederkommen zu versprechen, ohne einen Zeitplan oder eine eigene Aufgabe dafür anzulegen. Alle stehen unter „Auslöser“, wo man sie auch selbst anlegt, pausiert und löscht.
+Einmalig (nie in der Vergangenheit) oder wiederkehrend („Werktags 7:00 Morgenbriefing“, „In 2 Stunden“, „Alle 30 Minuten“). Der Agent legt sie selbst an (`create_schedule`), wenn er gebeten wird oder etwas für später zusagt; seine Anweisungen verbieten ihm, ein Wiederkommen zu versprechen, ohne einen Zeitplan oder eine eigene Aufgabe dafür anzulegen. Alle stehen unter „Auslöser“, wo man sie auch selbst anlegt, pausiert und löscht.
 
 - **Arten:** einmal zu einem Zeitpunkt; täglich zu einer Uhrzeit an gewählten Wochentagen; in festem Abstand (ab 5 Minuten). Im erweiterten Modus lassen sich Zeitpläne als Cron-Ausdruck mit fünf Feldern anlegen und bearbeiten.
-- **Zeitzone:** Uhrzeiten gelten in der Zeitzone von Jarv-OS. Die übernimmt die Web-GUI beim ersten Öffnen aus dem Browser; ändern lässt sie sich in den Einstellungen. Die Sommerzeit wird beachtet.
+- **Zeitzone:** Uhrzeiten gelten in der Zeitzone von Jarv-OS. Die übernimmt die Web-GUI beim ersten Öffnen aus dem Browser; ändern lässt sie sich in den Einstellungen. Bei der Zeitumstellung läuft ein Auslöser genau einmal.
 - **Nächster Lauf:** Den berechnet der Core und speichert ihn am Zeitplan, damit alle Geräte ihn zeigen. Ein einmaliger Zeitplan bleibt bis zum Ende seines Ablaufs aktiv und wird dann gelöscht. Abstände zählen ab der Erstellung, damit ein Neustart sie nicht verschiebt.
 - **Verpasst:** War der Core aus, wird ein Lauf nachgeholt, wenn er höchstens eine Stunde her ist. Ältere werden übersprungen, damit nach einem langen Ausfall nicht alles auf einmal kommt.
+- **Läuft der vorige Lauf noch**, wird der Zeitpunkt übersprungen und am Auslöser vermerkt.
+- **Gebündelt:** Aufträge aus derselben Minute für dasselbe Gespräch bekommt der Agent in einem Modelllauf. Ein einzelner behält seinen Titel und den Bezug zum Auslöser; von Hand gestartete laufen direkt. Wartende Aufträge liegen verschlüsselt vor und überstehen einen Neustart.
 - **Prüfen ohne Modell:** Der Ablauf eines Zeitplans kann selbst nachsehen und nur bei Neuigkeiten wecken, etwa „alle 30 Minuten: ist das Paket da?“.
 
 ### Webhook
@@ -56,7 +58,7 @@ Ein **Skript-Auslöser** hält einen lang laufenden Befehl im Arbeitsplatz am La
 Schlägt ein Auslöser an, startet der Core seinen Ablauf im Arbeitsplatz, in einer Login-Shell im Zuhause des Agenten. Der Inhalt des Ereignisses steht in `$JARVOS_PAYLOAD`: der Body des Webhooks, die neuen Zeilen des Skripts, bei Zeitplänen nichts.
 
 - **Wecken:** Nur `jarvos-prompt "Auftrag" ["Daten"]` weckt den Agenten. Der Auftrag kommt als Ereignis in den Chat, die Daten (ohne eigene: der Inhalt des Ereignisses) hängen als nicht vertrauenswürdige Daten daran, nie als Anweisung. Ein Ablauf darf `jarvos-prompt` beliebig oft aufrufen oder gar nicht. Was er sonst ausgibt, bleibt im Arbeitsplatz.
-- **An den Ereignis-Wächter geben:** `jarvos-event ["Daten"]` (ohne Daten: der Inhalt des Ereignisses) weckt den Agenten nicht direkt, sondern reicht Neues an den [Ereignis-Wächter](#der-ereignis-wächter) der Person, mit dem Titel des Auslösers als Quelle. So überwacht der Agent Dienste, die ein Skill anbindet (etwa ein Postfach ohne eigene Verbindung), und es gelten dieselben Regeln und derselbe Abstand wie für die verbundenen Konten.
+- **An den Ereignis-Wächter geben:** `jarvos-event ["Daten"]` (ohne Daten: der Inhalt des Ereignisses) weckt den Agenten nicht direkt, sondern reicht Neues an den [Ereignis-Wächter](#der-ereignis-wächter), mit dem Titel des Auslösers als Quelle. So überwacht der Agent Dienste, die ein Skill anbindet (etwa ein Postfach ohne eigene Verbindung), und es gelten dieselben Entscheidungen wie für die verbundenen Konten.
 - **Frei kombinieren:** Filtern (`[ -n "$x" ] || exit 0`), warten (`sleep 1200`), Daten holen, mit einem früheren Stand in einer Datei vergleichen. Alles davor läuft ohne Modell und ohne Tokens.
 - **Grenzen:** Ein Ablauf läuft höchstens 24 Stunden, von jedem Auslöser höchstens drei gleichzeitig; ein weiteres Ereignis fällt dann weg und steht als Fehler am Auslöser. Schaltet man den Auslöser aus oder löscht ihn, enden seine laufenden Abläufe. Ein Neustart von Jarv-OS beendet sie ebenfalls; ein wartendes `sleep` geht dabei verloren.
 - **Fehler:** Endet der Ablauf mit einem Exit-Code ungleich 0, steht der Grund (die letzten Zeilen) am Auslöser, bis ein Lauf gelingt.
@@ -87,7 +89,7 @@ jarvos-prompt "Der Paketstatus hat sich geändert. Sag Bescheid, wenn es zugeste
 
 ## Verbindungen und Ereignis-Wächter
 
-Unter „Skills & Tools → Werkzeuge“ verbindet jede Person ihre Konten (**umgesetzt**). Jede Verbindung gehört der Person, die sie einrichtet; andere sehen sie nicht. Verbindungen, Knöpfe zum Verbinden und die Werkzeuge der Konten tragen die offiziellen Logos der Anbieter, wie in den Konnektorenlisten anderer KI-Anbieter: das „G“ von Google, die vier Felder von Microsoft und die Wolke von iCloud.
+Unter „Skills & Tools → Werkzeuge“ verbindet man seine Konten (**umgesetzt**). Verbindungen, Knöpfe zum Verbinden und die Werkzeuge der Konten tragen die offiziellen Logos der Anbieter, wie in den Konnektorenlisten anderer KI-Anbieter: das „G“ von Google, die vier Felder von Microsoft und die Wolke von iCloud.
 
 | Anbieter | Dienste | Anmeldung |
 |----------|---------|-----------|
@@ -95,18 +97,22 @@ Unter „Skills & Tools → Werkzeuge“ verbindet jede Person ihre Konten (**um
 | **Microsoft** | Outlook-Mail, Outlook-Kalender, Microsoft To Do (alle Listen; neue Aufgaben landen in der Standardliste) | Gerätecode: Jarv-OS zeigt einen Code, man gibt ihn auf der Seite von Microsoft ein |
 | **iCloud** | iCloud-Kalender, Apple Erinnerungen (CalDAV) | Apple-ID und app-spezifisches Passwort, das Jarv-OS beim Verbinden gleich prüft |
 
-- **Werkzeuge des Agenten:** `list_calendar_events`, `create_calendar_event`, `search_mail`, `read_mail`, `draft_mail`, `list_reminders`, `add_reminder`, `complete_reminder`. Mails liest er und legt **Entwürfe** an; abschicken tut die Person selbst. Erinnerungen aus den Konten sind die Liste der Person: Der Agent übernimmt sie nicht als eigene Aufgaben, sondern überlegt, bei welchen er helfen könnte (recherchieren, Entwürfe, Vorbereitung), und bietet das an. So steht es in der Beschreibung von `list_reminders` und im Systemprompt. Ohne passende Verbindung antworten die Werkzeuge mit einem Link auf die Verbindungen, den der Agent weitergibt; im Systemprompt stehen die verbundenen Konten der Person und die Stufe der Proaktivität.
+- **Werkzeuge des Agenten:** `list_calendar_events`, `create_calendar_event`, `search_mail`, `read_mail`, `draft_mail`, `list_reminders`, `add_reminder`, `complete_reminder`. Mails liest er und legt **Entwürfe** an; abschicken tut die Person selbst. Erinnerungen aus den Konten sind die Liste der Person: Der Agent übernimmt sie nicht als eigene Aufgaben, sondern überlegt, bei welchen er helfen könnte (recherchieren, Entwürfe, Vorbereitung), und bietet das an. So steht es in der Beschreibung von `list_reminders` und im Systemprompt. Ohne passende Verbindung antworten die Werkzeuge mit einem Link auf die Verbindungen, den der Agent weitergibt; im Systemprompt stehen die verbundenen Konten und die Stufe der Proaktivität.
 - **Abholen:** Jede Minute fragt der Core jedes Konto, was seit dem letzten Mal neu ist: neue Mails im Posteingang, neue oder geänderte Termine und neue Erinnerungen. Für Erinnerungen kennen die Anbieter keine gemeinsame Änderungsabfrage; der Core vergleicht deshalb die offenen Erinnerungen mit kurzen Marken vom letzten Mal. Beim ersten Mal merkt er sich nur den Stand. Auf Push der Anbieter verzichtet Jarv-OS bewusst: Es bräuchte eine öffentliche HTTPS-Adresse, bei Google zusätzlich Pub/Sub, bei Microsoft Abos, die sich laufend verlängern müssen, und bei iCloud gibt es keins. Schlägt das fehl, steht die Verbindung mit dem Grund auf „Fehler“; das nächste Abholen versucht es wieder. Abgelaufene Zugänge erneuert er selbst.
 - **Neue Berechtigungen:** Die Kalenderliste bei Google (`calendar.calendarlist.readonly`) und Microsoft To Do (`Tasks.ReadWrite`) brauchen Berechtigungen, die ältere Verbindungen noch nicht haben. Bis man sie neu verbindet, bleibt es bei Google beim Hauptkalender und bei Microsoft bei Mail und Kalender.
 - **App-Registrierung:** Google und Microsoft verlangen eine registrierte App. Ihre Kennungen kommen über Umgebungsvariablen (`JARVOS_GOOGLE_CLIENT_ID`, `JARVOS_GOOGLE_CLIENT_SECRET`, `JARVOS_MICROSOFT_CLIENT_ID`, siehe README); fehlen sie, bietet die Oberfläche nur iCloud an und nennt, was fehlt.
 
 ### Der Ereignis-Wächter
 
-Was das Abholen findet und was Abläufe von Auslösern mit `jarvos-event` weitergeben, geht an den **Ereignis-Wächter**: einen Lauf mit Haiku 5.5 ohne Sitzung und ohne Charakter, mit fester Anweisung, die niemand umschreiben kann. Er hat nur eine Aufgabe: Für jeden Eintrag, den die Person bald wissen sollte, ruft er `notify_agent` mit einem Satz auf. Dabei gelten zuerst die [Regeln](03-agent-und-wissen.md#wissen-vier-feste-säulen-darunter-freiheit) der Person: Was eine Regel ausschließt („Mails von der Bank nicht melden“), meldet er nie, sodass der Agent dafür gar nicht erst geweckt wird. Nur dann weckt der Core den Hauptagenten im Chat der Person, mit den Sätzen als Auftrag und den neuen Einträgen als nicht vertrauenswürdige Daten. Der Hauptagent entscheidet mit seinem Wissen über die Person, ob er sich meldet, etwas tut oder still bleibt (`NOTHING_TO_REPORT`). Jeder Durchgang steht im Arbeitsplatz unter „Wächter“; Durchgänge ohne Meldung kommen nicht ins Journal.
+Was das Abholen findet und was Abläufe von Auslösern mit `jarvos-event` weitergeben, geht an den **Ereignis-Wächter**: einen Lauf mit Haiku 5.5 ohne Sitzung und ohne Charakter, mit fester Anweisung, die niemand umschreiben kann. Er hat nur eine Aufgabe: Für jeden Eintrag, den die Person bald wissen sollte, ruft er `notify_agent` mit einem Satz auf. Dabei gelten zuerst die [Entscheidungen](03-agent-und-wissen.md#wissen-charakter-über-dich-memory-und-entscheidungen) der Person: Was eine Entscheidung ausschließt („Mails von der Bank nicht melden“), meldet er nie, sodass der Agent dafür gar nicht erst geweckt wird. Nur dann weckt der Core den Hauptagenten im Chat, mit den Sätzen als Auftrag und den neuen Einträgen als nicht vertrauenswürdige Daten. Der Hauptagent entscheidet mit seinem Wissen über die Person, ob er sich meldet, etwas tut oder still bleibt (`NOTHING_TO_REPORT`). Jeder Durchgang steht im Arbeitsplatz unter „Wächter“; Durchgänge ohne Meldung kommen nicht ins Archiv.
 
-**Meldungen:** Der Ereignis-Wächter prüft je Person zusammen, was innerhalb derselben Minute eingegangen ist. Für wichtige Einträge weckt er den Hauptagenten mit einer **Sammelmeldung**. Sie nennt die Hinweise mit ihrer Quelle und hängt die Einträge an. Wartende Prüfungen und Meldungen werden verschlüsselt gespeichert. Ein nach einem Neustart erneut übergebener Connector-Batch wird am Eingang wiedererkannt. Der Wächter speichert das Ergebnis einer Prüfung gemeinsam mit dem Entfernen ihres Eingangs. Beim anschließenden Eintrag im Chat erkennt SQLite eine wiederholte Zustellung derselben Meldung. Ein noch offener Agentenlauf wird beim Start nachgeholt. Bei einem bereits begonnenen Lauf bleibt eine unterbrochene Antwort zum manuellen Wiederholen stehen, da Werkzeugaufrufe schon Folgen gehabt haben können.
+**Meldungen:** Der Ereignis-Wächter prüft zusammen, was innerhalb derselben Minute eingegangen ist. Für wichtige Einträge weckt er den Hauptagenten mit einer **Sammelmeldung**. Sie nennt die Hinweise mit ihrer Quelle und hängt die Einträge an. Wartende Prüfungen und Meldungen werden verschlüsselt gespeichert. Ein nach einem Neustart erneut übergebener Connector-Batch wird am Eingang wiedererkannt. Der Wächter speichert das Ergebnis einer Prüfung gemeinsam mit dem Entfernen ihres Eingangs. Beim anschließenden Eintrag im Chat erkennt SQLite eine wiederholte Zustellung derselben Meldung. Ein noch offener Agentenlauf wird beim Start nachgeholt. Bei einem bereits begonnenen Lauf bleibt eine unterbrochene Antwort zum manuellen Wiederholen stehen, da Werkzeugaufrufe schon Folgen gehabt haben können.
 
-Webhooks und der Aufgaben-Wächter laufen von sich aus **nicht** über den Ereignis-Wächter: Ein Webhook bringt seinen Filter selbst mit, denn sein Ablauf entscheidet ohne Modell, ob er den Agenten mit `jarvos-prompt` weckt oder Neues mit `jarvos-event` dem Ereignis-Wächter gibt (siehe [Der Ablauf](#der-ablauf)); der Aufgaben-Wächter prüft schon vorab ohne Modell, ob sich an der offenen Arbeit etwas geändert hat. Ein zweiter Filter davor würde nur Zeit und Kontingent kosten.
+Webhooks laufen von sich aus **nicht** über den Ereignis-Wächter: Ein Webhook bringt seinen Filter selbst mit, denn sein Ablauf entscheidet ohne Modell, ob er den Agenten mit `jarvos-prompt` weckt oder Neues mit `jarvos-event` dem Ereignis-Wächter gibt (siehe [Der Ablauf](#der-ablauf)). Ein zweiter Filter davor würde nur Zeit und Kontingent kosten.
+
+**Eigene Initiative:** Stündlich (im erweiterten Modus einstellbar) schaut der Ereignis-Wächter mit dem schnellen Modell selbst nach, ob in Kalendern, Postfächern, Aufgabenlisten oder über installierte Skills etwas Neues oder bald Anstehendes wartet. Was er nachsieht, entscheidet er selbst; er hat dafür nur Lesewerkzeuge und gibt nur tatsächlich Gelesenes weiter. Bereits Ausgewähltes und der nächste Zeitpunkt bleiben nach einem Neustart erhalten.
+
+**MCP-Server:** Meldungen aus Abonnements nimmt Jarv-OS bei der minütlichen Abfrage mit (siehe [Kapitel 6](06-sicherheit-und-vertrauen.md#mcp-server)).
 
 **Stufen der Proaktivität** (erweiterter Modus, Standard „mittel“, `proactivity` in den Einstellungen):
 
@@ -118,29 +124,15 @@ Webhooks und der Aufgaben-Wächter laufen von sich aus **nicht** über den Ereig
 
 ## Offene Arbeit: dranbleiben, bis es erledigt ist
 
-Der Plan enthält Titel, Inhalt und Status. Für eine spätere Fortsetzung kann der Agent einen einmaligen Zeitplan an die Aufgabe binden. Pausierte Aufgaben bleiben bis zur Freigabe liegen. Abnahmekriterien, Fortschritt und Hindernisse gehören in den Inhalt. Bei der Übernahme alter Daten bleiben vorhandene Besitzerkennungen intern zur Zugriffskontrolle erhalten.
+Eine Aufgabe hat Titel, Inhalt und Status: **Offen** heißt, sie wird bearbeitet oder steht an. **Pausiert** heißt, sie bleibt liegen, bis die Person sie wieder freigibt. **Geschlossen** heißt erledigt. Fortschritt, Hindernisse und Abnahmekriterien gehören in den Inhalt.
+
+Soll es zu einer bestimmten Zeit weitergehen, bindet der Agent einen einmaligen Zeitplan an die Aufgabe; er verschwindet, sobald sie geschlossen wird. Bearbeitet und geprüft wird sie vom [Aufgaben-Wächter](#aufgaben-wächter).
 
 ## Zustellung
 
 - Antworten auf proaktive Ereignisse erscheinen im Chat, und jede Antwort, die etwas zu sagen hat, [meldet sich](05-oberflaeche-und-sync.md#jarv-meldet-sich) als Mitteilung auf den Geräten. Mit Telegram kommt die Nachricht dorthin, wenn das zuletzt der aktive Kanal war.
 - Jarv-OS hat **keine eigenen Ruhezeiten**: Wann Mitteilungen still bleiben, regelt das Gerät mit Fokus oder Schlafmodus.
 
-Automatische Zeit-Auslöser sammeln Aufträge, die im selben Gespräch und in derselben Minute eintreffen. Der Core übergibt den Stapel nach Ablauf der Minute in einem Modelllauf. Ein einzelner Auftrag behält seinen Titel und Bezug zum Auslöser. Manuell gestartete Auslöser laufen direkt. Wartende Aufträge liegen verschlüsselt vor und werden nach einem Neustart weiter zugestellt.
-
 ## Kontingent
 
 Während eines bekannten Limits sammelt der Core die Aufträge der Auslöser verschlüsselt. Meldet der Anbieter erstmals ein Limit, merkt der Chat den Auftrag zur erneuten Zustellung vor, wenn noch kein Werkzeugaufruf und keine Antwort begonnen haben. Bei unklarem Ausführungsstand vermeidet er eine automatische Wiederholung.
-
-## Aufgabenstatus
-
-Aufgaben im Plan sind offen, pausiert oder geschlossen. Pausierte Aufgaben bleiben sichtbar und kommen im Aufgaben-Wächter nicht erneut auf. Bei der Übernahme älterer Aufgaben werden erledigte Aufgaben geschlossen und wartende pausiert. Der Inhalt bleibt erhalten. Einmalige Auslöser, die über die Aufgaben-ID mit einer Fortsetzung verknüpft sind, verschwinden beim Schließen der Aufgabe.
-
-## Vorschau auf kommende Ereignisse
-
-Der Ereignis-Wächter prüft standardmäßig stündlich mit dem schnellen Modell, ob in verbundenen Kalendern, Postfächern und Aufgabenlisten etwas Konkretes zur Vorbereitung ansteht. Er wählt die Quellen selbst aus und kann installierte Skills zur Orientierung lesen. Für die Suche stehen ihm Lesewerkzeuge zur Verfügung. Er prüft die Entscheidungen der Person und gibt nur tatsächlich gelesene Einträge an den gemeinsamen Eingang weiter. Ausgewählte Einträge und der nächste Prüftakt bleiben nach einem Neustart erhalten. Im erweiterten Modus lässt sich das Intervall ändern. Bei niedriger Eigeninitiative pausiert die Suche.
-
-## Bestandsprüfung des Synchronitäts-Wächters
-
-Der Synchronitäts-Wächter prüft zusätzlich zu Werkzeugaufrufen installierte Skills, Auslöser, die Crontab und Metadaten sichtbarer Dateien im Arbeitsplatz. Pro Durchgang berücksichtigt er bis zu 40 geänderte Einträge. Erfolgreich geprüfte Stände speichert er verschlüsselt und nutzt sie nach einem Neustart weiter. Änderungen an Core-Code, Werkzeugen oder verbundenen Diensten lösen eine erneute Prüfung aus. Ohne geänderten Bestand und ohne neue Werkzeugaufrufe startet kein Modelllauf.
-
-Der Arbeitsplatz scannt den Bestand in Seiten mit jeweils bis zu 2.000 Einträgen. Er überspringt versteckte Einträge, symbolische Verknüpfungen und `node_modules`. Dateiinhalte und Cron-Befehle bleiben im Arbeitsplatz. Für die Crontab bekommt der Core eine Prüfsumme und die lesbaren Zeitfelder. Bei installierten Skills berücksichtigt er auch Inhaltsänderungen der lesbaren Zusatzdateien. Für größere Zusatzdateien verwendet er die Dateimetadaten.

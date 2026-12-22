@@ -23,7 +23,7 @@ export function TabLinks({
           key={tab.href}
           href={tab.href}
           aria-current={tab.active ? 'page' : undefined}
-          className="inline-flex h-8 items-center rounded-full px-3 text-[13px] font-medium whitespace-nowrap text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-[current=page]:bg-background aria-[current=page]:text-foreground aria-[current=page]:shadow-sm md:px-3.5 md:text-sm"
+          className="inline-flex h-8 items-center rounded-full px-2.5 text-[13px] font-medium whitespace-nowrap text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-[current=page]:bg-background aria-[current=page]:text-foreground aria-[current=page]:shadow-sm md:px-3.5 md:text-sm"
         >
           {tab.label}
         </a>

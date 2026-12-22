@@ -31,7 +31,9 @@ function useIntervalText() {
   return {
     every: (minutes: number) =>
       minutes < 60
-        ? t('watchers.every.minutes', { minutes })
+        ? minutes === 1
+          ? t('watchers.every.minute')
+          : t('watchers.every.minutes', { minutes })
         : minutes === 60
           ? t('watchers.every.hour')
           : t('watchers.every.hours', { hours: minutes / 60 }),

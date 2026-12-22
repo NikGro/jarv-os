@@ -10,7 +10,7 @@ Ein Agent mit Shell, Browser, E-Mail und Smart-Home-Zugriff ist mächtig und dam
 | **Fehlverhalten des Modells** | `rm -rf ~/Dokumente` aus Versehen | Snapshots, Werkbänke, Berechtigungsstufen |
 | **Abfluss von Zugangsdaten** | Eine manipulierte Webseite bringt den Agenten dazu, Passwörter zu versenden | Der Agent sieht keine Passwörter; Claude-Token für ihn unerreichbar |
 | **Ausbruch aus dem Arbeitsplatz** | Exploit im Container | Unprivilegierte Incus-Container, seccomp/AppArmor, kein Incus-Socket, optional Werkbänke als VM |
-| **Fremde im Netz** | Jemand im WLAN öffnet die Web-GUI | Konten mit Benutzername und Passwort, Sitzungen pro Gerät, Bremse bei Fehlversuchen |
+| **Fremde im Netz** | Jemand im WLAN öffnet die Web-GUI | Konto mit Benutzername und Passwort, Sitzungen pro Gerät, Bremse bei Fehlversuchen |
 | **Fremde Absender** | Jemand schreibt dem Telegram-Bot | Kanal-Identitätsbindung, Quarantäne |
 | **Kompromittierte Erweiterung** | Bösartiger MCP-Server | Container-Isolation, Netz-Allowlist, Manifest-Berechtigungen, Katalog-Review |
 | **Kontingent leer** | Endlosschleife eines Auslösers | Reserve für Gespräche, Limits pro Auslöser, Schleifen-Erkennung, Hinweis in den Einstellungen |
@@ -27,7 +27,7 @@ Jedes Tool (nativ, Integration, MCP) hat eine **Risikoklasse** und eine **Standa
 | 🔴 **Verboten** | nie | Supervisor-Funktionen, Claude-Token, Löschen von Backups |
 
 - **Proaktiv als Standard:** Jarv-OS startet großzügig. Der Agent erledigt das meiste selbst und fragt nur, wenn etwas Geld kostet, nicht rückgängig zu machen ist oder Fremde erreicht. Wer es vorsichtiger mag, stellt einzelne Kategorien strenger.
-- **Freigaben sind Widgets** mit klarer Zusammenfassung (*was*, *womit*, *an wen*) und optional „Immer erlauben für …“ (wird zur Regel, in der GUI sichtbar und widerrufbar).
+- **Freigaben sind Widgets** mit klarer Zusammenfassung (*was*, *womit*, *an wen*) und optional „Immer erlauben für …“ (wird zur Entscheidung, im Gedächtnis sichtbar und widerrufbar).
 
 ### Freigabe von Befehlen
 
@@ -46,22 +46,22 @@ Befehle im Arbeitsplatz (`run_command`, Hintergrundprozesse) und Befehle, die sp
 
 ## Zugang zur Oberfläche
 
-Web-GUI und Apps verwenden dasselbe Konto mit Benutzername und Passwort. Beim ersten Öffnen richtet man das Konto ein. Das Anlegen weiterer Konten und Einladungslinks ist nicht mehr vorgesehen.
+Web-GUI und Apps verwenden dasselbe Konto mit Benutzername und Passwort. Beim ersten Öffnen richtet man es ein. Jarv-OS gehört einer Person; wer es mit jemandem teilt, teilt damit alles.
 
 - **Ein Konto:** Jedes Gerät meldet sich mit demselben Konto an. Sitzungen lassen sich unter „Zugang“ einzeln abmelden. Persönliche Angaben pflegt Jarv im Gedächtnis unter „Über dich“.
-- **Alte Mehrkonto-Installationen:** Ein Werksreset ist Voraussetzung für die Neueinrichtung. Die WebSocket-Verbindung liefert bis dahin keine Objektinhalte. Alte Administratoren können den Reset ausdrücklich bestätigen. Zuvor benötigte Daten lassen sich mit der älteren Version sichern.
+- **Alte Installationen mit mehreren Konten** verlangen einen Werksreset, weil Jarv-OS private Daten nicht zusammenführt. Bis dahin liefert die Verbindung keine Inhalte; den Reset bestätigt ein bisheriger Administrator. Benötigte Daten sichert man vorher mit der älteren Version.
 - **Werkseinstellungen** löschen nach ausdrücklicher Bestätigung das Konto, die Gespräche, das Wesen, den Tresor und die Arbeitsdateien. Ein persistenter Auftrag setzt den Arbeitsplatz und anschließend den Core zurück. Die Einrichtung beginnt danach von vorn.
-- **Kompatibilität mit älteren Installationen** gilt für das frühere Einzelpasswort und Daten mit genau einem Konto. Das bisherige Einzelpasswort gehört nach dem Update zum Konto `nutzer`. Gerätesitzungen bleiben erhalten. Bei mehreren Konten bleiben die bisherigen Administratorrechte ausschließlich für den Reset relevant. Die Oberfläche erhält nur den Status des eigenen Zugangs. Besitzerkennungen und Sichtbarkeitsprüfungen im Speicher schützen bereits vorhandene Daten. Frühere Einladungen verfallen, begonnene Löschaufträge werden fortgesetzt.
-- **Speicherung:** Von jedem Passwort liegt nur ein scrypt-Hash im Datenverzeichnis (`geheim/zugang.json`, nur für den Core lesbar), dazu Benutzername und Profil. Von jeder Sitzung liegt nur ein SHA-256-Hash ihres zufälligen Tokens dort, nie das Token selbst. Ist die Datei beschädigt, startet der Core nicht, statt eine neue Einrichtung anzubieten.
+- **Alte Installationen mit einem Konto** übernimmt Jarv-OS beim Start; Sitzungen bleiben erhalten. Ein früheres Einzelpasswort gehört danach zum Konto `nutzer`. Name, Geburtstag und Wohnort aus dem früheren Profil ziehen in „Über dich“, Regeln in die Entscheidungen.
+- **Speicherung:** Von jedem Passwort liegt nur ein scrypt-Hash im Datenverzeichnis (`geheim/zugang.json`, nur für den Core lesbar), dazu der Benutzername. Von jeder Sitzung liegt nur ein SHA-256-Hash ihres zufälligen Tokens dort, nie das Token selbst. Ist die Datei beschädigt, startet der Core nicht, statt eine neue Einrichtung anzubieten.
 - **Browser** bekommen ein Cookie (`HttpOnly`, `SameSite=Strict`, `Secure` über HTTPS). Der Core nimmt es nur an, wenn die Anfrage von der eigenen Oberfläche kommt (Prüfung der Herkunft), damit fremde Seiten es nicht benutzen können.
 - **Apps** melden sich mit Benutzername und Passwort an und bekommen ein Token, das sie selbst sicher aufbewahren. Sie schicken es als `Authorization: Bearer` oder beim Sync als WebSocket-Unterprotokoll.
 - **Der Sync** prüft die Sitzung beim Verbinden. Ohne gültige Sitzung schließt der Core die Verbindung mit dem Code 4401, und die Oberfläche wechselt zur Anmeldung. Wird ein Gerät abgemeldet, trennt der Core seine offenen Verbindungen sofort.
-- **Fehlversuche:** Ein unbekannter Benutzername dauert so lange wie ein falsches Passwort und bekommt dieselbe Antwort, damit sich Konten nicht erraten lassen. Nach fünf Fehlversuchen von derselben Adresse muss jeder weitere Versuch warten, mit jedem Fehlversuch doppelt so lange (höchstens 15 Minuten).
-- **Verwaltung** in den Einstellungen unter „Zugang“: die angemeldeten Geräte des eigenen Kontos mit letzter Nutzung, einzelne abmelden, hier abmelden, Passwort ändern. Beim Ändern des Passworts werden alle anderen Geräte dieses Kontos abgemeldet. Sitzungen, die 90 Tage nicht benutzt wurden, verfallen.
+- **Fehlversuche:** Ein unbekannter Benutzername dauert so lange wie ein falsches Passwort und bekommt dieselbe Antwort, damit sich der Name nicht erraten lässt. Nach fünf Fehlversuchen von derselben Adresse muss jeder weitere Versuch warten, mit jedem Fehlversuch doppelt so lange (höchstens 15 Minuten).
+- **Verwaltung** in den Einstellungen unter „Zugang“: die angemeldeten Geräte mit letzter Nutzung, einzelne abmelden, hier abmelden, Passwort ändern. Beim Ändern des Passworts werden alle anderen Geräte abgemeldet. Sitzungen, die 90 Tage nicht benutzt wurden, verfallen.
 - **Von unterwegs** soll später alles durch einen Ende-zu-Ende-verschlüsselten Tunnel über den Projekt-Server laufen, mit denselben Sitzungen; der Server kennt dann weder Passwort noch Token und sieht keine Inhalte (siehe [Kapitel 5](05-oberflaeche-und-sync.md#verbindung-zwischen-jarv-os-und-dem-handy)). Bis dahin erreicht man Jarv-OS unterwegs über einen eigenen Weg ins Heimnetz.
 - **Offen bleiben** die Dateien der Oberfläche, `/health` und die Anmeldung. `/device` für den Bildschirm am Gerät antwortet auf Anfragen vom Gerät selbst und zeigt die Adresse zur Anmeldung (siehe [Bildschirm am Gerät](05-oberflaeche-und-sync.md#bildschirm-am-gerät)).
 
-Bis zum ersten Öffnen kann jeder im Netz das erste Konto anlegen. Deshalb gehört die Einrichtung direkt nach dem Start erledigt; der Bildschirm am Gerät führt per QR-Code dorthin.
+Bis zum ersten Öffnen kann jeder im Netz das Konto anlegen. Deshalb gehört die Einrichtung direkt nach dem Start erledigt; der Bildschirm am Gerät führt per QR-Code dorthin.
 
 ## Prompt-Injection
 
@@ -88,7 +88,7 @@ Der Tresor speichert Passwörter, Keys und Logins verschlüsselt im Supervisor. 
 
 - In der GUI gibt es eine einfache Liste zum Ansehen, Ändern und Löschen, mit Protokoll, wann der Agent welchen Eintrag benutzt hat.
 - In Skills und Notizen speichert der Agent Verweise auf den Tresor, keine Passwörter im Klartext.
-- **Ausnahme:** Das Claude-Konto (Abo-Token) nutzt nur der Supervisor. Der Agent kann es nicht lesen.
+- **Ausnahme:** Den Zugang zum KI-Anbieter nutzt nur der Core. Der Agent kann ihn nicht lesen.
 
 **Umgesetzt (Web):** Der Tresor liegt im Core, bis der Supervisor ihn übernimmt. Ein Eintrag hat Name, Notiz und bis zu sechs beschriftete Felder, jedes offen oder geheim. Geheime Felder sind mit AES-256-GCM verschlüsselt in `geheim/tresor.json`; der Schlüssel liegt in einer eigenen Datei daneben, beide nur für den Core lesbar. Der Agent hat drei Werkzeuge: `list_vault` zeigt Namen, Beschriftungen und offene Felder, nie Geheimnisse. `request_secret` hängt das Formular mit den gewünschten Feldern an die Antwort und wartet bis zu 15 Minuten; die Werte gehen über einen eigenen RPC (`vault.answer`) direkt in den Tresor, im Chat steht danach nur „Im Tresor gespeichert“. `save_secret` übernimmt ein Passwort, das jemand selbst in den Chat geschrieben hat, und ersetzt es in den Nachrichten des Gesprächs durch `🔐 Name`. Benutzen kann der Agent ein Passwort nur, ohne es zu sehen: `run_command` und `start_background_process` bekommen es über `secrets` als Umgebungsvariable (`{"NAS_PASSWORD": "NAS"}` für das erste Geheimnis, `"Spotify/Client-ID"` für ein bestimmtes Feld, im Befehl `$NAS_PASSWORD`), `browser_type` tippt es über `secret` direkt in ein Feld der Seite. So steht es weder im Befehl noch in der Freigabe-Rückfrage noch im Terminal, und kommt es in einer Ausgabe oder im Seitenbaum vor, ersetzt der Core es durch den Namen der Variablen (`[NAS_PASSWORD]`), bevor Agent und Oberfläche sie sehen. Jede Nutzung wird mit dem Befehl bzw. der Adresse der Seite am Eintrag vermerkt. Unter „Tresor“ sieht man die Einträge mit der letzten Nutzung, zeigt und kopiert einzelne Felder, ändert und löscht Einträge und legt neue an, als Anmeldung oder als Schlüssel. Der Link für Messenger folgt mit Telegram.
 
@@ -96,13 +96,28 @@ Der Tresor speichert Passwörter, Keys und Logins verschlüsselt im Supervisor. 
 
 Die Zugänge der Verbindungen (OAuth-Tokens, das app-spezifische Passwort für iCloud) und der Stand des Abholens liegen mit demselben Schlüssel wie der Tresor verschlüsselt in `geheim/konnektoren.json`. Im Objekt der Verbindung, das die Oberfläche sieht, stehen nur Anbieter, Konto, Dienste und Zustand. Der Agent bekommt die Zugänge nie zu sehen; er nutzt sie nur über die Werkzeuge der Verbindungen. Mails kann er lesen und als Entwurf anlegen, aber nicht senden. Inhalte aus Mails und Terminen kommen als nicht vertrauenswürdige Daten zu ihm. Die Rückleitung von Google ist ohne Anmeldung erreichbar; geschützt ist sie durch einen zufälligen `state`, den nur die begonnene Anmeldung kennt und der nach zehn Minuten verfällt. Trennt man eine Verbindung, löscht der Core ihre Zugänge.
 
+## KI-Anbieter
+
+- **Zugänge** (Token, API-Schlüssel, OAuth-Zustand) speichert der Core verschlüsselt bzw. nur für sich lesbar; der Agent sieht sie nie.
+- **ChatGPT** nutzt den offiziellen Codex-Client. Der Core prüft vor jedem Lauf, dass die Sitzung isoliert ist und keine eingebauten Werkzeuge oder Arbeitsumgebung hat; der Agent bekommt nur die Werkzeuge von Jarv-OS mit deren Freigaben. Während des Betriebs liegen die Zugangsdaten in einem privaten temporären Verzeichnis, der Client läuft mit den Rechten des Cores.
+- **Gemini** meldet sich mit PKCE, einmaligem Statuswert und registrierter Rückleitung über HTTPS oder localhost an, getrennt von der Mail- und Kalenderanbindung.
+- Beide Anmeldungen verfallen nach zehn Minuten und setzen die Zustimmung in Jarv-OS voraus. Der gewählte Anbieter bekommt auch Gedächtnis, Hintergrundaufträge und Antworten der Werkzeuge.
+
+## MCP-Server
+
+- **Bibliothek:** Beim Öffnen fragt Jarv-OS die offizielle MCP Registry ab; Suchbegriffe gehen erst beim Absenden dorthin.
+- **Entfernte Server** nur über öffentliche HTTPS-Adressen auf Port 443. Der Core prüft beim Verbinden die aufgelöste IPv4-Adresse und folgt keinen Weiterleitungen. Zugangsdaten kommen aus einem ausgewählten Tresoreintrag oder aus OAuth (PKCE, dynamische Clientregistrierung, gleiche Herkunft für Dienst und Anmeldung).
+- **Lokale Server** laufen als Befehl im Arbeitsplatz und können dort alles lesen, was der Agent liest. Sie sind keine eigene Sandbox; nur vertrauenswürdige Pakete verwenden.
+- **Grenzen:** je Server höchstens zwanzig Ressourcen und dreißig Werkzeuge. Das Blitz-Symbol setzt mindestens ein erfolgreiches Abonnement voraus. Bricht die Verbindung ab, versucht Jarv-OS es jede Minute neu; was dazwischen passiert, hängt von der Wiederholung des Servers ab.
+- **Selbst gebaute Server** trägt der Agent erst nach ausdrücklichem Ja ein.
+
 ## Isolation
 
 - **Unprivilegierte Incus-System-Container** für Arbeitsplätze, **rootless Podman** für Core und Erweiterungen; User-Namespaces, seccomp- und AppArmor-Profile
 - Core und Arbeitsplätze haben **keinen** Zugriff auf Incus- oder Podman-Sockets. Werkbänke erzeugt nur der Supervisor über die typisierte API.
 - **Netzwerk:** Jeder Container hat eigene Egress-Regeln. Arbeitsplätze dürfen standardmäßig ins Internet (das muss ein Agent können), aber nicht ins Heimnetz, außer zu freigegebenen Zielen (z. B. HA nur über die Integration). Das ist wichtig gegen „Agent scannt das LAN“.
 - **Ressourcen-Limits** (CPU, RAM, Disk) pro Arbeitsplatz, damit der Core immer reaktionsfähig bleibt
-- **Heute im Compose-Betrieb:** Der Arbeitsplatz ist ein eigener Container ohne Root-Rechte, ohne veröffentlichten Port und ohne Zugriff auf die Daten des Cores. Er nimmt nur Anfragen mit dem gemeinsamen Schlüssel an. Eine eigene Shell bietet die Web-GUI bewusst nicht an; Befehle laufen nur über den Agenten und damit über die Freigabe.
+- **Heute im Compose-Betrieb:** Core und Arbeitsplatz sind getrennte Container ohne Root-Rechte, mit schreibgeschütztem Root-Dateisystem und Speichergrenzen; CPU- und Prozessgrenzen hängen vom Kernel des Hosts ab. Der Arbeitsplatz ist ohne veröffentlichten Port und ohne Zugriff auf die Daten des Cores. Er nimmt nur Anfragen mit dem gemeinsamen Schlüssel an. Eine eigene Shell bietet die Web-GUI bewusst nicht an; Befehle laufen nur über den Agenten und damit über die Freigabe.
 - **Vorgesehen für Compose:** Core und Arbeitsplatz behalten ihren internen Kanal. Der Arbeitsplatz soll öffentliche Ziele für Browser, DNS und Paketquellen erreichen können. Private Adressen und Host-Dienste brauchen explizite Freigaben pro Integration. Die Filterung muss auch Weiterleitungen und bei der Auflösung wechselnde Zieladressen berücksichtigen. Vor einem Rollout auf DSM müssen Browser, Paketinstallation, Sprachdienste und konfigurierte Integrationen unter den Regeln geprüft werden.
 
 ## Umkehrbarkeit
@@ -113,9 +128,9 @@ Die Zugänge der Verbindungen (OAuth-Tokens, das app-spezifische Passwort für i
 
 ## Transparenz
 
-- **Journal:** lückenlos, menschenlesbar, mit Verweis auf Lauf, Auslöser, benutzte Skills und Kosten
+- **Archiv:** Gespräche und Hintergrundarbeit bleiben im Wortlaut gespeichert und durchsuchbar
 - **„Warum?“** an jeder Agentenaktion: zeigt Auslöser, Begründung (Kurzfassung) und genutzte Notizen
-- **Datenexport:** alles (Charakter, Nutzer, Journal, Skills, Objekte, Dateien) als offenes Format exportierbar. Kein Lock-in.
+- **Datenexport:** alles (Wissen, Gespräche, Skills, Objekte, Dateien) als offenes Format exportierbar. Kein Lock-in.
 
 ## Dateien herunterladen
 
@@ -123,28 +138,6 @@ Dateien aus dem Zuhause liefert der Core unter `/files/download` aus, nur an ang
 
 ## Datenschutz
 
-- Alles bleibt lokal **außer** den Modell-Aufrufen an Claude (Anthropic). Sprache wird lokal verarbeitet. Das wird im Onboarding ehrlich gesagt.
+- Alles bleibt lokal **außer** den Modell-Aufrufen an den gewählten KI-Anbieter. Sprache wird lokal verarbeitet. Das wird im Onboarding ehrlich gesagt.
 - Optional: **Privat-Markierungen** für Bereiche (z. B. Gesundheit), die nur mit ausdrücklicher Zustimmung in Prompts gelangen
 - Telemetrie standardmäßig aus; wenn an, nur anonymisierte Qualitätsmetriken (z. B. Widget-Fehler)
-
-## Stand der Umsetzung im Dezember 2026
-
-**Aktiv** sind die Trennung von Core und Arbeitsplatz, unprivilegierte Benutzer, ein schreibgeschütztes Root-Dateisystem, der Verzicht auf zusätzliche Linux-Rechte sowie Speichergrenzen. Schreibbar bleiben Daten, Schlüssel im Core, das Benutzerverzeichnis im Arbeitsplatz und temporäre Verzeichnisse. Der Umzug erfordert vor jeder Übernahme vorgeschlagener Änderungen eine bewusste Auswahl. Ohne JARVOS_RELAY_URL bleibt er inaktiv.
-
-**Geplant** sind weitergehende Netzwerkregeln außerhalb des Compose-Netzes und die gesonderte Abnahme des öffentlichen Projektservers. CPU- und Prozessgrenzen hängen vom Kernel des Hosts ab. Vor dem öffentlichen Betrieb müssen Transport, Erreichbarkeit, Aufbewahrung und Wiederherstellung am tatsächlichen Standort geprüft werden.
-
-## Freigaben, Hintergrundaufgaben und externe Dienste
-
-Beim Start mit einem aktiven Einzelkonto übernimmt der Core alte Tages- und Dauerfreigaben als typisierte Entscheidungen und leert anschließend die alte Liste. Eine gleichlautende Textnotiz erteilt keine Berechtigung. Der Widerruf in den Entscheidungen wirkt auf folgende Prüfungen. Neue Entscheidungen trägt der Agent nur mit einem wörtlichen Zitat der Person ein.
-
-Die MCP-Bibliothek fragt beim Öffnen die öffentliche Registry ab. Suchbegriffe gehen erst beim Absenden an die Registry. Der Core akzeptiert öffentliche HTTPS-Ziele auf Port 443 und prüft beim Verbinden die aufgelöste IPv4-Adresse. Weiterleitungen sind gesperrt. Zugangsdaten stammen aus einem ausdrücklich ausgewählten Tresoreintrag oder aus OAuth mit PKCE und einmaligem Statuswert. Die OAuth-Anmeldung benötigt dieselbe Herkunft für Dienst und Anmeldung, dynamische Clientregistrierung und eine HTTPS-Rückleitung oder localhost. Der Core speichert den Zustand verschlüsselt. Ein lokaler MCP-Befehl läuft im Arbeitsplatz und hat dort Zugriff auf die Dateien des Agenten. Er ist keine eigene Sandbox. Nur vertrauenswürdige Pakete verwenden.
-
-Der Arbeitsbereich unterstützt MCP über Standard-Ein- und -Ausgabe, der Core über Streamable HTTP. Das Blitzsymbol setzt mindestens ein erfolgreiches Abonnement voraus. Der Core berücksichtigt bis zu zwanzig Ressourcen und dreißig Werkzeuge aus jeweils höchstens zehn Seiten pro Server. Bei abgelehnten Einzelabonnements kann der Ereignis-Wächter die Ressourcen periodisch lesen. Bei einem Verbindungsabbruch versucht er jede Minute eine neue Verbindung. Nachrichten während einer Trennung hängen von der Wiederholungsfunktion des Servers ab.
-
-Claude bleibt voreingestellt. Die Geräteanmeldung bei ChatGPT nutzt den offiziellen Codex App Server. Der Core prüft bei jedem Start eines Modelllaufs die isolierte, flüchtige Sitzung ohne eingebaute Werkzeuge oder Arbeitsumgebung. Jarv-OS stellt seine eigenen Werkzeuge mit den Freigaberegeln des Cores bereit. Der Client hält während des Betriebs die Zugangsdaten in einem privaten temporären Verzeichnis. Der Core verschlüsselt die dauerhaft gespeicherte Fassung. Der Clientprozess läuft mit den Rechten des Cores.
-
-Die separate Google-Anmeldung für Gemini nutzt PKCE, einen einmaligen Statuswert und eine registrierte Rückleitung über HTTPS oder localhost. Sie verwendet keine Zugangsdaten der Mail- und Kalenderanbindung. Beide Anmeldevorgänge verfallen nach zehn Minuten und setzen die Zustimmung in Jarv-OS voraus. Bei ChatGPT aktiviert Jarv-OS die Verbindung nach der Bestätigung bei OpenAI automatisch, sobald der Dialog sichtbar ist. Bei Google erfolgt die Aktivierung über die Schaltfläche in Jarv-OS.
-
-Wer OpenAI oder Gemini ausdrücklich aktiviert, sendet auch Gedächtnis, Hintergrundaufträge und Werkzeugantworten an den gewählten Anbieter. Bei ChatGPT über Codex gilt das Codex-Kontingent. Gemini und die direkte OpenAI-API können unabhängig vom Chat-Abonnement Kosten verursachen. Der Core speichert den Schlüssel verschlüsselt. Der Anbieterwechsel trennt die Modellsitzungen und lässt den lokalen Verlauf bestehen. Der API-Modus verwendet höchstens vierzehn vorherige abgeschlossene Nachrichten und unterstützt keine Claude-Unteragenten.
-
-Bei einer automatischen Verdichtung bleibt je Wissensbereich die unmittelbar vorherige Fassung im privaten Wissensverzeichnis erhalten. Eine parallele Änderung verhindert das Überschreiben. Der Verlauf von Skriptmeldungen enthält nur Prüfsummen der letzten 50 gemeldeten Zeilen. Identische Zeilen sind ohne Ereignis-ID nicht eindeutig unterscheidbar.

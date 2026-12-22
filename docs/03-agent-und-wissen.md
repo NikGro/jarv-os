@@ -43,93 +43,67 @@ Ereignis → Kontext bauen → Modell → [Tool-Aufrufe → Berechtigung → Aus
    parallel: Synchronitäts-Wächter beobachtet die Tool-Aufrufe
 ```
 
-**Runtime-Empfehlung:** Weil Jarv-OS zum Start ausschließlich **Claude über ein Abo** nutzt (siehe [Modelle](#modelle-nur-claude-je-rolle-empfohlen)), bauen wir auf dem **Claude Agent SDK** (TypeScript) auf. Es bringt Subagenten, MCP, Skills, Hooks und Kontext-Kompaktierung bereits mit. Jarv-OS ergänzt darüber, was spezifisch ist: Objekte, Widgets, Kanäle, Proaktivität und Rechte. Die Anbindung kapseln wir hinter einer eigenen Schnittstelle (`provider`), damit später API-Keys oder weitere Anbieter möglich sind.
+**Runtime:** Claude läuft über das **Claude Agent SDK** (TypeScript); es bringt Subagenten, MCP, Hooks und Kontext-Kompaktierung mit. Jarv-OS ergänzt darüber, was spezifisch ist: Objekte, Widgets, Kanäle, Proaktivität und Freigaben. Alle KI-Anbieter stecken hinter derselben Schnittstelle (`provider`, siehe [Modelle und KI-Anbieter](#modelle-und-ki-anbieter)).
 
-- **Werkzeuge:** Der Agent bekommt die Jarv-OS-Werkzeuge als MCP-Server im selben Prozess. Jedes Werkzeug ändert Objekte nur über Aktionen, also steht jede Änderung im Event-Log und erscheint sofort auf allen Geräten. Vorhanden sind: Objekte lesen; Aufgaben anlegen und ändern (mit Notizen und Zuständigkeit); Auslöser (Zeit, Webhook, Skript) mit ihrem Ablauf anlegen und ändern; Aufgaben und Auslöser löschen; Projekte vorschlagen (`suggest_project`); Nutzer-Datei und Charakter schreiben; Punkte des Hatchings abhaken (`check_hatching_topic`); Name, Geburtstag und Wohnort der Person im Profil speichern (`update_profile`; den Wohnort sucht der Core einmal über Nominatim von OpenStreetMap); Journal durchsuchen; Skills lesen (samt Zusatzdateien), schreiben und löschen. Dazu kommen die Werkzeuge des Arbeitsplatzes (Befehle, Dateien). Befehle laufen erst nach der [Freigabe](06-sicherheit-und-vertrauen.md#freigabe-von-befehlen), die der eingestellte Modus verlangt. Jedes Werkzeug sieht nur die Objekte der Person, mit der der Agent gerade spricht, und was es anlegt, gehört ihr.
+- **Werkzeuge:** Der Agent bekommt die Jarv-OS-Werkzeuge als MCP-Server im selben Prozess. Jedes Werkzeug ändert Objekte nur über Aktionen, also steht jede Änderung im Event-Log und erscheint sofort auf allen Geräten. Vorhanden sind: Objekte lesen; Aufgaben anlegen und ändern; Auslöser (Zeit, Webhook, Skript) mit ihrem Ablauf anlegen und ändern; Aufgaben und Auslöser löschen; Projekte vorschlagen (`suggest_project`); einzelne Einträge in Charakter, Über dich und Memory ändern (`edit_memory`); Entscheidungen festhalten (`add_decision`); Punkte des Hatchings abhaken (`check_hatching_topic`); frühere Gespräche durchsuchen (`search_history`); Skills lesen (samt Zusatzdateien), schreiben und löschen. Dazu kommen die Werkzeuge des Arbeitsplatzes (Befehle, Dateien). Befehle laufen erst nach der [Freigabe](06-sicherheit-und-vertrauen.md#freigabe-von-befehlen), die der eingestellte Modus verlangt.
 - **Widgets aus Werkzeugen:** Jeder Lauf hat einen Kontext. Werkzeuge, die ein Objekt anlegen oder ändern, hängen es an die Antwort, und die Web-GUI zeigt es dort als lebendes Widget. Mit `show_objects` zeigt der Agent bestehende Objekte, mit `offer_choices` bietet er bis zu sechs Antwortmöglichkeiten als Knöpfe an. Mit `gesture` lässt er das Wesen an Wendepunkten reagieren (Idee, Nicken, Kopfschütteln, Stirnrunzeln, siehe [Kapitel 5](05-oberflaeche-und-sync.md#stand-in-der-web-gui)).
-- **Gesprächssteuerung:** Pro Gespräch läuft immer nur eine Antwort. Sie lässt sich stoppen (der Lauf wird abgebrochen, die Antwort bleibt als „gestoppt“ stehen) und wiederholen. Wird ein Gespräch gelöscht, endet ein laufender Lauf, und seine Nachrichten werden mitgelöscht. Ins Journal kommt das Gespräch zusammengefasst, sobald es still wird (siehe [Journal](#wissen-vier-feste-säulen-darunter-freiheit)).
+- **Gesprächssteuerung:** Pro Gespräch läuft immer nur eine Antwort. Sie lässt sich stoppen (der Lauf wird abgebrochen, die Antwort bleibt als „gestoppt“ stehen) und wiederholen. Wird ein Gespräch gelöscht, endet ein laufender Lauf, und seine Nachrichten werden mitgelöscht. Wird es still, kommt sein Wortlaut ins Archiv (siehe [Suche](#suche-in-allen-gesprächen)).
 - **Eingebaute Werkzeuge von Claude Code** (Shell, Dateien, Web) sind abgeschaltet, bis die abgeschotteten Arbeitsplätze da sind. Der Agent soll nie direkt auf dem Host arbeiten.
 - **Kennt Jarv-OS:** Der System-Prompt enthält eine kurze, gepflegte Übersicht aller Bereiche (Chat und Plan, Auslöser, Skills & Tools, Arbeitsplatz, Gedächtnis, Einstellungen, empfohlener und erweiterter Modus), damit der Agent sie von sich aus anbietet und auf die richtige Stelle in der Oberfläche verweist (`JARV_OS_GUIDE` in `core/src/agent/prompt.ts`, bei neuen Bereichen mitpflegen). Bei Auslösern wählt er nach dem Anlass statt nach der Uhr: Webhook, wenn das andere System eine Adresse aufrufen kann, Skript-Auslöser für Ereignisströme und Logs, Zeitpläne für Termine und Zeiten, einen Zeitplan, dessen Ablauf selbst nachsieht, nur, wo nichts von selbst meldet, und Filter-Skript und Verzögerung als Bausteine an jedem Auslöser; eigene Cron-Jobs und Abfrageschleifen baut er nicht.
 - **Sprache intern:** System-Prompt und Werkzeugbeschreibungen sind englisch und gelten für alle Sprachen. Der Agent antwortet in der Sprache des Nutzers.
 - **Keine sinnlosen Negativauskünfte:** Der Agent spricht über das, was er kann und getan hat. Was er nicht tut oder bewusst meidet, erwähnt er nur, wenn danach gefragt wird oder es für den nächsten Schritt wichtig ist. Dasselbe gilt für die Texte der Oberfläche.
-- **Wissen im Prompt:** Charakter, Nutzer, Regeln, die letzten zehn Journal-Einträge als Lagebild und die Liste der Skills (nur Name und Beschreibung). Für alles Weitere hat der Agent Werkzeuge: Journal durchsuchen, Skills lesen. Notizen, Recherchen und Projektdateien legt er als Dateien in seinem Zuhause im Arbeitsplatz ab.
+- **Wissen im Prompt:** Charakter, Über dich, Memory, Entscheidungen, als Lagebild Titel und Zeit der zuletzt aktiven Gespräche und Hintergrundaufgaben, dazu die Liste der Skills (nur Name und Beschreibung). Für alles Weitere hat der Agent Werkzeuge: Gespräche durchsuchen, Skills lesen. Notizen, Recherchen und Projektdateien legt er als Dateien in seinem Zuhause im Arbeitsplatz ab.
 - **Sitzungen:** Jedes Gespräch merkt sich die Sitzung von Claude Code und setzt sie fort. Die Daten von Claude Code liegen im Datenverzeichnis von Jarv-OS, nicht im Home-Verzeichnis.
 
-## Wissen: vier feste Säulen, darunter Freiheit
+## Wissen: Charakter, Über dich, Memory und Entscheidungen
 
-Das Wissen ist bewusst **einfach** strukturiert. Es gibt nur vier vom System vorgegebene, übergeordnete Bereiche. Alles darunter organisiert der Agent selbst.
-
-```mermaid
-flowchart TB
-    subgraph Fest["Vom System vorgegeben"]
-        SEELE["🫀 <b>Charakter</b><br/>Wer bin ich?"]
-        NUTZER["👤 <b>Nutzer</b><br/>Für wen arbeite ich, und was weiß ich über seine Welt?"]
-        REGELN["📏 <b>Regeln</b><br/>Was soll ich lassen oder zurückhalten?"]
-        JOURNAL["📓 <b>Journal</b><br/>Was ist passiert?"]
-    end
-    subgraph Frei["Vom Agenten frei organisiert"]
-        ZUHAUSE["🏠 <b>Zuhause</b><br/>Dateien im Arbeitsplatz<br/>z. B. Notizen, Projekte, Recherchen"]
-    end
-    subgraph Faeh["Skills & Tools (eigener Bereich)"]
-        SKILLS["📘 <b>Skills</b><br/>Wie ich etwas selbst mache"]
-        TOOLS["🔧 <b>Werkzeuge</b><br/>Wen ich fragen kann"]
-    end
-```
+Das Wissen ist bewusst **einfach** aufgebaut, ähnlich wie bei Hermes.
 
 | Bereich | Inhalt | Beispiel | Wer schreibt | Im Prompt |
 |---------|--------|----------|--------------|-----------|
-| **🫀 Charakter** | Persönlichkeit, Ton, Werte, Grenzen; gilt für alle Personen | „Ich bin Nova, trocken-humorvoll, sieze, fasse mich kurz.“ | Nutzer, Agent auf Wunsch | immer · **max. 2.000 Zeichen** |
-| **👤 Nutzer** | Je Person das Wichtigste über den Menschen **und seine Welt**: Fakten, Präferenzen, Routinen, Menschen, Orte | „Vegetarier“, „Rezepte für zwei Personen“, „Steuerberaterin: Frau Kaya“ | Agent (mit sichtbarem „Gelernt“-Hinweis), Nutzer | immer · **max. 3.000 Zeichen** |
-| **📏 Regeln** | Je Person kurze, dauerhafte Regeln in Alltagssprache für den Agenten und die Wächter | „Mails von der Bank nicht melden“, „An Projekt X erst weiterarbeiten, wenn ich es sage“, „crontab ist für mich okay“ | Agent, wenn die Person es im Chat sagt; im erweiterten Modus auch die Person | immer, auch bei den Wächtern · **max. 2.000 Zeichen** |
-| **📓 Journal** | Gemeinsame Chronik des Haushalts: was wann passiert ist, über alle Kanäle | „16.12., Telegram: Anna suchte ein Kinderfahrrad und nahm das zweite.“ | nur das System | jüngste Einträge als „Lagebild“, Rest per Suche |
-| **🏠 Zuhause** | Alles andere, frei strukturiert, als Dateien im Arbeitsplatz | `notizen/home-assistant.md`, `recherchen/fahrrad-2026/`, `projekte/umzug/` | Agent (frei), Nutzer | nur auf Abruf, über die Werkzeuge des Arbeitsplatzes |
+| **🫀 Charakter** | Wer Jarv ist: Ton, Persönlichkeit, Grenzen | „Ich bin Nova, trocken-humorvoll, sieze.“ | Person, Agent auf Wunsch | immer · **max. 2.000 Zeichen** |
+| **👤 Über dich** | Wer die Person ist, auch Name, Geburtstag und Wohnort, und was sie mag, auch Abgeleitetes | „Vegetarier“, „mag kurze Antworten“ | Agent, Lern-Wächter, Person | immer · **max. 3.000 Zeichen** |
+| **🧠 Memory** | Jarvs Notizen zu Umgebung, Konventionen und kurzen Lektionen | „Auf diesem NAS gibt es kein `sudo`.“ | Agent, Lern-Wächter, Person | immer · **max. 2.500 Zeichen** |
+| **⚖️ Entscheidungen** | Was die Person ausdrücklich entschieden hat, als einzelne Einträge nach Kategorie | „Keine Werbung für Autos bis Jahresende“ | Agent, wenn die Person es sagt; Knöpfe der Freigabe | immer, auch bei den Wächtern · kein Limit |
+| **📘 Skills** | Abläufe, Stolperfallen und ausführliches Gelerntes dazu | „Zählerstand melden“ | Agent, Lern-Wächter | Name und Beschreibung, Rest auf Abruf |
+| **🏠 Zuhause** | Arbeitsmaterial, frei strukturiert | `recherchen/fahrrad-2026/` | Agent, Person | nur auf Abruf |
 
-**Warum so?**
+- **In Einträgen arbeiten:** Der Agent ergänzt, ändert oder löscht einzelne Einträge (`edit_memory`), statt den ganzen Text neu zu schreiben.
+- **Voll heißt aufräumen:** Ist ein Limit erreicht, schlägt das Schreiben fehl, und ein schnelles Modell verdichtet den Bereich; still abgeschnitten wird nie. Die vorherige Fassung bleibt im Wissensverzeichnis erhalten, und eine gleichzeitige Änderung verhindert das Überschreiben.
+- **Entscheidungen** entstehen nur, wenn die Person sie selbst ausgesprochen hat („nie wieder melden“, „bis Jahresende nicht“, „für immer erlauben“). Der Agent trägt sie mit einem wörtlichen Zitat ein (`add_decision`), ordnet sie einer vorhandenen Kategorie zu und legt nur bei Bedarf eine neue an. Aus dem Verhalten leitet er nie eine ab, und der Lern-Wächter schreibt keine. Mit Ablaufdatum verschwinden sie von selbst. [Freigaben für Befehle](06-sicherheit-und-vertrauen.md#freigabe-von-befehlen) stehen in derselben Liste; eine Textnotiz allein erteilt keine Freigabe.
+- **In der Oberfläche** hat jeder Bereich einen Reiter unter „Gedächtnis“; die drei Texte lassen sich bearbeiten, Entscheidungen durchsuchen und einzeln löschen.
 
-- Die Frage „Wo gehört das hin?“ hat fast immer eine offensichtliche Antwort: Geht es um mich (Charakter), um den Nutzer und sein Leben (Nutzer), um etwas, das ich dauerhaft lassen soll (Regeln), oder ist es Arbeitsmaterial (Zuhause)? Und wie man etwas Wiederkehrendes macht, ist ein Skill.
-- Nutzerprofil und Weltwissen sind **eins**. Die Trennung von „Präferenz“ und „Fakt“ hätte mehr verwirrt als geholfen.
-- Das Zuhause ist ein **echtes Linux-Zuhause** im Arbeitsplatz. Der Agent legt dort Ordner und Dateien an, räumt um und arbeitet mit allen Werkzeugen der Shell (`grep`, `find`, Skripte). Er nutzt also seine natürliche Stärke im Umgang mit Dateien, statt in ein starres Schema gezwungen zu werden, und man sieht alles unter „Arbeitsplatz“.
-- **Regeln** sind ein eigener Bereich statt einer Liste in den Einstellungen: Die Person sagt sie einfach im Chat („melde mir so etwas nicht mehr“), und der Agent trägt sie mit `write_rules` ein. Weil auch die Wächter sie bei jedem Lauf lesen (der Ereignis-Wächter beim Filtern, der Synchronitäts-Wächter bei seinen Hinweisen, der Aufgaben-Wächter über den Agenten bei der offenen Arbeit), wirkt eine Regel überall, ohne dass es dafür eigene Schalter braucht. Unter „Gedächtnis → Regeln“ sieht jede Person ihre Regeln; bearbeiten lassen sie sich im erweiterten Modus. Freigaben gefährlicher Befehle bleiben in den Einstellungen.
-- **Zeichenlimits** (wie bei Hermes) halten Charakter, Nutzer und Regeln kurz und scharf. Sie werden in jedem Gespräch komplett mitgeladen, also müssen sie klein bleiben. Ist das Limit erreicht, schlägt ein Schreibversuch fehl, und der Agent muss zusammenfassen, streichen oder Details in eine Datei im Zuhause auslagern. Es wird nie still etwas abgeschnitten. Die Anzeige im Prompt zeigt die Auslastung („Nutzer: 2.410 / 3.000 Zeichen“). Journal und Zuhause haben kein Limit, weil sie nur auf Abruf geladen werden.
-- Ein paar **Leitplanken per Skill** (mitgeliefert, nicht erzwungen) helfen: „Halte für jeden Hauptordner eine `index.md` aktuell“, „Fakten über den Nutzer gehören nach *Nutzer*, nicht in eine Datei“.
-
-### Mehrere Personen
-
-Jede Person hat ein **eigenes Konto** (siehe [Zugang zur Oberfläche](06-sicherheit-und-vertrauen.md#zugang-zur-oberfläche)) und damit eine **eigene Nutzer-Datei** (`nutzer/<konto>.md`) und **eigene Regeln** (`regeln/<konto>.md`), jeweils mit eigenem Zeichenlimit. Jedes Gespräch gehört einer Person; wer spricht, ergibt sich daraus. In den Prompt kommen:
-
-- **Profil** der Person: Name, Geburtstag und Wohnort, so weit angegeben (alles freiwillig, in den Einstellungen unter „Über dich“),
-- **ihre Nutzer-Datei und ihre Regeln** und die jüngsten Einträge des gemeinsamen **Journals**,
-- die Liste aller Personen mit Konto, damit der Agent weiß, wer zum Haushalt gehört.
-
-Der **Charakter ist gemeinsam**: Sagt eine Person „sieze bitte“, gilt das für alle. Dafür hat der Agent ein eigenes Werkzeug (`write_character`), getrennt von `write_user_memory` und `write_rules`. Skills und das Zuhause sind gemeinsam.
-
-Der Prompt sagt dem Agenten außerdem, **wo** er spricht: im **Chat** (dem festen Ort für alles, auch für Ereignisse; dort sieht er die Projekte der Person und schlägt für größere Themen mit `suggest_project` ein neues vor) oder in einem **Projekt** mit Titel und Auftrag, bei dessen Thema er bleibt und in dem er die letzten Nachrichten des Chats kennt. Aufgaben sind der **gemeinsame Plan** aus Bezeichnung und Inhalt: Vor Arbeit in mehreren Schritten legt er für jeden Schritt eine eigene Aufgabe an und hakt sie ab; offene Aufgaben kommen mit dem Aufgaben-Wächter zu ihm zurück.
+Der Prompt sagt dem Agenten außerdem, **wo** er spricht: im **Chat**, dem festen Ort für alles, auch für Ereignisse, wo er die Projekte sieht und mit `suggest_project` ein neues vorschlagen kann, oder in einem **Projekt** mit Titel und Auftrag, in dem er die letzten Nachrichten des Chats kennt.
 
 ### Speicherort
 
 ```
 <daten>/wissen/
-  charakter.md               # fest, max. 2.000 Zeichen, immer geladen
-  nutzer/<konto>.md          # je Person, max. 3.000 Zeichen, immer geladen
-  regeln/<konto>.md          # je Person, max. 2.000 Zeichen, immer geladen, auch bei den Wächtern
+  charakter.md               # max. 2.000 Zeichen
+  nutzer.md                  # „Über dich“, max. 3.000 Zeichen
+  MEMORY.md                  # max. 2.500 Zeichen
+  entscheidungen.json        # Text, Kategorie, Ablauf, Zitat
   skills/<name>/SKILL.md     # je Skill ein Ordner, auf Wunsch mit weiteren Dateien
 <zuhause im arbeitsplatz>/   # frei; der Agent organisiert selbst
 ```
 
-Die **Gesprächssuche** in der Chat- und Projektübersicht durchsucht die sichtbaren Nachrichten, Hintergrundjobs und zugeordneten Archiveinträge per Volltext. Treffer aus Nachrichten öffnen das Gespräch an der jeweiligen Stelle. Auf Wunsch fasst das schnelle Modell die angezeigten Treffer in einem Lauf ohne Werkzeuge zusammen. Der Agent nutzt `search_history`; sein Lagebild enthält die Titel und Zeiten der zuletzt aktiven Gespräche und Hintergrundjobs. Nicht zuordenbare Einträge bleiben über das gemeinsame Journalarchiv durchsuchbar. Neue Archiv-Einträge enthalten einen Auszug der ersten Anfrage und den Wortlaut, ohne dafür eine Modellzusammenfassung zu erzeugen. Archivierte Umzüge und beendete Hintergrundarbeit bleiben dort auffindbar.
+### Suche in allen Gesprächen
 
-Alles ist **menschenlesbar und versioniert**. In der GUI („🧠 Gedächtnis“) sind Charakter, Nutzer, Regeln und Journal eigene Seiten; die Skills stehen unter „Skills & Tools“, die Dateien des Zuhauses unter „Arbeitsplatz“. Ein früheres Notizbuch zieht beim Start einmalig nach `~/notizbuch/` im Zuhause.
+Gespeichert bleibt der **volle Wortlaut** aller Gespräche und dessen, was Helfer, Prozesse und Wächter getan haben, ohne vorab erzeugte Zusammenfassungen. Durchsucht wird er per Volltext (SQLite FTS5):
+
+- **In der Oberfläche** über das Suchfeld in der Übersicht mit Chat und Projekten. Ein Treffer öffnet das Gespräch an der Stelle.
+- **Für den Agenten** mit `search_history`. Erst dabei fasst das schnelle Modell die Treffer zusammen, in einem Lauf ohne Werkzeuge.
 
 ### Umzug von einem früheren Assistenten
 
-Der Umzug ist ein optionaler Schritt bei der Einrichtung jedes Kontos. Danach erscheint er unter **Einstellungen → Umzug** nur im erweiterten Modus. Ohne eingerichteten Projektserver zeigt die Oberfläche einen Hinweis. Sie öffnet keinen Zugang.
+Der Umzug ist ein optionaler Schritt bei der Einrichtung. Danach erscheint er unter **Einstellungen → Umzug** nur im erweiterten Modus. Ohne eingerichteten Projektserver zeigt die Oberfläche einen Hinweis. Sie öffnet keinen Zugang.
 
 1. „Einmallink erstellen“ öffnet eine ausgehende Verbindung zum Projektserver. Den vollständigen Auftrag samt Link und Einmalpasswort darf nur der bisherige Assistent erhalten. Er braucht Zugriff auf seine Dateien und muss HTTPS-Anfragen senden können.
 2. Er tauscht das Passwort einmal gegen ein Upload-Token, überträgt freigegebene Erinnerungen, Gespräche, Persönlichkeit, Projekte und Skills samt Dateien und bestätigt jeden Upload. Geheimnisse sollen vor dem Senden entfernt werden. Die Oberfläche zeigt Dateinamen und Gesamtgröße.
 3. Der Assistent meldet den Abschluss oder die Person drückt **Fertig**. Beide schließen den Zugang sofort. Ohne Abschluss läuft er nach 24 Stunden ab. Abbruch und Ablauf löschen die unvollständige Übertragung.
-4. Die Originale liegen lokal je Konto in `geheim/umzug.db`. Ein Helfer verarbeitet UTF-8-Text in Abschnitten über das verbundene Modell. Er ordnet Fakten dem Nutzer, Verhaltensweisen dem Charakter, Arbeitsabläufe den Skills und wichtige Gesprächsinhalte dem Journal zu. Binärdateien bleiben im Archiv. Fremde Skripte und Skill-Pakete werden nicht direkt installiert oder ausgeführt. Eine unterbrochene Verarbeitung kann beim letzten noch unbestätigten Abschnitt fortgesetzt werden. Löschen eines Kontos entfernt dessen Archiv.
+4. Die Originale liegen lokal in `geheim/umzug.db`. Ein Helfer verarbeitet UTF-8-Text in Abschnitten über das verbundene Modell. Er ordnet Fakten „Über dich“, Verhaltensweisen dem Charakter, Arbeitsabläufe den Skills und wichtige Gesprächsinhalte dem durchsuchbaren Archiv zu. Binärdateien bleiben im Archiv. Fremde Skripte und Skill-Pakete werden nicht direkt installiert oder ausgeführt. Eine unterbrochene Verarbeitung kann beim letzten noch unbestätigten Abschnitt fortgesetzt werden.
 
-**Datenschutz.** Der Projektserver vermittelt die Übertragung im Arbeitsspeicher. Beide Verbindungen verwenden TLS. Der Server kann die übertragenen Daten lesen. Charakter, Journal und Skills werden im Haushalt geteilt. Vor einem öffentlichen Betrieb sind Zugangsbeschränkungen, Ratenlimits und eine Prüfung des Datenschutzes erforderlich.
+**Datenschutz.** Der Projektserver vermittelt die Übertragung im Arbeitsspeicher. Beide Verbindungen verwenden TLS. Der Server kann die übertragenen Daten lesen. Vor einem öffentlichen Betrieb sind Zugangsbeschränkungen, Ratenlimits und eine Prüfung des Datenschutzes erforderlich.
 
 #### Projektserver bereitstellen
 
@@ -143,12 +117,6 @@ docker run -d --name jarvos-moves --no-healthcheck --restart unless-stopped --re
 Der TLS-Reverse-Proxy derselben Domain leitet ausschließlich `/moves/` an diesen Dienst. WebSocket-Upgrades für `/moves/connect` zulassen, den Authorization-Header weiterreichen, Anfragen bis 3 MiB zulassen und das Protokollieren von Pfaden, Zugangsdaten und Inhalten sowie die Pufferung auf Festplatte ausschalten. Die übrigen Pfade bleiben für den App-Dienst frei. Pro Domain eine Instanz des Umzugsdienstes betreiben. Im Dienst `jarvos` der lokalen Compose-Konfiguration die Umgebungsvariable `JARVOS_RELAY_URL` auf die öffentliche HTTPS-Origin ohne Pfad setzen und den Core neu erstellen. Auf dem Heimgerät ist keine Portfreigabe erforderlich.
 
 Das Ziel ist `/moves/<id>`. Alle Aufrufe sind POST mit JSON und Bearer-Authentifizierung. `/login` liefert das Feld `token`. `/upload` akzeptiert je Anfrage einen eindeutigen relativen Namen und genau eines der Felder `text` oder `base64`. Maximal 512 Einträge, 2 MiB pro Eintrag und 32 MiB insgesamt. Ein identischer erneuter Upload wird mit 200 bestätigt, ein neuer mit 201 und ein Namenskonflikt mit 409. `/finish` bestätigt den Start der Verarbeitung mit 202.
-
-### Memory und Entscheidungen
-
-**Memory** hält auf bis zu 2500 Zeichen knappe Fakten zur Umgebung, Konventionen und kurze Lektionen fest. Der Agent liest es in jedem Gespräch. Er kann dort und in „Über dich“ sowie im Charakter einzelne Einträge ergänzen, ersetzen oder löschen. Ausführliche Verfahren und Stolperfallen gehören in Skills.
-
-Unter **Gedächtnis → Entscheidungen** stehen die ausdrücklich formulierten oder bestätigten Entscheidungen jeder Person, gruppiert nach Thema, mit optionalem Ablaufzeitpunkt. Die Wächter erhalten die aktiven Entscheidungen über denselben Kanal, der bisher die Regeln lieferte. Bestehende Regeln erscheinen als Einträge. Die ursprüngliche Regeldatei bleibt bei der Übernahme erhalten. Haushaltsweite Befehlsfreigaben werden in derselben Ansicht angezeigt und widerrufen.
 
 ## Fähigkeiten: Skills und Werkzeuge
 
@@ -164,13 +132,13 @@ Skills und Werkzeuge liegen in der GUI in **einem gemeinsamen Bereich „Skills 
 
 Eine gute Faustregel für die UI: **Skills liest der Agent, Werkzeuge ruft er auf.** Ein Skill kann Werkzeuge *benutzen* („Öffne im `browser` …“), aber nie eins sein.
 
-**Umgesetzt:** Skills liegen als Ordner mit `SKILL.md` im Datenverzeichnis. Der Agent schreibt und verbessert sie selbst (`write_skill`), liest sie vor passenden Aufgaben (`read_skill`, auch einzelne Zusatzdateien) und löscht veraltete (`delete_skill`). In der Web-GUI zeigt „Skills & Tools“ die Skills mit Suche und Vorschau (anlegen, bearbeiten und löschen nur im erweiterten Modus, sonst pflegt Jarv sie selbst) sowie verbundene Konten unter Werkzeuge. Beide Reiter öffnen ihren eigenen Katalog. Interne Werkzeuge bleiben ausgeblendet. Externe Skills legt man als Ordner dazu; eigene MCP-Server kommen später in denselben Bereich. Die Werkzeuge kommen aus drei Quellen:
+**Umgesetzt:** Skills liegen als Ordner mit `SKILL.md` im Datenverzeichnis. Der Agent schreibt und verbessert sie selbst (`write_skill`), liest sie vor passenden Aufgaben (`read_skill`, auch einzelne Zusatzdateien) und löscht veraltete (`delete_skill`). In der Web-GUI zeigt „Skills & Tools“ die Skills mit Suche und Vorschau (anlegen, bearbeiten und löschen nur im erweiterten Modus, sonst pflegt Jarv sie selbst) sowie verbundene Konten unter Werkzeuge. Beide Reiter öffnen ihren eigenen Katalog. Interne Werkzeuge bleiben ausgeblendet. Externe Skills legt man als Ordner dazu; Die Werkzeuge kommen aus drei Quellen:
 
 - **Jarv-OS** selbst: Aufgaben, Auslöser, Gedächtnis, Skills, Arbeitsplatz, Browser, Konten, Tresor und Chat.
 - **Claude Code:** die Websuche (`WebSearch`) und das Lesen von Seiten (`WebFetch`). Zusammen mit dem Browser im Arbeitsplatz bilden sie die Gruppe „Web“: Für einfache Fragen sucht und liest der Agent, für Seiten mit Klicks, Formularen oder Anmeldung nimmt er den Browser. Passwörter tippt er dort direkt aus dem Tresor (`browser_type` mit `secret`); im Seitenbaum, den er zurückbekommt, steht statt des Werts dessen Name.
 - **Die Werkzeug-Sammlung** im Repository (`tools/`): je Werkzeug ein Ordner mit `tool.json` (Name, Beschreibung, Eingaben) und `run.sh`, das im Arbeitsplatz läuft und die Eingaben als Umgebungsvariablen bekommt. Neue Werkzeuge kommen per Pull-Request dazu; das Format beschreibt [`tools/README.md`](../tools/README.md). Mitgeliefert ist `read_image_text` (Texterkennung in Bildern und gescannten PDFs mit Tesseract, Deutsch und Englisch).
 
-Über den Werkzeugen stehen dort die **Verbindungen** zu Konten bei Google, Microsoft und iCloud; ihre Werkzeuge (Kalender, Mail, Erinnerungen) bilden die Gruppe „Konten“ (siehe [Kapitel 4](04-proaktivitaet.md#verbindungen-und-ereignis-wächter)).
+Dort stehen die **Verbindungen** zu Konten bei Google, Microsoft und iCloud; mit ihren Werkzeugen für Kalender, Mail und Erinnerungen (siehe [Kapitel 4](04-proaktivitaet.md#verbindungen-und-ereignis-wächter)) und die [MCP-Server](06-sicherheit-und-vertrauen.md#mcp-server). Der Katalog zeigt beide getrennt als „Eingebaut“ und „MCP“, dazu das Blitz-Symbol „Meldet sofort“ an allem, was innerhalb einer Minute meldet.
 
 ### Skill-Format
 
@@ -201,23 +169,14 @@ Im Prompt stehen nur **Name und Beschreibung**. Den Volltext lädt der Agent, we
 
 ### Die Lernschleife: der Lern-Wächter
 
-Nach **jeder abgeschlossenen Aufgabe** läuft im Hintergrund der **Lern-Wächter**. Er prüft, ob etwas dazugelernt wurde, das abgelegt werden sollte, und wohin:
+Ist ein Gespräch nach einer fertigen Antwort zwei Minuten still, liest der **Lern-Wächter** die neuen Nachrichten (höchstens zwölf, jede nur einmal) mit dem schnellen Modell, in einem eigenen Lauf ohne Sitzung und Helfer. Er prüft, ob etwas dazugelernt wurde, und wohin es gehört:
 
-```mermaid
-flowchart LR
-    A[Aufgabe abgeschlossen] --> W{Lern-Wächter}
-    W -->|Wiederholbarer Ablauf| C[Skill anlegen / verbessern]
-    W -->|Etwas über den Nutzer| P[Nutzer]
-    W -->|Arbeitsmaterial, Fakten| N[Datei im Zuhause]
-    W -->|Feedback zur Persönlichkeit| S[Charakter-Vorschlag an den Nutzer]
-    W -->|nichts| X[nichts tun]
-```
+- Etwas über die Person kommt in **Über dich**, aber nur aus dem, was sie selbst geschrieben hat.
+- Kurzes Umgebungswissen, Konventionen und Lektionen kommen ins **Memory**.
+- Wiederkehrende Abläufe werden als **Skill** angelegt oder verbessert.
+- Meistens gibt es nichts zu lernen; dann tut er nichts.
 
-- Er sieht den Verlauf der Aufgabe, die aktuellen Inhalte von Nutzer sowie die Liste der Skills, damit er nichts doppelt anlegt.
-- Er schreibt Nutzer-Einträge, Dateien im Zuhause und Skills selbst und meldet es kurz („📘 Skill *Zählerstand melden* angelegt“). Die Einträge sind in der GUI sichtbar und rückgängig zu machen. Wer vorher gefragt werden will, schaltet „Lernen mit Rückfrage“ ein.
-- Änderungen am **Charakter** sind immer nur Vorschläge.
-
-**Umgesetzt (erste Stufe):** Ist ein Gespräch nach einer fertigen Antwort zwei Minuten still, liest der Lern-Wächter die neuen Nachrichten (höchstens zwölf, jede nur einmal) mit Haiku 5.5 in einem eigenen Lauf ohne Sitzung und Helfer. Er sieht das Nutzer-Gedächtnis der Person und die Liste der Skills und hat genau drei Werkzeuge: `write_user_memory`, `read_skill` und `write_skill`. Was er abgelegt hat, steht an der letzten Antwort (`learned`) und erscheint darunter als „Dazugelernt“ mit Links zu „Über dich“ im Gedächtnis und zum Skill, wo man es nachsieht und ändert. Jeder Durchgang steht außerdem als Job im Arbeitsplatz unter „Wächter“. Dateien im Zuhause, Charakter-Vorschläge und „Lernen mit Rückfrage“ folgen.
+Er sieht die aktuellen Texte und die Liste der Skills, damit er nichts doppelt anlegt. Den Charakter ändert er nicht, Entscheidungen schreibt er keine. Was er abgelegt hat, steht an der letzten Antwort (`learned`) und erscheint darunter als „Dazugelernt“ mit Links zur Stelle, wo man es nachsieht und ändert. Geplant ist „Lernen mit Rückfrage“ für alle, die vorher gefragt werden wollen.
 
 **Regeln für Skills:**
 
@@ -243,13 +202,14 @@ Weil es ohnehin einen Projekt-Server gibt (siehe [Kapitel 5](05-oberflaeche-und-
 
 ## Wächter: unabhängige Prüfer im Hintergrund
 
-Jarv-OS hat drei **Wächter**. Alle sind bewusst **losgelöst vom Hauptagenten**: kein Charakter, kein Gesprächston, keine Rücksicht auf das, was der Hauptagent gern hören würde. Sie bekommen nur ihren Prüfauftrag und die nötigen Daten und laufen mit eigenem, nüchternem Prompt (Haiku 5.5 bzw. Sonnet 5.5). So prüfen sie unvoreingenommen.
+Die **Wächter** sind bewusst **losgelöst vom Hauptagenten**: kein Charakter, kein Gesprächston, keine Rücksicht auf das, was der Hauptagent gern hören würde. Sie bekommen nur ihren Prüfauftrag und die nötigen Daten. So prüfen sie unvoreingenommen. Alle halten sich an die [Entscheidungen](#wissen-charakter-über-dich-memory-und-entscheidungen) der Person.
 
 | Wächter | Wann | Prüft | Ergebnis |
 |---------|------|-------|----------|
-| **📚 Lern-Wächter** | nach jeder abgeschlossenen Aufgabe, sobald das Gespräch still ist | Wurde etwas gelernt, das abgelegt werden sollte? | legt in Nutzer, Zuhause oder Skills ab (siehe oben) |
-| **🔄 Synchronitäts-Wächter** | liest laufend mit, prüft jede Stunde | Wird die Aufgabe auf dem vorgesehenen Jarv-OS-Weg gelöst, sodass sie in der Oberfläche sichtbar ist? | Hinweis an den Hauptagenten |
-| **🔌 Ereignis-Wächter** | jede Minute, wenn verbundene Konten Neues haben | Ist an den neuen Mails und Terminen etwas, das die Person bald wissen sollte? | weckt den Hauptagenten im Chat (siehe [Kapitel 4](04-proaktivitaet.md#verbindungen-und-ereignis-wächter)) |
+| **📚 Lern-Wächter** | wenn das Gespräch still ist | Wurde etwas gelernt, das abgelegt werden sollte? | legt in Über dich, Memory oder Skills ab (siehe oben) |
+| **🔄 Synchronitäts-Wächter** | liest laufend mit, prüft jede Stunde | Geht die Arbeit den vorgesehenen Jarv-OS-Weg, sodass sie in der Oberfläche sichtbar ist? | Hinweis an den Hauptagenten |
+| **✅ Aufgaben-Wächter** | jede Minute, wenn Aufgaben offen sind | Geht es mit der Aufgabe voran? | bearbeitet sie Schritt für Schritt oder pausiert sie (siehe [Kapitel 4](04-proaktivitaet.md#aufgaben-wächter)) |
+| **🔌 Ereignis-Wächter** | jede Minute bei Neuem, dazu stündlich von sich aus | Ist etwas dabei, das die Person bald wissen sollte? | weckt den Hauptagenten im Chat (siehe [Kapitel 4](04-proaktivitaet.md#der-ereignis-wächter)) |
 
 ### Der Synchronitäts-Wächter
 
@@ -261,32 +221,49 @@ Er hält Oberfläche und Tun des Agenten in Einklang: Jarv-OS zeigt alles, was d
 
 - **Korrigieren**, wenn er den Weg selbst ohne Grund gewählt hat
 - **Den Nutzer kurz darauf hinweisen**, wenn der Nutzer den Umweg verlangt hat und die Folge vielleicht nicht kennt
-- **Verwerfen**, wenn der Nutzer dafür schon ein generelles Okay gegeben hat. Solche Okays stehen in den *Regeln* der Person („crontab ist für mich okay“), und der Synchronitäts-Wächter sieht sie und meldet diese Fälle gar nicht erst.
+- **Verwerfen**, wenn der Nutzer dafür schon ein generelles Okay gegeben hat. Solche Okays stehen in den *Entscheidungen* („crontab ist für mich okay“), und der Synchronitäts-Wächter sieht sie und meldet diese Fälle gar nicht erst.
 
 Der Synchronitäts-Wächter blockiert nie etwas, er gibt nur Hinweise.
 
-**Umgesetzt (erste Stufe):** Der Synchronitäts-Wächter liest die Aufrufe von `run_command`, `start_background_process` und `write_file` mit, auch die der Helfer. Jede Stunde (im erweiterten Modus alle 15, 30, 60 oder 120 Minuten, `sync.intervalMinutes` in den Einstellungen) prüft er die seitdem gesammelten Aufrufe je Gespräch mit Haiku 5.5; Gespräche ohne solche Aufrufe kosten nichts. Er prüft sie in einem eigenen Lauf ohne Sitzung gegen die vorgesehenen Wege: Zeitpläne statt crontab, Skript-Auslöser statt Abfrageschleifen, Hintergrundprozesse statt `nohup`, Aufgaben statt Notizdateien, Nutzer-Gedächtnis und Skills statt Lern-Dateien, Dateien für die Person im Zuhause statt in `/tmp`, keine Passwörter in Dateien, die Werkzeuge der verbundenen Konten statt eigener IMAP-, CalDAV- oder API-Skripte. Er sieht dazu die letzte Nachricht und die Regeln der Person, damit ausdrücklich Gewünschtes oder generell Erlaubtes keine Abweichung ist und ein Hinweis, den die Person nicht mehr hören will, nicht wiederkommt. Hinweise (`note_deviation`) bekommt der Hauptagent beim nächsten Lauf im selben Gespräch als gekennzeichneten Zusatz. „Zuletzt geprüft“ wird bei jedem fälligen Intervall dauerhaft gespeichert. Nur Prüfungen mit Arbeit erzeugen einen Job. Dessen Ergebnis trägt seinen eigenen Zeitstempel.
+**So ist es umgesetzt:** Jede Stunde (im erweiterten Modus alle 15, 30, 60 oder 120 Minuten) prüft er zweierlei mit dem schnellen Modell:
+
+- **Aufrufe:** Er liest `run_command`, `start_background_process` und `write_file` mit, auch die der Helfer, und prüft die seitdem gesammelten Aufrufe je Gespräch.
+- **Bestand:** Skills, Auslöser samt Fehlern, die Crontab und die Metadaten sichtbarer Dateien im Zuhause. Je Eintrag merkt er sich eine Prüfsumme und sieht nur Geändertes an, bis zu 40 Einträge pro Durchgang. Ändern sich Werkzeuge, verbundene Dienste oder die Version von Jarv-OS, prüft er den ganzen Bestand einmal neu; so fällt etwa ein alter Outlook-Skill auf, sobald es die Outlook-Anbindung gibt.
+
+Ohne neue Aufrufe und ohne geänderten Bestand startet kein Modelllauf. Die vorgesehenen Wege kennt er aus den tatsächlich vorhandenen Werkzeugen und Verbindungen. Dass eine Anbindung neu ist, zählt nicht als Ausnahme; eine Ausnahme ist nur, was die Person ausdrücklich so will. Hinweise (`note_deviation`) bekommt der Hauptagent beim nächsten Lauf im selben Gespräch.
+
+Dateiinhalte und Cron-Befehle verlassen den Arbeitsplatz dabei nicht: Er liefert Prüfsummen, lesbare Zeitfelder und Metadaten in Seiten zu höchstens 2.000 Einträgen und überspringt versteckte Einträge, symbolische Verknüpfungen und `node_modules`.
 
 ## Kontext-Management
 
-- **Fester Kopf:** Charakter + Nutzer + Regeln (alle mit Zeichenlimit) + **Lagebild** (Datum, Uhrzeit, aktueller Kanal und dessen Möglichkeiten, Kalender, offene Arbeit, die letzten Ereignisse aus anderen Kanälen)
-- **Dynamisch:** die Skills (Name/Beschreibung), Suchtreffer aus dem Journal
+- **Fester Kopf:** Charakter + Über dich + Memory + Entscheidungen + **Lagebild** (Datum, Uhrzeit, Ort des Gesprächs, verbundene Konten, zuletzt aktive Gespräche und Hintergrundaufgaben)
+- **Dynamisch:** die Skills (Name/Beschreibung), Suchtreffer aus früheren Gesprächen
 - **Gesprächsverlauf** mit **Verdichtung:** Claude Code fasst das Gespräch zusammen, sobald es **25 % des Kontextfensters** füllt. Der Wert ist fest und nicht einstellbar; bei einem großen Fenster bleibt so viel Verlauf, und lange Gespräche bleiben schnell und schonen das Kontingent. Objekte werden per Referenz statt Volltext eingebunden
 - **Prompt-Caching:** stabile Teile vorne. Das schont auch das Abo-Kontingent.
 
-## Modelle: nur Claude, je Rolle empfohlen
+## Modelle und KI-Anbieter
 
-**Entscheidung:** Zum Start unterstützt Jarv-OS ausschließlich **Claude**, angebunden über das **Claude-Abo des Nutzers**. API-Keys folgen später. Jarv-OS ordnet je nach Aufgabe ein Modell zu; im empfohlenen Modus gilt immer diese Empfehlung:
+Unter **Einstellungen → KI-Anbieter** wählt man, wer Jarv antreibt. Es ist immer genau einer aktiv; ein Wechsel trennt die Modellsitzungen und lässt den lokalen Verlauf bestehen.
+
+| Anbieter | Anmeldung | Besonderheiten |
+|----------|-----------|----------------|
+| **Claude** (Standard) | Abo per Knopf oder Token | Subagenten, eigene Modelle je Rolle, Anzeige der Kontingente |
+| **ChatGPT** | Abo per Gerätecode über den offiziellen Codex-Client, oder OpenAI-API-Schlüssel | verbraucht das Codex-Kontingent |
+| **Gemini** | Google-Anmeldung mit eigenem Google-Cloud-Projekt, oder API-Schlüssel | API-Aufrufe können Kosten verursachen |
+
+Über API-Schlüssel und Google-Anmeldung bekommt das Modell höchstens die letzten vierzehn abgeschlossenen Nachrichten, und Helfer gibt es dort nicht. Die Anmeldungen bei OpenAI und Google sind mit Attrappen getestet, noch nicht mit echten Konten.
+
+Bei Claude ordnet Jarv-OS je nach Aufgabe ein Modell zu; ohne eigene Wahl gilt diese Empfehlung:
 
 | Rolle | Modell | Verwendung |
 |-------|--------|------------|
 | `main` | **Claude Opus 5.5** | Hauptagent: Gespräche, Planung, schwierige Subagenten-Aufträge |
 | `worker` | **Claude Sonnet 5.5** | Standard-Subagenten, Browser-Steuerung, Code, Recherche |
-| `fast` | **Claude Haiku 5.5** | erster Blick beim Aufgaben-Wächter, Lern-Wächter, Synchronitäts-Wächter, Ereignis-Wächter, Prüfer für offene Arbeit und Ankündigungen, Zusammenfassungen, Titel, Kanal-Formatierung |
+| `fast` | **Claude Haiku 5.5** | Lern-, Synchronitäts- und Ereignis-Wächter, Prüfer der Aufgaben, Zusammenfassungen, Titel, Kanal-Formatierung |
 
 - Die Empfehlung ist ein **Jarv-OS-Release-Bestandteil** und wird mit der Eval-Suite getestet. Neue Modellversionen kommen per Update.
-- **Eigene Wahl im erweiterten Modus:** Unter „Claude-Konto“ wählt man für Hauptagent, Helfer und Wächter (alles in der Rolle `fast`) je eines der drei Modelle (`models` in den Einstellungen). Der Core liest die Wahl bei jedem Lauf neu, sie gilt also sofort. Die Prüfung eines neuen Tokens und das Abfragen der Kontingente laufen immer mit Haiku.
-- **Kontingent statt Euro:** Abos haben Nutzungsgrenzen statt Kosten pro Token. Jarv-OS zeigt die Auslastung des Abo-Kontingents in den Einstellungen an ([Claude verbinden](05-oberflaeche-und-sync.md#web-gui)). Geplant ist, danach auch zu steuern: Proaktives läuft möglichst mit Haiku, und wenn das Kontingent knapp wird, stuft Jarv-OS automatisch herab (z. B. Hauptagent zeitweise auf Sonnet, weniger Herzschläge) und sagt das dem Nutzer.
-- **Anmeldung per Knopf:** Niemand muss einen Befehl eintippen. Auf „Mit Claude anmelden“ startet der Core das mitgelieferte Claude Code mit `claude setup-token` in einer Pseudo-Konsole (`script` aus util-linux, ohne native Module) und mit eigenem, leerem Zuhause. Den Anmelde-Link liest er aus der Ausgabe und reicht ihn an die Oberfläche. Die Person meldet sich im Browser bei Claude an, bekommt dort einen Code und fügt ihn ein; der Core tippt ihn in Claude Code ein (das Enter kurz danach, sonst hält Claude Code alles für eingefügten Text) und übernimmt das Token, das Claude daraufhin ausgibt (ein Jahr gültig). Lehnt Claude den Code ab, erscheint dessen Meldung, und ein neuer Link lässt sich holen. Eine offene Anmeldung läuft im Core weiter, auch wenn die Seite neu lädt (etwa wenn das Handy beim Wechsel in den Browser den Tab verwirft); die Oberfläche holt sich dann den Link zurück. Sie endet nach zehn Minuten. Wer lieber auf einem anderen Rechner `claude setup-token` ausführt, kann das Token auch selbst einfügen. Jarv-OS prüft jedes Token sofort mit einer kurzen Anfrage an Haiku und speichert es nur, wenn Claude es annimmt. Danach zeigt die Oberfläche live, ob der Zugang funktioniert oder abgelehnt wurde (z. B. abgelaufen). Das Token liegt im Tresor; bis der Supervisor da ist, als Datei im Datenverzeichnis, die nur der Core lesen kann. Zu den Clients geht nur der Zustand, nie das Token, und der Agent hat keinen Zugriff darauf. Andere Zugänge (API-Keys aus der Umgebung) ignoriert Jarv-OS, damit immer das Abo gilt.
+- **Eigene Wahl im erweiterten Modus:** Unter „Erweiterte Einstellungen“ wählt man für Hauptagent, Helfer und Wächter (alles in der Rolle `fast`) je eines der drei Modelle (`models` in den Einstellungen). Der Core liest die Wahl bei jedem Lauf neu, sie gilt also sofort. Die Prüfung eines neuen Tokens und das Abfragen der Kontingente laufen immer mit Haiku.
+- **Kontingent statt Euro:** Abos haben Nutzungsgrenzen statt Kosten pro Token. Jarv-OS zeigt die Auslastung des Abo-Kontingents in den Einstellungen an ([Claude verbinden](05-oberflaeche-und-sync.md#web-gui)). Ab 80 % Wochenverbrauch pausiert der Aufgaben-Wächter, damit der Chat Vorrang hat.
+- **Anmeldung bei Claude per Knopf:** Niemand muss einen Befehl eintippen. Auf „Mit Claude anmelden“ startet der Core das mitgelieferte Claude Code mit `claude setup-token` in einer Pseudo-Konsole (`script` aus util-linux, ohne native Module) und mit eigenem, leerem Zuhause. Den Anmelde-Link liest er aus der Ausgabe und reicht ihn an die Oberfläche. Die Person meldet sich im Browser bei Claude an, bekommt dort einen Code und fügt ihn ein; der Core tippt ihn in Claude Code ein (das Enter kurz danach, sonst hält Claude Code alles für eingefügten Text) und übernimmt das Token, das Claude daraufhin ausgibt (ein Jahr gültig). Lehnt Claude den Code ab, erscheint dessen Meldung, und ein neuer Link lässt sich holen. Eine offene Anmeldung läuft im Core weiter, auch wenn die Seite neu lädt (etwa wenn das Handy beim Wechsel in den Browser den Tab verwirft); die Oberfläche holt sich dann den Link zurück. Sie endet nach zehn Minuten. Wer lieber auf einem anderen Rechner `claude setup-token` ausführt, kann das Token auch selbst einfügen. Jarv-OS prüft jedes Token sofort mit einer kurzen Anfrage an Haiku und speichert es nur, wenn Claude es annimmt. Danach zeigt die Oberfläche live, ob der Zugang funktioniert oder abgelehnt wurde (z. B. abgelaufen). Das Token liegt im Tresor; bis der Supervisor da ist, als Datei im Datenverzeichnis, die nur der Core lesen kann. Zu den Clients geht nur der Zustand, nie das Token, und der Agent hat keinen Zugriff darauf. API-Keys aus der Umgebung ignoriert Jarv-OS, damit immer das Abo gilt.
 
-**Wie die Anbindung funktioniert (wie bei Hermes):** Auf dem Gerät läuft **Claude Code** im Hintergrund. Das Claude Agent SDK steuert es, und Jarv-OS zapft es an. Der Nutzer meldet sich im Onboarding **selbst** mit seinem eigenen Claude-Konto bei Claude Code an. Jarv-OS bietet also kein eigenes Claude-Konto an und teilt keine Konten. Die API-Key-Anbindung bauen wir trotzdem hinter derselben `provider`-Schnittstelle mit, damit ein späterer Wechsel nur eine Einstellung ist.
+**Wie bei Hermes** läuft der Client des Anbieters im Hintergrund auf dem Gerät und Jarv-OS zapft ihn an. Die Person meldet sich **selbst** mit ihrem eigenen Konto an; Jarv-OS bietet kein eigenes Konto an und teilt keine. Wie Zugänge geschützt sind, steht in [Kapitel 6](06-sicherheit-und-vertrauen.md#ki-anbieter).

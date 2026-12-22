@@ -37,11 +37,11 @@ Werden in der CI erzwungen (`pnpm check`):
 | Begriff | Bedeutung |
 |---------|-----------|
 | **Wesen** | der 3D-Avatar des Agenten |
-| **Charakter · Nutzer · Journal** | die Wissensbereiche; dazu Dateien im Zuhause |
+| **Charakter · Über dich · Memory · Entscheidungen** | die Wissensbereiche; dazu Dateien im Zuhause |
 | **Skill / Werkzeug** | wie der Agent etwas selbst macht / wen er fragt (MCP, native Tools) |
-| **Auslöser** | Herzschlag, Zeitpläne, Webhooks, Beobachter |
-| **Hauptchat** | der feste Chat je Person, in dem alle Auslöser antworten |
+| **Auslöser** | Zeit, Webhook oder Skript mit einem Ablauf |
+| **Chat** | das feste Gespräch, in dem alle Ereignisse ankommen; daneben gibt es Projekte |
 | **Offene Arbeit** | übernommene Aufgabe, bis ein Prüfer sie schließt |
-| **Lern-Wächter / Synchronitäts-Wächter** | unabhängige Prüfer im Hintergrund |
+| **Lern-, Synchronitäts-, Aufgaben-, Ereignis-Wächter** | unabhängige Prüfer im Hintergrund |
 | **Zuhause / Werkbank** | Haupt-Arbeitsplatz des Agenten / zusätzliche Arbeitsplätze |
 | **Projekt-Server** | Weiterleitung, Push und Katalog |

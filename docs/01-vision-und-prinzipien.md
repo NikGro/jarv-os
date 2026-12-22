@@ -27,7 +27,7 @@ Home Assistant hat für die Hausautomatisierung gezeigt, wie die Lösung aussieh
 
 1. **Primär: der „Home-Assistant-Mensch“.** Technikaffin, will Kontrolle und Self-Hosting, aber keine Wochenenden mit Konfiguration verbringen.
 2. **Sekundär: Power-User und Entwickler.** Sie wollen erweitern (Skills, MCP-Server, Widgets) und bekommen dafür saubere Schnittstellen, ohne das System aufbrechen zu müssen.
-3. **Haushalte.** Mehrere Menschen, ein Agent: vorerst eine Nutzer-Datei pro Person (siehe [Kapitel 3](03-agent-und-wissen.md#mehrere-personen)).
+3. **Haushalte.** Ein Jarv pro Person, auf einem eigenen Gerät oder als zweiter Container; später können sich zwei Jarvs austauschen (siehe [Ideen](09-ideen.md#mehrere-personen)).
 
 ## Leitprinzipien
 
@@ -58,7 +58,7 @@ Zum Start gibt es nur **Claude** (über das Abo des Nutzers), und Jarv-OS wählt
 Ein fester **Aufgaben-Wächter**, **Zeitpläne** und **Ereignis-Auslöser** antworten im **Chat**, mit aktuellem Kontext. **Offene Arbeit** bleibt im Blick, bis ein unabhängiger Prüfer sie als erledigt bestätigt, und leere Ankündigungen („ich mach mich dran“) werden vom System abgefangen.
 
 ### P8 · Durchschaubar und umkehrbar
-Alles, was der Agent tut, steht im Journal. Riskante Aktionen brauchen Zustimmung. Arbeitsplätze haben Snapshots. Gelerntes kann man ansehen, bearbeiten und verwerfen.
+Alles, was der Agent tut, bleibt im Wortlaut gespeichert und durchsuchbar. Riskante Aktionen brauchen Zustimmung. Arbeitsplätze haben Snapshots. Gelerntes kann man ansehen, bearbeiten und verwerfen.
 
 ### P9 · Abgeschottet, aber zuhause
 Der Agent lebt auf demselben Gerät, aber in eigenen System-Containern. Der Kern (Supervisor, Claude-Zugang, Updates) ist für ihn unerreichbar. Er bekommt keine Root-Rechte auf dem Host.
@@ -80,6 +80,6 @@ Der Agent lebt auf demselben Gerät, aber in eigenen System-Containern. Der Kern
 >
 > **13:05** Eine E-Mail vom Vermieter kommt rein. Ein E-Mail-Auslöser weckt den Agenten. Er legt eine Aufgabe „Zählerstand bis 20.12. melden“ an und schickt eine kurze Nachricht: *„Der Vermieter will den Zählerstand bis 20.12. Schick mir ein Foto vom Zähler, dann trag ich ihn ein.“*
 >
-> **18:30** Der Nutzer korrigiert: *„Bei Rezepten bitte immer die Mengen für zwei Personen angeben.“* Der Agent speichert das unter **Nutzer**, nicht als Skill, und zeigt es kurz als „Gelernt“-Chip an.
+> **18:30** Der Nutzer korrigiert: *„Bei Rezepten bitte immer die Mengen für zwei Personen angeben.“* Der Agent speichert das unter **Über dich**, nicht als Skill, und zeigt es kurz als „Gelernt“-Chip an.
 >
 > **22:00** Das Handy ist im Schlafmodus, das Wesen schläft. Der Aufgaben-Wächter läuft weiter: Die offene Arbeit „Fahrrad kaufen“ wartet noch auf eine Antwort des Verkäufers. Nach der dritten Kleinanzeigen-Suche hat der **Lern-Wächter** daraus einen Skill „Gebrauchtkauf-Recherche“ gemacht, und am Morgen steht kurz dabei: „📘 Neuer Skill: Gebrauchtkauf-Recherche“.

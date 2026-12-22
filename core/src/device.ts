@@ -72,9 +72,8 @@ export function isLocalAddress(address = ''): boolean {
 }
 
 /**
- * Beantwortet `/device` für den Bildschirm am Gerät: geprüfte Adressen und eine Einladung für
- * ein Administratorkonto. Wer den Bildschirm sieht, steht vor dem Gerät; darum antwortet der
- * Core nur auf Anfragen, die vom Gerät selbst kommen.
+ * Beantwortet `/device` für den Bildschirm am Gerät: ob Jarv-OS eingerichtet ist und die
+ * geprüften Adressen. Der Core antwortet nur auf Anfragen, die vom Gerät selbst kommen.
  */
 export function handleDevice(
   access: Access,

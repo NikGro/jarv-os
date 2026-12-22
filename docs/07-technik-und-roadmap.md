@@ -9,7 +9,7 @@
 | **Core & Erweiterungen** | Podman (rootless) + Quadlets (systemd) | Kein Daemon mit Root, sauber mit systemd integriert |
 | **Supervisor** | **Rust** | Klein, sicher, langlebig; harte Sicherheitsgrenze |
 | **Core** | **TypeScript** (Node.js) auf Basis des **Claude Agent SDK** | **Gemeinsame Typen mit dem Frontend**: Objekt- und Widget-Schemas (zod) werden einmal definiert und in Core, Web, Apps und Tool-Definitionen genutzt. Das ist der stärkste Hebel für „Frontend und Backend synchron“ |
-| **Datenhaltung** | SQLite (WAL, eingebautes `node:sqlite`) + `sqlite-vec` für Embeddings + Volltextsuche (FTS5); Markdown-Dateien für Charakter, Nutzer, Regeln und Skills | Appliance-tauglich, ein File, einfaches Backup |
+| **Datenhaltung** | SQLite (WAL, eingebautes `node:sqlite`) + `sqlite-vec` für Embeddings + Volltextsuche (FTS5); Dateien für Wissen und Skills | Appliance-tauglich, ein File, einfaches Backup |
 | **Sync-Protokoll** | WebSocket, JSON-Patch, Revisions; später optional CRDT (Yjs) für Text | Einfach anzufangen, erweiterbar |
 | **Web-GUI** | React + Vite, Bausteine aus **shadcn/ui** (Radix + Tailwind CSS), Symbole von Lucide, Schrift Figtree, Karten mit Leaflet und OpenStreetMap; Farben aus `@jarvos/theme` als CSS-Variablen | Zugängliche, geprüfte Bausteine statt eigener; einheitliche Abstände und Höhen auf allen Seiten. Wiederverwendbar in PWA und Telegram Mini App |
 | **Apps** | Expo / React Native, mit nativen Modulen für Live Activities, Widgets, Share-Extension | Ein Team, zwei Plattformen, geteilte Widget-Logik |
@@ -18,14 +18,14 @@
 | **Mehrsprachigkeit** | Übersetzungsschlüssel im ICU-MessageFormat, gemeinsames Paket `packages/i18n`; Web/Apps mit i18next bzw. FormatJS, Supervisor (Rust) liest dieselben Dateien; Formatierung über `Intl` | Eine Quelle für alle Oberflächen; neue Sprache = neue Datei |
 | **Tools** | MCP als internes und externes Protokoll | Ein Werkzeugmodell für alles |
 | **Sprache** | Eine Pipeline auf dem Gerät für alle Kanäle: STT `faster-whisper`/`whisper.cpp`, TTS Piper, VAD Silero; austauschbar gegen Anthropic-Sprachdienste, sobald es sie gibt | Überall gleich, ohne Konto, Audio bleibt zuhause |
-| **Modelle** | Claude Opus 5.5 / Sonnet 5.5 / Haiku 5.5 über das Abo des Nutzers; Claude Code läuft im Hintergrund, gesteuert vom Agent SDK | Je Rolle empfohlen, im erweiterten Modus wählbar (siehe [Kapitel 3](03-agent-und-wissen.md#modelle-nur-claude-je-rolle-empfohlen)) |
+| **Modelle** | Claude Opus 5.5 / Sonnet 5.5 / Haiku 5.5 über das Abo des Nutzers; Claude Code läuft im Hintergrund, gesteuert vom Agent SDK | Je Rolle empfohlen, im erweiterten Modus wählbar (siehe [Kapitel 3](03-agent-und-wissen.md#modelle-und-ki-anbieter)) |
 | **Kanäle** | Telegram zuerst (Bot API, Inline-Knöpfe, Sprachnachrichten), dann Matrix/Signal, E-Mail | Telegram hat die beste Bot-UX |
 | **Fernzugriff & Katalog** | Kleiner Projekt-Server: Weiterleitung Ende-zu-Ende-verschlüsselter Nachrichten (WebSocket), später Katalog. Ein Container, selbst betreibbar | Kein Tunnel, keine Bastelei, geringe Kosten |
 
 ### Warum TypeScript und das Claude Agent SDK?
 
 - **Durchgehende Typen** zwischen Backend, Widgets und Apps. UI-Synchronität ist ein Kernversprechen.
-- Das **Claude Agent SDK** gibt es für TypeScript. Es bringt Subagenten, MCP, Skills, Hooks und Kompaktierung mit, und es ist der naheliegende Weg für die Anbindung über ein Claude-Konto.
+- Das **Claude Agent SDK** gibt es für TypeScript. Es bringt Subagenten, MCP, Skills, Hooks und Kompaktierung mit, und es ist der naheliegende Weg für die Anbindung von Claude.
 - Python bleibt in den Arbeitsplätzen voll verfügbar (für Skills, Skript-Auslöser, Datenanalyse), ebenso im Sprachdienst.
 
 ## Vorgeschlagene Repo-Struktur (Monorepo)
@@ -80,29 +80,29 @@ Stand: ✅ erledigt · ⏸ auf Halde · ⬜ offen
 - ✅ Agent im Core: Claude Code im Hintergrund über das Claude Agent SDK, Modellrollen Opus/Sonnet/Haiku 5.5, Jarv-OS-Werkzeuge für Aufgaben und Gedächtnis
 - ✅ Chat in der Web-GUI als Vollbild mit mehreren Gesprächen: Live-Streaming, Markdown, Stoppen und Wiederholen
 - ✅ Widgets im Chat: angelegte und geänderte Objekte erscheinen als bedienbare Karten, Antwortmöglichkeiten als Knöpfe, benutzte Werkzeuge als Hinweise
-- ✅ Seite „Gedächtnis“ in der Web-GUI: Charakter, Nutzer, Regeln, Journal
-- ✅ Skills & Tools: Skills im offenen Agent-Skills-Format, die der Agent selbst schreibt, verbessert und vor passenden Aufgaben liest; Seite mit Suche, Vorschau und Editor (erweiterter Modus) sowie allen Werkzeugen nach Gruppen
-- ✅ Claude-Konto in der Web-GUI verbinden: per Knopf (Core führt `claude setup-token` im Hintergrund aus, Person fügt nur den Code von Claude ein) oder mit eigenem Token; sofort prüfen, sicher speichern, Zustand live
-- ✅ Proaktivität: Aufgaben-Wächter mit getrennter Fortschrittsprüfung, Auslöser mit genau einem Anlass (Zeit: einmal, täglich, im Abstand; Webhook; Skript: lang laufender Befehl im Arbeitsplatz) und einem frei gestalteten Ablauf, der den Agenten mit `jarvos-prompt` weckt, auch vom Agenten angelegt, Antworten im Chat der Person mit Ereigniskarte, Aufgaben-Wächter je Person und auch nachts, stilles „Nichts zu melden“, Zeitzone; Ansicht „Auslöser“, der Aufgaben-Wächter bei den Wächtern im Arbeitsplatz
-- ✅ Anmeldung mit Konten (Benutzername und Passwort) und Rollen (Administrator, Person): erstes Konto beim ersten Öffnen, weitere unter „Personen“ oder per Einladungslink; eigenes Konto löschen, Werkseinstellungen; Sitzungen pro Gerät (Cookie im Browser, Token für Apps), Geräte abmelden, Passwort ändern
-- ✅ Bildschirm am Gerät (`#/geraet`): QR-Code mit selbst geprüfter Adresse, Einladung für ein Administratorkonto, nur vom Gerät selbst abrufbar
-- ✅ Profil je Person (Name, Geburtstag, Wohnort mit OpenStreetMap-Karte); Gespräche, Aufgaben, Zeitpläne, Webhooks und Nutzerwissen je Person, Charakter und Journal für alle
-- ✅ Onboarding in der Web-GUI für jede neue Person: Profil, Claude verbinden, Wesen gestalten, Charakter im Chat erfragen, Zeit; das Wesen folgt dabei dem Mauszeiger
-- ✅ Fester Chat je Person und Projekte mit Kontext aus dem Chat (selbst angelegt oder vom Agenten per Karte vorgeschlagen); Aufgaben (Bezeichnung und Inhalt) als gemeinsamer Plan: Karten im Chat und Vollbildseite aus dem Chatkopf statt eigener Ansicht
+- ✅ Seite „Gedächtnis“ in der Web-GUI: Charakter, Über dich, Memory und Entscheidungen
+- ✅ Skills & Tools: Skills im offenen Agent-Skills-Format, die der Agent selbst schreibt, verbessert und vor passenden Aufgaben liest; Seite mit Suche, Vorschau und Editor (erweiterter Modus) sowie Verbindungen und MCP-Servern
+- ✅ KI-Anbieter in der Web-GUI verbinden und wechseln: Claude per Knopf oder Token, ChatGPT über den Codex-Client, Gemini über Google, beide auch per API-Schlüssel (ChatGPT und Gemini noch nicht mit echten Konten erprobt)
+- ✅ Proaktivität: Aufgaben-Wächter mit getrennter Fortschrittsprüfung, Auslöser mit genau einem Anlass (Zeit: einmal, täglich, im Abstand; Webhook; Skript: lang laufender Befehl im Arbeitsplatz) und einem frei gestalteten Ablauf, der den Agenten mit `jarvos-prompt` weckt, auch vom Agenten angelegt, Antworten im Chat mit Ereigniskarte, stilles „Nichts zu melden“, Zeitzone; Ansicht „Auslöser“, der Aufgaben-Wächter bei den Wächtern im Arbeitsplatz
+- ✅ Ein Konto mit Benutzername und Passwort: Sitzungen pro Gerät (Cookie im Browser, Token für Apps), Geräte abmelden, Passwort ändern, Werkseinstellungen
+- ✅ Bildschirm am Gerät (`#/geraet`): QR-Code mit selbst geprüfter Adresse, nur vom Gerät selbst abrufbar
+- ✅ Onboarding in der Web-GUI: Darstellung, Erlaubnisse, KI-Anbieter, Wesen gestalten, Kennenlernen im Chat, Umzug, Zeit; das Wesen folgt dabei dem Mauszeiger
+- ✅ Fester Chat und Projekte mit Kontext aus dem Chat (selbst angelegt oder vom Agenten per Karte vorgeschlagen); Aufgaben (Bezeichnung und Inhalt) als gemeinsamer Plan: Karten im Chat und Vollbildseite aus dem Chatkopf statt eigener Ansicht
 - ✅ Läuft per `docker compose up` auf jedem Linux: Core mit Web-GUI und Arbeitsplatz als zwei Container, Daten und Zuhause in Volumes
-- ✅ Charakter, Nutzer und Regeln (beide je Person) als Dateien mit Zeichenlimits; die Regeln lesen auch alle Wächter
-- ✅ Journal: gemeinsam, je Gespräch eine Zusammenfassung des Lern-Wächters, dazu Helfer, Prozesse und Wächter; Volltextsuche auch im Wortlaut, Werkzeug für den Agenten und Lagebild im Prompt
+- ✅ Charakter, Über dich und Memory als Dateien mit Zeichenlimits, in Einträgen bearbeitet; Entscheidungen als Liste mit Kategorien und Ablauf, gelesen von allen Wächtern
+- ✅ Volltextsuche im Wortlaut aller Gespräche und der Hintergrundarbeit, in der Übersicht und als Werkzeug für den Agenten; Lagebild im Prompt
 - ✅ Ein Arbeitsplatz mit Shell und Dateien: eigener Debian-Container ohne Root-Rechte, Werkzeuge `run_command`, `list_files`, `read_file`, `write_file`, dazu Hintergrundprozesse; Ansicht „Arbeitsplatz“ mit Dateibrowser und Terminal, das live zeigt, was der Agent ausführt; Editor im erweiterten Modus, bewusst ohne eigene Shell. Im OS-Image tritt Incus an die Stelle des Containers.
 - ✅ Jarv meldet sich im Chat: proaktive Antworten mit Inhalt erscheinen als Mitteilung, die den Chat öffnet (Browser pro Gerät); stille Zeiten regelt das Gerät
 - ⏸ Projekt-Server als Container mit Ende-zu-Ende-verschlüsselter Weiterleitung und Kopplung per QR-Code: gebaut, liegt aber mit der iOS-App auf Halde in `parked/`, bis die Web-Oberfläche eine solide Basis ist
 - ✅ Diktat und Vorlesen im Web: Mikrofon im Chat, Vorlesen-Knopf an jeder Antwort, auf Wunsch automatisch; wählbar Whisper und Piper auf dem Gerät (Wyoming-Container im Compose-Betrieb) oder die Sprache des Browsers
-- ✅ Hintergrundarbeit: Helfer (Subagenten mit Sonnet 5.5) und Hintergrundprozesse im Arbeitsplatz, sichtbar im Arbeitsplatz unter „Wächter“; Aufgaben zeigen, wer gerade daran arbeitet
+- ✅ Hintergrundarbeit: Helfer (Subagenten mit Sonnet 5.5) und Hintergrundprozesse im Arbeitsplatz, sichtbar im Arbeitsplatz unter „Wächter“
 - ✅ UI-Bausteine im Chat: Callout, Kennzahlen, Fortschritt, Liste, Schritte, Plaketten, Link-Karten, Balken, Akkordeon, Bild, Karte und Reiter als `ui`-Codeblock mitten in der Antwort, mit Textfassung für andere Kanäle
 - ✅ Lern-Wächter, erste Stufe: nach einer Gesprächspause legt Haiku 5.5 Neues über die Person und wiederkehrende Abläufe als Skill ab; „Dazugelernt“ unter der Antwort
-- ✅ Synchronitäts-Wächter, erste Stufe: prüft jede Stunde (im erweiterten Modus wählbar) die Befehle und Dateien im Arbeitsplatz gegen die Jarv-OS-Wege und gibt dem Agenten Hinweise für den nächsten Lauf
+- ✅ Synchronitäts-Wächter: prüft jede Stunde (im erweiterten Modus wählbar) die Befehle, Dateien, Skills und Auslöser gegen die Jarv-OS-Wege und gibt dem Agenten Hinweise für den nächsten Lauf
 - ✅ Arbeitsplatz-Reiter „Wächter“: oben immer die Wächter von Jarv-OS mit Takt und Zustand, darunter laufende und nicht fertige Helfer und Prozesse über alle Gespräche
-- ✅ Verbindungen zu Google, Microsoft und iCloud (Kalender, Mail mit Entwürfen, Erinnerungen; bei Google alle eingeblendeten Kalender, bei Microsoft auch To Do) per Knopf, mit den offiziellen Logos der Anbieter; Ereignis-Wächter prüft alle 5 Minuten das Neue (Mails, Termine, Erinnerungen, dazu was Auslöser mit `jarvos-event` weitergeben) gegen die Regeln der Person und weckt Jarv nur für Wichtiges, höchstens alle 15 Minuten, mit Stufen der Proaktivität im erweiterten Modus
-- ✅ Tresor im Core: Passwörter je Person verschlüsselt, maskiertes Feld im Chat, Übergabe an Befehle und Hintergrundprozesse als Umgebungsvariablen mit geschwärzter Ausgabe, Eintippen im Browser, Ansicht in den Einstellungen
+- ✅ Verbindungen zu Google, Microsoft und iCloud (Kalender, Mail mit Entwürfen, Erinnerungen; bei Google alle eingeblendeten Kalender, bei Microsoft auch To Do) per Knopf, mit den offiziellen Logos der Anbieter; Ereignis-Wächter prüft jede Minute das Neue (Mails, Termine, Erinnerungen, dazu was Auslöser mit `jarvos-event` weitergeben) gegen die Entscheidungen, schaut stündlich selbst nach, was ansteht, und weckt Jarv nur für Wichtiges, mit Stufen der Proaktivität im erweiterten Modus
+- ✅ MCP-Server: Bibliothek aus der MCP Registry, eigene Server per Adresse oder Befehl, Abonnements mit Blitz-Symbol, von Jarv gebaute Server
+- ✅ Tresor im Core: Einträge mit mehreren Feldern verschlüsselt, Formular mit den nötigen Feldern im Chat, Übergabe an Befehle und Hintergrundprozesse als Umgebungsvariablen mit geschwärzter Ausgabe, Eintippen im Browser, Ansicht in den Einstellungen
 - ✅ Standard-Werkzeuge: Websuche und Seiten lesen (Claude Code), Chromium im Arbeitsplatz mit Werkzeugen zum Öffnen, Klicken und Tippen, Reiter „Desktop“ mit dem letzten Bildschirmfoto; Werkzeug-Sammlung `tools/` für Beiträge per Pull-Request, mitgeliefert Texterkennung (Tesseract)
 - ⏸ iOS-App (React Native/Expo) über SideStore: gebaut, liegt auf Halde in `parked/`
 - ✅ Web-App fürs Handy: installierbar, auf Android mit Knopf, auf dem iPhone mit Anleitung
@@ -116,12 +116,9 @@ Stand: ✅ erledigt · ⏸ auf Halde · ⬜ offen
 - Eval-Suite v1 (Widgets, Wahl der nativen Wege, Respekt vor Nutzervorgaben, Zusagen, Lernen, Sicherheit)
 - Live-Ansicht des Browsers + Übernahme
 - Wächter-Ansicht ausbauen: Baum der Helfer, Tool-Aufrufe live, Verbrauch, Pausieren; Auslöser-Läufe im Verlauf
-- Proaktivität: Kontingent-Steuerung
-- Offene Arbeit mit unabhängigem Prüfer; Hook gegen leere Ankündigungen
+- Hook gegen leere Ankündigungen
 - Einklappbare Gedanken im Web-Chat
 - Wächter: Lern-Wächter ausbauen (Dateien im Zuhause, Charakter-Vorschläge, Lernen mit Rückfrage), Synchronitäts-Wächter mit Werkzeugen außerhalb des Arbeitsplatzes (Browser, Tresor)
-- Zeichenlimits für Charakter, Nutzer und Regeln
-- Skills & Tools: Lernschleife, eigene MCP-Server verwalten
 - Telegram-Kanal (eigene Gespräche, gemeinsames Gedächtnis, Sprachnachrichten, Link zum maskierten Feld des Tresors)
 - Inline-Elemente (Chips) im Web-Chat
 - Gesprächsmodus (Sprache) im Web, Vorlesen schon während des Streamens
@@ -148,9 +145,8 @@ Stand: ✅ erledigt · ⏸ auf Halde · ⬜ offen
 - MCP-Apps-Unterstützung für Dritt-UI
 
 ### Phase 4 · Reife
-- **API-Key-Anbindung** als Alternative zum Abo
 - Weitere Kanäle (Matrix, Signal, E-Mail als Kanal)
-- Mehrere Personen mit echter Rechtetrennung (bis dahin: eine Nutzer-Datei pro Person)
+- Austausch zwischen den Jarvs eines Haushalts
 - Sprach-Satelliten im Haus (Wyoming / HA-Voice-Hardware), Wake-Word
 - CRDT-Kollaboration, erweiterte Dashboards
 - Optional: Hardware-Edition

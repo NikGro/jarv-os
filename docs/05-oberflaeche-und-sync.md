@@ -23,7 +23,7 @@ type JObject = {
 - **Jede Änderung** ist ein **Event** im Event-Log (`object.created`, `object.patched`, `object.deleted`) mit Urheber.
 - Der **Agent ändert Objekte über dieselben Tools**, die auch die GUI nutzt. Es gibt keine Hintertür.
 - **Clients abonnieren** Objekte und Abfragen und bekommen **Patches** (JSON-Patch) in Echtzeit über WebSocket.
-- **Anfragen neben den Aktionen:** Was keine Objekte sind (Charakter, Nutzer, Regeln, Journal, Skills) und Steuerbefehle wie „Antwort stoppen“ laufen als Anfrage mit Antwort über dieselbe Verbindung (`request`/`response`, Methoden und Parameter als zod-Schemas in `@jarvos/schema`). Ändert sich etwas davon, schickt der Core eine kurze Benachrichtigung (`notify` mit Thema wie `memory`, `journal` oder `skills`), und offene Ansichten laden neu.
+- **Anfragen neben den Aktionen:** Was keine Objekte sind (Charakter, Über dich, Memory, Entscheidungen, Suche, Skills) und Steuerbefehle wie „Antwort stoppen“ laufen als Anfrage mit Antwort über dieselbe Verbindung (`request`/`response`, Methoden und Parameter als zod-Schemas in `@jarvos/schema`). Ändert sich etwas davon, schickt der Core eine kurze Benachrichtigung (`notify` mit Thema wie `memory` oder `skills`), und offene Ansichten laden neu.
 - **Konflikte:** optimistisch mit `rev`, Merge auf Feldebene. Für gemeinsam bearbeitete Texte später ggf. CRDT (Yjs).
 - **Offline** in den Apps: lokaler Cache + Event-Replay ab der letzten bekannten Revision
 
@@ -45,11 +45,11 @@ Hakt der Nutzer eine Aufgabe im Plan ab, ist sie sofort im Chat-Widget, auf dem 
 |-----|:------------------:|:-----------------:|
 | Gesprächsverlauf | ✅ | |
 | Art der Darstellung (Widgets vs. Text) | ✅ | |
-| Charakter, Nutzer, Regeln, Journal, Skills | | ✅ |
+| Charakter, Über dich, Memory, Entscheidungen, Skills | | ✅ |
 | Aufgaben, Auslöser, offene Arbeit (Objekte) | | ✅ |
 | Laufende Arbeit (Subagenten, Werkbänke) | | ✅ |
 
-**Wie kennt der Agent den Stand aus anderen Kanälen?** Jede Unterhaltung landet als Kurzfassung im **Journal**. Das **Lagebild** im Kontext enthält die jüngsten Journal-Einträge aller Kanäle. Sagt der Nutzer in Telegram „Wie weit bist du mit dem Fahrrad?“, weiß der Agent, dass die Recherche in der Web-GUI gestartet wurde und gerade läuft.
+**Wie kennt der Agent den Stand aus anderen Kanälen?** Das **Lagebild** im Kontext nennt die zuletzt aktiven Gespräche und Hintergrundaufgaben aller Kanäle, den Wortlaut findet er über die Suche. Sagt der Nutzer in Telegram „Wie weit bist du mit dem Fahrrad?“, weiß der Agent, dass die Recherche in der Web-GUI gestartet wurde und gerade läuft.
 
 **Kanalprofil:** Der Agent bekommt im Lagebild das **Profil des aktuellen Kanals** und schreibt seine Antwort dafür, statt ein Widget nachträglich herunterzurechnen:
 
@@ -64,20 +64,19 @@ Wenn etwas in einem schlichten Kanal schlecht darstellbar ist (eine Karte, eine 
 
 ## Chat und Projekte
 
-Jede Person hat **genau einen Chat** (im Code `kind: 'main'`). Er bleibt immer (löschen lässt er sich nicht), steht oben in der Gesprächsliste und ist der Ort, an dem Aufgaben-Wächter, Zeitpläne und Webhooks ankommen (siehe [Kapitel 4](04-proaktivitaet.md)). Der Core legt ihn für jedes Konto an; gab es vorher schon Gespräche, wird das zuletzt benutzte zum Chat.
+Es gibt **genau einen Chat** (im Code `kind: 'main'`). Er bleibt immer (löschen lässt er sich nicht), steht oben in der Gesprächsliste und ist der Ort, an dem Aufgaben-Wächter, Zeitpläne und Webhooks ankommen (siehe [Kapitel 4](04-proaktivitaet.md)). Der Core legt ihn an; gab es vorher schon Gespräche, wird das zuletzt benutzte zum Chat.
 
 Darunter stehen die **Projekte**, Gespräche zum Arbeiten an einem Thema (eine Reiseplanung, eine Recherche, eine Renovierung), damit der Chat übersichtlich bleibt. Die Person legt sie mit „+“ an, oder der Agent schlägt eins vor (`suggest_project`): Unter seiner Antwort erscheint eine Karte mit Titel und Auftrag und den Knöpfen „Projekt öffnen“ und „Nein danke“. Erst wenn die Person annimmt, steht es in der Liste. Der Auftrag steht oben im leeren Projekt und im Prompt des Agenten.
 
-- **Projekte kennen den Chat:** In einem Projekt sieht der Agent im Prompt die letzten acht Nachrichten aus dem Chat der Person (gekürzt), damit er weiß, was gerade los ist.
-- **Der Chat kennt die Projekte:** Im Chat sieht er alle Projekte der Person mit Auftrag, Zahl der Nachrichten und letzter Aktivität (`core/src/projects.ts`).
-- Die Übersicht zeigt auch Projekte, in denen längere Zeit niemand geschrieben hat.
+- **Projekte kennen den Chat:** In einem Projekt sieht der Agent im Prompt die letzten acht Nachrichten aus dem Chat (gekürzt), damit er weiß, was gerade los ist.
+- **Der Chat kennt die Projekte:** Im Chat sieht er alle Projekte mit Auftrag, Zahl der Nachrichten und letzter Aktivität (`core/src/projects.ts`).
+- Das Suchfeld in der Übersicht durchsucht den Wortlaut aller Gespräche und der Hintergrundarbeit.
 
 ## Der Plan: Aufgaben im Chat
 
 Aufgaben sind der **gemeinsame Plan**, keine eigene Ansicht in der Navigation. Man gibt sie im Chat („Kümmer dich um den Stromwechsel“), und der Agent legt Punkte an und hakt sie ab. Eine Aufgabe hat eine **Bezeichnung**, einen **Inhalt** und den Status **offen**, **pausiert** oder **geschlossen**; Fälligkeit und Zuständigkeit gibt es bewusst nicht, denn alles soll gleich abgearbeitet werden.
 
 - **Im Verlauf:** Aufgaben, die der Agent in einer Antwort anlegt oder ändert, erscheinen darunter als Karten: abhaken, aufklappen, Bezeichnung und Inhalt in voller Länge lesen und bearbeiten, löschen.
-- **Wer daran arbeitet:** Jede offene Aufgabe trägt ein kleines Symbol: gemeinsam im Gespräch (Sprechblasen), gerade im Hintergrund durch einen Helfer oder Prozess (Roboter) oder wartet auf die Person (Sanduhr). Der Agent hält es beim Anlegen und Ändern aktuell (`mode` an der Aufgabe).
 - **Im Kopf des Chats:** Ein Listen-Symbol zählt die offenen Aufgaben. Es öffnet den Plan als **Vollbildseite**: oben „Offen“ in der Reihenfolge, in der die Punkte dazukamen, darunter „Zuletzt erledigt“. Jeder Punkt klappt auf wie im Verlauf.
 - **Erledigtes räumt sich weg:** Eine abgehakte Aufgabe bleibt nach ihrer letzten Änderung noch etwa eine Stunde stehen, dann nimmt der Core sie aus dem Plan (`core/src/tasks.ts`). Das Event-Log behält ihre Geschichte.
 - Der Aufgaben-Wächter aktualisiert den Inhalt nach jedem Schritt und meldet Abschluss oder Pause im Chat.
@@ -145,7 +144,7 @@ Spracheingabe und Vorlesen sind **fester Teil des OS**, kein Add-on.
 
 **Wählbar im erweiterten Modus:** Unter „Diktat und Vorlesen“ stellt man ein, wer zuhört und vorliest; im empfohlenen Modus ist es immer Jarv-OS. Standard ist **Jarv-OS** (Whisper und Piper auf dem Gerät). Die Alternative ist **dieses Gerät**: Browser oder Handy erkennen und sprechen selbst. Das braucht keine Sprachdienste, hängt aber vom Gerät ab und kann Audio an dessen Hersteller schicken. Die Wahl gilt für alle Geräte; die Einstellungen zeigen, ob die Dienste bereit sind.
 
-**So ist es umgesetzt:** Whisper (`rhasspy/wyoming-whisper`) und Piper (`rhasspy/wyoming-piper`) laufen im Compose-Betrieb als eigene Container und sprechen das **Wyoming-Protokoll** von Home Assistant. Der Core spricht mit ihnen und bietet zwei Endpunkte an, die eine Sitzung verlangen: `POST /speech/transcribe` (PCM mit 16 kHz, 16 Bit, mono; höchstens fünf Minuten) und `POST /speech/synthesize` (Text, Sprache und Stimme, Antwort als WAV). Die Stimme gehört zum Wesen: **Warm**, **Klar**, **Hell** oder **Tief**, je Sprache eine passende Piper-Stimme (Deutsch: Thorsten, Kerstin, Ramona, Karlsson; Englisch: Ryan, Lessac, Amy, Alan). Piper lädt eine Stimme beim ersten Gebrauch. Browser geben das Mikrofon nur über **HTTPS oder auf localhost** frei; im Heimnetz über HTTP geht deshalb nur das Vorlesen, bis die Verbindung über den Projekt-Server oder die App läuft.
+**So ist es umgesetzt:** Whisper (`rhasspy/wyoming-whisper`) und Piper (`rhasspy/wyoming-piper`) laufen im Compose-Betrieb als eigene Container und sprechen das **Wyoming-Protokoll** von Home Assistant. Der Core spricht mit ihnen und bietet zwei Endpunkte an, die eine Sitzung verlangen: `POST /speech/transcribe` (PCM mit 16 kHz, 16 Bit, mono; höchstens fünf Minuten) und `POST /speech/synthesize` (Text, Sprache und Stimme, Antwort als WAV). Die Stimme gehört zum Wesen: **Warm** oder **Klar**, je Sprache eine natürlich klingende Piper-Stimme in hoher Qualität (Deutsch: Thorsten, Kerstin; Englisch: Ryan, Lessac). Piper lädt eine Stimme beim ersten Gebrauch. Browser geben das Mikrofon nur über **HTTPS oder auf localhost** frei; im Heimnetz über HTTP geht deshalb nur das Vorlesen, bis die Verbindung über den Projekt-Server oder die App läuft.
 
 **Warum nicht die Pipeline des KI-Anbieters?** Das wäre die erste Wahl. Anthropic bietet aber nach aktuellem Stand keine öffentliche Schnittstelle für Spracherkennung oder Sprachausgabe an; der Sprachmodus gibt es nur in den Claude-Apps selbst. Die Pipeline ist deshalb austauschbar gebaut (`speech-provider`): Sobald Anthropic so etwas anbietet, wechseln wir dorthin, für alle Kanäle auf einmal.
 
@@ -221,7 +220,7 @@ Die Grundfarbe, die man dem Wesen im Onboarding oder später gibt, wird zur **Ak
 | **Interne Prompts** | System-Prompts, Wächter und Prüfer sind einsprachig (Englisch) und werden nicht übersetzt. Sie weisen das Modell an, in der Sprache des Nutzers zu antworten |
 | **Mitgelieferte Skills und Katalog** | Beschreibungen mit Übersetzungen; Skills selbst sind Anweisungen ans Modell und funktionieren sprachunabhängig |
 
-- **Umstellen:** In den Einstellungen, sofort und ohne Neuladen. Standard ist die Sprache von Browser bzw. Handy. Bei mehreren Personen hat jede ihre eigene Sprache.
+- **Umstellen:** In den Einstellungen, sofort und ohne Neuladen. Standard ist die Sprache von Browser bzw. Handy. Jedes Gerät merkt sich seine eigene.
 - **Fehlende Übersetzung:** Es wird der englische Text angezeigt, nie der rohe Schlüssel. Ein Prüfschritt im Build meldet fehlende oder überzählige Schlüssel.
 - **Weitere Sprachen:** später gemeinsam mit der Community über eine Übersetzungsplattform (z. B. Weblate), wie bei Home Assistant.
 - **Layout:** Texte dürfen länger werden (Deutsch ist oft 30 % länger als Englisch), und das Layout ist auf Rechts-nach-links-Sprachen vorbereitet (logische CSS-Eigenschaften statt links/rechts).
@@ -237,7 +236,7 @@ Die Grundfarbe, die man dem Wesen im Onboarding oder später gibt, wird zur **Ak
 │ ⚙️ Hintergrund │                                                     │
 │ ⚡ Auslöser    │                                                     │
 │ 🧰 Skills&Tools│   (Skills · Werkzeuge)                              │
-│ 🧠 Gedächtnis  │   (Charakter · Nutzer · Regeln · Journal)           │
+│ 🧠 Gedächtnis  │   (Charakter · Über dich · Memory · Entscheidungen) │
 │ 🔌 Verbindungen│                                                     │
 │ 🖥️ Arbeitsplatz│                                                     │
 │ 📁 Dateien     │                                                     │
@@ -250,9 +249,9 @@ Die Grundfarbe, die man dem Wesen im Onboarding oder später gibt, wird zur **Ak
 | **💬 Chat** | Chat und Projekte in Web/App (Telegram-Verläufe sind lesbar, aber getrennt), Widgets, Anhänge, Sprache, der [Plan](#der-plan-aufgaben-im-chat). Optionales Kontext-Panel: welche Skills, Werkzeuge und Notizen benutzt wurden |
 | **⚙️ Hintergrund** | Eigenes Fenster für alles, was im Hintergrund läuft (siehe unten) |
 | **⚡ Auslöser** | Auslöser nach Anlass (Zeit, Skript, Webhook) mit ihrem Ablauf, Verbrauch pro Auslöser |
-| **🧰 Skills & Tools** | Zwei Reiter: **📘 Skills** (Bibliothek, Versionen, was der Lern-Wächter neu angelegt hat) und **🔧 Werkzeuge** (oben die **Verbindungen** zu Konten bei Google, Microsoft und iCloud mit Zustand und letztem Abholen, darunter die Werkzeuge nach Gruppen; Verbindungen, Knöpfe zum Verbinden und die Gruppe der Konten-Werkzeuge tragen die **offiziellen Logos** der Anbieter; später MCP-Server und Berechtigungen) |
-| **🧠 Gedächtnis** | Charakter bearbeiten, Nutzer (durchsuchbare Einträge), Regeln, Journal (gemeinsame Chronik über alle Kanäle) |
-| **🔌 Verbindungen** | Integrationen, MCP-Katalog, Kanäle, Discovery-Vorschläge, Claude-Konto & Kontingent |
+| **🧰 Skills & Tools** | Zwei Reiter: **📘 Skills** (Bibliothek, Versionen, was der Lern-Wächter neu angelegt hat) und **🔧 Werkzeuge** (oben die **Verbindungen** zu Konten bei Google, Microsoft und iCloud und MCP-Server mit ihrem Zustand; der Katalog zeigt „Eingebaut“ und „MCP“ mit Suche; die Anbieter tragen ihre **offiziellen Logos**, Sofortmelder ein Blitz-Symbol) |
+| **🧠 Gedächtnis** | Charakter, Über dich und Memory bearbeiten, Entscheidungen durchsuchen und löschen |
+| **🔌 Verbindungen** | Integrationen, MCP-Katalog, Kanäle, Discovery-Vorschläge, KI-Anbieter & Kontingent |
 | **🖥️ Arbeitsplatz** | Zum Zuschauen: Dateien im Zuhause ansehen, im **Terminal** live mitverfolgen, welche Befehle der Agent ausführt (die letzten 50, mit Ausgabe und Exit-Code), unter **Desktop** sehen, was sein Browser gerade zeigt (Adresse, Titel und Bildschirmfoto nach jedem Schritt), und unter **Wächter** alles, was nebenher läuft (die Wächter von Jarv-OS mit dem Aufgaben-Wächter, dazu Helfer und Prozesse, siehe unten). Im **erweiterten Modus** (siehe unten) Dateien selbst bearbeiten, anlegen und löschen. Eine eigene Shell gibt es bewusst nicht, auch nicht im erweiterten Modus: Damit ließe sich zu leicht etwas kaputt machen, und alles soll über den Agenten auf den Wegen von Jarv-OS laufen. Später ein Live-Stream des Desktops mit Übernehmen-Modus, Werkbänke als Kacheln, Snapshots, Übernehmen-Modus |
 | **📁 Dateien** | `~/Dokumente` mit Vorschau, Upload, Teilen |
 
@@ -262,7 +261,7 @@ Alles, was der Agent im Hintergrund tut, soll man sehen können, ohne danach suc
 
 ### Hintergrundarbeit im Arbeitsplatz
 
-Hintergrundarbeit hat einen **eigenen Ort**: den Reiter **Wächter** im Arbeitsplatz, in den Apps als eigener Bildschirm. Der Chat bleibt frei davon; was für die Person zählt (etwa „Outlook-Anmeldung abschließen“), steht als Aufgabe im [Plan](#der-plan-aufgaben-im-chat), mit einem Symbol, wer gerade daran arbeitet.
+Hintergrundarbeit hat einen **eigenen Ort**: den Reiter **Wächter** im Arbeitsplatz, in den Apps als eigener Bildschirm. Der Chat bleibt frei davon; was für die Person zählt (etwa „Outlook-Anmeldung abschließen“), steht als Aufgabe im [Plan](#der-plan-aufgaben-im-chat).
 
 ```
 ┌─ ⚙️ Hintergrund ────────────────────────────────────────────────────────┐
@@ -287,7 +286,7 @@ Hintergrundarbeit hat einen **eigenen Ort**: den Reiter **Wächter** im Arbeitsp
 
 **Umgesetzt (erste Stufe):** Der Reiter **Wächter** im Arbeitsplatz hat zwei Teile:
 
-- **Wächter von Jarv-OS** stehen oben und immer da, auch wenn sie gerade nicht laufen: Lern-Wächter (nach jeder Antwort), Synchronitäts-Wächter (jede Stunde), Aufgaben-Wächter (alle 30 Minuten) und Ereignis-Wächter (alle 5 Minuten, prüft das Neue der verbundenen Konten und der Auslöser gegen die Regeln, weckt höchstens alle 15 Minuten). Jeder zeigt Takt, Zustand (bereit, läuft, fehlgeschlagen) und wann er zuletzt lief; aufgeklappt das Ergebnis des letzten Durchgangs, etwa was der Lern-Wächter abgelegt oder welche Abweichungen der Synchronitäts-Wächter bemerkt hat. Im erweiterten Modus stellt man dort ein, wie oft der Synchronitäts-Wächter läuft (15, 30, 60 oder 120 Minuten), und beim Ereignis-Wächter die Eigeninitiative (niedrig, mittel, hoch, siehe [Kapitel 4](04-proaktivitaet.md#verbindungen-und-ereignis-wächter)).
+- **Wächter von Jarv-OS** stehen oben und immer da, auch wenn sie gerade nicht laufen: Lern-, Synchronitäts-, Aufgaben- und Ereignis-Wächter (siehe [Kapitel 3](03-agent-und-wissen.md#wächter-unabhängige-prüfer-im-hintergrund)). Jeder zeigt Takt, Zustand als Farbe (grün läuft, gelb schläft, rot unerwartet gestoppt) und wann er zuletzt lief; aufgeklappt das Ergebnis des letzten Durchgangs, etwa was der Lern-Wächter abgelegt oder welche Abweichungen der Synchronitäts-Wächter bemerkt hat. Im erweiterten Modus stellt man dort ein, wie oft der Synchronitäts-Wächter läuft (15, 30, 60 oder 120 Minuten), und beim Ereignis-Wächter, wie oft er von sich aus nachschaut, und die Eigeninitiative (niedrig, mittel, hoch, siehe [Kapitel 4](04-proaktivitaet.md#verbindungen-und-ereignis-wächter)).
 - **Temporäre Wächter** sind die Helfer und Prozesse, die der Agent gestartet hat, über alle Gespräche und jeweils mit Link zum Gespräch: Laufendes steht oben. Jeder Eintrag zeigt Art, Startzeit und Zustand und lässt sich aufklappen: Auftrag oder Befehl, woran ein Helfer gerade ist, die letzten Zeilen eines Prozesses und am Ende das Ergebnis. Prozesse lassen sich dort stoppen; Helfer enden mit der Antwort, die man im Chat stoppt. Was fertig ist, verschwindet aus der Liste; Gestopptes und Fehlgeschlagenes bleibt einen Tag stehen.
 
 Im Chat erscheinen die Wächter nicht, damit das Gespräch ruhig bleibt.
@@ -315,22 +314,21 @@ Hauptoberfläche unter `http://jarv-os.local` und über Fernzugriff; als **PWA**
 **Umgesetzt** (Phase 0):
 
 - **Aufbau:** Seitenleiste mit Navigation und Gesprächsliste am Desktop; oben das Wesen mit Namen und daneben einem Statuspunkt, der seinem Zustand folgt (grün wach, pulsierend im Akzent bei der Arbeit, gelb wartet auf dich, grau schläft, rot besorgt oder ohne Verbindung). Gefühle zeigt das Wesen nur durch seine Bewegung, nicht als Text; auf dem Handy untere Navigation und die Gespräche in einer Schublade. Adressen per Hash (`#chat/<id>`, `#skills/library/<name>`, `#settings/<bereich>`), damit Zurück und Lesezeichen funktionieren. Gebaut aus shadcn/ui-Bausteinen (Radix + Tailwind CSS); Farben und Akzent kommen aus `@jarvos/theme`.
-- **Chat:** der Chat und die Projekte je Person (Projekte anlegen, umbenennen, löschen; Titel automatisch aus der ersten Nachricht; Vorschläge des Agenten als Karte zum Annehmen). Antworten werden live gestreamt und als Markdown dargestellt (Tabellen, Code mit Kopieren-Knopf, Checklisten, Links). Während der Arbeit zeigt die Antwort, welche Werkzeuge der Agent benutzt. Objekte, die er anlegt oder ändert, erscheinen als **lebende Widgets** (Aufgaben, Projekt-Vorschlag, Freigabe) direkt unter der Antwort und lassen sich dort bedienen. Bietet er Antwortmöglichkeiten an, erscheinen sie als Knöpfe. Stoppen, Wiederholen, Kopieren, Tagestrenner, Vorschläge im leeren Gespräch, „Nach unten“-Knopf. Enter sendet, Umschalt+Enter macht eine neue Zeile.
-- **Kontingent aufgebraucht:** Meldet Claude, dass das Kontingent des Abos erschöpft ist, zeigt der Chat über dem Eingabefeld ein Banner mit der Uhrzeit, zu der es weitergeht; eine abgebrochene Antwort sagt dasselbe. Der Core merkt sich das Limit aus den Meldungen von Claude Code (`limit` im Zustand des Kontos) und hebt es mit der Rücksetzzeit oder dem nächsten erfolgreichen Lauf auf. Wartet Claude Code selbst auf die Rücksetzung, läuft die Antwort danach von allein weiter.
+- **Chat:** der Chat und die Projekte (Projekte anlegen, umbenennen, löschen; Titel automatisch aus der ersten Nachricht; Vorschläge des Agenten als Karte zum Annehmen). Antworten werden live gestreamt und als Markdown dargestellt (Tabellen, Code mit Kopieren-Knopf, Checklisten, Links). Während der Arbeit zeigt die Antwort, welche Werkzeuge der Agent benutzt. Objekte, die er anlegt oder ändert, erscheinen als **lebende Widgets** (Aufgaben, Projekt-Vorschlag, Freigabe) direkt unter der Antwort und lassen sich dort bedienen. Bietet er Antwortmöglichkeiten an, erscheinen sie als Knöpfe. Stoppen, Wiederholen, Kopieren, Tagestrenner, Vorschläge im leeren Gespräch, „Nach unten“-Knopf. Enter sendet, Umschalt+Enter macht eine neue Zeile.
+- **Kontingent aufgebraucht:** Meldet der Anbieter, dass das Kontingent erschöpft ist, zeigt der Chat über dem Eingabefeld ein Banner mit der Uhrzeit, zu der es weitergeht; eine abgebrochene Antwort sagt dasselbe. Der Core merkt sich das Limit aus den Meldungen von Claude Code (`limit` im Zustand des Kontos) und hebt es mit der Rücksetzzeit oder dem nächsten erfolgreichen Lauf auf. Wartet Claude Code selbst auf die Rücksetzung, läuft die Antwort danach von allein weiter.
 - **Plan:** Listen-Symbol im Kopf des Chats mit der Zahl offener Aufgaben, Vollbildseite mit offenen und zuletzt erledigten Aufgaben; jede klappt auf zu Bezeichnung und Inhalt (siehe [Der Plan](#der-plan-aufgaben-im-chat)).
 - **Gedächtnis:** vier Reiter: Charakter, „Über dich“ und Memory als Text mit Zeichenzähler (Speichern mit Strg+S), dazu die Entscheidungen als durchsuchbare Liste nach Kategorien, einzeln löschbar. Frühere Gespräche durchsucht man in der Gesprächsliste; ein Treffer öffnet das Gespräch an der Stelle.
 - **KI-Anbieter:** Claude, ChatGPT und Gemini stehen als Liste mit Logo untereinander. Der aktive ist umrandet und trägt seinen Zustand; ein Tipp klappt einen Anbieter auf und zeigt beim aktiven Modell, letzte erfolgreiche Anfrage, Kontingente, Prüfen und Trennen, bei den anderen die Anmeldung. Verbindet sich ein anderer, übernimmt er. Ist Claude noch angemeldet, genügt für den Rückweg ein Knopf. Dieselbe Liste zeigt das leere Gespräch, solange nichts verbunden ist, und das Onboarding. Bei Claude holt „Mit Claude anmelden“ einen Link, danach führen zwei Schritte durch die Anmeldung; wahlweise fügt man ein Token von einem anderen Rechner ein. Die **Kontingente** (aktuelle Sitzung, Woche, einzelne Modelle) erscheinen als Balken mit der Zeit, zu der sie frei werden; ab 80 % gelb, voll rot. Nennt der Anbieter keine Zahlen, bleibt der Bereich weg.
-- **Anmeldung:** Beim ersten Öffnen legt man das erste Konto an (Benutzername und Passwort), danach meldet sich jedes Gerät mit einem Konto an (siehe [Zugang zur Oberfläche](06-sicherheit-und-vertrauen.md#zugang-zur-oberfläche)). Wird ein Gerät abgemeldet, wechselt es sofort zur Anmeldung.
+- **Anmeldung:** Beim ersten Öffnen legt man das Konto an (Benutzername und Passwort), danach meldet sich jedes Gerät damit an (siehe [Zugang zur Oberfläche](06-sicherheit-und-vertrauen.md#zugang-zur-oberfläche)). Wird ein Gerät abgemeldet, wechselt es sofort zur Anmeldung.
 - **Auslöser:** Drei Abschnitte nach dem Anlass: Zeit, Skript und Webhook. Skript-Auslöser zeigen zugeklappt nur den Titel mit Schalter und Löschen. Befehl, Zustand und Fehler stehen in den Details. Zeitpläne und Webhooks zeigen zusätzlich Anlass, Zustand und Fehler. Aufgeklappt zeigt jeder Auslöser die Einzelheiten zum Anlass (etwa die Webhook-Adresse mit Schlüssel zum Kopieren) und seinen Ablauf als Code. Anlegen geht im erweiterten Modus auch hier: Name, Anlass (einmal, täglich an Wochentagen oder im Abstand; ein Befehl; beim Webhook nichts weiter) und der Ablauf, vorbelegt mit einem `jarvos-prompt`-Aufruf. Im empfohlenen Modus bittet man das Wesen im Chat darum. Der Aufgaben-Wächter steht nicht hier, sondern bei den Wächtern im Arbeitsplatz. Weckt ein Ereignis den Agenten, steht im Chat eine kleine, aufklappbare Ereigniskarte über seiner Antwort.
 - **Einstellungen:** Jeder Bereich hat eine eigene Seite. Auf dem Handy führt die Liste direkt in den Bereich und ein Pfeil im Kopf wieder zurück. Am Desktop steht sie neben dem Inhalt. Unter „Zugang“ verwaltet man angemeldete Geräte und das Passwort.
+- **Aufteilung auf dem Handy:** Der Chat bekommt fast die ganze Höhe. Oben steht eine einzige Zeile: links das Menü mit den Gesprächen, in der Mitte das Wesen mit seinem Namen darunter (im Projekt dessen Titel), rechts der Plan. Unten liegt das Eingabefeld direkt über der Navigation. Die übrigen Seiten beginnen ohne zusätzliche Kopfleiste mit ihrem Titel. Der Inhalt läuft überall hinter Kopf und Navigation durch und wird dort weichgezeichnet. **Mehr** öffnet Gedächtnis, Skills & Tools und Tresor und darunter die Einstellungen.
 
 ### Empfohlener und erweiterter Modus
 
-**Aufteilung auf dem Handy:** Der Chat bekommt fast die ganze Höhe. Oben steht eine einzige Zeile: links das Menü mit den Gesprächen, in der Mitte das Wesen mit seinem Namen darunter (im Projekt dessen Titel), rechts der Plan. Unten liegt das Eingabefeld direkt über der Navigation. Die übrigen Seiten beginnen ohne zusätzliche Kopfleiste mit ihrem Titel. Der Inhalt läuft überall hinter Kopf und Navigation durch und wird dort weichgezeichnet. **Mehr** öffnet Gedächtnis, Skills & Tools und Tresor und darunter die Einstellungen.
-
 Unter **Einstellungen → Erweiterte Einstellungen** schaltet man die technische Bedienung frei. Modelle, Befehlsfreigaben, Wächterintervalle, Sprachdienste und Umzug erscheinen dann im erweiterten Bereich. Die hinterlegten Werte gelten in beiden Modi. **Auf Empfehlungen zurücksetzen** stellt die technischen Standardwerte wieder her und erhält bereits erteilte Freigaben sowie persönliche Vorlieben. Die Empfehlungen sind „Gefährliche“ für Befehle, lokale Sprachdienste, 60 Minuten für den Synchronitäts-Wächter, mittlere Eigeninitiative und die empfohlenen Modelle je Rolle.
 
-Wesen, Profil, Zugang, Mitteilungen, Darstellung, Sprache und automatisches Vorlesen sind unabhängig von der Bedienung erreichbar. Das Bearbeiten von Dateien und Skills bleibt in der erweiterten Bedienung verfügbar.
+Wesen, KI-Anbieter, Zugang, Mitteilungen, Darstellung, Sprache und automatisches Vorlesen sind unabhängig von der Bedienung erreichbar. Das Bearbeiten von Dateien und Skills bleibt in der erweiterten Bedienung verfügbar.
 
 ### Aufs Handy: Web-App und später eigene Apps
 
@@ -429,11 +427,12 @@ Die Stimmung folgt deterministisch dem Geschehen (im Code mit englischen Namen):
 | `awake` (wach) | Standard | atmet, blinzelt, Fell weht leicht |
 | `listening` (hört zu) | im Eingabefeld steht Text | neigt den Kopf, Augen groß |
 | `thinking` (denkt nach) | das Modell denkt nach | Augen wandern nach oben, Denkblasen steigen nacheinander auf |
-| `working` (arbeitet) | ein Werkzeug läuft | schmale Augen, die hin und her wandern, gesenkte Brauen, emsiges Wippen |
+| `working` (arbeitet) | ein Werkzeug läuft | vor den Augen schwebt ein leuchtender, durchscheinender Bildschirm, über den Code läuft; bleibt, bis die Arbeit fertig ist |
 | `speaking` (spricht) | die Antwort wird geschrieben | der Körper federt im Takt |
-| `waiting` (wartet) | Antwortknöpfe offen oder Claude-Konto fehlt | schaut her, wippt |
+| `waiting` (wartet) | Antwortknöpfe offen oder kein KI-Anbieter verbunden | schaut her, wippt |
 | `happy` (freut sich) | kurz nach einer fertigen Antwort | Hüpfer, lachende Augen, Funken |
-| `worried` (besorgt) | Fehler in der letzten Antwort, keine Verbindung zum Core | kleine Augen, Brauen hoch, Schweißtropfen |
+| `loading` (lädt) | eine Ansicht oder das Gespräch lädt | Ladekreise als Augen |
+| `worried` (besorgt) | kurz nach einem Fehler, keine Verbindung zum Core | kleine Augen, Brauen hoch, Schweißtropfen |
 | `sleeping` (schläft) | fünf Minuten ohne Bedienung | Augen zu, tiefer Atem, Zz |
 
 Woran der Agent gerade ist, steht als `phase` (`thinking`, `working`, `writing`) an der laufenden Antwort. Der Core setzt sie aus dem Strom des Modells: Ein Denkblock heißt nachdenken, ein Werkzeugaufruf heißt arbeiten, Text heißt schreiben.
@@ -471,22 +470,20 @@ Bei „reduzierter Bewegung“ steht das Wesen still in der Haltung seiner Stimm
 Einen Kiosk-Modus gibt es nicht. Ein Bildschirm am Jarv-OS-Gerät zeigt im Browser des Geräts die Seite `#/geraet`, einen ruhigen Startbildschirm mit dem Wesen:
 
 - **QR-Code und Adresse der Web-GUI.** Angeboten wird nur eine Adresse, unter der sich Jarv-OS selbst erreicht hat: Der Core fragt jede Kandidatin über `/health` an und nimmt sie nur, wenn die Antwort die zufällige Kennung dieses Laufs trägt. Kandidatinnen sind die Adressen aus `JARVOS_PUBLIC_URL` (zuerst) und die IPv4-Adressen der Netzwerkkarten; die Prüfung wird eine Minute lang wiederverwendet. Vor der Einrichtung führt der Code zur Einrichtung.
-- **Ausgesperrt?** Nach der Einrichtung steht daneben ein zweiter QR-Code mit einer Einladung für ein Administratorkonto. Sie gilt 15 Minuten, liegt nur im Speicher und wird ab der Hälfte ihrer Zeit ersetzt; der Bildschirm holt sich jede Minute den neuesten Stand.
 - **Nur am Gerät:** Den Inhalt (`GET /device`) beantwortet der Core nur für Anfragen von `127.0.0.1` bzw. `::1`, denn wer den Bildschirm sieht, steht vor dem Gerät. Von anderswo zeigt die Seite nur einen Hinweis. Im Docker-Betrieb mit veröffentlichtem Port kommen Anfragen nicht von dort; der Bildschirm ist für Geräte gedacht, auf denen Jarv-OS direkt läuft.
 
 ## Onboarding (Ziel: unter 10 Minuten)
 
-Wer ein Konto anlegt (die erste Person beim ersten Öffnen, alle weiteren unter „Personen“ oder über einen Einladungslink), landet nach der Anmeldung einmal im **Onboarding**. Jarv-OS merkt sich pro Konto, ob es abgeschlossen ist; der aktuelle Schritt bleibt im Browser gespeichert, ein Neuladen fängt also nicht von vorn an. Das Wesen steht über jedem Schritt, bleibt an seinem Platz und **dreht Kopf und Blick zum Mauszeiger** (bei „Bewegung reduzieren“ still).
+Nach dem Anlegen des Kontos beginnt einmal das **Onboarding**. Jarv-OS merkt sich, ob es abgeschlossen ist; der aktuelle Schritt bleibt im Browser gespeichert, ein Neuladen fängt also nicht von vorn an. Das Wesen steht über jedem Schritt, bleibt an seinem Platz und **dreht Kopf und Blick zum Mauszeiger** (bei „Bewegung reduzieren“ still).
 
 1. **Begrüßung:** Das Wesen stellt sich mit seinem Namen vor.
-2. **Aussehen der Oberfläche:** Dunkel/Hell und Sprache; für die erste Person auch die Bedienung (empfohlen oder erweitert).
+2. **Aussehen der Oberfläche:** Dunkel/Hell, Sprache und die Bedienung (empfohlen oder erweitert).
 3. **Erlaubnisse:** Mitteilungen (damit sich Jarv von selbst melden kann) und Mikrofon (fürs Diktat), je mit „Erlauben“; der Browser fragt dann selbst. Was er blockiert oder ohne HTTPS nicht erlaubt, steht mit Hinweis daneben. Die Kamera fragen die Apps, sobald es Funktionen dafür gibt.
-4. **Mit Claude verbinden:** nur, wenn noch kein Claude-Konto verbunden ist; per Knopf oder später.
+4. **KI-Anbieter verbinden:** Claude, ChatGPT oder Gemini; nur, wenn noch keiner verbunden ist, sonst später.
 5. **Wie soll ich aussehen?** Name und Aussehen des Wesens im Baukasten, mit „Überrasch mich“.
-6. **Lass uns kennenlernen (Hatching):** das erste echte Gespräch mit dem Agenten, wie das „Hatching“ bei OpenClaw. Das Wesen eröffnet selbst und arbeitet für sich eine **Agenda** ab, die die Person nicht sieht: wie es die Person nennen soll, Geburtstag und Wohnort (einmal leicht gefragt; wer nicht möchte, muss nicht), was sie ausmacht, wobei es helfen soll, und mit der ersten Person auch wer es selbst sein soll (du/Sie, Ton, Ausführlichkeit, Emojis, Eigenheiten). Schweift das Gespräch ab, lenkt es sanft zum nächsten offenen Punkt zurück. Was es lernt, schreibt es selbst ins Nutzerwissen und in den Charakter und hakt den Punkt dann ab (Werkzeug `check_hatching_topic`; die Punkte stehen am Hatching-Ereignis). Vor- und Nachnamen, Geburtstag und Wohnort schreibt er mit `update_profile` ins Profil unter „Über dich“, eine gewünschte Anrede ins Nutzerwissen. Sind alle abgehakt, schließt es mit ein, zwei Sätzen ab, das Eingabefeld weicht einem Abschluss („Wir kennen uns jetzt“) und es bleibt nur „Weiter“; vorher lässt sich der Schritt mit „Später“ überspringen. Die Person antwortet durchgehend frei im Eingabefeld; Antwortknöpfe gibt es hier nicht. Das Gespräch ist der Anfang des Chats und läuft dort weiter. Ohne Claude-Verbindung beginnt das Kennenlernen von selbst, sobald der Chat mit Verbindung zum ersten Mal leer geöffnet wird.
-7. **Zeit:** Zeitzone.
-8. **Alles bereit:** Vier Karten erklären die Zusammenarbeit (Chat, Projekte, Aufgaben als Plan, Gedächtnis), dann geht es in den Chat.
-
-Wesen und Zeit gelten für alle im Haushalt. Diese Schritte sieht deshalb nur die **erste Person**; wer später dazukommt, richtet die Oberfläche ein und lernt das Wesen kennen, dessen Charakter dann schon steht.
+6. **Lass uns kennenlernen (Hatching):** das erste echte Gespräch mit dem Agenten, wie das „Hatching“ bei OpenClaw. Das Wesen eröffnet selbst und arbeitet für sich eine **Agenda** ab, die die Person nicht sieht: wie es die Person nennen soll, Geburtstag und Wohnort (einmal leicht gefragt; wer nicht möchte, muss nicht), was sie ausmacht, wobei es helfen soll, und wer es selbst sein soll (du/Sie, Ton, Ausführlichkeit, Emojis, Eigenheiten). Schweift das Gespräch ab, lenkt es sanft zum nächsten offenen Punkt zurück. Was es lernt, schreibt es selbst in „Über dich“ und in den Charakter und hakt den Punkt dann ab (Werkzeug `check_hatching_topic`; die Punkte stehen am Hatching-Ereignis). Sind alle abgehakt, schließt es mit ein, zwei Sätzen ab, das Eingabefeld weicht einem Abschluss („Wir kennen uns jetzt“) und es bleibt nur „Weiter“; vorher lässt sich der Schritt mit „Später“ überspringen. Die Person antwortet durchgehend frei im Eingabefeld; Antwortknöpfe gibt es hier nicht. Das Gespräch ist der Anfang des Chats und läuft dort weiter. Ohne verbundenen Anbieter beginnt das Kennenlernen von selbst, sobald der Chat mit Verbindung zum ersten Mal leer geöffnet wird.
+7. **Umzug:** auf Wunsch Daten eines früheren Assistenten mitnehmen (siehe [Kapitel 3](03-agent-und-wissen.md#umzug-von-einem-früheren-assistenten)).
+8. **Zeit:** Zeitzone.
+9. **Alles bereit:** Vier Karten erklären die Zusammenarbeit (Chat, Projekte, Aufgaben als Plan, Gedächtnis), dann geht es in den Chat.
 
 Im fertigen OS kommen davor das Flashen bzw. Starten der VM (danach `jarv-os.local` öffnen) und danach Schritte für gefundene Dienste (Discovery-Karten für Home Assistant, NAS …), das Koppeln der App per QR-Code, Telegram und die Wahl der Stimme mit Hörprobe.
