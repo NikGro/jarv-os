@@ -19,6 +19,7 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. **Jet
 - **iPhone-App, Rückkehr mit offener Tastatur:** Verlässt man die App beim Schreiben und kommt zurück, stellt iOS die Tastatur wieder her, das Eingabefeld liegt aber zunächst verborgen dahinter. Die App muss die Höhe beim Zurückkehren neu bestimmen, damit das Feld sofort über der Tastatur steht. Auf einem echten iPhone prüfen, auch nach längerer Pause und nach dem Wechsel zu einer anderen App mit Tastatur.
 - **Freigaben ohne Link zu den Entscheidungen:** Unter Einstellungen → Freigaben den Link „Entscheidungen“ entfernen. Die Liste bleibt im Gedächtnis erreichbar.
 - **Zwischensätze des Agenten nicht in der Antwort:** Was Jarv zwischen zwei Werkzeugen schreibt („SSH and sudo work. Now a test run …“), steht dauerhaft über der eigentlichen Antwort, teils auf Englisch. Solche Sätze sollen nur während der Arbeit als Zwischenstand erscheinen, in der Sprache der Person, und danach zu den eingeklappten Werkzeugen gehören. Stehen bleibt die Antwort nach dem letzten Werkzeug; Vorlesen, Suche und Journal nutzen nur sie.
+- **Größerer Bildschirm beim Arbeiten:** In der Arbeitsanimation des Wesens wird der Bildschirm etwas größer, vor allem breiter, und leicht gebogen wie ein Curved-Monitor. Er muss auch in der kleinen Darstellung im Chatkopf ganz zu sehen sein und darf das Gesicht nicht verdecken.
 
 ## Zukunft
 
