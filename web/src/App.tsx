@@ -130,7 +130,7 @@ export function App() {
   useAnnouncements(name);
 
   return (
-    <div className="flex h-dvh">
+    <div className="flex h-full">
       <aside className="hidden w-64 shrink-0 flex-col gap-4 border-r bg-card/40 p-3 md:flex">
         <div className="flex items-center gap-2 px-1 pt-1">
           <Creature size={40} mood={mood} label={moodLabel} still={inChat} />

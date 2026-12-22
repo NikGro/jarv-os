@@ -61,7 +61,7 @@ export function DeviceScreen() {
   const screen = state && 'screen' in state ? state.screen : null;
   const address = screen?.addresses[0];
   return (
-    <main className="grid min-h-dvh place-items-center p-8">
+    <main className="grid min-h-full place-items-center p-8">
       <div className="grid justify-items-center gap-8">
         <Creature size={140} mood={state && 'error' in state ? 'worried' : 'awake'} />
         <div className="grid gap-1 text-center">

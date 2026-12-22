@@ -1,5 +1,6 @@
 import { objectsOfKind } from '@jarvos/sdk';
 import { defaultCreatureColor } from '@jarvos/theme';
+import { LoaderCircle } from 'lucide-react';
 import { Component, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useJarvState } from '@/jarv';
 import { Creature2D } from '@/creature/Creature2D';
@@ -138,13 +139,13 @@ function Creature3D({
 
   if (stage === undefined)
     return (
-      <Creature2D
-        look={flat}
-        mood="loading"
-        size={size}
-        still={still}
-        {...(label ? { label } : {})}
-      />
+      <span
+        className="grid shrink-0 place-items-center text-primary"
+        style={{ width: size, height: size }}
+        {...(label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true })}
+      >
+        <LoaderCircle className="size-2/5 motion-safe:animate-spin" aria-hidden="true" />
+      </span>
     );
   if (!stage)
     return (

@@ -23,7 +23,7 @@ function SheetContent({
         data-slot="sheet-content"
         aria-describedby={undefined}
         className={cn(
-          'fixed inset-0 z-50 overflow-y-auto bg-background pb-[max(1rem,env(safe-area-inset-bottom))] text-foreground data-[state=closed]:animate-out data-[state=closed]:duration-200 data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:duration-300 data-[state=open]:fade-in-0 data-[state=open]:zoom-in-[0.98]',
+          'fixed inset-x-0 top-0 z-50 h-(--app-height) overflow-y-auto bg-background pb-[max(1rem,env(safe-area-inset-bottom))] text-foreground data-[state=closed]:animate-out data-[state=closed]:duration-200 data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:duration-300 data-[state=open]:fade-in-0 data-[state=open]:zoom-in-[0.98]',
           className,
         )}
         {...props}
