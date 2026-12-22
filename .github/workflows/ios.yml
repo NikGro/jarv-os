@@ -8,7 +8,9 @@ on:
     paths:
       - 'ios/**'
       - 'packages/tunnel/**'
+      - 'core/src/body.ts'
       - 'core/src/remote.ts'
+      - 'core/src/server.ts'
       - 'core/src/tunnel.ts'
       - '.github/workflows/ios.yml'
   workflow_dispatch:
