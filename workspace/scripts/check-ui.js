@@ -197,6 +197,7 @@ try {
       'triggers',
       'skills',
       'skills/tools/catalog',
+      'skills/tools/custom',
       'workspace/watchers',
       'memory/user',
       'memory/decisions',
@@ -424,11 +425,19 @@ try {
       }
       if (route === 'skills/tools/catalog') {
         await p.getByRole('heading', { name: 'Demo MCP' }).waitFor();
-        assert.equal(await p.getByText('Eigener MCP-Server').count(), width === 390 ? 1 : 0);
+        assert.equal(
+          await p.getByRole('button', { name: 'Eigener MCP-Server' }).count(),
+          width === 390 ? 1 : 0,
+        );
         const search = p.getByRole('searchbox', { name: 'Werkzeuge suchen' });
         await search.fill('Microsoft');
         await p.getByRole('heading', { name: /Microsoft/ }).waitFor();
         await p.getByRole('heading', { name: 'Google' }).waitFor({ state: 'hidden' });
+      }
+      if (route === 'skills/tools/custom') {
+        await p.getByRole('textbox', { name: 'Name', exact: true }).fill('Eigener');
+        await p.getByRole('switch', { name: 'Befehl im Arbeitsplatz' }).click();
+        await p.getByRole('textbox', { name: 'Befehl', exact: true }).fill('npx eigener-server');
       }
       if (route === 'memory/user') {
         const t = p.locator('textarea:visible').first();

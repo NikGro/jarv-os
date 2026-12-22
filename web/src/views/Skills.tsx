@@ -7,6 +7,7 @@ import { navigate, routeHref } from '@/router';
 import { CatalogView } from '@/skills/CatalogView';
 import { SkillsView } from '@/skills/SkillsView';
 import { Connections } from '@/skills/Connections';
+import { CustomMcp, ToolCatalog } from '@/skills/ToolCatalog';
 
 /** Was der Agent kann: seine Skills, der Katalog zum Übernehmen und seine Werkzeuge. */
 export function Skills({ param, creatureName }: { param: string | null; creatureName: string }) {
@@ -15,6 +16,13 @@ export function Skills({ param, creatureName }: { param: string | null; creature
   const tools = section === 'tools';
   const catalog = section === 'catalog' || (tools && name === 'catalog');
   const skill = section === 'library' && name ? name : null;
+  if (tools && name === 'custom')
+    return (
+      <Page>
+        <PageHeader title={t('mcp.custom')} back={routeHref('skills', 'tools/catalog')} />
+        <CustomMcp />
+      </Page>
+    );
   return (
     <Page wide>
       <PageHeader title={t('skills.title')} back={routeHref('settings')} />
@@ -50,7 +58,11 @@ export function Skills({ param, creatureName }: { param: string | null; creature
         />
       </div>
       {tools ? (
-        <Connections catalog={catalog} />
+        catalog ? (
+          <ToolCatalog />
+        ) : (
+          <Connections />
+        )
       ) : catalog ? (
         <CatalogView creatureName={creatureName} />
       ) : (
