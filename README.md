@@ -1,5 +1,7 @@
 # Jarv-OS
 
+![Logo von Jarv-OS: ein oranges, rundes Wesen mit Monokel](docs/logo.png)
+
 **Ein Betriebssystem für genau einen persönlichen KI-Agenten.**
 So einfach wie Home Assistant OS, so fähig wie Hermes oder OpenClaw, und so angenehm wie ChatGPT oder Gemini.
 

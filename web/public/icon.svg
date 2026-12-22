@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="83 127.5 501 501">
+  <defs>
+    <clipPath id="ball"><circle cx="333.5" cy="378" r="175.5" /></clipPath>
+    <clipPath id="shade"><path d="M355 405 366 396.5 427 338.5 440 335.5H460V430H355Z" /></clipPath>
+  </defs>
+  <path fill="#101010" d="M83 127.5h501v501H83z" />
+  <!-- Band des Monokels: hinter dem Wesen golden, davor schwarz -->
+  <path fill="none" stroke="#c08d47" stroke-width="5" d="M480 466.6C500 471 506 457 506 445 506 438 504 432 499 424" />
+  <g clip-path="url(#ball)">
+    <path fill="#e4540b" d="M158 202h352v352H158z" />
+    <circle cx="303.5" cy="345.5" r="169.2" fill="#ff6100" />
+    <circle cx="402.5" cy="375.3" r="53.5" fill="#e4540b" />
+    <path fill="none" stroke="#101010" stroke-width="4.8" d="M456 378C455.5 420 461 467.6 487 467.8" />
+  </g>
+  <ellipse cx="273" cy="369.5" rx="12" ry="17.5" fill="#101010" />
+  <path fill="#c08d47" stroke="#101010" stroke-width="4.8" d="M448.6 360.7H454A10.4 8.8 0 0 1 454 378.3H448.6Z" />
+  <circle cx="397.8" cy="369.4" r="53.6" fill="#101010" />
+  <circle cx="397.8" cy="369.4" r="45.2" fill="none" stroke="#eabb6a" stroke-width="7.2" />
+  <circle cx="397.8" cy="369.4" r="45.2" fill="none" stroke="#c08d47" stroke-width="7.2" clip-path="url(#shade)" />
+  <circle cx="397.8" cy="369.4" r="36.7" fill="#fe8839" />
+  <ellipse cx="394" cy="369.6" rx="12" ry="17.2" fill="#463f39" />
+  <path fill="none" stroke="#fff" stroke-width="5" d="M370 369A29 28 0 0 1 399.4 341.3" />
+  <path fill="none" stroke="#eabb6a" stroke-width="5" stroke-linecap="round" d="M425.6 376.3A29 29 0 0 1 404.4 396.9" />
+</svg>
