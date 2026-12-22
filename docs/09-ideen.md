@@ -6,7 +6,7 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. **Jet
 
 - **Stimmen anhören:** Es gibt nur noch „Warm“ und „Klar“, beide aus den natürlichsten Piper-Modellen. Ob sie freundlich genug klingen, muss ein Mensch entscheiden; sonst eine andere Sprachausgabe suchen.
 - **ChatGPT und Gemini mit echten Konten erproben:** Die Anmeldung und die Läufe sind bisher nur mit nachgestellten Antworten getestet.
-- **Updates im Voraus laden:** Findet die regelmäßige Suche eine neue Version, lädt und entpackt das Gerät sie gleich im Hintergrund auf die zweite Systempartition. Auf Knopfdruck bleibt nur der Neustart; ohne Knopfdruck startet auch nach einem Stromausfall weiter die laufende Version. Vorrätig ist immer nur ein Update: Kommt vor dem Installieren ein neueres, ersetzt es das wartende.
+- **Updates im Voraus laden:** Findet die regelmäßige Suche eine neue Version, lädt und entpackt das Gerät sie gleich im Hintergrund auf die zweite Systempartition. Auf Knopfdruck bleibt nur der Neustart; ohne Knopfdruck startet auch nach einem Stromausfall weiter die laufende Version. Vorrätig ist immer nur ein Update: Kommt vor dem Installieren ein neueres, überschreibt es das wartende direkt. Wer begrenztes Datenvolumen hat, schaltet das Laden im Voraus in den erweiterten Einstellungen ab.
 - **Fortschritt bei Updates:** Beim Installieren zeigt Einstellungen → Updates einen Fortschrittsbalken und die geschätzte Restzeit, vom Laden bis zum Neustart.
 - **iPhone-App auf einem echten iPhone erproben:** Installieren über SideStore, zuhause und unterwegs. Der Tunnel ist bisher nur auf einem Mac gegen Core und Projekt-Server geprüft.
 
