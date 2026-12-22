@@ -39,6 +39,12 @@ type Watcher = JarvObject<'watcher'>;
 type TriggerKind = 'schedule' | 'webhook' | 'watcher';
 type Trigger = JarvObject<TriggerKind>;
 
+/** Der Auftrag im Klartext, wenn der Ablauf nur aus einem einfachen `jarvos-prompt` besteht. */
+function plainOrder(script: string): string | null {
+  const match = /^jarvos-prompt (?:'([^']+)'|"([^"\\$`]+)")$/.exec(script.trim());
+  return match?.[1] ?? match?.[2] ?? null;
+}
+
 function TriggerScript({ trigger, advanced }: { trigger: Trigger; advanced: boolean }) {
   const { t } = useI18n();
   const { run, error } = useAction();
@@ -56,10 +62,16 @@ function TriggerScript({ trigger, advanced }: { trigger: Trigger; advanced: bool
     },
     (text) => text.trim(),
   );
+  const order = advanced ? null : plainOrder(current);
+  if (order) return <p className="text-sm whitespace-pre-wrap">{order}</p>;
   return (
-    <details>
-      <summary className="cursor-pointer text-xs font-medium text-muted-foreground">
+    <details className="group/script">
+      <summary className="flex cursor-pointer list-none items-center gap-1.5 text-sm text-muted-foreground [&::-webkit-details-marker]:hidden">
         {t('triggers.field.run')}
+        <ChevronRight
+          className="size-3.5 transition-transform group-open/script:rotate-90"
+          aria-hidden="true"
+        />
       </summary>
       {advanced ? (
         <div className="mt-2 grid gap-2">
@@ -83,7 +95,7 @@ function TriggerScript({ trigger, advanced }: { trigger: Trigger; advanced: bool
           <ErrorNote error={error} />
         </div>
       ) : (
-        <code className="mt-1 block max-h-64 overflow-auto rounded-lg bg-muted px-2.5 py-1.5 font-mono text-xs break-all whitespace-pre-wrap">
+        <code className="mt-2 block max-h-52 overflow-auto rounded-xl bg-muted px-3 py-2 font-mono text-xs text-muted-foreground whitespace-pre-wrap">
           {current}
         </code>
       )}
@@ -175,7 +187,7 @@ function Row({
           }}
         >
           <ChevronRight
-            className="size-4 shrink-0 text-muted-foreground transition-transform group-aria-expanded/row:rotate-90"
+            className="size-4.5 shrink-0 text-muted-foreground transition-transform group-aria-expanded/row:rotate-90"
             aria-hidden="true"
           />
           <span className="grid min-w-0 grid-cols-1 gap-0.5">
@@ -193,11 +205,11 @@ function Row({
       </div>
       {problem && trigger.kind !== 'watcher' && <Failure text={problem} />}
       {open && (
-        <div id={details} className="grid min-w-0 grid-cols-1 gap-2 pl-6">
+        <div id={details} className="grid min-w-0 grid-cols-1 gap-3 pt-1 pl-6.5">
           {problem && trigger.kind === 'watcher' && <Failure text={problem} />}
           {children}
           <TriggerScript trigger={trigger} advanced={advanced} />
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <Button
               variant="secondary"
               size="sm"
@@ -291,26 +303,24 @@ function WebhookRow({ webhook }: { webhook: Webhook }) {
           : t('triggers.webhook.never')
       }
     >
-      <div className="flex min-w-0 items-center gap-1 rounded-lg bg-muted py-0.5 pr-0.5 pl-2.5">
+      <div className="flex min-w-0 items-center gap-1 rounded-xl bg-muted py-1 pr-1 pl-3">
         <code
           className="min-w-0 flex-1 truncate font-mono text-xs"
           title={t('triggers.webhook.url')}
         >{`POST ${url}`}</code>
         <CopyButton text={url} label={t('common.copy')} />
+        <ConfirmButton
+          icon={RotateCw}
+          label={t('triggers.webhook.rotate')}
+          confirmLabel={t('triggers.webhook.rotateConfirm')}
+          onConfirm={() =>
+            void attempt(() => client.request('triggers.rotateWebhook', { id: webhook.id }))
+          }
+        />
       </div>
       <p className="text-xs text-muted-foreground">
         {t(`triggers.webhook.${webhookScope(location.hostname)}`)} {t('triggers.webhook.secret')}
       </p>
-      <ConfirmButton
-        icon={RotateCw}
-        showLabel
-        className="justify-self-start"
-        label={t('triggers.webhook.rotate')}
-        confirmLabel={t('triggers.webhook.rotateConfirm')}
-        onConfirm={() =>
-          void attempt(() => client.request('triggers.rotateWebhook', { id: webhook.id }))
-        }
-      />
       <ErrorNote error={error} />
     </Row>
   );

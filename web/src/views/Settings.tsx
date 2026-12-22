@@ -9,6 +9,7 @@ import {
   Bell,
   ChevronRight,
   Clock,
+  Eraser,
   KeyRound,
   Mic,
   PawPrint,
@@ -199,7 +200,14 @@ export function ModeSettings({
 const personalSections = ['creature', 'appearance', 'notifications', 'speech', 'time'] as const;
 const systemSections = ['claude', 'access', 'vault'] as const;
 const sections = [...personalSections, ...systemSections] as const;
-const advancedSections = ['approvals', 'models', 'watchers', 'engine', 'migration'] as const;
+const advancedSections = [
+  'approvals',
+  'models',
+  'watchers',
+  'engine',
+  'migration',
+  'reset',
+] as const;
 type SettingsSection = (typeof sections)[number] | (typeof advancedSections)[number] | 'advanced';
 
 const sectionIcons: Record<SettingsSection, LucideIcon> = {
@@ -213,6 +221,7 @@ const sectionIcons: Record<SettingsSection, LucideIcon> = {
   speech: Mic,
   time: Clock,
   migration: Truck,
+  reset: Eraser,
   models: Workflow,
   watchers: Clock,
   engine: Mic,
@@ -384,7 +393,10 @@ export function Settings({
         />
         {active === 'advanced' && (
           <>
-            <ModeSettings hint={t('settings.advanced.hint')} action={<ResetAdvanced />} />
+            <ModeSettings
+              hint={t(advanced ? 'settings.advanced.hint.show' : 'settings.advanced.hint.hide')}
+              action={advanced && <ResetAdvanced />}
+            />
             {advanced && (
               <Card className="p-1.5 md:hidden">
                 <nav aria-label={t('settings.advanced.title')}>
@@ -392,7 +404,6 @@ export function Settings({
                 </nav>
               </Card>
             )}
-            {advanced && <FactoryResetSettings />}
           </>
         )}
         {active === 'creature' && (!narrow || chosen) && <CreatureSettings creature={creature} />}
@@ -413,6 +424,7 @@ export function Settings({
         )}
         {active === 'speech' && <SpeechSettings />}
         {active === 'time' && <TimeSettings />}
+        {active === 'reset' && <FactoryResetSettings />}
         {active === 'migration' && (
           <MigrationSettings creatureName={creature?.data.name ?? t('app.name')} />
         )}

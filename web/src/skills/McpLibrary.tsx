@@ -1,14 +1,13 @@
 import { useState } from 'react';
-import { Plug, Plus, Zap } from 'lucide-react';
+import { Plug, Plus } from 'lucide-react';
 import type { McpInput } from '@jarvos/schema';
+import { ConnectionCard } from './ConnectionCard';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ErrorNote } from '@/components/error-note';
 import { ConfirmButton } from '@/components/confirm-button';
 import { EmptyState } from '@/components/page';
 import { Switch } from '@/components/ui/switch';
-import { cn } from '@/lib/utils';
-import { Badge } from '@/components/ui/badge';
 import { useRemote } from '@/jarv';
 import { useAction } from '@/useAction';
 import { useAdvancedMode } from '@/settings';
@@ -176,46 +175,34 @@ export function McpLibrary({
         !!rows?.length && (
           <ul className="grid auto-rows-fr gap-3 lg:grid-cols-2">
             {rows.map((row) => (
-              <li key={row.id} className="grid content-start gap-2 rounded-2xl border p-4">
-                <div className="flex items-center gap-2">
-                  <Plug className="size-6 shrink-0 p-0.5 text-primary" aria-hidden="true" />
-                  <div className="grid min-w-0 flex-1 gap-0.5">
-                    <strong className="truncate font-medium">{row.name}</strong>
-                    <span
-                      className={cn(
-                        'text-sm text-muted-foreground',
-                        row.state === 'failed' && 'text-destructive',
-                      )}
-                    >
-                      {t(`mcp.${row.state}`)}
-                    </span>
-                  </div>
-                  <Switch
-                    checked={row.state !== 'off'}
-                    disabled={busy}
-                    aria-label={row.name}
-                    onCheckedChange={(on) =>
-                      void run(() =>
-                        client.request('mcp.change', {
-                          id: row.id,
-                          action: on ? 'enable' : 'disable',
-                        }),
-                      )
-                    }
-                  />
-                  <ConfirmButton
-                    label={t('mcp.delete')}
-                    confirmLabel={t('mcp.confirm')}
-                    onConfirm={() =>
-                      void run(() => client.request('mcp.change', { id: row.id, action: 'delete' }))
-                    }
-                  />
-                </div>
-                <Badge variant="soft">
-                  {row.instant && <Zap aria-hidden="true" />}
-                  {t(row.instant ? 'connectors.instant' : 'mcp.badge')}
-                </Badge>
-              </li>
+              <ConnectionCard
+                key={row.id}
+                logo={<Plug className="size-7 shrink-0 p-0.5 text-primary" aria-hidden="true" />}
+                title={row.name}
+                details={row.state === 'failed' ? [] : [t(`mcp.${row.state}`)]}
+                instant={row.instant}
+                problem={row.state === 'failed' ? t('mcp.failed') : null}
+              >
+                <Switch
+                  checked={row.state !== 'off'}
+                  disabled={busy}
+                  aria-label={row.name}
+                  onCheckedChange={(on) =>
+                    void run(() =>
+                      client.request('mcp.change', {
+                        id: row.id,
+                        action: on ? 'enable' : 'disable',
+                      }),
+                    )
+                  }
+                />
+                <ConfirmButton
+                  label={t('mcp.delete')}
+                  onConfirm={() =>
+                    void run(() => client.request('mcp.change', { id: row.id, action: 'delete' }))
+                  }
+                />
+              </ConnectionCard>
             ))}
           </ul>
         )

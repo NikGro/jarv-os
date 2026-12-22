@@ -299,11 +299,11 @@ export function AccessSettings() {
   );
 }
 
-/** Bereich in den erweiterten Einstellungen: alles löschen und von vorn beginnen. */
+/** Eigener Punkt in den erweiterten Einstellungen: alles löschen und von vorn beginnen. */
 export function FactoryResetSettings() {
   const { t } = useI18n();
   return (
-    <Section title={t('people.reset.title')} description={t('people.reset.hint')}>
+    <Section description={t('people.reset.hint')}>
       <FactoryReset />
     </Section>
   );

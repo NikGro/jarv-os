@@ -100,7 +100,8 @@ function MobileNav({ current, className }: { current: View; className?: string }
           aria-current={current === first || others.includes(current) ? 'page' : undefined}
           className="grid h-11 w-18 place-items-center rounded-full text-foreground/65 transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-[current=page]:bg-primary/15 aria-[current=page]:text-primary"
         >
-          <Icon className="size-6" />
+          {/* Der Chat trägt die Farbe des Wesens immer, damit er als Hauptort auffällt. */}
+          <Icon className={cn('size-6', first === 'chat' && 'text-primary')} />
         </a>
       ))}
     </nav>

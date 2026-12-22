@@ -90,7 +90,8 @@ export class Codex {
     });
     child.once('close', () => {
       this.close();
-      rmSync(this.#home, { recursive: true, force: true });
+      // Hilfsprozesse des Clients schreiben manchmal noch kurz weiter
+      rmSync(this.#home, { recursive: true, force: true, maxRetries: 5 });
     });
     createInterface({ input: child.stdout }).on('line', (line) => {
       try {

@@ -1,3 +1,4 @@
+import { ConnectionCard } from './ConnectionCard';
 import { McpLibrary } from './McpLibrary';
 import { ConnectorProvider, type JarvObject } from '@jarvos/schema';
 import { objectsOfKind } from '@jarvos/sdk';
@@ -34,34 +35,20 @@ function ConnectorRow({ connector }: { connector: Connector }) {
   const { attempt, client, error } = useAction();
   const { provider, account, services, state } = connector.data;
   return (
-    <li className="grid min-w-0 grid-cols-1 content-start gap-2 rounded-2xl border p-4">
-      <div className="flex items-center gap-2">
-        <ProviderLogo provider={provider} className="size-6" />
-        <div className="grid min-w-0 flex-1 grid-cols-1 gap-0.5">
-          <strong className="truncate font-medium">{account}</strong>
-          <span className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
-            {t(`connectors.provider.${provider}`)}
-            {' · '}
-            {services.map((service) => t(`connectors.service.${service}`)).join(', ')}
-          </span>
-        </div>
-        <Badge variant="secondary" className={state === 'failed' ? 'text-destructive' : undefined}>
-          {t(`connectors.state.${state}`)}
-        </Badge>
-        <ConfirmButton
-          label={t('connectors.remove')}
-          confirmLabel={t('connectors.confirm_remove', { account })}
-          onConfirm={() =>
-            void attempt(() => client.request('connectors.remove', { id: connector.id }))
-          }
-        />
-      </div>
-      {state === 'connected' && services.length > 0 && <InstantBadge />}
-      {state === 'failed' && connector.data.error && (
-        <p className="text-sm break-words text-destructive">{connector.data.error}</p>
-      )}
-      <ErrorNote error={error} />
-    </li>
+    <ConnectionCard
+      logo={<ProviderLogo provider={provider} className="size-7 shrink-0" />}
+      title={t(`connectors.provider.${provider}`)}
+      details={[account, services.map((service) => t(`connectors.service.${service}`)).join(', ')]}
+      instant={state === 'connected' && services.length > 0}
+      problem={error ?? (state === 'failed' ? (connector.data.error ?? t('mcp.failed')) : null)}
+    >
+      <ConfirmButton
+        label={t('connectors.remove')}
+        onConfirm={() =>
+          void attempt(() => client.request('connectors.remove', { id: connector.id }))
+        }
+      />
+    </ConnectionCard>
   );
 }
 
