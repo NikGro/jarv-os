@@ -65,6 +65,22 @@ jobs:
             type=gha,scope=workspace
             type=gha,scope=core
           cache-to: type=gha,mode=max,scope=workspace
+      - name: Projekt-Server-Image bauen
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: .
+          target: relay
+          load: true
+          tags: jarv-os-relay:latest
+          cache-from: |
+            type=gha,scope=relay
+            type=gha,scope=core
+          cache-to: type=gha,mode=max,scope=relay
+      - name: Projekt-Server startet
+        run: |
+          docker compose -f relay/compose.yaml up -d --no-build --wait relay
+          curl -fs http://127.0.0.1:8041/health | grep -q ok
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8041/unbekannt)" = 404
       - name: Compose startet Core, Web-GUI und Arbeitsplatz
         run: |
           # Whisper und Piper laden große Modelle; für die Prüfung reichen Core und Arbeitsplatz.

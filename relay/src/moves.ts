@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { createServer, type ServerResponse } from 'node:http';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import type { Duplex } from 'node:stream';
 import { WebSocketServer, WebSocket } from 'ws';
 import { z } from 'zod';
 
@@ -14,12 +15,18 @@ function reply(res: ServerResponse, status: number, body: unknown = {}) {
   res.end(JSON.stringify(body));
 }
 
-/** Der Projektserver hält nur die offenen Leitungen. Der Core quittiert erst nach lokaler Speicherung. */
-export function createMoveRelay() {
+/** Alle Pfade des Umzugs beginnen so. */
+export const MOVES_PATH = '/moves/';
+
+/**
+ * Der Umzug früherer Assistenten: Der Projekt-Server hält nur die offenen Leitungen, der Core
+ * quittiert erst nach lokaler Speicherung.
+ */
+export function createMoves() {
   const links = new Map<string, Connection>();
   const wss = new WebSocketServer({ noServer: true, maxPayload: 1024, perMessageDeflate: false });
   let inflight = 0;
-  const server = createServer({ requestTimeout: 30000, headersTimeout: 10000 }, (req, res) => {
+  function request(req: IncomingMessage, res: ServerResponse): void {
     const match = /^\/moves\/([a-f0-9]{64})\/(login|upload|finish)$/.exec(req.url ?? '');
     const link = links.get(match?.[1] ?? '');
     if (!link || !match || req.method !== 'POST') {
@@ -71,8 +78,8 @@ export function createMoveRelay() {
       }
       link.ws.send(JSON.stringify({ id, action: match[2], auth: auth.slice(7), body }));
     });
-  });
-  server.on('upgrade', (req, socket, head) => {
+  }
+  function upgrade(req: IncomingMessage, socket: Duplex, head: Buffer): void {
     const key = req.headers.authorization?.slice(7);
     if (
       req.url !== '/moves/connect' ||
@@ -127,7 +134,7 @@ export function createMoveRelay() {
         }
       });
     });
-  });
+  }
   const keepAlive = setInterval(() => {
     for (const link of links.values()) {
       if (!link.alive) link.ws.terminate();
@@ -138,9 +145,9 @@ export function createMoveRelay() {
     }
   }, 25000);
   keepAlive.unref();
-  server.once('close', () => {
+  function close(): void {
     clearInterval(keepAlive);
-    wss.close();
-  });
-  return server;
+    for (const { ws } of links.values()) ws.terminate();
+  }
+  return { request, upgrade, close };
 }

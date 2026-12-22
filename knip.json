@@ -7,10 +7,11 @@
   "workspaces": {
     ".": {},
     "core": {
-      "entry": ["src/move-server.ts", "src/**/*.test.ts"],
+      "entry": ["src/**/*.test.ts"],
       "ignoreDependencies": ["@openai/codex"]
     },
     "workspace": { "entry": ["scripts/*.js", "src/**/*.test.ts"] },
+    "relay": { "entry": ["src/main.ts", "src/**/*.test.ts"] },
     "web": { "entry": ["src/**/*.test.ts"] },
     "packages/*": { "entry": ["src/**/*.test.ts"] }
   }

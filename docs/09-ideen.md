@@ -6,12 +6,15 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. **Jet
 
 - **Stimmen anhören:** Es gibt nur noch „Warm“ und „Klar“, beide aus den natürlichsten Piper-Modellen. Ob sie freundlich genug klingen, muss ein Mensch entscheiden; sonst eine andere Sprachausgabe suchen.
 - **ChatGPT und Gemini mit echten Konten erproben:** Die Anmeldung und die Läufe sind bisher nur mit nachgestellten Antworten getestet.
+- **Umstellung auf den produktiven Betrieb**, in dieser Reihenfolge:
+  1. **Projekt-Server** als Docker-Container auf der Synology unter eigener Subdomain, siehe [`relay/`](../relay/README.md).
+  2. **Jarv-OS als VM** auf der Synology statt als Container, mit einem Abbild aus der CI, das sich selbst aktualisiert. Die Daten der heutigen Installation ziehen mit um.
+  3. **iPhone-App** über SideStore, verbunden über den Projekt-Server. Die Android-App folgt später.
 
 ## Zukunft
 
 ### Zentraler Server und Website
 
-- **Zentraler Server:** Ein Server des Projekts (geplant ist ein kleiner V-Server bei Hetzner) verbindet die Jarv-OS-Geräte der Nutzer mit ihren Handys und nimmt beim Umzug die Daten früherer KI-Assistenten entgegen, die er an das Jarv-OS der Person weiterreicht. Eine erste Umsetzung des Projekt-Servers liegt auf Halde in [`parked/relay/`](../parked/relay/).
 - **Webhooks aus dem Internet:** Jarv-OS hält eine ausgehende Verbindung zum zentralen Server offen, und der Server reicht Aufrufe an die Webhook-Adresse durch. So braucht niemand eine Portfreigabe oder einen Tunnel. Das gilt nur für Webhooks: Konnektoren bleiben bei der minütlichen Abfrage, weil nicht alle Anbieter Push können und Google und Microsoft auch mit Push regelmäßiges Abgleichen verlangen.
 - **Website** auf diesem Server: eine große Landingpage, Impressum und Datenschutzerklärung (vor jeder Veröffentlichung nötig, siehe [Kapitel 8](08-offene-fragen.md)).
 - **Grundverbrauch auf der Website:** Für jeden KI-Anbieter zeigt die Website, wie viel Prozent vom Wochenkontingent des günstigsten Abos Jarv-OS im Leerlauf durchschnittlich verbraucht (Wächter, stündliche Eigeninitiative), ohne dass man mit Jarv spricht. Gemessen auf einer Testinstallation und bei neuen Versionen aktualisiert.
@@ -22,12 +25,11 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. **Jet
 
 ### Betriebssystem und Updates
 
-- **Vom Docker-Container zum Betriebssystem:** Jarv-OS läuft heute als Container (etwa auf dem NAS). Das Ziel bleibt das eigene Betriebssystem für ein Gerät, wie in [Kapitel 7](07-technik-und-roadmap.md) beschrieben.
-- **Updates in der Oberfläche:** wie bei Home Assistant. Jarv-OS merkt, wenn es ein neues Release gibt, und zeigt es in den Einstellungen in einem eigenen Bereich „Updates“ an, mit den Neuerungen und einem Knopf zum Aktualisieren.
+- **Updates in der Oberfläche:** sobald Jarv-OS als Betriebssystem läuft, ein eigener Punkt „Updates“ in den Einstellungen, wie bei Home Assistant. Im Browser, auch am Handy, zeigt er die Version des Systems und anstehende Updates mit Neuerungen und einem Knopf zum Aktualisieren. In der App steht zusätzlich deren Version; für ein App-Update führt der Knopf in den App Store (bis dahin zu SideStore). Steht ein Update an, weist ein kleiner Punkt den Weg dorthin: an „Mehr“, an den Einstellungen und am Punkt „Updates“.
 
 ### GitHub
 
-- Mehr Screenshots und Bilder in README und Doku, dazu ein Logo.
+- Mehr Screenshots und Bilder in README und Doku.
 
 ### Mehrere Personen
 

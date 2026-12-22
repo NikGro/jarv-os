@@ -11,15 +11,15 @@ import {
 } from '@jarvos/tunnel';
 import { afterEach, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
-import { createRelayServer } from './server.js';
+import { createRelayServer, type RelayOptions } from './server.js';
 
 const cleanups: (() => void)[] = [];
 afterEach(() => {
   for (const cleanup of cleanups.splice(0).reverse()) cleanup();
 });
 
-async function startRelay(maxClientsPerDevice = 8): Promise<string> {
-  const server = createRelayServer({ maxClientsPerDevice, helloTimeoutMs: 500 });
+async function startRelay(options: RelayOptions = {}): Promise<string> {
+  const server = createRelayServer({ helloTimeoutMs: 500, ...options });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   cleanups.push(() => server.close());
   return `ws://127.0.0.1:${String((server.address() as AddressInfo).port)}`;
@@ -93,7 +93,7 @@ describe('Projekt-Server', () => {
   });
 
   it('trennt Apps, wenn das Gerät fehlt oder zu viele verbunden sind', async () => {
-    const relay = await startRelay(1);
+    const relay = await startRelay({ maxClientsPerDevice: 1 });
     expect(await closeCode(open(`${relay}/connect/unbekannt`))).toBe(RelayCloseCode.deviceOffline);
 
     const key = createDeviceKey();
@@ -111,5 +111,17 @@ describe('Projekt-Server', () => {
     await connectDevice(relay, key);
     expect(await replaced).toBe(RelayCloseCode.replaced);
     expect(await firstClosed).toBe(RelayCloseCode.deviceOffline);
+  });
+
+  it('begrenzt Geräte und Verbindungen je Adresse', async () => {
+    const relay = await startRelay({ maxDevices: 1, connectionsPerMinute: 3 });
+    await json(await connectDevice(relay, createDeviceKey()));
+    const second = await connectDevice(relay, createDeviceKey());
+    expect(await closeCode(second)).toBe(RelayCloseCode.tooMany);
+
+    await closeCode(open(`${relay}/connect/unbekannt`));
+    const refused = open(`${relay}/connect/unbekannt`);
+    const error = await new Promise<Error>((resolve) => refused.once('error', resolve));
+    expect(error.message).toContain('429');
   });
 });

@@ -45,12 +45,12 @@ jarv-os/
 │   ├── theme/              # Design-Tokens: Palette aus der Farbe des Wesens, Dunkel/Hell
 │   ├── widgets/            # Widget-Renderer (Web) + Text-Fallbacks
 │   ├── sdk/                # Client-SDK (Sync, Subscribe, Actions)
-│   ├── tunnel/             # Geräteschlüssel, Ende-zu-Ende-Handschlag, Protokoll des Projekt-Servers (vorerst in parked/)
+│   ├── tunnel/             # Geräteschlüssel, Ende-zu-Ende-Handschlag, Protokoll des Projekt-Servers
 │   └── avatar/             # Zustandsmaschine, prozedurale 3D-Figur, Fell-Shader, Render-Pipeline für Clips
 ├── web/                    # Web-GUI / PWA / Telegram Mini App
 ├── apps/mobile/            # Expo (iOS + Android), vorerst in parked/
 ├── workspace/              # Arbeitsplatz-Dienst (Befehle, Dateien, Browser, laufende Befehle mit jarvos-prompt); später Images für Zuhause und Werkbänke
-├── relay/                  # Projekt-Server: reicht verschlüsselte Nachrichten weiter, später Katalog (vorerst in parked/)
+├── relay/                  # Projekt-Server: Umzug früherer Assistenten, verschlüsselte Nachrichten zwischen App und Gerät, später Katalog
 ├── extensions/             # offizielle Integrationen, Kanäle, MCP-Pakete
 ├── skills/builtin/         # mitgelieferte Skills
 ├── evals/                  # Eval-Suite pro Anbieter/Modellrolle
@@ -93,7 +93,8 @@ Stand: ✅ erledigt · ⏸ auf Halde · ⬜ offen
 - ✅ Volltextsuche im Wortlaut aller Gespräche und der Hintergrundarbeit, in der Übersicht und als Werkzeug für den Agenten; Lagebild im Prompt
 - ✅ Ein Arbeitsplatz mit Shell und Dateien: eigener Debian-Container ohne Root-Rechte, Werkzeuge `run_command`, `list_files`, `read_file`, `write_file`, dazu Hintergrundprozesse; Ansicht „Arbeitsplatz“ mit Dateibrowser und Terminal, das live zeigt, was der Agent ausführt; Editor im erweiterten Modus, bewusst ohne eigene Shell. Im OS-Image tritt Incus an die Stelle des Containers.
 - ✅ Jarv meldet sich im Chat: proaktive Antworten mit Inhalt erscheinen als Mitteilung, die den Chat öffnet (Browser pro Gerät); stille Zeiten regelt das Gerät
-- ⏸ Projekt-Server als Container mit Ende-zu-Ende-verschlüsselter Weiterleitung und Kopplung per QR-Code: gebaut, liegt aber mit der iOS-App auf Halde in `parked/`, bis die Web-Oberfläche eine solide Basis ist
+- ✅ Projekt-Server als Container: vermittelt den Umzug früherer Assistenten und reicht Ende-zu-Ende-verschlüsselte Nachrichten zwischen App und Gerät weiter
+- ⏸ Kopplung der App per QR-Code und die Gegenstelle im Core: gebaut, liegen mit der iOS-App auf Halde in `parked/`
 - ✅ Diktat und Vorlesen im Web: Mikrofon im Chat, Vorlesen-Knopf an jeder Antwort, auf Wunsch automatisch; wählbar Whisper und Piper auf dem Gerät (Wyoming-Container im Compose-Betrieb) oder die Sprache des Browsers
 - ✅ Hintergrundarbeit: Helfer (Subagenten mit Sonnet 5.5) und Hintergrundprozesse im Arbeitsplatz, sichtbar im Arbeitsplatz unter „Wächter“
 - ✅ UI-Bausteine im Chat: Callout, Kennzahlen, Fortschritt, Liste, Schritte, Plaketten, Link-Karten, Balken, Akkordeon, Bild, Karte und Reiter als `ui`-Codeblock mitten in der Antwort, mit Textfassung für andere Kanäle

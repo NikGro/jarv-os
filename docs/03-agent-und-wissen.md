@@ -103,18 +103,11 @@ Der Umzug ist ein optionaler Schritt bei der Einrichtung. Danach erscheint er un
 3. Der Assistent meldet den Abschluss oder die Person drückt **Fertig**. Beide schließen den Zugang sofort. Ohne Abschluss läuft er nach 24 Stunden ab. Abbruch und Ablauf löschen die unvollständige Übertragung.
 4. Die Originale liegen lokal in `geheim/umzug.db`. Ein Helfer verarbeitet UTF-8-Text in Abschnitten über das verbundene Modell. Er ordnet Fakten „Über dich“, Verhaltensweisen dem Charakter, Arbeitsabläufe den Skills und wichtige Gesprächsinhalte dem durchsuchbaren Archiv zu. Binärdateien bleiben im Archiv. Fremde Skripte und Skill-Pakete werden nicht direkt installiert oder ausgeführt. Eine unterbrochene Verarbeitung kann beim letzten noch unbestätigten Abschnitt fortgesetzt werden.
 
-**Datenschutz.** Der Projektserver vermittelt die Übertragung im Arbeitsspeicher. Beide Verbindungen verwenden TLS. Der Server kann die übertragenen Daten lesen. Vor einem öffentlichen Betrieb sind Zugangsbeschränkungen, Ratenlimits und eine Prüfung des Datenschutzes erforderlich.
+**Datenschutz.** Der Projektserver vermittelt die Übertragung im Arbeitsspeicher. Beide Verbindungen verwenden TLS. Der Server kann die übertragenen Daten lesen. Er begrenzt Geräte und Verbindungen je Adresse; vor einem Betrieb für andere sind Zugangsbeschränkungen und eine Prüfung des Datenschutzes erforderlich.
 
-#### Projektserver bereitstellen
+#### Übertragung über den Projekt-Server
 
-Auf dem künftigen App-Server aus dem Repository das Laufzeitimage bauen und den separaten Dienst starten.
-
-```sh
-docker build --target runtime -t jarvos-moves .
-docker run -d --name jarvos-moves --no-healthcheck --restart unless-stopped --read-only --tmpfs /tmp -p 127.0.0.1:8080:8080 jarvos-moves node --import tsx src/move-server.ts
-```
-
-Der TLS-Reverse-Proxy derselben Domain leitet ausschließlich `/moves/` an diesen Dienst. WebSocket-Upgrades für `/moves/connect` zulassen, den Authorization-Header weiterreichen, Anfragen bis 3 MiB zulassen und das Protokollieren von Pfaden, Zugangsdaten und Inhalten sowie die Pufferung auf Festplatte ausschalten. Die übrigen Pfade bleiben für den App-Dienst frei. Pro Domain eine Instanz des Umzugsdienstes betreiben. Im Dienst `jarvos` der lokalen Compose-Konfiguration die Umgebungsvariable `JARVOS_RELAY_URL` auf die öffentliche HTTPS-Origin ohne Pfad setzen und den Core neu erstellen. Auf dem Heimgerät ist keine Portfreigabe erforderlich.
+Der Umzug läuft über den [Projekt-Server](../relay/README.md); dort steht, wie man ihn betreibt. Im Dienst `jarvos` die Umgebungsvariable `JARVOS_RELAY_URL` auf seine HTTPS-Adresse ohne Pfad setzen und den Core neu erstellen. Auf dem Heimgerät ist keine Portfreigabe erforderlich.
 
 Das Ziel ist `/moves/<id>`. Alle Aufrufe sind POST mit JSON und Bearer-Authentifizierung. `/login` liefert das Feld `token`. `/upload` akzeptiert je Anfrage einen eindeutigen relativen Namen und genau eines der Felder `text` oder `base64`. Maximal 512 Einträge, 2 MiB pro Eintrag und 32 MiB insgesamt. Ein identischer erneuter Upload wird mit 200 bestätigt, ein neuer mit 201 und ein Namenskonflikt mit 409. `/finish` bestätigt den Start der Verarbeitung mit 202.
 

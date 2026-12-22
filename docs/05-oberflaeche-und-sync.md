@@ -351,7 +351,7 @@ Siehe [Kanäle](#kanäle-getrennte-gespräche-gemeinsames-gedächtnis). Jeder Ka
 
 ### Verbindung zwischen Jarv-OS und dem Handy
 
-**Heute** erreicht man Jarv-OS im Heimnetz und von unterwegs über einen eigenen Weg ins Heimnetz, etwa ein VPN. Der folgende Weg über einen Server des Projekts ist geplant; eine erste Umsetzung liegt auf Halde in [`parked/`](../parked/README.md).
+**Heute** erreicht man Jarv-OS im Heimnetz und von unterwegs über einen eigenen Weg ins Heimnetz, etwa ein VPN. Der folgende Weg über den [Projekt-Server](../relay/README.md) kommt mit der App: Der Server läuft schon, die Gegenstelle im Core liegt noch auf Halde in [`parked/`](../parked/README.md).
 
 **Zuhause im WLAN** finden sich App und Gerät direkt (mDNS, `jarv-os.local`). Dafür braucht es nichts.
 
@@ -370,7 +370,7 @@ Siehe [Kanäle](#kanäle-getrennte-gespräche-gemeinsames-gedächtnis). Jeder Ka
 - **Mitteilungen unterwegs:** Die iOS-App kommt über SideStore aufs Handy und kann deshalb keine Pushes von Apple empfangen. Sie holt [neue Meldungen](#jarv-meldet-sich) beim Öffnen und im Hintergrundabruf über denselben Weg und zeigt sie als Mitteilungen des Handys.
 - **Derselbe Server** soll später auch den [Katalog](03-agent-und-wissen.md#skills-teilen-der-eigene-katalog) beherbergen.
 
-In der Umsetzung auf Halde ist der Projekt-Server das Paket `parked/relay/` (ein Container); Schlüssel, Handschlag und Protokoll liegen in `parked/packages/tunnel/` und werden von Core, Server und App gemeinsam genutzt.
+Der Projekt-Server ist das Paket `relay/` (ein Container); Schlüssel, Handschlag und Protokoll liegen in `packages/tunnel/` und werden von Core, Server und App gemeinsam genutzt.
 
 **Warum kein Tunnel?** Ein Tunnel (direkte Verbindung per Hole Punching, z. B. iroh) hätte nur Bandbreite gespart. Die ist bei Chat-Nachrichten, Objekt-Änderungen und Sprache aber gering. Ein einfacher Weiterleitungs-Server ist deutlich leichter zu bauen und zu betreiben. Nur große Datenströme (Live-Ansicht des Browsers, große Dateien) fallen dabei ins Gewicht; die Live-Ansicht wird unterwegs deshalb mit niedrigerer Bildrate übertragen.
 

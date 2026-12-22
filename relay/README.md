@@ -1,29 +1,31 @@
 # Projekt-Server
 
-Der Projekt-Server macht Jarv-OS von unterwegs erreichbar, ohne Portfreigabe und ohne Tunnel. Das Gerät zuhause hält eine ausgehende Verbindung zu ihm; die App verbindet sich mit ihm, und er reicht die Nachrichten weiter. Alles ist Ende-zu-Ende-verschlüsselt: Der Projekt-Server sieht nur Bytes, speichert nichts und kennt keine Passwörter. Wie das funktioniert, steht in [Kapitel 5](../docs/05-oberflaeche-und-sync.md#verbindung-zwischen-jarv-os-und-dem-handy).
+Der zentrale Server neben den Jarv-OS-Geräten. Geräte halten eine ausgehende Verbindung zu ihm, deshalb braucht zuhause niemand eine Portfreigabe oder einen Tunnel. Er speichert nichts.
+
+- **Umzug** (`/moves/`): nimmt die Daten eines früheren Assistenten entgegen und reicht sie an das eigene Jarv-OS weiter, siehe [Kapitel 3](../docs/03-agent-und-wissen.md). Diese Daten kann der Server beim Durchreichen lesen.
+- **Apps** (`/device`, `/connect/`): reicht Ende-zu-Ende-verschlüsselte Nachrichten zwischen App und Gerät weiter und sieht nur Bytes, siehe [Kapitel 5](../docs/05-oberflaeche-und-sync.md#verbindung-zwischen-jarv-os-und-dem-handy). Die Gegenstelle im Core kommt mit der App.
 
 ## Betreiben
 
-Auf einem Server mit öffentlicher Domain, deren DNS-Eintrag auf ihn zeigt:
-
 ```sh
 cd relay
-JARVOS_RELAY_DOMAIN=relay.example.org docker compose up -d
+docker compose up -d --build     # lauscht auf 127.0.0.1:8041
 ```
 
-Caddy holt das TLS-Zertifikat selbst. Danach dem Jarv-OS-Gerät die Adresse geben, im `compose.yaml` zuhause oder per Umgebung:
+Davor gehört ein Reverse-Proxy mit TLS und eigener Domain. Er reicht WebSockets durch, trägt die Adresse der Gegenstelle in `X-Forwarded-For` ein, lässt Anfragen bis 3 MiB zu und protokolliert keine Pfade, Zugangsdaten oder Inhalte. Ein Wartelimit von mindestens einer Minute genügt, der Server hält die Verbindungen mit Pings offen. Ohne eigenen Proxy übernimmt Caddy das samt Zertifikat:
 
 ```sh
-JARVOS_RELAY_URL=wss://relay.example.org docker compose up -d
+JARVOS_RELAY_DOMAIN=jarv.example.org docker compose --profile caddy up -d --build
 ```
 
-In den Einstellungen unter „Apps koppeln“ steht dann „Von unterwegs erreichbar“, und der QR-Code enthält die Adresse.
+Danach dem Jarv-OS-Gerät die Adresse ohne Pfad geben und neu starten:
+
+```sh
+JARVOS_RELAY_URL=https://jarv.example.org docker compose up -d
+```
+
+Je Domain läuft genau ein Server. Er nimmt höchstens 512 Geräte an und je Adresse 60 neue Verbindungen in der Minute.
 
 ## Entwickeln
 
-```sh
-pnpm dev:relay          # Projekt-Server auf ws://127.0.0.1:8080
-JARVOS_RELAY_URL=ws://127.0.0.1:8080 pnpm dev
-```
-
-Einstellungen über Umgebungsvariablen: `JARVOS_RELAY_PORT` (Standard 8080) und `JARVOS_RELAY_HOST` (Standard `0.0.0.0`).
+`pnpm dev:relay` startet ihn auf `127.0.0.1:8080`. Port und Adresse ändern `JARVOS_RELAY_PORT` und `JARVOS_RELAY_HOST`.

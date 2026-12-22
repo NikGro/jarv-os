@@ -3,14 +3,14 @@ import type { AddressInfo } from 'node:net';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createRelayServer } from '@jarvos/relay/server';
 import { expect, it, vi } from 'vitest';
-import { createMoveRelay } from './move-relay.js';
 import { Moves } from './moves.js';
 
 it.each(['agent', 'manual', 'accept', 'reject', 'multi'])(
   'übergibt Text und Skill über den Projektserver, Abschluss durch %s',
   async (mode) => {
-    const server = createMoveRelay().listen(0, '127.0.0.1');
+    const server = createRelayServer().listen(0, '127.0.0.1');
     await once(server, 'listening');
     const origin = 'http://127.0.0.1:' + String((server.address() as AddressInfo).port);
     const dir = mkdtempSync(join(tmpdir(), 'jarv-move-'));

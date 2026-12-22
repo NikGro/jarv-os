@@ -39,17 +39,19 @@ jarv-os/
 ├── core/                   # Core (TypeScript): Event-Log in SQLite, Live-Sync, Wissen, Agent
 ├── web/                    # Web-GUI (React + Vite): Chat mit Plan, Auslöser, Skills & Tools, Arbeitsplatz, Gedächtnis, Einstellungen
 ├── workspace/              # Arbeitsplatz-Dienst: Befehle, Dateien, Browser und Abläufe der Auslöser im Zuhause des Agenten
+├── relay/                  # Projekt-Server: Umzug früherer Assistenten, Verbindung zwischen App und Gerät
 ├── tools/                  # Werkzeug-Sammlung: Werkzeuge für den Agenten, Beiträge per Pull-Request
 ├── packages/
 │   ├── schema/             # gemeinsame Typen: Objekte, Aktionen, Events, Sync, JSON-Patch
 │   ├── sdk/                # Client, der den Zustand des Cores live spiegelt, dazu Helfer für Gespräche und Mitteilungen
 │   ├── i18n/               # Übersetzungen (Deutsch, Englisch)
+│   ├── tunnel/             # Schlüssel, Verschlüsselung und Protokoll zwischen App, Projekt-Server und Gerät
 │   └── theme/              # Design-Tokens: Akzent aus der Farbe des Wesens, Dunkel/Hell
 ├── docs/                   # Konzept (Kapitel 0–9)
 ├── Dockerfile, compose.yaml # Start per docker compose auf jedem Linux (Core mit Web-GUI, Arbeitsplatz, Sprache)
 ├── scripts/                # Doku-Prüfung (check_docs.py)
 ├── .github/workflows/      # CI: alle Prüfungen und die Images bei jedem Push
-├── parked/                 # Auf Halde: iOS-App und Projekt-Server für später, nicht gebaut und nicht geprüft
+├── parked/                 # Auf Halde: iOS-App und Kopplung für später, nicht gebaut und nicht geprüft
 ├── CONTRIBUTING.md         # Arbeitsregeln, Best Practices, Glossar
 ├── CLAUDE.md               # Hinweise für Claude als Mitarbeiter
 └── LICENSE                 # Apache-2.0
@@ -127,7 +129,8 @@ Phase 0 (Fundament) läuft. Das geht heute, alles per `docker compose up`:
 - **Arbeitsplatz:** ein Debian-Container mit Shell, Dateien und Chromium. Man sieht live, was Jarv dort tut; eine eigene Shell gibt es bewusst nicht. Gefährliche Befehle brauchen eine Freigabe, Passwörter kommen aus dem Tresor, ohne dass Jarv sie sieht.
 - **KI-Anbieter:** Claude, ChatGPT oder Gemini.
 - **Sprache:** Diktieren und Vorlesen, auf dem Gerät mit Whisper und Piper oder über den Browser. Oberfläche in Deutsch und Englisch.
-- **Handy:** als installierbare Web-App. Die iOS-App und der Projekt-Server für unterwegs liegen vorerst auf Halde in [`parked/`](parked/README.md).
+- **Handy:** als installierbare Web-App. Die iOS-App liegt vorerst auf Halde in [`parked/`](parked/README.md).
+- **Projekt-Server:** ein eigener kleiner Container für den Umzug früherer Assistenten und später die App unterwegs, siehe [`relay/`](relay/README.md).
 
 Den genauen Stand zeigt die [Roadmap](docs/07-technik-und-roadmap.md#phase-0--fundament-prototyp), die Grundsatzentscheidungen stehen in [Kapitel 0](docs/00-entscheidungen.md), offene Fragen in [Kapitel 8](docs/08-offene-fragen.md).
 
