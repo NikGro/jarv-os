@@ -249,7 +249,7 @@ function Flow({ initiallyConnected }: { initiallyConnected: boolean }) {
       ref={page}
       className="flex h-dvh flex-col overflow-y-auto overscroll-contain bg-[radial-gradient(ellipse_at_top,var(--glow),transparent_55%)]"
     >
-      <header className="mx-auto flex w-full max-w-2xl items-center justify-between gap-3 px-4 pt-5">
+      <header className="mx-auto flex w-full max-w-2xl items-center justify-between gap-3 px-4 pt-[calc(var(--status-bar)+1.25rem)]">
         <Progress steps={steps} index={index} />
         <span className="text-xs text-muted-foreground">
           {t('onboarding.progress', { step: index + 1, total: steps.length })}

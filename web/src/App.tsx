@@ -150,7 +150,6 @@ export function App() {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        {!inChat && <ConnectionBadge className="justify-center py-1 md:hidden" />}
         <div className="relative flex min-h-0 flex-1 flex-col">
           <main
             ref={main}
@@ -193,6 +192,13 @@ export function App() {
           </main>
           {!inChat && (
             <>
+              <ConnectionBadge className="absolute top-[calc(var(--page-top)+0.75rem)] right-4 z-10 md:hidden" />
+              <div
+                aria-hidden="true"
+                className="edge edge-top [--under-top:calc(var(--status-bar)-1rem)] md:hidden"
+              >
+                <span />
+              </div>
               <div
                 aria-hidden="true"
                 className="edge edge-bottom [--under-bottom:var(--nav-height)] md:hidden"

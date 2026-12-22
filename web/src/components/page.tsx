@@ -17,8 +17,8 @@ function BackLink({ href }: { href: string }) {
 }
 
 /**
- * Rahmen einer Ansicht: lesbare Breite, Abstand zum Rand, scrollt im Inhaltsbereich. Der Abstand
- * oben hält den Titel auf dem Handy aus der Unschärfe, die iOS unter die Statusleiste legt.
+ * Rahmen einer Ansicht: lesbare Breite, Abstand zum Rand, scrollt im Inhaltsbereich. Oben
+ * beginnt der Titel unter der Statusleiste, der Inhalt scrollt darunter durch.
  */
 export function Page({
   wide = false,
@@ -28,7 +28,7 @@ export function Page({
   return (
     <div
       className={cn(
-        'mx-auto grid w-full grid-cols-[minmax(0,1fr)] content-start gap-4 px-4 pt-8 pb-[calc(var(--nav-height)+1.5rem)] md:px-6 md:pt-7 md:pb-12',
+        'mx-auto grid w-full grid-cols-[minmax(0,1fr)] content-start gap-4 px-4 pt-(--page-top) pb-[calc(var(--nav-height)+1.5rem)] md:px-6 md:pt-7 md:pb-12',
         wide ? 'max-w-6xl' : 'max-w-3xl',
         className,
       )}

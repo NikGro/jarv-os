@@ -165,7 +165,7 @@ export function Chat({
   return (
     <div className="isolate flex h-full min-h-0 flex-col bg-background">
       <div ref={header} className="relative z-10 shrink-0">
-        <header className="grid grid-cols-[1fr_auto_1fr] items-start px-3 pt-1 md:px-6 md:pt-3">
+        <header className="grid grid-cols-[1fr_auto_1fr] items-start px-3 pt-[calc(var(--status-bar)+0.25rem)] md:px-6 md:pt-3">
           <div className="flex min-w-0 items-center gap-1 pt-1.5">
             <IconButton
               icon={Menu}

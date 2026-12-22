@@ -28,7 +28,7 @@ function SheetContent({
         )}
         {...props}
       >
-        <div className="sticky top-0 z-10 bg-background pt-[max(2rem,env(safe-area-inset-top))] pb-4">
+        <div className="sticky top-0 z-10 bg-background pt-(--page-top) pb-4">
           <div className="mx-auto flex min-h-10 w-full max-w-3xl items-center justify-between gap-2 px-4 md:px-6">
             <SheetPrimitive.Title className="text-xl font-semibold tracking-tight md:text-2xl">
               {title}
