@@ -327,7 +327,7 @@ Hauptoberfläche unter `http://jarv-os.local` und über Fernzugriff; als **PWA**
 
 ### Empfohlener und erweiterter Modus
 
-Unter **Einstellungen → Erweiterte Einstellungen** verbirgt oder zeigt ein Schieber die technische Bedienung. Er blendet nur ein und aus. Modelle, Befehlsfreigaben, Wächterintervalle, Sprachdienste und Umzug erscheinen dann im erweiterten Bereich. Die hinterlegten Werte gelten in beiden Modi. **Zurücksetzen** daneben stellt die technischen Standardwerte wieder her und erhält bereits erteilte Freigaben sowie persönliche Vorlieben. Die Empfehlungen sind „Gefährliche“ für Befehle, lokale Sprachdienste, 60 Minuten für den Synchronitäts-Wächter, mittlere Eigeninitiative und die empfohlenen Modelle je Rolle.
+Unter **Einstellungen → Erweiterte Einstellungen** verbirgt oder zeigt ein Schieber die technische Bedienung. Er blendet nur ein und aus. Modelle, Befehlsfreigaben, Wächterintervalle, Sprachdienste und Umzug erscheinen dann im erweiterten Bereich. Die hinterlegten Werte gelten in beiden Modi. Der runde Knopf mit dem Pfeil daneben (**Auf Empfehlungen zurücksetzen**) stellt die technischen Standardwerte wieder her und erhält bereits erteilte Freigaben sowie persönliche Vorlieben. Die Empfehlungen sind „Gefährliche“ für Befehle, lokale Sprachdienste, 60 Minuten für den Synchronitäts-Wächter, mittlere Eigeninitiative und die empfohlenen Modelle je Rolle.
 
 Wesen, KI-Anbieter, Zugang, Mitteilungen, Darstellung, Sprache und automatisches Vorlesen sind unabhängig von der Bedienung erreichbar. Das Bearbeiten von Dateien und Skills bleibt in der erweiterten Bedienung verfügbar.
 

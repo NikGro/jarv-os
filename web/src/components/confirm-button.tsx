@@ -17,8 +17,7 @@ export function ConfirmButton({
   label: string;
   confirmLabel?: string;
   onConfirm: () => void;
-  /** `null`: nur Text. */
-  icon?: LucideIcon | null;
+  icon?: LucideIcon;
   showLabel?: boolean;
   variant?: 'ghost' | 'secondary';
   className?: string;
@@ -56,7 +55,7 @@ export function ConfirmButton({
         setArmed(false);
       }}
     >
-      {Icon && <Icon />}
+      <Icon />
       {labeled && <span>{text}</span>}
     </Button>
   );

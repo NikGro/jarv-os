@@ -374,6 +374,10 @@ try {
         if (width === 390) {
           await p.getByRole('button', { name: 'Gespräche' }).click();
           const search = p.getByRole('searchbox', { name: 'Gespräche durchsuchen' });
+          await search.waitFor();
+          await p.waitForTimeout(400);
+          // Sonst klappt auf dem Handy gleich die Tastatur auf.
+          assert.equal(await search.evaluate((el) => el === document.activeElement), false);
           await search.fill('Testnachricht 5');
           await search.press('Enter');
           await p.getByRole('link', { name: /Archiv.*Aus dem August/ }).waitFor();

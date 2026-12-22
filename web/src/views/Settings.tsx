@@ -20,6 +20,7 @@ import {
   Truck,
   SlidersHorizontal,
   Workflow,
+  RotateCcw,
 } from 'lucide-react';
 import { startTransition, useEffect, useState, type ReactNode } from 'react';
 import { Providers } from '@/account/Providers';
@@ -170,7 +171,7 @@ export function ModeSettings({
   const { run, error } = useAction();
   if (!settings) return null;
   return (
-    <Section title={title} className="p-4">
+    <Section title={title}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Segmented
           label={t('settings.advanced.title')}
@@ -301,10 +302,9 @@ function ResetAdvanced() {
   return (
     <>
       <ConfirmButton
-        icon={null}
-        showLabel
+        icon={RotateCcw}
         variant="secondary"
-        className="h-10 rounded-full"
+        className="h-10 min-w-10 rounded-full"
         label={t('settings.advanced.reset')}
         confirmLabel={t('settings.advanced.resetConfirm')}
         onConfirm={() =>
