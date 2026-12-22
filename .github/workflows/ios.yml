@@ -33,6 +33,7 @@ jobs:
       - name: Tunnel gegen Core und Projekt-Server prüfen
         run: ios/test.sh
       - name: App bauen
+        if: ${{ !cancelled() }}
         run: |
           brew install xcodegen
           ios/build.sh

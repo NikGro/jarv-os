@@ -23,7 +23,8 @@ struct TunnelTest {
                     let path = index % 2 == 0 ? "health" : "auth/status"
                     let (data, response) = try await URLSession.shared.data(from: Tunnel.origin.appending(path: path))
                     precondition((response as? HTTPURLResponse)?.statusCode == 200)
-                    precondition(try JSONSerialization.jsonObject(with: data) is [String: Any])
+                    let json = try JSONSerialization.jsonObject(with: data)
+                    precondition(json is [String: Any])
                 }
             }
             try await group.waitForAll()
