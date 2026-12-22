@@ -17,6 +17,7 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. **Jet
 - **iPhone-App, Leiste über der Tastatur entfernen:** Die Leiste mit den Pfeilen und „Fertig“ kommt von iOS und kostet beim Schreiben Platz. Die App soll sie ausblenden; die Tastatur schließt sich dann durch Wischen oder Tippen in den Verlauf.
 - **iPhone-App, Kopf bei offener Tastatur:** Beim Schreiben rutscht der Chat nach oben: Der Kopf mit dem Wesen verschwindet, und der Verlauf läuft ungeschützt hinter Uhrzeit und Dynamic Island. Der Kopf soll stehen bleiben und nur der Verlauf kürzer werden.
 - **Freigaben ohne Link zu den Entscheidungen:** Unter Einstellungen → Freigaben den Link „Entscheidungen“ entfernen. Die Liste bleibt im Gedächtnis erreichbar.
+- **Zwischensätze des Agenten nicht in der Antwort:** Was Jarv zwischen zwei Werkzeugen schreibt („SSH and sudo work. Now a test run …“), steht dauerhaft über der eigentlichen Antwort, teils auf Englisch. Solche Sätze sollen nur während der Arbeit als Zwischenstand erscheinen, in der Sprache der Person, und danach zu den eingeklappten Werkzeugen gehören. Stehen bleibt die Antwort nach dem letzten Werkzeug; Vorlesen, Suche und Journal nutzen nur sie.
 
 ## Zukunft
 
