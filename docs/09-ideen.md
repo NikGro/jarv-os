@@ -9,6 +9,7 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. **Jet
 - **iPhone-App auf einem echten iPhone erproben:** Installieren über SideStore, zuhause und unterwegs. Der Tunnel ist bisher nur auf einem Mac gegen Core und Projekt-Server geprüft.
 - **„Verbinde …“ auf dem Handy besser zeigen:** Außerhalb des Chats schwebt der Hinweis oben rechts frei über dem Inhalt und überdeckt Text. Er braucht einen festen Platz, an dem er nichts verdeckt. Während eines Updates steht der Grund ohnehin schon auf der Seite.
 - **App beim Einrichten auf dem Handy koppeln:** Wer das Onboarding im Browser des Handys macht, kann den QR-Code nicht mit demselben Gerät scannen. Dort soll sich der Link zum Koppeln der App stattdessen kopieren lassen, ohne QR-Code.
+- **Import als ruhige Abfolge:** Je Phase ein eigener, schlichter Screen, der von selbst zum nächsten wechselt. Beim Kopieren des Auftrags zeigt ein Ladekreis, dass Jarv auf das erste Signal des bisherigen Assistenten wartet. Meldet der sich an, verschwinden Auftrag und Kopierknopf, und es bleibt nur der Fortschritt über die Schritte Verbunden, Übergabe und Einsortieren. Danach folgt die Prüfung. Die genaue Gestaltung ist offen.
 
 ## Zukunft
 
