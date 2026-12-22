@@ -1,6 +1,0 @@
-#!/bin/sh
-# Die Images der Container, mit den Besitzern und Attributen ihrer Dateien.
-set -eu
-target=$BUILDROOT/usr/lib/jarvos/images
-mkdir -p "$target"
-tar -C "$target" -xpf "$SRCDIR/build/images.tar" --numeric-owner --xattrs --xattrs-include='*'

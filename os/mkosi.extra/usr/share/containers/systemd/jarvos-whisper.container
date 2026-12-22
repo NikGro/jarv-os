@@ -1,5 +1,7 @@
 [Unit]
 Description=Jarv-OS Spracherkennung
+Requires=jarvos-start.service
+After=jarvos-start.service
 
 [Container]
 ContainerName=whisper

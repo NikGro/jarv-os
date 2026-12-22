@@ -4,7 +4,7 @@
 
 | Komponente | Empfehlung | Begründung |
 |-----------|------------|------------|
-| **Host-OS** | Debian-Basis, gebaut mit `mkosi`; A/B-Updates mit `systemd-sysupdate`; Btrfs-Datenpartition | Breite Hardware-Unterstützung, bewährte Update-Mechanik, Snapshots |
+| **Host-OS** | Debian-Basis, gebaut mit `mkosi`; Grundsystem mit A/B-Updates (`systemd-sysupdate`), Container aus einer Registry; Btrfs-Datenpartition | Breite Hardware-Unterstützung, bewährte Update-Mechanik, Snapshots |
 | **Arbeitsplätze** | **Incus** (System-Container, optional VMs) auf Btrfs | Fühlt sich wie ein eigener Rechner an, Snapshots/Klone eingebaut, eine API für Container und VMs |
 | **Core & Erweiterungen** | Podman + Quadlets (systemd) | Kein Daemon mit Root, sauber mit systemd integriert |
 | **Supervisor** | **Rust** | Klein, sicher, langlebig; harte Sicherheitsgrenze |

@@ -1,12 +1,12 @@
-# Zuletzt der Kernel: Erst mit ihm wird die neue Version startbar. Sie bekommt drei Versuche,
-# sauber zu starten (jarvos-health.service), sonst gilt wieder die bisherige.
+# Der Kernel macht das geladene Grundsystem startbar. Es bekommt drei Versuche, sauber zu starten
+# (jarvos-health.service), sonst gilt wieder das bisherige.
 [Transfer]
 ProtectVersion=%A
 Verify=no
 
 [Source]
-Type=url-file
-Path=https://github.com/NikGro/jarv-os/releases/latest/download/
+Type=regular-file
+Path=/var/lib/jarvos/system/files
 MatchPattern=jarv-os_@v.efi
 
 [Target]

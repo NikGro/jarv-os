@@ -59,7 +59,7 @@ flowchart TB
 **Ziel:** ein Gerät, das man nicht pflegen muss.
 
 - **Unveränderliches Debian-Abbild**, gebaut mit `mkosi` in [`os/`](../os/mkosi.conf): ein schreibgeschütztes erofs mit zwei Systemplätzen (A/B). Der Kernel startet als einzelnes UKI über systemd-boot.
-- **Minimaler Inhalt:** Kernel, systemd (Netzwerk, mDNS, Zeit) und Podman. Core, Arbeitsplatz, Whisper und Piper liegen als Container-Images fest im Abbild; beim Start wird nichts nachgeladen. Mit dem Supervisor kommt Incus für die Arbeitsplätze dazu.
+- **Minimaler Inhalt:** Kernel, systemd (Netzwerk, mDNS, Zeit) und Podman. Core, Arbeitsplatz, Whisper und Piper sind Container; beim ersten Start lädt das Gerät sie herunter und braucht dafür Internet. Mit dem Supervisor kommt Incus für die Arbeitsplätze dazu.
 - **Datenpartition** mit Btrfs unter `/var`, angelegt beim ersten Start auf dem freien Platz. Die Daten von Jarv-OS liegen in `/var/lib/jarvos/{data,home,whisper,piper}`, eigene Einstellungen in `/var/lib/jarvos/jarvos.env`.
 - **Im Heimnetz** meldet sich das Gerät als `http://jarv-os.local`.
 - **Zielplattformen** (in dieser Reihenfolge):
@@ -71,14 +71,15 @@ flowchart TB
 
 ### Updates
 
-Es gibt **eine Version für alles** (Kalenderversion in `os/mkosi.version`). Ändert sich irgendein Teil, etwa der Core, Whisper oder der Kernel, entsteht ein neues Gesamtabbild, und die Oberfläche zeigt ein einziges Update.
+Es gibt **eine Version für alles** (Kalenderversion in `os/mkosi.version`), und die Oberfläche zeigt ein einziges Update. Geladen und umgestellt wird aber nur, was sich geändert hat. Zu jeder Version gehört eine `version.json`; sie nennt das Grundsystem und die vier Container mit Prüfsummen und Größen. So laufen immer nur Teile zusammen, die zusammen geprüft sind.
 
-1. Die CI baut das Abbild, startet es in einer VM, prüft es von innen und veröffentlicht es als GitHub-Release, sobald `main` eine neue Version nennt. GitHub nimmt je Datei höchstens 2 GB; passt das gepackte Abbild nicht mehr darunter, liefert es der Projekt-Server aus, statt dass Teile wegfallen. Was neu ist, steht in `os/NEUIGKEITEN.md`.
-2. Das Gerät sucht kurz nach dem Start und dann alle sechs Stunden mit `systemd-sysupdate` nach einer neuen Version. Dateien werden per HTTPS geladen und gegen ihre Prüfsummen geprüft.
-3. Auf Knopfdruck schreibt es die neue Version auf den freien Systemplatz und startet neu.
-4. Beim Start prüft `jarvos-health.service`, ob Core und Arbeitsplatz antworten. Gelingt das in drei Versuchen nicht, startet das Gerät wieder die bisherige Version.
+1. **Bauen:** Die CI baut Core und Arbeitsplatz und legt sie in die GitHub-Registry (`ghcr.io`); Whisper und Piper kommen von Docker Hub. Das Grundsystem baut sie nur neu, wenn sich daran etwas geändert hat oder ein neuer Monat frische Debian-Pakete bringt; sonst gehört das vorige auch zur neuen Version. Sie startet ein neues Abbild in einer VM, aktualisiert ein Gerät mit dem letzten Release auf die neue Version und veröffentlicht sie, sobald `main` eine neue nennt. Was neu ist, steht in `os/NEUIGKEITEN.md`.
+2. **Suchen:** Das Gerät sucht kurz nach dem Start und dann alle sechs Stunden nach einer neuen Version.
+3. **Laden:** Eine gefundene Version lädt es gleich im Hintergrund, ohne etwas umzustellen: fehlende Schichten der Container und, falls neu, das Grundsystem auf den freien Systemplatz. Vorrätig ist immer nur eine; eine neuere überschreibt sie. Im erweiterten Modus lässt sich das Laden im Voraus abschalten.
+4. **Umstellen:** Auf Knopfdruck starten nur die geänderten Container neu. Ist auch das Grundsystem neu, kommt sein Kernel an seinen Platz, und das Gerät startet einmal neu; vorher bleibt auch nach einem Stromausfall alles beim Alten.
+5. **Zurück:** Danach prüft `jarvos-health.service`, ob Core und Arbeitsplatz antworten. Klappt es nicht, laufen wieder die vorigen Container; ein neues Grundsystem hat drei Versuche, dann startet wieder das bisherige samt seinen Containern. Welche Container zu welchem Grundsystem gehören, steht in `/var/lib/jarvos/system/active/`.
 
-Der Core hat keine Rechte am System. Über einen gemeinsamen Ordner liest er den Zustand und legt genau zwei Aufträge ab: suchen und installieren. In der Oberfläche steht das unter **Einstellungen → Updates** (siehe [Kapitel 5](05-oberflaeche-und-sync.md)).
+Der Core hat keine Rechte am System. Über einen gemeinsamen Ordner liest er den Zustand und legt genau drei Aufträge ab: suchen, laden und installieren. In der Oberfläche steht das unter **Einstellungen → Updates** (siehe [Kapitel 5](05-oberflaeche-und-sync.md)).
 
 ## Schicht 1 · Der Supervisor („der Kern“)
 

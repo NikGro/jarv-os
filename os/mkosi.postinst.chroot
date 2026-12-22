@@ -1,4 +1,4 @@
 #!/bin/sh
 set -eu
 ln -sf ../run/systemd/resolve/stub-resolv.conf /etc/resolv.conf
-systemctl enable jarvos-update@start.service jarvos-update@check.path jarvos-update@install.path
+systemctl enable jarvos-update@check.path jarvos-update@load.path jarvos-update@install.path

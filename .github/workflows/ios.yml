@@ -57,7 +57,7 @@ jobs:
           version=$(jq -r .version ios/version.json)
           gh release view ios >/dev/null 2>&1 ||
             gh release create ios --target "$GITHUB_SHA" --latest=false --title "iPhone-App" \
-              --notes "Die iPhone-App für SideStore. Einrichten unter Einstellungen → iPhone-App."
+              --notes "Die iPhone-App für SideStore. Einrichten unter Einstellungen → App."
           current=$(gh release download ios -p sidestore-source.json -O - 2>/dev/null |
             jq -r '.apps[0].versions[0].version' || true)
           if [ "$current" = "$version" ]; then

@@ -1,10 +1,11 @@
+# Das Grundsystem auf den freien Systemplatz. Die Quelle setzt update ein.
 [Transfer]
 ProtectVersion=%A
 Verify=no
 
 [Source]
 Type=url-file
-Path=https://github.com/NikGro/jarv-os/releases/latest/download/
+Path=@SOURCE@/
 MatchPattern=jarv-os_@v.root.raw.xz
 
 [Target]

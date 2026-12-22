@@ -1,6 +1,7 @@
-# Prüfung des Abbilds von innen; test.sh reicht sie der VM beim Start herein.
+# Prüfung von innen; test.sh reicht sie der VM bei jedem Start herein. Läuft noch nicht die Version
+# @VERSION@, aktualisiert sich das Gerät zuerst, so wie über die Oberfläche.
 [Unit]
-Description=Prüfung des Abbilds
+Description=Prüfung von Jarv-OS
 After=jarvos-health.service
 
 [Service]
@@ -8,19 +9,28 @@ Type=oneshot
 StandardOutput=tty
 StandardError=tty
 TTYPath=/dev/ttyS0
+Environment=STATUS=/run/jarvos/system/status/status.json REQUESTS=/run/jarvos/system/requests
 ExecStart=systemctl is-active jarvos-health.service
+ExecStart=cat ${STATUS}
+ExecStart=sh -euc 'is() { jq -e "$$1" "$$STATUS" > /dev/null; }; \
+  wait_for() { until is "$$1"; do if is ".state == \\"failed\\""; then cat "$$STATUS"; exit 1; fi; sleep 3; done; jq -c "del(.notes)" "$$STATUS"; }; \
+  if ! is ".version == \\"@VERSION@\\""; then \
+    touch "$$REQUESTS/check"; wait_for ".available == \\"@VERSION@\\""; \
+    touch "$$REQUESTS/load"; wait_for ".progress != null or .ready"; wait_for ".ready"; \
+    touch "$$REQUESTS/install"; wait_for ".version == \\"@VERSION@\\""; \
+  fi'
 # Alle Container laufen, Core und Arbeitsplatz antworten.
 ExecStart=sh -exc 'for name in jarvos workspace whisper piper; do podman ps --format "{{.Names}}" | grep -qx "$$name"; done'
 ExecStart=curl -fsS http://127.0.0.1/auth/status
 ExecStart=podman exec jarvos node -e "fetch('http://workspace:7070/health').then((r) => process.exit(r.ok ? 0 : 1))"
-# Die laufende Version steht schon vor der ersten Suche fest.
-ExecStart=jq -e .version /run/jarvos/system/status/status.json
+# Jeder Dienst läuft mit dem Image dieser Version, ältere sind aufgeräumt.
+ExecStart=sh -exc '. /etc/os-release; jq -r ".images[].ref" "/var/lib/jarvos/system/active/$$IMAGE_VERSION.json" | while read -r ref; do podman ps -q --filter "ancestor=$$ref" | grep -q .; done; podman images'
 # Der Core liest den Zustand des Systems und kann Aufträge ablegen, mehr nicht.
-ExecStart=/usr/lib/jarvos/update check
 ExecStart=podman exec jarvos sh -exc 'cat /run/jarvos-system/status/status.json; touch /run/jarvos-system/requests/check; ! touch /run/jarvos-system/status/x'
 # Zweiter Systemplatz und Datenpartition sind angelegt.
 ExecStart=lsblk -o NAME,PARTLABEL,SIZE,FSTYPE,MOUNTPOINTS
-ExecStart=sh -exc 'test "$$(lsblk -no PARTLABEL | grep -c -e _empty -e jarvos-data)" = 2; findmnt /var'
+ExecStart=sh -exc 'test "$$(lsblk -no PARTTYPENAME | grep -ci root)" = 2; findmnt /var'
 ExecStart=sh -exc 'systemctl --failed --no-pager; ! systemctl is-failed "jarvos-*" --quiet'
 ExecStart=echo PRUEFUNG-BESTANDEN
-ExecStopPost=sh -c 'journalctl -b --no-pager _TRANSPORT=stdout + _TRANSPORT=syslog + _TRANSPORT=journal | tail -n 120; echo PRUEFUNG-ENDE'
+# Startet das Gerät für ein neues Grundsystem neu, prüft der nächste Start weiter.
+ExecStopPost=sh -c 'systemctl is-system-running | grep -q stopping && exit 0; journalctl -b --no-pager _TRANSPORT=stdout + _TRANSPORT=syslog + _TRANSPORT=journal | tail -n 150; echo PRUEFUNG-ENDE'

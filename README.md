@@ -62,7 +62,7 @@ Die vollständige geplante Struktur steht in [Kapitel 7](docs/07-technik-und-roa
 
 ## Ausprobieren
 
-**Als Betriebssystem in einer VM:** Das neueste [Release](https://github.com/NikGro/jarv-os/releases/latest) enthält ein fertiges VM-Abbild (`jarv-os_<version>.qcow2.xz`, entpacken mit `xz -d`). Die VM braucht UEFI, 4 GB Arbeitsspeicher und 64 GB Platz. Auf einer Synology importiert man es im Virtual Machine Manager als Festplatten-Image und wählt beim Anlegen der VM die Firmware UEFI. Nach dem Start erreicht man sie unter `http://jarv-os.local`. Updates kommen als eines für alles unter **Einstellungen → Updates**; startet eine neue Version nicht sauber, kehrt das Gerät zur bisherigen zurück.
+**Als Betriebssystem in einer VM:** Das neueste [Release](https://github.com/NikGro/jarv-os/releases/latest) enthält ein fertiges VM-Abbild (`jarv-os_<version>.qcow2.xz`, entpacken mit `xz -d`). Die VM braucht UEFI, 4 GB Arbeitsspeicher und 64 GB Platz. Auf einer Synology importiert man es im Virtual Machine Manager als Festplatten-Image und wählt beim Anlegen der VM die Firmware UEFI. Beim ersten Start lädt sie ihre Container herunter, das dauert ein paar Minuten; danach erreicht man sie unter `http://jarv-os.local`. Updates kommen als eines für alles unter **Einstellungen → Updates**; startet eine neue Version nicht sauber, kehrt das Gerät zur bisherigen zurück.
 
 **Auf jedem Linux mit Docker:**
 
@@ -110,7 +110,7 @@ Der Core speichert seine Daten in `core/data/` (änderbar mit `JARVOS_DATA_DIR`)
 
 ## Betriebssystem-Abbild
 
-`docker compose build && os/build.sh` baut das Abbild nach `os/build/`, `os/test.sh` startet es in QEMU und prüft es von innen. Eine neue Version entsteht, indem man `os/mkosi.version` erhöht und `os/NEUIGKEITEN.md` anpasst; den Rest erledigt die CI. Der Aufbau steht in [Kapitel 2](docs/02-architektur.md#schicht-0--das-host-os).
+`JARVOS_REGISTRY=<registry> os/build.sh` baut eine Version nach `os/build/`: Core und Arbeitsplatz landen in dieser Registry, das Grundsystem entsteht nur neu, wenn es sich geändert hat. `os/test.sh start` startet das Abbild in QEMU und prüft es von innen, `os/test.sh update` aktualisiert ein Gerät mit dem letzten Release darauf. Eine neue Version entsteht, indem man `os/mkosi.version` erhöht und `os/NEUIGKEITEN.md` anpasst; den Rest erledigt die CI. Der Aufbau steht in [Kapitel 2](docs/02-architektur.md#schicht-0--das-host-os).
 
 ## iPhone-App
 
@@ -130,7 +130,7 @@ Jede Änderung wird direkt sauber umgesetzt, nie gestapelt, und nach jedem Schri
 
 Phase 0 (Fundament) läuft. Das geht heute:
 
-- **Betriebssystem:** ein unveränderliches VM-Abbild mit einem Update für alles, oder `docker compose` auf jedem Linux.
+- **Betriebssystem:** ein unveränderliches VM-Abbild mit einem Update für alles, das nur Geändertes lädt, oder `docker compose` auf jedem Linux.
 - **Chat:** ein fester Chat und Projekte für größere Themen, mit Markdown, lebenden Karten, Antwortknöpfen und UI-Bausteinen mitten in der Antwort. Aufgaben sind der gemeinsame Plan. Alle Gespräche lassen sich im Wortlaut durchsuchen.
 - **Wesen:** eine 3D-Figur mit Fell, die mitdenkt, arbeitet und schläft, gestaltet im Baukasten; die Akzentfarbe der Oberfläche folgt ihr.
 - **Gedächtnis:** Charakter, Über dich, Memory und eine Liste der Entscheidungen, an die sich alle Wächter halten. Nach einer Gesprächspause legt der Lern-Wächter ab, was er gelernt hat.
@@ -140,7 +140,7 @@ Phase 0 (Fundament) läuft. Das geht heute:
 - **Arbeitsplatz:** ein Debian-Container mit Shell, Dateien und Chromium. Man sieht live, was Jarv dort tut; eine eigene Shell gibt es bewusst nicht. Gefährliche Befehle brauchen eine Freigabe, Passwörter kommen aus dem Tresor, ohne dass Jarv sie sieht.
 - **KI-Anbieter:** Claude, ChatGPT oder Gemini.
 - **Sprache:** Diktieren und Vorlesen, auf dem Gerät mit Whisper und Piper oder über den Browser. Oberfläche in Deutsch und Englisch.
-- **Handy:** als installierbare Web-App oder als iPhone-App über SideStore, einzurichten unter **Einstellungen → iPhone-App**.
+- **Handy:** als installierbare Web-App oder als iPhone-App über SideStore, einzurichten unter **Einstellungen → App**.
 - **Projekt-Server:** ein eigener kleiner Container für den Umzug früherer Assistenten und die iPhone-App unterwegs, siehe [`relay/`](relay/README.md).
 
 Den genauen Stand zeigt die [Roadmap](docs/07-technik-und-roadmap.md#phase-0--fundament-prototyp), die Grundsatzentscheidungen stehen in [Kapitel 0](docs/00-entscheidungen.md), offene Fragen in [Kapitel 8](docs/08-offene-fragen.md).

@@ -162,7 +162,7 @@ export function createSystemTools({
     defineTool({
       name: 'control_system',
       description:
-        'Operate Jarv-OS when the user asks for it. Requests and params: triggers.run {id}; jobs.stop {id}; account.check {}; system.update {request: "check"|"install"} (install restarts the device); skills.adopt {source, name} from search_skill_catalog; mcp.add {name, endpoint, local, vault: vault entry name or ""}; mcp.change {id, action: enable|disable|delete}; connectors.remove {id}; account.switch {provider: claude|openai|gemini}; access.revoke {id} signs a device out; triggers.rotateWebhook {id}; decisions.delete {id}; vault.delete {id}. The user confirms anything that disconnects, deletes, installs or restarts.',
+        'Operate Jarv-OS when the user asks for it. Requests and params: triggers.run {id}; jobs.stop {id}; account.check {}; system.update {request: "check"|"install"} (install briefly interrupts Jarv-OS; new versions are usually downloaded ahead); skills.adopt {source, name} from search_skill_catalog; mcp.add {name, endpoint, local, vault: vault entry name or ""}; mcp.change {id, action: enable|disable|delete}; connectors.remove {id}; account.switch {provider: claude|openai|gemini}; access.revoke {id} signs a device out; triggers.rotateWebhook {id}; decisions.delete {id}; vault.delete {id}. The user confirms anything that disconnects, deletes, installs or restarts.',
       input: { request: Request, params: z.record(z.string(), z.unknown()).default({}) },
       run: async ({ request, params }, context) => {
         const guarded =

@@ -1,6 +1,8 @@
 # Der Arbeitsplatz des Agenten: kennt weder die Daten des Cores noch das System darunter.
 [Unit]
 Description=Jarv-OS Arbeitsplatz
+Requires=jarvos-start.service
+After=jarvos-start.service
 
 [Container]
 ContainerName=workspace

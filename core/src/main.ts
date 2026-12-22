@@ -115,7 +115,10 @@ const speech = new Speech({
   recognitionUrl: config.speechRecognitionUrl,
   synthesisUrl: config.speechSynthesisUrl,
 });
-const system = config.systemDir === undefined ? undefined : new System(config.systemDir);
+const system =
+  config.systemDir === undefined
+    ? undefined
+    : new System(config.systemDir, () => currentSettings(store).preloadUpdates);
 const remote = new RemoteLink({
   relayUrl: config.relayUrl,
   key: loadDeviceKey(join(config.dataDir, 'geheim', 'geraet-schluessel')),

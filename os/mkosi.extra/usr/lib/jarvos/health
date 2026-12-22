@@ -1,16 +1,21 @@
 #!/bin/sh
-# Wartet, bis der Core antwortet und der Arbeitsplatz läuft. Schafft es eine frisch installierte
-# Version nicht, startet das Gerät neu; nach drei Versuchen nimmt es wieder die bisherige.
+# Wartet, bis der Core antwortet und der Arbeitsplatz läuft. Schaffen es frisch umgestellte
+# Container nicht, laufen wieder die vorigen. Schafft es ein frisches Grundsystem nicht, startet das
+# Gerät neu; nach drei Versuchen nimmt es wieder das bisherige.
 set -eu
+previous=/var/lib/jarvos/system/previous.json
 for _ in $(seq 60); do
   if curl -fs -m 5 -o /dev/null http://127.0.0.1/health &&
     systemctl -q is-active jarvos-workspace.service; then
+    rm -f "$previous"
     exit 0
   fi
   sleep 5
 done
 echo 'Jarv-OS ist nicht erreichbar.' >&2
-if [ "$(/usr/lib/systemd/systemd-bless-boot status)" = indeterminate ]; then
+if [ -e "$previous" ]; then
+  /usr/lib/jarvos/update revert
+elif [ "$(/usr/lib/systemd/systemd-bless-boot status)" = indeterminate ]; then
   systemctl reboot
 fi
 exit 1

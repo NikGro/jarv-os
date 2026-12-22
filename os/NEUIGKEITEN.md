@@ -1,3 +1,5 @@
-- Jarv bedient Jarv-OS selbst: Einstellungen, Updates, Verbindungen und Geräte, auf Zuruf im Chat.
-- Jarv kann QR-Codes zeigen, etwa den zum Koppeln der iPhone-App.
-- In der installierten App auf dem iPhone sind Symbole und Wesen am oberen Rand wieder scharf.
+- Updates laden nur noch, was sich geändert hat, und zwar schon im Hintergrund. Auf Knopfdruck geht es dann schnell; meist startet nur Jarv neu und nicht mehr das ganze Gerät.
+- Einstellungen → Updates zeigt beim Laden einen Fortschrittsbalken mit Restzeit und ist nach einem Neustart sofort wieder da.
+- „iPhone-App“ heißt in den Einstellungen nur noch „App“.
+
+**Dieses eine Mal dauert es länger:** Nach dem Neustart lädt das Gerät seine Teile einmal neu. Jarv-OS ist dabei einige Minuten nicht erreichbar, je nach Internetanschluss auch länger.

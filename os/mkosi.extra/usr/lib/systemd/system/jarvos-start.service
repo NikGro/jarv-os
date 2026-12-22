@@ -1,0 +1,10 @@
+[Unit]
+Description=Container der laufenden Version bereitstellen
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/jarvos/update start
+TimeoutStartSec=infinity

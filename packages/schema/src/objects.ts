@@ -453,6 +453,8 @@ export const SettingsData = z.object({
   proactivity: Proactivity.default(DEFAULT_PROACTIVITY),
   discoveryIntervalMinutes: WatcherInterval.default(DEFAULT_DISCOVERY_INTERVAL),
   models: ModelChoice.default(DEFAULT_MODELS),
+  /** Neue Versionen von Jarv-OS schon im Hintergrund laden. */
+  preloadUpdates: z.boolean().default(true),
   speech: z
     .object({
       engine: SpeechEngine.default('local'),
@@ -478,6 +480,7 @@ export function recommendedSettings(data: SettingsData) {
     proactivity: DEFAULT_PROACTIVITY,
     discoveryIntervalMinutes: DEFAULT_DISCOVERY_INTERVAL,
     models: DEFAULT_MODELS,
+    preloadUpdates: true,
     speech: { ...data.speech, engine: 'local' },
     approvals: { ...data.approvals, mode: 'ask' },
   } satisfies Partial<SettingsData>;

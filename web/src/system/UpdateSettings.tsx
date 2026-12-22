@@ -1,13 +1,16 @@
-import type { SystemStatus } from '@jarvos/schema';
+import type { SystemRequest, SystemStatus } from '@jarvos/schema';
 import { Download, LoaderCircle, RefreshCw } from 'lucide-react';
 import { nativeApp, SIDESTORE_URL } from '@/app/native';
 import { ErrorNote } from '@/components/error-note';
+import { Meter } from '@/components/meter';
 import { Section } from '@/components/section';
 import { SettingRow } from '@/components/setting-row';
 import { Button } from '@/components/ui/button';
+import { Switch } from '@/components/ui/switch';
 import { formatDateTime } from '@/format';
 import { useI18n } from '@/i18n';
 import { Markdown } from '@/markdown';
+import { useSettings } from '@/settings';
 import { useAction } from '@/useAction';
 
 /** Die Version der iPhone-App, wenn die Oberfläche darin läuft; aktualisiert wird sie in SideStore. */
@@ -33,9 +36,9 @@ function AppVersion() {
 function SystemVersion({ system }: { system: SystemStatus }) {
   const { t, locale } = useI18n();
   const { attempt, client, error } = useAction();
-  const { version, available, notes, state, checkedAt } = system;
-  const busy = state === 'checking' || state === 'installing';
-  const request = (kind: 'check' | 'install') =>
+  const { version, available, notes, state, ready, progress, remainingSeconds, checkedAt } = system;
+  const busy = state !== 'idle' && state !== 'loading' && state !== 'failed';
+  const request = (kind: SystemRequest) =>
     void attempt(() => client.request('system.update', { request: kind }));
   return (
     <>
@@ -69,15 +72,30 @@ function SystemVersion({ system }: { system: SystemStatus }) {
       {available && (
         <Section title={t('updates.available', { version: available })}>
           {notes && <Markdown text={notes} />}
-          {state === 'installing' ? (
+          {(state === 'loading' || state === 'installing') && (
+            <Meter
+              label={t(`updates.${state}`)}
+              value={(progress ?? 0) * 100}
+              hint={
+                remainingSeconds === null
+                  ? null
+                  : remainingSeconds < 60
+                    ? t('updates.remaining.short')
+                    : t('updates.remaining', { minutes: Math.round(remainingSeconds / 60) })
+              }
+            />
+          )}
+          {state === 'restarting' && (
             <p role="status" className="flex items-center gap-2 text-sm">
               <LoaderCircle
                 className="size-4 text-primary motion-safe:animate-spin"
                 aria-hidden="true"
               />
-              {t('updates.installing')}
+              {t('updates.restarting')}
             </p>
-          ) : (
+          )}
+          {ready && !busy && <p className="text-sm">{t('updates.ready')}</p>}
+          {state !== 'installing' && state !== 'restarting' && (
             <Button
               type="button"
               className="justify-self-start"
@@ -94,7 +112,35 @@ function SystemVersion({ system }: { system: SystemStatus }) {
         </Section>
       )}
       <ErrorNote error={state === 'failed' ? t('updates.failed') : error} />
+      <Preload
+        onEnabled={() => {
+          request('load');
+        }}
+      />
     </>
+  );
+}
+
+/** Schalter im erweiterten Modus: neue Versionen im Voraus laden. */
+function Preload({ onEnabled }: { onEnabled: () => void }) {
+  const { t } = useI18n();
+  const settings = useSettings();
+  const { run, error } = useAction();
+  if (!settings?.data.advanced) return null;
+  return (
+    <Section>
+      <SettingRow label={t('updates.preload')} hint={t('updates.preload.hint')}>
+        <Switch
+          checked={settings.data.preloadUpdates}
+          aria-label={t('updates.preload')}
+          onCheckedChange={(preloadUpdates) => {
+            void run({ type: 'object.update', id: settings.id, changes: { preloadUpdates } });
+            if (preloadUpdates) onEnabled();
+          }}
+        />
+      </SettingRow>
+      <ErrorNote error={error} />
+    </Section>
   );
 }
 

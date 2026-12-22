@@ -1,5 +1,7 @@
 [Unit]
 Description=Jarv-OS Sprachausgabe
+Requires=jarvos-start.service
+After=jarvos-start.service
 
 [Container]
 ContainerName=piper

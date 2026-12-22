@@ -1,6 +1,8 @@
 # Dieselben Grenzen wie in compose.yaml.
 [Unit]
 Description=Jarv-OS Core und Web-GUI
+Requires=jarvos-start.service
+After=jarvos-start.service
 
 [Container]
 ContainerName=jarvos

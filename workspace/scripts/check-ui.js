@@ -113,7 +113,10 @@ try {
               version: '1.0',
               available: '1.1',
               notes: 'Neuigkeiten der Testversion',
-              state: 'idle',
+              state: 'loading',
+              ready: false,
+              progress: 0.42,
+              remainingSeconds: 130,
               checkedAt: null,
             },
             'remote.status': { state: 'online', link: 'jarvos://pair?k=test&d=test' },
@@ -279,6 +282,8 @@ try {
       }
       if (route === 'settings/updates') {
         await p.getByText('Neuigkeiten der Testversion').waitFor();
+        await p.getByRole('progressbar', { name: 'Wird im Hintergrund geladen' }).waitFor();
+        await p.getByText('Noch etwa 2 Min.').waitFor();
         await p.getByRole('button', { name: 'Aktualisieren' }).click();
         await p.waitForTimeout(100);
         assert.equal(systemRequest, 'install');

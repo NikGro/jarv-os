@@ -1,50 +1,252 @@
 #!/bin/sh
-# Nennt beim Start die laufende Version (start), sucht nach einem Update (check) oder installiert
-# es (install). Der Core sieht nur den Zustand
-# in status/ und legt Aufträge in requests/ ab; hier entscheidet sich, was daraus wird.
+# Hält Jarv-OS auf dem Stand einer Version. version.json nennt je Version das Grundsystem und die
+# Container mit ihren Prüfsummen; geladen wird nur, was dem Gerät davon fehlt.
+#
+#   start    beim Hochfahren: die Container der laufenden Version bereitstellen
+#   check    nach einer neueren Version suchen
+#   load     sie im Hintergrund laden, ohne etwas umzustellen
+#   install  sie laden, falls nötig, und umstellen
+#   revert   zurück zur vorigen Version, wenn die neuen Container nicht laufen (health)
+#
+# Der Core sieht nur den Zustand in status/ und legt Aufträge in requests/ ab; hier entscheidet
+# sich, was daraus wird.
 set -eu
 request=$1
-dir=/run/jarvos/system
-source=https://github.com/NikGro/jarv-os/releases/latest/download
+: "${JARVOS_RELEASES:=https://github.com/NikGro/jarv-os/releases}"
 . /etc/os-release
 
-rm -f "$dir/requests/$request"
-exec 9>/run/jarvos/update.lock
-flock 9
+shared=/run/jarvos/system
+installing=/run/jarvos/installing
+# Was zu welchem Grundsystem gehört. Startet das Gerät wieder das vorige, gilt auch dessen Stand.
+state=/var/lib/jarvos/system
+active=$state/active/$IMAGE_VERSION.json
+previous=$state/previous.json
+next=$state/next.json
+files=$state/files
+mkdir -p "$state/active" "$files"
+[ -e "$active" ] || cp /usr/lib/jarvos/version.json "$active"
 
-previous() { jq -r "$1 // empty" "$dir/status/status.json" 2>/dev/null || true; }
-available=$(previous .available)
-notes=$(previous .notes)
-checked=$(previous .checkedAt)
+field() { jq -r "$2 // empty" "$1" 2>/dev/null || true; }
+fetch() { curl -fsSL --retry 3 --connect-timeout 30 "$@"; }
+newer() { systemd-analyze compare-versions "$1" gt "$2"; }
+is_ready() { [ -e "$next" ] && [ "$(cat "$state/ready" 2>/dev/null)" = "$(field "$next" .version)" ]; }
+
+# report <Zustand> [Anteil geladen] [Sekunden übrig]
 report() {
-  jq -n --arg version "$IMAGE_VERSION" --arg available "$available" --arg notes "$notes" \
-    --arg state "$1" --arg checked "$checked" '{
-      version: $version, notes: $notes, state: $state,
+  ready=false
+  if is_ready; then ready=true; fi
+  jq -n --arg version "$(field "$active" .version)" --arg available "$(field "$next" .version)" \
+    --rawfile notes "$state/next.md" --arg checked "$(cat "$state/checked")" \
+    --arg state "$1" --argjson ready "$ready" \
+    --argjson progress "${2:-null}" --argjson remaining "${3:-null}" '{
+      version: $version, notes: $notes, state: $state, ready: $ready,
+      progress: $progress, remainingSeconds: $remaining,
       available: (if $available == "" then null else $available end),
       checkedAt: (if $checked == "" then null else $checked end)
-    }' > "$dir/status/new"
-  mv "$dir/status/new" "$dir/status/status.json"
+    }' > "$shared/status/$$"
+  mv "$shared/status/$$" "$shared/status/status.json"
+}
+[ -e "$state/next.md" ] || : > "$state/next.md"
+[ -e "$state/checked" ] || : > "$state/checked"
+
+images() { jq -r '.images | to_entries[] | "\(.key) \(.value.ref)"' "$1"; }
+image_id() { podman image inspect -f '{{.Id}}' "$1" 2>/dev/null || true; }
+
+forget_next() {
+  rm -f "$next" "$state/ready" "$files"/*
+  : > "$state/next.md"
+}
+
+pull() {
+  images "$1" | while read -r _ ref; do
+    podman image exists "$ref" || podman pull -q "$ref" > /dev/null || exit 1
+  done
+}
+
+# Gibt den Containern einer Version ihre festen Namen und nennt die Dienste, die sich ändern.
+name_images() {
+  images "$1" | while read -r name ref; do
+    [ "$(image_id "$ref")" = "$(image_id "localhost/$name")" ] && continue
+    podman tag "$ref" "localhost/$name"
+    case $name in
+      jarv-os) echo jarvos-core.service ;;
+      *) echo "jarvos-${name##*-}.service" ;;
+    esac
+  done
+}
+
+switch_to() {
+  services=$(name_images "$1")
+  # shellcheck disable=SC2086
+  [ -z "$services" ] || systemctl restart $services
+}
+
+# Entfernt Container-Images, die keine Version auf dem Gerät mehr braucht.
+clean_images() {
+  keep=$(for file in "$state"/active/*.json "$next"; do
+    [ ! -e "$file" ] || images "$file" | while read -r _ ref; do image_id "$ref"; done
+  done)
+  podman images -q --no-trunc | sed 's/^sha256://' | sort -u | while read -r id; do
+    case $keep in *"$id"*) ;; *) podman rmi "$id" > /dev/null 2>&1 || true ;; esac
+  done
+}
+
+# Das Grundsystem kommt auf den freien Systemplatz. Startbar wird es erst beim Umstellen, wenn
+# auch sein Kernel aus files/ an seinen Platz kommt.
+sysupdate() { /usr/lib/systemd/systemd-sysupdate --definitions="$1" update; }
+
+load_base() {
+  base=$(field "$next" .base.version)
+  source=$JARVOS_RELEASES/download/v$(field "$next" .version)
+  kernel=jarv-os_$base.efi
+  sum=$(field "$next" ".files[\"$kernel\"].sha256")
+  rm -f "$files"/*
+  find "$state/active" -type f ! -name "$IMAGE_VERSION.json" -delete
+  mkdir -p /run/jarvos/sysupdate
+  sed "s#@SOURCE@#$source#" /usr/lib/jarvos/sysupdate/root/root.transfer \
+    > /run/jarvos/sysupdate/root.transfer
+  sysupdate /run/jarvos/sysupdate &&
+    fetch -o "$files/part" "$source/$kernel" &&
+    echo "$sum  $files/part" | sha256sum -c --quiet &&
+    mv "$files/part" "$files/$kernel"
+}
+
+needs_base() {
+  base=$(field "$next" .base.version)
+  [ "$base" != "$IMAGE_VERSION" ] && [ ! -e "$files/jarv-os_$base.efi" ]
+}
+
+# So viele Bytes fehlen noch: Schichten, die auch die laufende Version hat, zählen nicht.
+missing_bytes() {
+  absent=$(images "$next" | while read -r name ref; do
+    podman image exists "$ref" || echo "$name"
+  done)
+  with_base=false
+  if needs_base; then with_base=true; fi
+  jq -n --slurpfile next "$next" --slurpfile active "$active" --arg absent "$absent" \
+    --argjson base "$with_base" '
+      ([$active[0].images[].layers | keys[]]) as $have
+      | ([$next[0].images | to_entries[] | select(.key | IN($absent | split("\n")[]))
+          | .value.layers] | add // {} | delpaths([$have[] | [.]]) | add // 0)
+        + (if $base then [$next[0].files[].size] | add else 0 end)'
+}
+
+received() { systemctl show -P IPIngressBytes "jarvos-update@$request.service"; }
+
+# Meldet laufend, wie viel geladen ist und wie lange der Rest bei diesem Tempo braucht.
+follow() {
+  total=$1
+  first=$(received)
+  began=$(date +%s)
+  while sleep 2; do
+    done_bytes=$(($(received) - first))
+    [ "$done_bytes" -gt 0 ] || continue
+    [ "$done_bytes" -lt "$total" ] || done_bytes=$((total * 99 / 100))
+    seconds=$((($(date +%s) - began) * (total - done_bytes) / done_bytes))
+    name=loading
+    [ ! -e "$installing" ] || name=installing
+    report "$name" "$(jq -n "$done_bytes / $total")" "$seconds"
+  done
+}
+
+load() {
+  if is_ready; then return; fi
+  rm -f "$state/ready"
+  total=$(missing_bytes)
+  name=loading
+  [ ! -e "$installing" ] || name=installing
+  report "$name" 0
+  follower=
+  if [ "$total" -gt 0 ]; then
+    follow "$total" &
+    follower=$!
+  fi
+  loaded=true
+  pull "$next" && { ! needs_base || load_base; } || loaded=false
+  if [ -n "$follower" ]; then
+    kill "$follower" 2>/dev/null || true
+    wait "$follower" 2>/dev/null || true
+  fi
+  $loaded || return 1
+  field "$next" .version > "$state/ready"
+  clean_images
 }
 
 case $request in
   start)
-    report idle
+    # Beim ersten Start und nach einem Umzug fehlen die Container noch. Ohne Netz wartet das Gerät.
+    until pull "$active"; do sleep 10; done
+    name_images "$active" > /dev/null
+    # Lief beim Umstellen das neue Grundsystem nicht an, ist wieder das vorige da.
+    outcome=idle
+    if [ -e "$state/attempt" ] && [ "$(cat "$state/attempt")" != "$IMAGE_VERSION" ]; then
+      outcome=failed
+    fi
+    rm -f "$state/attempt"
+    if [ -e "$next" ] && ! newer "$(field "$next" .version)" "$(field "$active" .version)"; then
+      forget_next
+    fi
+    report "$outcome"
+    exit
     ;;
+  revert)
+    mv "$previous" "$active"
+    switch_to "$active"
+    exit
+    ;;
+esac
+
+rm -f "$shared/requests/$request"
+[ "$request" != install ] || touch "$installing"
+exec 9>/run/jarvos/update.lock
+flock 9
+
+case $request in
   check)
     report checking
-    # Ohne neue Version endet check-new mit einem Fehler und ohne Ausgabe.
-    if curl -fsSL -m 60 --retry 3 -o /dev/null "$source/SHA256SUMS"; then
-      available=$(/usr/lib/systemd/systemd-sysupdate check-new) || available=
-      notes=
-      [ -z "$available" ] || notes=$(curl -fsSL -m 60 "$source/NEUIGKEITEN.md") || notes=
-      checked=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+    if fetch -m 60 -o "$state/new.json" "$JARVOS_RELEASES/latest/download/version.json"; then
+      version=$(field "$state/new.json" .version)
+      if newer "$version" "$(field "$active" .version)"; then
+        fetch -m 60 -o "$state/next.md" "$JARVOS_RELEASES/download/v$version/NEUIGKEITEN.md" ||
+          : > "$state/next.md"
+        mv "$state/new.json" "$next"
+      else
+        forget_next
+      fi
+      date -u +%Y-%m-%dT%H:%M:%SZ > "$state/checked"
     fi
     report idle
     ;;
+  load)
+    loaded=true
+    [ ! -e "$next" ] || load || loaded=false
+    report idle
+    $loaded
+    ;;
   install)
-    report installing
-    if /usr/lib/systemd/systemd-sysupdate update; then
+    trap 'rm -f "$installing"' EXIT
+    [ -e "$next" ] || exit 0
+    if ! load; then
+      report failed
+      exit 1
+    fi
+    report restarting
+    base=$(field "$next" .base.version)
+    if [ "$base" != "$IMAGE_VERSION" ]; then
+      cp "$next" "$state/active/$base.json"
+      echo "$base" > "$state/attempt"
+      sysupdate /usr/lib/jarvos/sysupdate/kernel
       systemctl reboot
+      exit
+    fi
+    cp "$active" "$previous"
+    cp "$next" "$active"
+    # Gemeldet wird die neue Version erst, wenn sie läuft. Sonst holt health die vorige zurück.
+    switch_to "$active" || true
+    if /usr/lib/jarvos/health; then
+      forget_next
+      report idle
+      clean_images
     else
       report failed
       exit 1
