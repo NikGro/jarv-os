@@ -11,13 +11,16 @@ export function ConfirmButton({
   onConfirm,
   icon: Icon = Trash2,
   showLabel = false,
+  variant = 'ghost',
   className,
 }: {
   label: string;
   confirmLabel?: string;
   onConfirm: () => void;
-  icon?: LucideIcon;
+  /** `null`: nur Text. */
+  icon?: LucideIcon | null;
   showLabel?: boolean;
+  variant?: 'ghost' | 'secondary';
   className?: string;
 }) {
   const { t } = useI18n();
@@ -36,7 +39,7 @@ export function ConfirmButton({
   return (
     <Button
       type="button"
-      variant={armed ? 'destructive' : 'ghost'}
+      variant={armed ? 'destructive' : variant}
       size={labeled ? 'sm' : 'icon-sm'}
       aria-label={text}
       title={text}
@@ -53,7 +56,7 @@ export function ConfirmButton({
         setArmed(false);
       }}
     >
-      <Icon />
+      {Icon && <Icon />}
       {labeled && <span>{text}</span>}
     </Button>
   );

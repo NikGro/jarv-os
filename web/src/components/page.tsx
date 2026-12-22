@@ -5,7 +5,7 @@ import { useI18n } from '@/i18n';
 import { cn } from '@/lib/utils';
 
 /** Auf dem Handy: zurück ins Menü, aus dem die Ansicht kam. */
-export function BackLink({ href }: { href: string }) {
+function BackLink({ href }: { href: string }) {
   const { t } = useI18n();
   return (
     <Button variant="ghost" size="icon" className="-ml-2 rounded-full md:hidden" asChild>
@@ -16,7 +16,10 @@ export function BackLink({ href }: { href: string }) {
   );
 }
 
-/** Rahmen einer Ansicht: lesbare Breite, Abstand zum Rand, scrollt im Inhaltsbereich. */
+/**
+ * Rahmen einer Ansicht: lesbare Breite, Abstand zum Rand, scrollt im Inhaltsbereich. Der Abstand
+ * oben hält den Titel auf dem Handy aus der Unschärfe, die iOS unter die Statusleiste legt.
+ */
 export function Page({
   wide = false,
   className,
@@ -25,7 +28,7 @@ export function Page({
   return (
     <div
       className={cn(
-        'mx-auto grid w-full grid-cols-[minmax(0,1fr)] content-start gap-4 px-4 pt-4 pb-[calc(var(--nav-height)+1.5rem)] md:px-6 md:pt-7 md:pb-12',
+        'mx-auto grid w-full grid-cols-[minmax(0,1fr)] content-start gap-4 px-4 pt-8 pb-[calc(var(--nav-height)+1.5rem)] md:px-6 md:pt-7 md:pb-12',
         wide ? 'max-w-6xl' : 'max-w-3xl',
         className,
       )}
@@ -47,7 +50,7 @@ export function PageHeader({
   className?: string;
 }) {
   return (
-    <header className={cn('flex flex-wrap items-center gap-2', className)}>
+    <header className={cn('flex min-h-10 flex-wrap items-center gap-2', className)}>
       {back && <BackLink href={back} />}
       <h1 className="text-xl font-semibold tracking-tight md:text-2xl">{title}</h1>
       {children && <div className="ml-auto flex items-center gap-2">{children}</div>}

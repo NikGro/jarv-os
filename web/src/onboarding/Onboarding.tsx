@@ -173,7 +173,7 @@ function Flow({ initiallyConnected }: { initiallyConnected: boolean }) {
       body = (
         <>
           <AppearanceSettings />
-          <ModeSettings />
+          <ModeSettings title={t('settings.advanced.title')} hint={t('onboarding.advanced.hint')} />
         </>
       );
       break;

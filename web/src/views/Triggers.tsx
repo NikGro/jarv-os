@@ -16,6 +16,7 @@ import {
 import { useId, useState } from 'react';
 import { ConfirmButton } from '@/components/confirm-button';
 import { CopyButton } from '@/components/copy-button';
+import { IconButton } from '@/components/icon-button';
 import { ErrorNote } from '@/components/error-note';
 import { Page, PageHeader } from '@/components/page';
 import { Section } from '@/components/section';
@@ -133,23 +134,18 @@ function Failure({ text }: { text: string }) {
 }
 
 /**
- * Zeile eines Auslösers, zugeklappt: Titel, sein Anlass und eine Zeile Zustand, daneben
- * Schalter und Löschen. Aufgeklappt zeigt sie Einzelheiten zum Anlass und den Ablauf in
- * voller Breite. Bei Skripten stehen Anlass, Zustand und Fehler nur in den Details. Ausgeschaltete treten zurück.
+ * Zeile eines Auslösers, zugeklappt: Titel, eine Zeile dazu und der Schalter. Aufgeklappt zeigt
+ * sie Einzelheiten zum Anlass, den Ablauf und das Löschen. Ausgeschaltete treten zurück.
  */
 function Row({
   trigger,
-  cause,
-  icon: Icon,
-  status,
+  summary,
   failure,
   children,
 }: {
   trigger: Trigger;
-  /** Wann der Auslöser anschlägt, in wenigen Worten. */
-  cause: React.ReactNode;
-  icon: typeof Clock;
-  status: React.ReactNode;
+  /** Das Wichtigste in einer Zeile; bei Skripten steht alles in den Einzelheiten. */
+  summary?: string;
   failure?: string | null | undefined;
   children?: React.ReactNode;
 }) {
@@ -173,27 +169,18 @@ function Row({
           type="button"
           aria-expanded={open}
           aria-controls={details}
-          className="group/row -m-1 flex min-w-0 flex-1 items-start gap-2 rounded-lg p-1 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          className="group/row -m-1 flex min-w-0 flex-1 items-center gap-2 rounded-lg p-1 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
           onClick={() => {
             setOpen(!open);
           }}
         >
           <ChevronRight
-            className="mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform group-aria-expanded/row:rotate-90"
+            className="size-4 shrink-0 text-muted-foreground transition-transform group-aria-expanded/row:rotate-90"
             aria-hidden="true"
           />
           <span className="grid min-w-0 grid-cols-1 gap-0.5">
             <strong className="font-medium [overflow-wrap:anywhere]">{title}</strong>
-            {trigger.kind !== 'watcher' && (
-              <>
-                {' '}
-                <span className="flex items-start gap-1.5 text-sm">
-                  <Icon className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden="true" />
-                  <span className="min-w-0 [overflow-wrap:anywhere]">{cause}</span>
-                </span>
-                <span className="pl-5 text-sm text-muted-foreground">{status}</span>
-              </>
-            )}{' '}
+            {summary && <span className="text-sm text-muted-foreground">{summary}</span>}
           </span>
         </button>
         <Switch
@@ -203,43 +190,30 @@ function Row({
             void run({ type: 'object.update', id, changes: { enabled: checked } });
           }}
         />
-        <ConfirmButton
-          label={t('triggers.delete')}
-          onConfirm={() => {
-            void run({ type: 'object.delete', id });
-          }}
-        />
       </div>
       {problem && trigger.kind !== 'watcher' && <Failure text={problem} />}
       {open && (
-        <div id={details} className="grid min-w-0 grid-cols-1 gap-2 pl-7">
-          {trigger.kind === 'watcher' && (
-            <>
-              <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Icon className="size-4" aria-hidden="true" />
-                {status}
-              </div>
-              {problem && <Failure text={problem} />}
-              <div className="grid min-w-0 grid-cols-1 gap-1">
-                <span className="text-xs font-medium text-muted-foreground">
-                  {t('triggers.field.command')}
-                </span>
-                {cause}
-              </div>
-            </>
-          )}
+        <div id={details} className="grid min-w-0 grid-cols-1 gap-2 pl-6">
+          {problem && trigger.kind === 'watcher' && <Failure text={problem} />}
           {children}
-          <Button
-            variant="secondary"
-            className="justify-self-start"
-            size="sm"
-            disabled={!enabled}
-            onClick={() => void attempt(() => client.request('triggers.run', { id }))}
-          >
-            <Play />
-            {t('triggers.runNow')}
-          </Button>
           <TriggerScript trigger={trigger} advanced={advanced} />
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={!enabled}
+              onClick={() => void attempt(() => client.request('triggers.run', { id }))}
+            >
+              <Play />
+              {t('triggers.runNow')}
+            </Button>
+            <ConfirmButton
+              label={t('triggers.delete')}
+              onConfirm={() => {
+                void run({ type: 'object.delete', id });
+              }}
+            />
+          </div>
         </div>
       )}
       <ErrorNote error={error} />
@@ -284,18 +258,18 @@ function ScheduleRow({ schedule }: { schedule: Schedule }) {
   const { t, locale } = useI18n();
   const advanced = useAdvancedMode();
   const { repeat, enabled, nextRunAt, lastRunAt } = schedule.data;
-  const status = enabled
-    ? [
-        lastRunAt && t('triggers.ran', { time: formatDateTime(lastRunAt, locale) }),
-        nextRunAt && t('triggers.next', { time: formatDateTime(nextRunAt, locale) }),
-      ]
-        .filter(Boolean)
-        .join(' · ')
-    : lastRunAt && repeat.type === 'once'
-      ? t('triggers.ran', { time: formatDateTime(lastRunAt, locale) })
-      : t('triggers.paused');
+  const ran = lastRunAt && t('triggers.ran', { time: formatDateTime(lastRunAt, locale) });
+  // Bei einmaligen steht der Zeitpunkt schon in der Zeile.
+  const next =
+    enabled &&
+    nextRunAt &&
+    repeat.type !== 'once' &&
+    t('triggers.next', { time: formatDateTime(nextRunAt, locale) });
+  const over = !enabled && repeat.type === 'once' && ran;
+  const facts = [!over && ran, next].filter(Boolean).join(' · ');
   return (
-    <Row trigger={schedule} cause={describeRepeat(repeat, locale, t)} icon={Clock} status={status}>
+    <Row trigger={schedule} summary={over || describeRepeat(repeat, locale, t)}>
+      {facts && <p className="text-sm text-muted-foreground">{facts}</p>}
       {advanced && repeat.type === 'cron' && (
         <CronEditor schedule={schedule} expression={repeat.expression} />
       )}
@@ -311,9 +285,7 @@ function WebhookRow({ webhook }: { webhook: Webhook }) {
   return (
     <Row
       trigger={webhook}
-      cause={t('triggers.webhook.cause')}
-      icon={Link}
-      status={
+      summary={
         lastCalledAt
           ? t('triggers.webhook.last', { time: formatDateTime(lastCalledAt, locale) })
           : t('triggers.webhook.never')
@@ -327,7 +299,7 @@ function WebhookRow({ webhook }: { webhook: Webhook }) {
         <CopyButton text={url} label={t('common.copy')} />
       </div>
       <p className="text-xs text-muted-foreground">
-        {t(`triggers.webhook.${webhookScope(location.hostname)}`)}
+        {t(`triggers.webhook.${webhookScope(location.hostname)}`)} {t('triggers.webhook.secret')}
       </p>
       <ConfirmButton
         icon={RotateCw}
@@ -348,25 +320,23 @@ function WatcherRow({ watcher }: { watcher: Watcher }) {
   const { t, locale } = useI18n();
   const { command, enabled, state, lastMatchAt } = watcher.data;
   return (
-    <Row
-      trigger={watcher}
-      cause={
+    <Row trigger={watcher} failure={state === 'failed' ? watcher.data.error : null}>
+      <p className="text-sm text-muted-foreground">
+        {enabled ? t(`triggers.watcher.state.${state}`) : t('triggers.paused')}
+        {', '}
+        {lastMatchAt
+          ? t('triggers.watcher.last', { time: formatDateTime(lastMatchAt, locale) })
+          : t('triggers.watcher.never')}
+      </p>
+      <div className="grid min-w-0 grid-cols-1 gap-1">
+        <span className="text-xs font-medium text-muted-foreground">
+          {t('triggers.field.command')}
+        </span>
         <code className="block min-w-0 max-w-full font-mono text-xs break-all whitespace-pre-wrap [overflow-wrap:anywhere]">
           {command}
         </code>
-      }
-      icon={SquareTerminal}
-      failure={state === 'failed' ? watcher.data.error : null}
-      status={
-        <>
-          {enabled ? t(`triggers.watcher.state.${state}`) : t('triggers.paused')}
-          {', '}
-          {lastMatchAt
-            ? t('triggers.watcher.last', { time: formatDateTime(lastMatchAt, locale) })
-            : t('triggers.watcher.never')}
-        </>
-      }
-    />
+      </div>
+    </Row>
   );
 }
 
@@ -393,21 +363,19 @@ export function Triggers({ creatureName }: { creatureName: string }) {
           key={kind}
           icon={icon}
           title={t(`triggers.${kind}s.title`)}
-          description={t(`triggers.${kind}s.hint`, { name: creatureName })}
           action={
             advanced &&
             adding !== kind && (
-              <Button
+              <IconButton
+                icon={Plus}
+                size="icon-sm"
                 variant="secondary"
-                size="sm"
+                label={t(`triggers.${kind}.new`)}
                 disabled={!online}
                 onClick={() => {
                   setAdding(kind);
                 }}
-              >
-                <Plus />
-                {t(`triggers.${kind}.new`)}
-              </Button>
+              />
             )
           }
         >
@@ -435,9 +403,6 @@ export function Triggers({ creatureName }: { creatureName: string }) {
                 ),
               )}
             </ul>
-          )}
-          {kind === 'webhook' && items.length > 0 && (
-            <p className="text-xs text-muted-foreground">{t('triggers.webhook.secret')}</p>
           )}
         </Section>
       ))}

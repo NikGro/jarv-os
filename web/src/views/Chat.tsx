@@ -16,7 +16,7 @@ import { ConnectionBadge } from '@/components/connection-badge';
 import { ErrorNote } from '@/components/error-note';
 import { IconButton } from '@/components/icon-button';
 import { Button } from '@/components/ui/button';
-import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
+import { Sheet, SheetContent } from '@/components/ui/sheet';
 import { Creature } from '@/creature/Creature';
 import { useCreaturePlace } from '@/creature/place';
 import { useGesture, useMood } from '@/creature/useMood';
@@ -106,7 +106,7 @@ export function Chat({
   const { objects, older, status } = useJarvState();
   const account = useAccount();
   const { run, attempt, error, client } = useAction();
-  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [listOpen, setListOpen] = useState(false);
   const place = useCreaturePlace();
   const conversation = activeConversation(objects, param);
   const messages = conversation ? messagesOf(objects, conversation.id) : [];
@@ -171,7 +171,7 @@ export function Chat({
               label={t('chat.conversations')}
               className="md:hidden"
               onClick={() => {
-                setDrawerOpen(true);
+                setListOpen(true);
               }}
             />
             <ConnectionBadge className="md:hidden" />
@@ -193,14 +193,13 @@ export function Chat({
         </header>
       </div>
 
-      <Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>
-        <SheetContent side="left" closeLabel={t('common.close')} className="gap-2 pt-5">
-          <SheetTitle className="px-2">{t('chat.conversations')}</SheetTitle>
+      <Sheet open={listOpen} onOpenChange={setListOpen}>
+        <SheetContent title={t('chat.conversations')} closeLabel={t('common.close')}>
           <ConversationList
             activeId={conversation?.id ?? null}
             creatureName={creatureName}
             onNavigate={() => {
-              setDrawerOpen(false);
+              setListOpen(false);
             }}
           />
         </SheetContent>

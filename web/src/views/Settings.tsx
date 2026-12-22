@@ -20,29 +20,19 @@ import {
   Truck,
   SlidersHorizontal,
   Workflow,
-  RotateCcw,
 } from 'lucide-react';
-import { startTransition, useEffect, useState } from 'react';
+import { startTransition, useEffect, useState, type ReactNode } from 'react';
 import { Providers } from '@/account/Providers';
 import { ApprovalSettings } from '@/approvals/ApprovalSettings';
 import { VaultSettings } from '@/vault/VaultSettings';
 import { MigrationSettings } from '@/migration/MigrationSettings';
 import { AccessSettings } from '@/auth';
-import { BackLink, Page } from '@/components/page';
+import { Page, PageHeader } from '@/components/page';
 import { ConfirmButton } from '@/components/confirm-button';
 import { ErrorNote } from '@/components/error-note';
 import { Section } from '@/components/section';
 import { Segmented } from '@/components/segmented';
 import { SettingRow } from '@/components/setting-row';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { useCreaturePlace } from '@/creature/place';
@@ -165,52 +155,42 @@ export function AppearanceSettings() {
   );
 }
 
-/**
- * Empfohlene oder erweiterte Bedienung.
- * Den erweiterten Modus bestätigt man erst nach einem Hinweis.
- */
-export function ModeSettings() {
+/** Verbirgt oder zeigt die erweiterten Einstellungen; eigene Werte gelten in beiden Fällen. */
+export function ModeSettings({
+  title,
+  hint,
+  action,
+}: {
+  title?: string;
+  hint: string;
+  action?: ReactNode;
+}) {
   const { t } = useI18n();
   const settings = useSettings();
   const { run, error } = useAction();
-  const [confirming, setConfirming] = useState(false);
   if (!settings) return null;
-  const mode = settings.data.advanced ? 'advanced' : 'recommended';
-  const choose = (advanced: boolean) => {
-    void run({ type: 'object.update', id: settings.id, changes: { advanced } });
-  };
   return (
-    <Section title={t('settings.mode.title')}>
-      <Segmented<typeof mode>
-        label={t('settings.mode.title')}
-        value={mode}
-        options={[
-          { value: 'recommended', label: t('settings.mode.recommended') },
-          { value: 'advanced', label: t('settings.mode.advanced') },
-        ]}
-        onChange={(value) => {
-          if (value === 'advanced') setConfirming(true);
-          else choose(false);
-        }}
-      />
-      <p className="text-sm text-muted-foreground">{t(`settings.mode.${mode}.hint`)}</p>
+    <Section title={title} className="p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Segmented
+          label={t('settings.advanced.title')}
+          value={settings.data.advanced ? 'show' : 'hide'}
+          options={[
+            { value: 'hide', label: t('settings.advanced.hide') },
+            { value: 'show', label: t('settings.advanced.show') },
+          ]}
+          onChange={(value) =>
+            void run({
+              type: 'object.update',
+              id: settings.id,
+              changes: { advanced: value === 'show' },
+            })
+          }
+        />
+        {action}
+      </div>
+      <p className="text-sm text-muted-foreground">{hint}</p>
       <ErrorNote error={error} />
-      <AlertDialog open={confirming} onOpenChange={setConfirming}>
-        <AlertDialogContent>
-          <AlertDialogTitle>{t('settings.mode.confirm.title')}</AlertDialogTitle>
-          <AlertDialogDescription>{t('settings.mode.confirm.text')}</AlertDialogDescription>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                choose(true);
-              }}
-            >
-              {t('settings.mode.confirm.action')}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </Section>
   );
 }
@@ -312,18 +292,19 @@ function SectionNav({
   );
 }
 
-function AdvancedControls() {
+/** Stellt die technischen Werte auf die Empfehlungen zurück. */
+function ResetAdvanced() {
   const { t } = useI18n();
   const settings = useSettings();
   const { run, error } = useAction();
   if (!settings) return null;
   return (
     <>
-      <ModeSettings />
       <ConfirmButton
-        icon={RotateCcw}
+        icon={null}
         showLabel
-        className="justify-self-start"
+        variant="secondary"
+        className="h-10 rounded-full"
         label={t('settings.advanced.reset')}
         confirmLabel={t('settings.advanced.resetConfirm')}
         onConfirm={() =>
@@ -368,9 +349,9 @@ export function Settings({
       )}
     >
       <div className={cn('grid gap-4 md:sticky md:top-0', chosen && 'max-md:hidden')}>
-        <h1 className="text-xl font-semibold tracking-tight md:hidden">{t('nav.more')}</h1>
+        <PageHeader title={t('nav.more')} className="md:hidden" />
         <MoreSections />
-        <h2 className="px-1 text-sm font-medium text-muted-foreground md:px-0 md:text-2xl md:font-semibold md:tracking-tight md:text-foreground">
+        <h2 className="flex min-h-10 items-center text-xl font-semibold tracking-tight md:text-2xl">
           {t('settings.title')}
         </h2>
         <nav className="grid gap-3" aria-label={t('settings.title')}>
@@ -397,21 +378,13 @@ export function Settings({
           chosen === 'creature' && 'max-md:grid-rows-[auto_minmax(0,1fr)]',
         )}
       >
-        <header className="flex items-center gap-2">
-          <BackLink
-            href={routeHref(
-              'settings',
-              inAdvanced && chosen !== 'advanced' ? 'advanced' : undefined,
-            )}
-          />
-          <h2 className="text-xl font-semibold tracking-tight">{t(sectionLabel(active))}</h2>
-        </header>
+        <PageHeader
+          title={t(sectionLabel(active))}
+          back={routeHref('settings', inAdvanced && chosen !== 'advanced' ? 'advanced' : undefined)}
+        />
         {active === 'advanced' && (
           <>
-            <p className="text-sm leading-relaxed text-muted-foreground">
-              {t('settings.advanced.warning')}
-            </p>
-            <AdvancedControls />
+            <ModeSettings hint={t('settings.advanced.hint')} action={<ResetAdvanced />} />
             {advanced && (
               <Card className="p-1.5 md:hidden">
                 <nav aria-label={t('settings.advanced.title')}>

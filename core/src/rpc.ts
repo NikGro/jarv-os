@@ -307,7 +307,7 @@ export function createRpcHandler(context: RpcContext) {
     if (context.access.resetRequired && method !== 'access.current' && method !== 'system.reset') {
       throw new RpcError('Ein Werksreset ist erforderlich.');
     }
-    const parsed = rpcMethods[method].safeParse(params ?? {});
+    const parsed = rpcMethods[method].safeParse(params === undefined ? {} : params);
     if (!parsed.success) throw new RpcError(parsed.error.issues[0]?.message ?? 'Ungültig');
     const handler = handlers[method] as (
       p: unknown,
