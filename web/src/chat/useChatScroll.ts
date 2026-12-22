@@ -8,6 +8,8 @@ export function useChatScroll(conversationId: string | undefined, targetId?: str
   const content = useRef<HTMLDivElement>(null);
   const follow = useRef(true);
   const lastScrollTop = useRef(0);
+  /** Die unterste Scrollposition nach dem letzten Layout, also so, wie sie zu sehen war. */
+  const lastEnd = useRef(0);
   const [scrollState, setScrollState] = useState({ conversationId, atBottom: true });
   const header = useRef<HTMLDivElement>(null);
   const footer = useRef<HTMLDivElement>(null);
@@ -23,6 +25,14 @@ export function useChatScroll(conversationId: string | undefined, targetId?: str
     element?.scrollTo({ top: element.scrollHeight, behavior });
   }, []);
 
+  /** Nach jeder Änderung der Größe: am Ende bleiben, falls der Verlauf dort stand. */
+  const keepUp = useCallback(() => {
+    const element = scroller.current;
+    if (!element) return;
+    if (follow.current) scrollToBottom('auto');
+    lastEnd.current = element.scrollHeight - element.clientHeight;
+  }, [scrollToBottom]);
+
   // Der Verlauf läuft hinter Kopf und Eingabefeld durch. Gemessen wird ihre wirkliche Höhe,
   // mit Wesen, Hinweisen und mehrzeiligem Text.
   useLayoutEffect(() => {
@@ -36,7 +46,7 @@ export function useChatScroll(conversationId: string | undefined, targetId?: str
         '--under-bottom',
         String(bottom.getBoundingClientRect().height) + 'px',
       );
-      if (follow.current) scrollToBottom('auto');
+      keepUp();
     };
     measure();
     const observer = new ResizeObserver(measure);
@@ -45,7 +55,7 @@ export function useChatScroll(conversationId: string | undefined, targetId?: str
     return () => {
       observer.disconnect();
     };
-  }, [scrollToBottom]);
+  }, [keepUp]);
 
   // Beim Gesprächswechsel ans Ende springen und wieder mitlaufen.
   useLayoutEffect(() => {
@@ -58,28 +68,29 @@ export function useChatScroll(conversationId: string | undefined, targetId?: str
     } else {
       follow.current = true;
       lastScrollTop.current = 0;
-      scrollToBottom('auto');
     }
-  }, [conversationId, scrollToBottom, targetId]);
+    keepUp();
+  }, [conversationId, keepUp, targetId]);
 
   // Wächst der Inhalt (Text, Widgets, Bilder), folgt der Verlauf, solange er unten stand.
   useEffect(() => {
     const element = content.current;
     const history = scroller.current;
     if (!element || !history) return;
-    const observer = new ResizeObserver(() => {
-      if (follow.current) scrollToBottom('auto');
-    });
+    const observer = new ResizeObserver(keepUp);
     observer.observe(element);
     observer.observe(history);
     return () => {
       observer.disconnect();
     };
-  }, [scrollToBottom]);
+  }, [keepUp]);
 
   function onScroll(e: UIEvent<HTMLDivElement>) {
     const el = e.currentTarget;
-    const bottom = el.scrollHeight - el.scrollTop - el.clientHeight < BOTTOM_THRESHOLD;
+    // Wächst das Eingabefeld oder der Inhalt, kurz bevor das Scrollen gemeldet wird, zählt das
+    // Ende, das die Person gesehen hat.
+    const end = Math.min(el.scrollHeight - el.clientHeight, lastEnd.current);
+    const bottom = end - el.scrollTop < BOTTOM_THRESHOLD;
     // Nur wer selbst nach oben scrollt, hält das Mitlaufen an. Ein eigener Sprung ans
     // Ende kann ankommen, nachdem der Inhalt schon weiter gewachsen ist.
     if (bottom) follow.current = true;

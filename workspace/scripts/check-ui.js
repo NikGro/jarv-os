@@ -1,4 +1,4 @@
-/* global getComputedStyle, document, location, innerWidth, innerHeight, MutationObserver */
+/* global getComputedStyle, document, location, innerWidth, innerHeight, MutationObserver, HTMLTextAreaElement */
 import { chromium } from 'playwright-core';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -284,14 +284,16 @@ try {
               );
             }),
           );
-          await history.evaluate((el) => {
+          // Das Eingabefeld wächst, bevor das Scrollen ans Ende gemeldet ist: Der Verlauf muss folgen.
+          await history.evaluate((el, text) => {
+            const input = document.querySelector('textarea');
             el.scrollTop = el.scrollHeight;
-          });
-          await p.waitForFunction(() => {
-            const el = document.querySelector('.edge-content');
-            return el.scrollHeight - el.scrollTop - el.clientHeight < 1;
-          });
-          await t.fill('Mehrzeiliger Entwurf\n'.repeat(10));
+            Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(
+              input,
+              text,
+            );
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+          }, 'Mehrzeiliger Entwurf\n'.repeat(10));
           limited = true;
           wire.send(JSON.stringify({ type: 'notify', topic: 'account' }));
           await p.getByText(/Kontingent.*aufgebraucht/).waitFor();
