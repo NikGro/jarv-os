@@ -11,7 +11,7 @@ import { findSettings, type Settings } from './settings.js';
 import type { Store } from './store.js';
 import { fromWallClock, wallClock } from './time.js';
 
-type DangerousRisk = Exclude<ApprovalRisk, 'command' | 'mcp'>;
+type DangerousRisk = Exclude<ApprovalRisk, 'command' | 'mcp' | 'system'>;
 type Settled = Exclude<ApprovalState, 'pending'>;
 
 /** Erkennungsmuster für gefährliche Befehle, je Gefahr. */

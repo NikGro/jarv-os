@@ -24,7 +24,7 @@ Jedes Tool (nativ, Integration, MCP) hat eine **Risikoklasse** und eine **Standa
 | 🟢 **Frei** | ohne Nachfrage | lesen, suchen, Aufgaben bearbeiten, im Zuhause arbeiten, Browser bedienen, neue Netzwerkziele, gelernte Skripte ausführen |
 | 🟡 **Ankündigen** | wird ausgeführt, aber sichtbar gemeldet; Undo-Fenster | Licht und Geräte schalten, Dateien überschreiben, Termine eintragen, Nachrichten an bekannte Kontakte, Formulare ohne Kosten |
 | 🟠 **Nachfragen** | Freigabe-Karte (Chat/Push/Telegram) | Geld ausgeben, Unumkehrbares (endgültig löschen, Verträge, Kündigungen), Nachrichten an neue Empfänger, Türschloss/Alarmanlage |
-| 🔴 **Verboten** | nie | Supervisor-Funktionen, Claude-Token, Löschen von Backups |
+| 🔴 **Verboten** | nie | eigene Freigaben lockern, Claude-Token und Passwörter lesen, Werksreset, Löschen von Backups |
 
 - **Proaktiv als Standard:** Jarv-OS startet großzügig. Der Agent erledigt das meiste selbst und fragt nur, wenn etwas Geld kostet, nicht rückgängig zu machen ist oder Fremde erreicht. Wer es vorsichtiger mag, stellt einzelne Kategorien strenger.
 - **Freigaben sind Widgets** mit klarer Zusammenfassung (*was*, *womit*, *an wen*) und optional „Immer erlauben für …“ (wird zur Entscheidung, im Gedächtnis sichtbar und widerrufbar).
@@ -43,6 +43,16 @@ Befehle im Arbeitsplatz (`run_command`, Hintergrundprozesse) und Befehle, die sp
 - **Die Rückfrage** hängt als Karte an der Stelle der laufenden Antwort, an der sie entstand; was der Agent danach schreibt, steht darunter: Was der Befehl ist, wobei er gefährlich ist, und die Knöpfe **Einmal erlauben**, **Für diese Sitzung**, **Für heute**, **Für immer** und **Ablehnen**. Bis zur Entscheidung wartet der Agent; nach 15 Minuten ohne Antwort, oder wenn die Antwort gestoppt wird, gilt der Befehl als abgelehnt, und der Agent erfährt das.
 - **Reichweite:** Freigaben gelten für die Gefahr, nicht für den genauen Befehl. **Sitzung** heißt: dieses Gespräch, bis eine Stunde lang kein Befehl mehr kam (oder Jarv-OS neu startet). **Heute** gilt bis Mitternacht in der Zeitzone von Jarv-OS. **Für immer** gilt, bis man es zurücknimmt. Freigaben für heute und für immer sind Entscheidungen im Gedächtnis; dort widerruft man sie.
 - **Nur über die Knöpfe:** Rückfragen legt nur der Core an, und entschieden werden sie über eine eigene Anfrage (`approvals.decide`), nie über eine Aktion. Sie gehören zu ihrem Gespräch und verschwinden mit ihm.
+
+### Jarv-OS selbst bedienen
+
+Der Agent bedient Jarv-OS wie die Person in der Oberfläche, mit drei Werkzeugen (`core/src/agent/system-tools.ts`):
+
+- **Nachsehen** (`read_system`): Einstellungen, Wesen, Prozessor, Arbeitsspeicher und Speicherplatz, Updates, Kopplungs-Link der iPhone-App, KI-Anbieter mit Kontingent, Verbindungen, angemeldete Geräte, Dienste und Hintergrundarbeit.
+- **Einstellen** (`change_settings`): alle Einstellungen der Instanz und das Wesen, ohne Rückfrage; sie lassen sich jederzeit zurückstellen.
+- **Steuern** (`control_system`): Auslöser starten, Hintergrundarbeit stoppen, Updates suchen. Vor allem, was trennt, löscht, installiert oder neu startet, fragt er mit derselben Karte wie bei gefährlichen Befehlen.
+
+Beide Wege nutzen die Anfragen der Oberfläche (RPC) und damit deren Prüfungen. **Nur die Person** stellt die Freigaben ein, beantwortet Rückfragen, sieht Passwörter im Klartext, meldet KI-Anbieter und Konten an, ändert das Passwort und setzt auf Werkseinstellungen zurück: Sonst könnte eine fremde Mail oder Webseite, die den Agenten täuscht, seine Grenzen aufheben. Darstellung, Sprache und Mitteilungen gelten je Gerät und werden dort eingestellt.
 
 ## Zugang zur Oberfläche
 

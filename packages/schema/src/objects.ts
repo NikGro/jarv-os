@@ -256,6 +256,7 @@ export type ApprovalMode = z.infer<typeof ApprovalMode>;
 export const ApprovalRisk = z.enum([
   'command',
   'mcp',
+  'system',
   'delete',
   'disk',
   'permissions',

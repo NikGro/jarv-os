@@ -215,6 +215,13 @@ const Timeline = z.object({
     .max(20),
 });
 
+/** Etwas zum Scannen mit dem Handy: ein Link, ein WLAN, der Kopplungs-Code der App. */
+const Qr = z.object({
+  type: z.literal('qr'),
+  content: z.string().min(1).max(1000),
+  label: short,
+});
+
 const Divider = z.object({ type: z.literal('divider') });
 
 /** Bausteine ohne Kinder. */
@@ -235,6 +242,7 @@ const Leaf = z.discriminatedUnion('type', [
   Facts,
   Quote,
   Timeline,
+  Qr,
   Divider,
 ]);
 
@@ -328,6 +336,8 @@ function leafText(block: UiLeaf): string[] {
       return block.items.map(
         (i) => `${i.time}: ${i.title}${i.description ? ` (${i.description})` : ''}`,
       );
+    case 'qr':
+      return [`${block.label}: ${block.content}`];
     case 'divider':
       return ['---'];
   }

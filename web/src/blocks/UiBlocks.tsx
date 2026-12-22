@@ -53,6 +53,7 @@ import { Meter } from '@/components/meter';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { QrCode } from '@/components/qr-code';
 import { cn } from '@/lib/utils';
 import { DataBlock } from './DataBlock';
 
@@ -410,6 +411,13 @@ function Leaf({ block }: { block: UiLeaf }) {
     case 'quote':
     case 'timeline':
       return <DataBlock block={block} />;
+    case 'qr':
+      return (
+        <figure className="grid justify-items-center gap-2 justify-self-start">
+          <QrCode text={block.content} label={block.label} />
+          <figcaption className="text-sm text-muted-foreground">{block.label}</figcaption>
+        </figure>
+      );
     case 'divider':
       return <hr className="border-border" />;
   }

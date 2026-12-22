@@ -1,1 +1,3 @@
+- Jarv bedient Jarv-OS selbst: Einstellungen, Updates, Verbindungen und Geräte, auf Zuruf im Chat.
+- Jarv kann QR-Codes zeigen, etwa den zum Koppeln der iPhone-App.
 - In der installierten App auf dem iPhone sind Symbole und Wesen am oberen Rand wieder scharf.

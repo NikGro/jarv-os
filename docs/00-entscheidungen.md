@@ -32,6 +32,7 @@ Der **aktuelle Stand** aller Grundsatzentscheidungen. Ändert sich eine Entschei
 | **Katalog** | Skills, Werkzeuge und Erweiterungen werden direkt über einen **Katalog** auf dem Projekt-Server geteilt. | [Kap. 3](03-agent-und-wissen.md#skills-teilen-der-eigene-katalog) |
 | **Wächter** | Vier Wächter ohne Charakter, getrennt nach dem, was sie anschauen: **Lern-Wächter** (das Gesagte) nach jeder Gesprächspause, **Synchronitäts-Wächter** (das Getane und den Bestand) jede Stunde, **Aufgaben-Wächter** (offene Aufgaben) jede Minute einen Schritt, **Herzschlag** (das Hereinkommende) jede Minute und stündlich aus eigener Initiative. Sie stehen immer im Arbeitsplatz unter **„Wächter“**, mit Farbe für ihren Zustand; im erweiterten Modus stellt man ein, wie oft Synchronitäts-Wächter und Herzschlag von sich aus laufen und wie viel Eigeninitiative der Agent zeigt. | [Kap. 3](03-agent-und-wissen.md#wächter-unabhängige-prüfer-im-hintergrund) |
 | **Jarv-OS-Werkzeuge zuerst** | Der Agent nutzt von sich aus die Jarv-OS-Werkzeuge; will der Nutzer es anders, macht er es anders. Keine Sperren, keine Umleitungen. | [Kap. 2](02-architektur.md#jarv-os-werkzeuge-zuerst) |
+| **Agent bedient Jarv-OS** | Der Agent sieht und steuert, was auch die Oberfläche kann: Einstellungen, Wesen, Updates, Verbindungen, Geräte und Ressourcen. Vor allem, was trennt, löscht, installiert oder neu startet, fragt er. Freigaben, Passwörter und Anmeldungen bleiben bei der Person. | [Kap. 6](06-sicherheit-und-vertrauen.md#jarv-os-selbst-bedienen) |
 
 ## Proaktivität & Arbeit
 

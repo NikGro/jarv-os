@@ -20,6 +20,7 @@ import { createConnectorTools } from './agent/connector-tools.js';
 import { Connectors } from './connectors/connectors.js';
 import { compact } from './agent/compact.js';
 import { summarizeSearch } from './agent/history-search.js';
+import { createSystemTools } from './agent/system-tools.js';
 import { createTools } from './agent/tools.js';
 import { createVaultTools } from './agent/vault-tools.js';
 import { createBrowserTools } from './agent/browser-tools.js';
@@ -37,7 +38,7 @@ import { Approvals } from './approvals.js';
 import { Proactive } from './proactive.js';
 import { currentSettings, ensureSettings } from './settings.js';
 import { loadDeviceKey, RemoteLink } from './remote.js';
-import { createRpcHandler } from './rpc.js';
+import { createRpcHandler, type RpcHandler } from './rpc.js';
 import { SelfAddresses } from './device.js';
 import { createCoreServer, ensureCreature } from './server.js';
 import { SkillCatalog } from './skill-catalog.js';
@@ -167,6 +168,12 @@ const ownTools = [
   ...connectorTools,
   ...mcp.tools(),
   ...createCatalogTools(catalog),
+  ...createSystemTools({
+    ...context,
+    rpc: (method, params, sessionId) => rpc(method, params, sessionId),
+    dataDir: config.dataDir,
+    localUrl: config.publicUrls[0] ?? null,
+  }),
   ...(workspace
     ? [
         ...createWorkspaceTools(store, workspace, approvals, jobs, context.vault),
@@ -338,37 +345,39 @@ if (workspace && !access.resetRequired) {
   );
 }
 
+const rpc: RpcHandler = createRpcHandler({
+  ...context,
+  provider,
+  proactive,
+  catalog,
+  migration,
+  tools: toolInfo,
+  mcp,
+  chat,
+  account,
+  // Gelöscht wird beim nächsten Start; Docker startet den Core nach dem Beenden neu.
+  reset: () => {
+    requestReset(config.dataDir, Boolean(workspace));
+    setTimeout(shutdown, 500);
+    return Promise.resolve();
+  },
+  providers: provider,
+  usage: () => provider.usage(60_000),
+  login,
+  access,
+  workspace,
+  speech,
+  system,
+  remote,
+});
+
 const server = createCoreServer(store, access, {
   webDir: config.webDir,
   remote,
   addresses: new SelfAddresses({ port: config.port, publicUrls: config.publicUrls }),
   speech,
   workspace,
-  rpc: createRpcHandler({
-    ...context,
-    provider,
-    proactive,
-    catalog,
-    migration,
-    tools: toolInfo,
-    mcp,
-    chat,
-    account,
-    // Gelöscht wird beim nächsten Start; Docker startet den Core nach dem Beenden neu.
-    reset: () => {
-      requestReset(config.dataDir, Boolean(workspace));
-      setTimeout(shutdown, 500);
-      return Promise.resolve();
-    },
-    providers: provider,
-    usage: () => provider.usage(60_000),
-    login,
-    access,
-    workspace,
-    speech,
-    system,
-    remote,
-  }),
+  rpc,
   webhook: (id, key, payload) => proactive.webhook(id, key, payload),
   geminiCallback: (state, code) => provider.logins.callback(state, code),
   mcpCallback: (state, code) => mcp.finish(state, code),

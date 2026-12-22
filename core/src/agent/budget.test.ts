@@ -14,11 +14,13 @@ import { SkillCatalog } from '../skill-catalog.js';
 import { Skills } from '../skills.js';
 import { Store } from '../store.js';
 import { Vault } from '../vault.js';
+import type { RpcHandler } from '../rpc.js';
 import type { Workspace } from '../workspace.js';
 import { createBrowserTools } from './browser-tools.js';
 import { createCatalogTools } from './catalog-tools.js';
 import { createConnectorTools } from './connector-tools.js';
 import { buildSystemPrompt } from './prompt.js';
+import { createSystemTools } from './system-tools.js';
 import { createTools } from './tools.js';
 import { createVaultTools } from './vault-tools.js';
 import { createWorkspaceTools } from './workspace-tools.js';
@@ -27,7 +29,7 @@ import { createWorkspaceTools } from './workspace-tools.js';
  * Was bei jedem Lauf des Agenten mitgeht, in Zeichen (rund vier je Token). Reißt eine Änderung
  * ein Budget, zuerst kürzen; angehoben wird es nur bewusst, wenn der Text seinen Preis wert ist.
  */
-const BUDGET = { systemPrompt: 14_500, tools: 41_000, singleTool: 3_000 };
+const BUDGET = { systemPrompt: 14_500, tools: 43_000, singleTool: 3_000 };
 
 const dir = mkdtempSync(join(tmpdir(), 'budget-'));
 const store = new Store(':memory:');
@@ -60,6 +62,13 @@ const tools = [
     news: () => undefined,
   }).tools(),
   ...createCatalogTools(new SkillCatalog(skills)),
+  ...createSystemTools({
+    store,
+    approvals,
+    rpc: absent as RpcHandler,
+    dataDir: dir,
+    localUrl: null,
+  }),
   ...createWorkspaceTools(store, workspace, approvals, jobs, vault),
   ...createBrowserTools(workspace, vault),
 ];

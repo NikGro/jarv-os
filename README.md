@@ -136,6 +136,7 @@ Phase 0 (Fundament) läuft. Das geht heute:
 - **Gedächtnis:** Charakter, Über dich, Memory und eine Liste der Entscheidungen, an die sich alle Wächter halten. Nach einer Gesprächspause legt der Lern-Wächter ab, was er gelernt hat.
 - **Proaktivität:** Der Aufgaben-Wächter bringt offene Aufgaben Schritt für Schritt voran, der Herzschlag prüft jede Minute, was neu ist, und Auslöser (Zeit, Webhook, Skript) wecken Jarv über einen frei gestalteten Ablauf.
 - **Skills & Tools:** Skills, die Jarv selbst schreibt oder die man aus Katalogen übernimmt, Verbindungen zu Google, Microsoft und iCloud, MCP-Server aus der Registry oder von Hand, dazu die [Werkzeug-Sammlung](tools/README.md) für Beiträge.
+- **Bedienen auf Zuruf:** Jarv ändert Einstellungen und sein Aussehen, sieht Ressourcen, Updates und Verbindungen und zeigt etwa den QR-Code der iPhone-App im Chat. Vor Folgenreichem fragt er.
 - **Arbeitsplatz:** ein Debian-Container mit Shell, Dateien und Chromium. Man sieht live, was Jarv dort tut; eine eigene Shell gibt es bewusst nicht. Gefährliche Befehle brauchen eine Freigabe, Passwörter kommen aus dem Tresor, ohne dass Jarv sie sieht.
 - **KI-Anbieter:** Claude, ChatGPT oder Gemini.
 - **Sprache:** Diktieren und Vorlesen, auf dem Gerät mit Whisper und Piper oder über den Browser. Oberfläche in Deutsch und Englisch.
