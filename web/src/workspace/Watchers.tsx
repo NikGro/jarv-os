@@ -23,7 +23,7 @@ import { useAction } from '@/useAction';
 type Conversation = JarvObject<'conversation'>;
 
 /** Die Wächter von Jarv-OS in ihrer festen Reihenfolge. */
-const SYSTEM_WATCHERS: WatcherKind[] = ['learning', 'sync', 'heartbeat', 'event'];
+const SYSTEM_WATCHERS: WatcherKind[] = ['learning', 'sync', 'tasks', 'event'];
 
 /** Wie oft ein Wächter läuft, als kurzer Satz („Jede Stunde“) oder als Knopf („30 min“). */
 function useIntervalText() {
@@ -120,7 +120,7 @@ function SystemWatcher({
   if (!settings || !effective) return null;
 
   const minutes =
-    kind === 'heartbeat'
+    kind === 'tasks'
       ? 1
       : kind === 'sync'
         ? effective.sync.intervalMinutes

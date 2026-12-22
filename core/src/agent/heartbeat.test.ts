@@ -5,7 +5,7 @@ import type { JarvObject, Proactivity } from '@jarvos/schema';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Jobs } from '../jobs.js';
 import { Store } from '../store.js';
-import { EventWatcher, type EventWatcherOptions } from './event-watcher.js';
+import { Heartbeat, type HeartbeatOptions } from './heartbeat.js';
 import { discoverEvents } from './event-discovery.js';
 import { defineTool } from './provider.js';
 import type { AgentOutput, AgentProvider, AgentRunInput } from './provider.js';
@@ -38,7 +38,7 @@ function setup(
   proactivity: Proactivity = 'medium',
   dir?: string,
   receive?: (id: string) => boolean,
-  discovery?: EventWatcherOptions['discovery'],
+  discovery?: HeartbeatOptions['discovery'],
 ) {
   const store = new Store(':memory:');
   const provider = new FilterProvider();
@@ -47,7 +47,7 @@ function setup(
     'system',
   ).id;
   const woken: { title: string; text: string; payload: string }[] = [];
-  const watcher = new EventWatcher({
+  const watcher = new Heartbeat({
     ...(dir ? { dir } : {}),
     ...(discovery ? { discovery } : {}),
     provider,
@@ -146,7 +146,7 @@ it('bietet bei der Ereignissuche keine Schreibwerkzeuge an und akzeptiert nur ge
   expect(write).not.toHaveBeenCalled();
 });
 
-describe('Ereignis-Wächter', () => {
+describe('Herzschlag', () => {
   it('weckt den Agenten nur für Wichtiges', async () => {
     const { watcher, provider, woken, source, jobs } = setup();
     await watcher.review(source, ['New mail from shop: "Rechnung" — bitte zahlen']);
@@ -296,7 +296,7 @@ it('prüft vor der Zustellung bei geänderter Entscheidung erneut', async () => 
   const provider = new FilterProvider();
   let decision = '';
   const wake = vi.fn(() => true).mockReturnValueOnce(false);
-  const watcher = new EventWatcher({
+  const watcher = new Heartbeat({
     provider,
     jobs: new Jobs({ store, open: null }),
     ready: () => true,

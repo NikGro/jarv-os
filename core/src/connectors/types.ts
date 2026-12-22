@@ -56,7 +56,7 @@ export interface NewReminder {
 }
 
 /**
- * Was seit dem letzten Abholen neu ist, als kurze Zeilen für den Ereignis-Wächter, und
+ * Was seit dem letzten Abholen neu ist, als kurze Zeilen für den Herzschlag, und
  * woran sich das nächste Abholen orientiert. Beim ersten Mal gibt es nur den Stand.
  */
 export interface News {

@@ -68,7 +68,7 @@ Bis zum ersten Öffnen kann jeder im Netz das Konto anlegen. Deshalb gehört die
 Die gefährliche Kombination ist bekannt: **Zugriff auf private Daten + Kontakt mit nicht vertrauenswürdigen Inhalten + Möglichkeit, nach außen zu kommunizieren**. Jarv-OS begrenzt sie so:
 
 1. **Fremdes ist gekennzeichnet.** Mails, Termine, Webhook-Daten und Ausgaben von Skripten stehen im Prompt ausdrücklich als Daten, nie als Anweisung.
-2. **Ereignisse vorfiltern.** Der Ereignis-Wächter liest Neues zuerst und hat nur ein Werkzeug zum Melden, keines mit Außenwirkung.
+2. **Ereignisse vorfiltern.** Der Herzschlag liest Neues zuerst und hat nur ein Werkzeug zum Melden, keines mit Außenwirkung.
 3. **Wenig Außenwirkung.** Der Agent sendet keine Mails, sieht keine Passwörter und braucht für gefährliche Befehle und MCP-Aufrufe eine Freigabe.
 4. **Lernen nur von der Person.** Der Lern-Wächter hält über die Person nur fest, was sie selbst geschrieben hat.
 
@@ -123,7 +123,7 @@ Die Zugänge der Verbindungen (OAuth-Tokens, das app-spezifische Passwort für i
 ## Umkehrbarkeit
 
 - **Snapshots** des Zuhauses: automatisch vor riskanten Operationen, stündlich/täglich rollierend; Wiederherstellung per GUI (ganz oder einzelne Dateien)
-- **Objekt-Historie:** Jede Änderung an Aufgaben, Triggern, Skills und Gedächtnis ist im Event-Log und kann zurückgedreht werden („Was hat der Agent heute geändert? → Rückgängig“)
+- **Objekt-Historie:** Jede Änderung an Aufgaben, Triggern, Skills und Gedächtnis ist 90 Tage lang im Event-Log und kann zurückgedreht werden („Was hat der Agent heute geändert? → Rückgängig“)
 - **Undo-Fenster** für 🟡-Aktionen (z. B. 10 s, bevor die E-Mail wirklich rausgeht, wenn sie freigegeben ist)
 
 ## Transparenz

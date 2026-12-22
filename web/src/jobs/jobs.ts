@@ -1,10 +1,10 @@
 import type { JarvObject, ObjectMap } from '@jarvos/schema';
 import { objectsOfKind } from '@jarvos/sdk';
 import {
-  Activity,
   Bot,
-  Plug,
   RefreshCw,
+  HeartPulse,
+  ListChecks,
   Sparkles,
   SquareTerminal,
   type LucideIcon,
@@ -31,6 +31,6 @@ export const JOB_ICONS: Record<string, LucideIcon | undefined> = {
   process: SquareTerminal,
   learning: Sparkles,
   sync: RefreshCw,
-  heartbeat: Activity,
-  event: Plug,
+  tasks: ListChecks,
+  event: HeartPulse,
 };

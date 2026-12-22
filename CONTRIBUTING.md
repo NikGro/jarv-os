@@ -66,6 +66,6 @@ Werden in der CI erzwungen (`pnpm check`):
 | **Auslöser** | Zeit, Webhook oder Skript mit einem Ablauf |
 | **Chat** | das feste Gespräch, in dem alle Ereignisse ankommen; daneben gibt es Projekte |
 | **Offene Arbeit** | übernommene Aufgabe, bis ein Prüfer sie schließt |
-| **Lern-, Synchronitäts-, Aufgaben-, Ereignis-Wächter** | unabhängige Prüfer im Hintergrund |
+| **Lern-, Synchronitäts-, Aufgaben-Wächter, Herzschlag** | unabhängige Prüfer im Hintergrund |
 | **Zuhause / Werkbank** | Haupt-Arbeitsplatz des Agenten / zusätzliche Arbeitsplätze |
 | **Projekt-Server** | Weiterleitung, Push und Katalog |

@@ -74,7 +74,7 @@ export const WatchStart = z.object({
   env: z.record(SecretEnvName, z.string()).optional(),
   /**
    * Ob der Befehl mit `jarvos-prompt` den Agenten wecken und mit `jarvos-event` dem
-   * Ereignis-Wächter Neues geben darf (Ablauf eines Auslösers).
+   * Herzschlag Neues geben darf (Ablauf eines Auslösers).
    */
   prompts: z.boolean().optional(),
 });
@@ -86,7 +86,7 @@ export const WatchOutput = z.discriminatedUnion('type', [
   z.object({ type: z.literal('exit'), code: z.number().int().nullable(), error: z.string() }),
   /** Der Befehl hat mit `jarvos-prompt` einen Auftrag (und auf Wunsch Daten) geschickt. */
   z.object({ type: z.literal('prompt'), text: z.string(), data: z.string().nullable() }),
-  /** Der Befehl hat mit `jarvos-event` Neues für den Ereignis-Wächter geschickt. */
+  /** Der Befehl hat mit `jarvos-event` Neues für den Herzschlag geschickt. */
   z.object({ type: z.literal('event'), data: z.string() }),
 ]);
 export type WatchOutput = z.infer<typeof WatchOutput>;

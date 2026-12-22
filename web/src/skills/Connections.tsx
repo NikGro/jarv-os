@@ -151,7 +151,7 @@ function ICloudForm({ onDone }: { onDone: () => void }) {
 
 /**
  * Verbindungen zu Konten bei Google, Microsoft und iCloud: Kalender, Mail und Erinnerungen,
- * die der Agent nutzt und deren Neues der Ereignis-Wächter prüft.
+ * die der Agent nutzt und deren Neues der Herzschlag prüft.
  */
 export function Connections({ catalog }: { catalog: boolean }) {
   const { t } = useI18n();

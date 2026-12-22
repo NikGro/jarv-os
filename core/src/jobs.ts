@@ -14,8 +14,8 @@ import { redact } from './workspace.js';
 const WATCHER_TITLES: Record<WatcherKind, string> = {
   learning: 'Learning watcher',
   sync: 'Sync watcher',
-  heartbeat: 'Heartbeat',
-  event: 'Event watcher',
+  tasks: 'Task watcher',
+  event: 'Heartbeat',
 };
 
 /** So viele Zeilen eines Prozesses behält der Core; der Agent bekommt sie am Ende. */

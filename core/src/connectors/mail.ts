@@ -30,7 +30,7 @@ export function rfc822({ to, subject, body }: Draft): string {
   ].join('\r\n');
 }
 
-/** Eine neue Mail als Zeile für den Ereignis-Wächter. */
+/** Eine neue Mail als Zeile für den Herzschlag. */
 export function mailLine(mail: MailSummary): string {
   return `New mail from ${mail.from}: "${mail.subject}" — ${mail.snippet.slice(0, 200)}`;
 }

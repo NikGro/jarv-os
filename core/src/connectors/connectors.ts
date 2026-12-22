@@ -51,7 +51,7 @@ export interface ConnectorsOptions {
   dir: string;
   oauth: OAuthConfig;
   timeZone: () => string;
-  /** Meldet, was bei einem Konto neu ist, etwa an den Ereignis-Wächter. */
+  /** Meldet, was bei einem Konto neu ist, etwa an den Herzschlag. */
   onNews: (connector: Connector, lines: string[], batchId: string) => void;
   now?: () => Date;
 }

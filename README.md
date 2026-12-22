@@ -120,7 +120,7 @@ Phase 0 (Fundament) läuft. Das geht heute, alles per `docker compose up`:
 - **Chat:** ein fester Chat und Projekte für größere Themen, mit Markdown, lebenden Karten, Antwortknöpfen und UI-Bausteinen mitten in der Antwort. Aufgaben sind der gemeinsame Plan. Alle Gespräche lassen sich im Wortlaut durchsuchen.
 - **Wesen:** eine 3D-Figur mit Fell, die mitdenkt, arbeitet und schläft, gestaltet im Baukasten; die Akzentfarbe der Oberfläche folgt ihr.
 - **Gedächtnis:** Charakter, Über dich, Memory und eine Liste der Entscheidungen, an die sich alle Wächter halten. Nach einer Gesprächspause legt der Lern-Wächter ab, was er gelernt hat.
-- **Proaktivität:** Der Aufgaben-Wächter bringt offene Aufgaben Schritt für Schritt voran, der Ereignis-Wächter prüft jede Minute, was neu ist, und Auslöser (Zeit, Webhook, Skript) wecken Jarv über einen frei gestalteten Ablauf.
+- **Proaktivität:** Der Aufgaben-Wächter bringt offene Aufgaben Schritt für Schritt voran, der Herzschlag prüft jede Minute, was neu ist, und Auslöser (Zeit, Webhook, Skript) wecken Jarv über einen frei gestalteten Ablauf.
 - **Skills & Tools:** Skills, die Jarv selbst schreibt oder die man aus Katalogen übernimmt, Verbindungen zu Google, Microsoft und iCloud, MCP-Server aus der Registry oder von Hand, dazu die [Werkzeug-Sammlung](tools/README.md) für Beiträge.
 - **Arbeitsplatz:** ein Debian-Container mit Shell, Dateien und Chromium. Man sieht live, was Jarv dort tut; eine eigene Shell gibt es bewusst nicht. Gefährliche Befehle brauchen eine Freigabe, Passwörter kommen aus dem Tresor, ohne dass Jarv sie sieht.
 - **KI-Anbieter:** Claude, ChatGPT oder Gemini.

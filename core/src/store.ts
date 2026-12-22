@@ -228,6 +228,16 @@ export class Store {
     return rows.map((row) => ({ ...(JSON.parse(row.payload) as JarvEvent), seq: row.seq }));
   }
 
+  /** Löscht Events, die älter als `before` sind; das jüngste bleibt, weil `seq` daran hängt. */
+  pruneEvents(before: Date): void {
+    this.#db
+      .prepare(
+        `DELETE FROM events WHERE seq < COALESCE(
+           (SELECT seq FROM events WHERE at >= ? ORDER BY seq LIMIT 1), (SELECT MAX(seq) FROM events))`,
+      )
+      .run(before.toISOString());
+  }
+
   /** Prüft und führt eine Aktion aus. Wirft `ActionError`, wenn sie ungültig ist. */
   dispatch(input: unknown, actor: Actor): DispatchResult;
   dispatch(input: unknown, actor: Actor, delivery: ConnectorDispatch): DispatchResult | null;
@@ -312,7 +322,6 @@ export class Store {
 
   /**
    * Objektarten, die es nicht mehr gibt (z. B. Listen), verschwinden aus dem Zustand.
-   * Das Event-Log behält ihre Geschichte.
    */
   #dropRetiredKinds(): void {
     const kinds = Object.keys(objectKinds);

@@ -171,7 +171,7 @@ export const TRIGGER_RUN_LIMIT = 10_000;
 export const PAYLOAD_LIMIT = 4000;
 /** Mit diesem Befehl weckt der Ablauf eines Auslösers den Agenten. */
 export const PROMPT_COMMAND = 'jarvos-prompt';
-/** Mit diesem Befehl gibt der Ablauf eines Auslösers dem Ereignis-Wächter Neues. */
+/** Mit diesem Befehl gibt der Ablauf eines Auslösers dem Herzschlag Neues. */
 export const EVENT_COMMAND = 'jarvos-event';
 
 /**
@@ -179,7 +179,7 @@ export const EVENT_COMMAND = 'jarvos-event';
  * Bash-Skript, das bei jedem Anlass im Arbeitsplatz läuft, mit dem Inhalt des Ereignisses
  * in `$JARVOS_PAYLOAD`. Mit `jarvos-prompt "Auftrag" ["Daten"]` weckt es den Agenten im
  * Chat der Person, so oft und wann es will; mit `jarvos-event ["Daten"]` gibt es Neues erst an den
- * Ereignis-Wächter, der es gegen die Regeln der Person prüft. Ohne Aufruf bleibt es still.
+ * Herzschlag, der es gegen die Regeln der Person prüft. Ohne Aufruf bleibt es still.
  */
 const triggerRun = {
   run: z.string().trim().min(1).max(TRIGGER_RUN_LIMIT),
@@ -337,12 +337,12 @@ export type JobType = z.infer<typeof JobType>;
 
 /**
  * Die Wächter: `learning` legt Gelerntes ab, `sync` hält Oberfläche und Jarv-OS-Wege in
- * Einklang, `heartbeat` bearbeitet offene Aufgaben, `event` prüft
- * die Meldungen der Konnektoren. Ältere Jobs heißen noch `ways`.
+ * Einklang, `tasks` bearbeitet offene Aufgaben, `event` ist der Herzschlag und prüft, was neu
+ * hereinkommt. Ältere Jobs heißen noch `ways` und `heartbeat` (damals der Aufgaben-Wächter).
  */
 export const WatcherKind = z.preprocess(
-  (value) => (value === 'ways' ? 'sync' : value),
-  z.enum(['learning', 'sync', 'heartbeat', 'event']),
+  (value) => (value === 'ways' ? 'sync' : value === 'heartbeat' ? 'tasks' : value),
+  z.enum(['learning', 'sync', 'tasks', 'event']),
 );
 export type WatcherKind = z.infer<typeof WatcherKind>;
 
@@ -369,7 +369,7 @@ export const JobData = z.object({
   endedAt: z.iso.datetime({ offset: true }).nullable().default(null),
 });
 
-/** Wie oft Synchronitäts- und Ereignis-Wächter von selbst nachsehen, in Minuten. */
+/** Wie oft Synchronitäts-Wächter und Herzschlag von selbst nachsehen, in Minuten. */
 export const WATCHER_INTERVALS = [15, 30, 60, 120] as const;
 export const WatcherInterval = z.union(WATCHER_INTERVALS.map((minutes) => z.literal(minutes)));
 export type WatcherInterval = z.infer<typeof WatcherInterval>;
@@ -378,7 +378,7 @@ export const DEFAULT_DISCOVERY_INTERVAL: WatcherInterval = 60;
 
 /**
  * Wie sehr Jarv von sich aus auf Meldungen der Konnektoren eingeht, für die niemand einen
- * Auslöser angelegt hat: `low` verwirft sie, `medium` lässt den Ereignis-Wächter prüfen,
+ * Auslöser angelegt hat: `low` verwirft sie, `medium` lässt den Herzschlag prüfen,
  * `high` ebenso, nur großzügiger.
  */
 export const Proactivity = z.enum(['low', 'medium', 'high']);
@@ -532,7 +532,8 @@ export const MAX_GESTURES = 40;
 /**
  * Woher ein Ereignis kommt, das den Agenten ohne Nachricht des Nutzers weckt. `process`: Ein
  * Hintergrundprozess ist beendet. `hatching`: das erste Gespräch einer Person mit dem Agenten,
- * das er selbst eröffnet.
+ * das er selbst eröffnet. `connector`: der Herzschlag. `heartbeat` gibt es nur noch in alten
+ * Verläufen.
  */
 export const EventSource = z.enum([
   'heartbeat',
@@ -547,7 +548,7 @@ export type EventSource = z.infer<typeof EventSource>;
 
 /**
  * Ereignisse, die nur im Hintergrund laufen: Sie wecken den Agenten, stehen aber nicht im
- * Chat. `connector`: was der Ereignis-Wächter aus dem Neuen der Konnektoren und der Auslöser für
+ * Chat. `connector`: was der Herzschlag aus dem Neuen der Konnektoren und der Auslöser für
  * relevant hält.
  */
 export const BACKGROUND_EVENT_SOURCES: ReadonlySet<EventSource> = new Set([

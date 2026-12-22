@@ -138,7 +138,7 @@ Eine gute Faustregel für die UI: **Skills liest der Agent, Werkzeuge ruft er au
 - **Claude Code:** die Websuche (`WebSearch`) und das Lesen von Seiten (`WebFetch`). Zusammen mit dem Browser im Arbeitsplatz bilden sie die Gruppe „Web“: Für einfache Fragen sucht und liest der Agent, für Seiten mit Klicks, Formularen oder Anmeldung nimmt er den Browser. Passwörter tippt er dort direkt aus dem Tresor (`browser_type` mit `secret`); im Seitenbaum, den er zurückbekommt, steht statt des Werts dessen Name.
 - **Die Werkzeug-Sammlung** im Repository (`tools/`): je Werkzeug ein Ordner mit `tool.json` (Name, Beschreibung, Eingaben) und `run.sh`, das im Arbeitsplatz läuft und die Eingaben als Umgebungsvariablen bekommt. Neue Werkzeuge kommen per Pull-Request dazu; das Format beschreibt [`tools/README.md`](../tools/README.md). Mitgeliefert ist `read_image_text` (Texterkennung in Bildern und gescannten PDFs mit Tesseract, Deutsch und Englisch).
 
-Dort stehen die **Verbindungen** zu Konten bei Google, Microsoft und iCloud; mit ihren Werkzeugen für Kalender, Mail und Erinnerungen (siehe [Kapitel 4](04-proaktivitaet.md#verbindungen-und-ereignis-wächter)) und die [MCP-Server](06-sicherheit-und-vertrauen.md#mcp-server). Der Katalog zeigt beide getrennt als „Eingebaut“ und „MCP“, dazu das Blitz-Symbol „Meldet sofort“ an allem, was innerhalb einer Minute meldet.
+Dort stehen die **Verbindungen** zu Konten bei Google, Microsoft und iCloud; mit ihren Werkzeugen für Kalender, Mail und Erinnerungen (siehe [Kapitel 4](04-proaktivitaet.md#verbindungen-und-herzschlag)) und die [MCP-Server](06-sicherheit-und-vertrauen.md#mcp-server). Der Katalog zeigt beide getrennt als „Eingebaut“ und „MCP“, dazu das Blitz-Symbol „Meldet sofort“ an allem, was innerhalb einer Minute meldet.
 
 ### Skill-Format
 
@@ -209,7 +209,7 @@ Die **Wächter** sind bewusst **losgelöst vom Hauptagenten**: kein Charakter, k
 | **📚 Lern-Wächter** | wenn das Gespräch still ist | Wurde etwas gelernt, das abgelegt werden sollte? | legt in Über dich, Memory oder Skills ab (siehe oben) |
 | **🔄 Synchronitäts-Wächter** | liest laufend mit, prüft jede Stunde | Geht die Arbeit den vorgesehenen Jarv-OS-Weg, sodass sie in der Oberfläche sichtbar ist? | Hinweis an den Hauptagenten |
 | **✅ Aufgaben-Wächter** | jede Minute, wenn Aufgaben offen sind | Geht es mit der Aufgabe voran? | bearbeitet sie Schritt für Schritt oder pausiert sie (siehe [Kapitel 4](04-proaktivitaet.md#aufgaben-wächter)) |
-| **🔌 Ereignis-Wächter** | jede Minute bei Neuem, dazu stündlich von sich aus | Ist etwas dabei, das die Person bald wissen sollte? | weckt den Hauptagenten im Chat (siehe [Kapitel 4](04-proaktivitaet.md#der-ereignis-wächter)) |
+| **💓 Herzschlag** | jede Minute bei Neuem, dazu stündlich von sich aus | Ist etwas dabei, das die Person bald wissen sollte? | weckt den Hauptagenten im Chat (siehe [Kapitel 4](04-proaktivitaet.md#der-herzschlag)) |
 
 ### Der Synchronitäts-Wächter
 
@@ -260,7 +260,7 @@ Bei Claude ordnet Jarv-OS je nach Aufgabe ein Modell zu; ohne eigene Wahl gilt d
 |-------|--------|------------|
 | `main` | **Claude Opus 5.5** | Hauptagent: Gespräche, Planung, schwierige Subagenten-Aufträge |
 | `worker` | **Claude Sonnet 5.5** | Standard-Subagenten, Browser-Steuerung, Code, Recherche |
-| `fast` | **Claude Haiku 5.5** | Lern-, Synchronitäts- und Ereignis-Wächter, Prüfer der Aufgaben, Zusammenfassungen, Titel, Kanal-Formatierung |
+| `fast` | **Claude Haiku 5.5** | Lern- und Synchronitäts-Wächter, Herzschlag, Prüfer der Aufgaben, Zusammenfassungen, Titel, Kanal-Formatierung |
 
 - Die Empfehlung ist ein **Jarv-OS-Release-Bestandteil** und wird mit der Eval-Suite getestet. Neue Modellversionen kommen per Update.
 - **Eigene Wahl im erweiterten Modus:** Unter „Erweiterte Einstellungen“ wählt man für Hauptagent, Helfer und Wächter (alles in der Rolle `fast`) je eines der drei Modelle (`models` in den Einstellungen). Der Core liest die Wahl bei jedem Lauf neu, sie gilt also sofort. Die Prüfung eines neuen Tokens und das Abfragen der Kontingente laufen immer mit Haiku.

@@ -15,7 +15,7 @@ import { Learner } from './agent/learner.js';
 import { Migration } from './agent/migration.js';
 import { createSyncInventory } from './agent/sync-inventory.js';
 import { SyncWatcher } from './agent/sync-watcher.js';
-import { EventWatcher } from './agent/event-watcher.js';
+import { Heartbeat } from './agent/heartbeat.js';
 import { createConnectorTools } from './agent/connector-tools.js';
 import { Connectors } from './connectors/connectors.js';
 import { compact } from './agent/compact.js';
@@ -43,7 +43,7 @@ import { SkillCatalog } from './skill-catalog.js';
 import { Speech } from './speech.js';
 import { Store } from './store.js';
 import { requestReset, completeReset } from './reset.js';
-import { TaskSweeper } from './tasks.js';
+import { Sweeper } from './sweeper.js';
 import { Vault } from './vault.js';
 import { Watchers, type OpenWatch } from './watchers.js';
 import { ensureWorkspaceKey, Workspace } from './workspace.js';
@@ -91,7 +91,7 @@ const connectors = new Connectors({
   oauth: config.oauth,
   timeZone: () => proactive.timeZone(),
   onNews: ({ id, data: { provider, account } }, lines, batchId) => {
-    eventWatcher.news(`${provider} ${account}`, lines, {
+    heartbeat.news(`${provider} ${account}`, lines, {
       connectorId: id,
       id: batchId,
     });
@@ -135,7 +135,7 @@ const proactive = new Proactive({
   mainConversation: (): string => chat.ensureMain(),
   open: openWatch,
   report: (label, data) => {
-    eventWatcher.news(label, data.split('\n'));
+    heartbeat.news(label, data.split('\n'));
   },
 });
 const mcp = new Mcp({
@@ -145,7 +145,7 @@ const mcp = new Mcp({
   approvals,
   advanced: () => currentSettings(store).advanced,
   news: (label, text) => {
-    eventWatcher.news(label, [text]);
+    heartbeat.news(label, [text]);
   },
 });
 const connectorTools = createConnectorTools(connectors);
@@ -207,7 +207,7 @@ const syncWatcher = new SyncWatcher({
   intervalMinutes: () => currentSettings(store).sync.intervalMinutes,
   rules: () => knowledge.rules(),
 });
-const eventWatcher = new EventWatcher({
+const heartbeat = new Heartbeat({
   dir: join(config.dataDir, 'geheim'),
   connectorExists: (id) => store.get(id)?.kind === 'connector',
   provider,
@@ -289,7 +289,7 @@ const taskWatcher = new TaskWatcher({
   rules: () => knowledge.rules(),
   notify: (id) => announceReply(store, id),
 });
-const sweeper = new TaskSweeper(store);
+const sweeper = new Sweeper(store);
 const watchers = new Watchers({
   dir: join(config.dataDir, 'geheim'),
   store,
@@ -309,10 +309,10 @@ const watchers = new Watchers({
 if (!access.resetRequired) {
   chat.ensureMain();
   approvals.migrate();
-  eventWatcher.prune();
+  heartbeat.prune();
   mcp.start();
   connectors.start();
-  eventWatcher.startDiscovery();
+  heartbeat.startDiscovery();
   syncWatcher.start();
   proactive.start();
   taskWatcher.start();
@@ -390,7 +390,7 @@ const shutdown = (): void => {
   learner.close();
   migration.close();
   syncWatcher.close();
-  eventWatcher.close();
+  heartbeat.close();
   mcp.close();
   connectors.close();
   chat.close();

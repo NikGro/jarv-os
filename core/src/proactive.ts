@@ -44,7 +44,7 @@ export interface ProactiveOptions {
   mainConversation: () => string | null;
   /** Startet den Ablauf eines Auslösers im Arbeitsplatz; `null` ohne Arbeitsplatz. */
   open: OpenWatch | null;
-  /** Gibt Neues aus dem Ablauf (`jarvos-event`) an den Ereignis-Wächter der Person. */
+  /** Gibt Neues aus dem Ablauf (`jarvos-event`) an den Herzschlag der Person. */
   report: (source: string, data: string) => void;
   recordFailure?: (title: string, reason: string) => void;
   now?: () => Date;
@@ -54,7 +54,7 @@ export interface ProactiveOptions {
  * Proaktivität: Die Auslöser (Zeit, Webhook, Skript) wecken den Agenten im
  * Chat der Person, der sie gehören. Schlägt ein Auslöser an, startet sein Ablauf, ein freies
  * Skript im Arbeitsplatz; erst wenn es `jarvos-prompt` aufruft, legt der Core im Chat eine
- * Ereignis-Nachricht an. Mit `jarvos-event` gibt es Neues stattdessen dem Ereignis-Wächter. Der Chat-Dienst beantwortet sie wie eine Nachricht der Person, mit
+ * Ereignis-Nachricht an. Mit `jarvos-event` gibt es Neues stattdessen dem Herzschlag. Der Chat-Dienst beantwortet sie wie eine Nachricht der Person, mit
  * dem aktuellen Kontext.
  */
 export class Proactive {
@@ -365,7 +365,7 @@ export class Proactive {
    * Ein Auslöser hat angeschlagen: Sein Ablauf startet im Arbeitsplatz, mit dem Inhalt des
    * Ereignisses in `$JARVOS_PAYLOAD`. Jeder Aufruf von `jarvos-prompt` darin weckt den Agenten
    * mit dem Auftrag und den Daten (ohne eigene: dem Inhalt); jeder Aufruf von `jarvos-event` gibt
-   * seine Daten dem Ereignis-Wächter. Was der Ablauf sonst ausgibt,
+   * seine Daten dem Herzschlag. Was der Ablauf sonst ausgibt,
    * bleibt im Arbeitsplatz. Endet er mit Fehler, steht der Grund am Auslöser.
    */
   #fire(id: string, payload: string | null, scheduled = false): void {

@@ -113,7 +113,7 @@ export class TaskWatcher {
     state.pending = true;
     this.#states[t.id] = state;
     writeJson(this.#path, this.#states);
-    const job = jobs.watcherStarted(conversationId, 'heartbeat', t.data.title);
+    const job = jobs.watcherStarted(conversationId, 'tasks', t.data.title);
     const controller = new AbortController();
     this.#active = controller;
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(300000)]);

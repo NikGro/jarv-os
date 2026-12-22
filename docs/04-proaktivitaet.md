@@ -42,7 +42,7 @@ Einmalig (nie in der Vergangenheit) oder wiederkehrend („Werktags 7:00 Morgenb
 
 Ein **Webhook** hat eine eigene Adresse mit Geheimschlüssel. Angelegt wird er unter „Auslöser“ oder vom Agenten selbst (`create_webhook`, `update_webhook`), der dann sagt, wo die Adresse hingehört: `POST /hooks/<id>`, der Schlüssel als `Authorization: Bearer`, Kopfzeile `X-Jarvos-Key` oder `?key=`. Unbekannte Webhooks und falsche Schlüssel antworten mit 404, pausierte mit 409. Weitere Aufrufe innerhalb einer Minute bündelt Jarv-OS für den nächsten Lauf. Die Daten sind durch Leerzeilen getrennt und auf 4000 Zeichen begrenzt. Eine Kürzung ist markiert. „Neue Adresse“ ersetzt den Schlüssel und verwirft vorgemerkte Aufrufe mit dem alten Schlüssel.
 
-Daneben wecken **Verbindungen** zu Konten (Mail und Kalender, **umgesetzt**, siehe [unten](#verbindungen-und-ereignis-wächter)) den Agenten; später auch Home Assistant und RSS.
+Daneben wecken **Verbindungen** zu Konten (Mail und Kalender, **umgesetzt**, siehe [unten](#verbindungen-und-herzschlag)) den Agenten; später auch Home Assistant und RSS.
 
 ### Skript
 
@@ -58,7 +58,7 @@ Ein **Skript-Auslöser** hält einen lang laufenden Befehl im Arbeitsplatz am La
 Schlägt ein Auslöser an, startet der Core seinen Ablauf im Arbeitsplatz, in einer Login-Shell im Zuhause des Agenten. Der Inhalt des Ereignisses steht in `$JARVOS_PAYLOAD`: der Body des Webhooks, die neuen Zeilen des Skripts, bei Zeitplänen nichts.
 
 - **Wecken:** Nur `jarvos-prompt "Auftrag" ["Daten"]` weckt den Agenten. Der Auftrag kommt als Ereignis in den Chat, die Daten (ohne eigene: der Inhalt des Ereignisses) hängen als nicht vertrauenswürdige Daten daran, nie als Anweisung. Ein Ablauf darf `jarvos-prompt` beliebig oft aufrufen oder gar nicht. Was er sonst ausgibt, bleibt im Arbeitsplatz.
-- **An den Ereignis-Wächter geben:** `jarvos-event ["Daten"]` (ohne Daten: der Inhalt des Ereignisses) weckt den Agenten nicht direkt, sondern reicht Neues an den [Ereignis-Wächter](#der-ereignis-wächter), mit dem Titel des Auslösers als Quelle. So überwacht der Agent Dienste, die ein Skill anbindet (etwa ein Postfach ohne eigene Verbindung), und es gelten dieselben Entscheidungen wie für die verbundenen Konten.
+- **An den Herzschlag geben:** `jarvos-event ["Daten"]` (ohne Daten: der Inhalt des Ereignisses) weckt den Agenten nicht direkt, sondern reicht Neues an den [Herzschlag](#der-herzschlag), mit dem Titel des Auslösers als Quelle. So überwacht der Agent Dienste, die ein Skill anbindet (etwa ein Postfach ohne eigene Verbindung), und es gelten dieselben Entscheidungen wie für die verbundenen Konten.
 - **Frei kombinieren:** Filtern (`[ -n "$x" ] || exit 0`), warten (`sleep 1200`), Daten holen, mit einem früheren Stand in einer Datei vergleichen. Alles davor läuft ohne Modell und ohne Tokens.
 - **Grenzen:** Ein Ablauf läuft höchstens 24 Stunden, von jedem Auslöser höchstens drei gleichzeitig; ein weiteres Ereignis fällt dann weg und steht als Fehler am Auslöser. Schaltet man den Auslöser aus oder löscht ihn, enden seine laufenden Abläufe. Ein Neustart von Jarv-OS beendet sie ebenfalls; ein wartendes `sleep` geht dabei verloren.
 - **Fehler:** Endet der Ablauf mit einem Exit-Code ungleich 0, steht der Grund (die letzten Zeilen) am Auslöser, bis ein Lauf gelingt.
@@ -87,7 +87,7 @@ echo "$status" > ~/.paket
 jarvos-prompt "Der Paketstatus hat sich geändert. Sag Bescheid, wenn es zugestellt ist." "$status"
 ```
 
-## Verbindungen und Ereignis-Wächter
+## Verbindungen und Herzschlag
 
 Unter „Skills & Tools → Werkzeuge“ verbindet man seine Konten (**umgesetzt**). Verbindungen, Knöpfe zum Verbinden und die Werkzeuge der Konten tragen die offiziellen Logos der Anbieter, wie in den Konnektorenlisten anderer KI-Anbieter: das „G“ von Google, die vier Felder von Microsoft und die Wolke von iCloud.
 
@@ -102,21 +102,21 @@ Unter „Skills & Tools → Werkzeuge“ verbindet man seine Konten (**umgesetzt
 - **Neue Berechtigungen:** Die Kalenderliste bei Google (`calendar.calendarlist.readonly`) und Microsoft To Do (`Tasks.ReadWrite`) brauchen Berechtigungen, die ältere Verbindungen noch nicht haben. Bis man sie neu verbindet, bleibt es bei Google beim Hauptkalender und bei Microsoft bei Mail und Kalender.
 - **App-Registrierung:** Google und Microsoft verlangen eine registrierte App. Ihre Kennungen kommen über Umgebungsvariablen (`JARVOS_GOOGLE_CLIENT_ID`, `JARVOS_GOOGLE_CLIENT_SECRET`, `JARVOS_MICROSOFT_CLIENT_ID`, siehe README); fehlen sie, bietet die Oberfläche nur iCloud an und nennt, was fehlt.
 
-### Der Ereignis-Wächter
+### Der Herzschlag
 
-Was das Abholen findet und was Abläufe von Auslösern mit `jarvos-event` weitergeben, geht an den **Ereignis-Wächter**: einen Lauf mit Haiku 5.5 ohne Sitzung und ohne Charakter, mit fester Anweisung, die niemand umschreiben kann. Er hat nur eine Aufgabe: Für jeden Eintrag, den die Person bald wissen sollte, ruft er `notify_agent` mit einem Satz auf. Dabei gelten zuerst die [Entscheidungen](03-agent-und-wissen.md#wissen-charakter-über-dich-memory-und-entscheidungen) der Person: Was eine Entscheidung ausschließt („Mails von der Bank nicht melden“), meldet er nie, sodass der Agent dafür gar nicht erst geweckt wird. Nur dann weckt der Core den Hauptagenten im Chat, mit den Sätzen als Auftrag und den neuen Einträgen als nicht vertrauenswürdige Daten. Der Hauptagent entscheidet mit seinem Wissen über die Person, ob er sich meldet, etwas tut oder still bleibt (`NOTHING_TO_REPORT`). Jeder Durchgang steht im Arbeitsplatz unter „Wächter“; Durchgänge ohne Meldung kommen nicht ins Archiv.
+Was das Abholen findet und was Abläufe von Auslösern mit `jarvos-event` weitergeben, geht an den **Herzschlag**: einen Lauf mit Haiku 5.5 ohne Sitzung und ohne Charakter, mit fester Anweisung, die niemand umschreiben kann. Er hat nur eine Aufgabe: Für jeden Eintrag, den die Person bald wissen sollte, ruft er `notify_agent` mit einem Satz auf. Dabei gelten zuerst die [Entscheidungen](03-agent-und-wissen.md#wissen-charakter-über-dich-memory-und-entscheidungen) der Person: Was eine Entscheidung ausschließt („Mails von der Bank nicht melden“), meldet er nie, sodass der Agent dafür gar nicht erst geweckt wird. Nur dann weckt der Core den Hauptagenten im Chat, mit den Sätzen als Auftrag und den neuen Einträgen als nicht vertrauenswürdige Daten. Der Hauptagent entscheidet mit seinem Wissen über die Person, ob er sich meldet, etwas tut oder still bleibt (`NOTHING_TO_REPORT`). Jeder Durchgang steht im Arbeitsplatz unter „Wächter“; Durchgänge ohne Meldung kommen nicht ins Archiv.
 
-**Meldungen:** Der Ereignis-Wächter prüft zusammen, was innerhalb derselben Minute eingegangen ist. Für wichtige Einträge weckt er den Hauptagenten mit einer **Sammelmeldung**. Sie nennt die Hinweise mit ihrer Quelle und hängt die Einträge an. Wartende Prüfungen und Meldungen werden verschlüsselt gespeichert. Ein nach einem Neustart erneut übergebener Connector-Batch wird am Eingang wiedererkannt. Der Wächter speichert das Ergebnis einer Prüfung gemeinsam mit dem Entfernen ihres Eingangs. Beim anschließenden Eintrag im Chat erkennt SQLite eine wiederholte Zustellung derselben Meldung. Ein noch offener Agentenlauf wird beim Start nachgeholt. Bei einem bereits begonnenen Lauf bleibt eine unterbrochene Antwort zum manuellen Wiederholen stehen, da Werkzeugaufrufe schon Folgen gehabt haben können.
+**Meldungen:** Der Herzschlag prüft zusammen, was innerhalb derselben Minute eingegangen ist. Für wichtige Einträge weckt er den Hauptagenten mit einer **Sammelmeldung**. Sie nennt die Hinweise mit ihrer Quelle und hängt die Einträge an. Wartende Prüfungen und Meldungen werden verschlüsselt gespeichert. Ein nach einem Neustart erneut übergebener Connector-Batch wird am Eingang wiedererkannt. Der Wächter speichert das Ergebnis einer Prüfung gemeinsam mit dem Entfernen ihres Eingangs. Beim anschließenden Eintrag im Chat erkennt SQLite eine wiederholte Zustellung derselben Meldung. Ein noch offener Agentenlauf wird beim Start nachgeholt. Bei einem bereits begonnenen Lauf bleibt eine unterbrochene Antwort zum manuellen Wiederholen stehen, da Werkzeugaufrufe schon Folgen gehabt haben können.
 
-Webhooks laufen von sich aus **nicht** über den Ereignis-Wächter: Ein Webhook bringt seinen Filter selbst mit, denn sein Ablauf entscheidet ohne Modell, ob er den Agenten mit `jarvos-prompt` weckt oder Neues mit `jarvos-event` dem Ereignis-Wächter gibt (siehe [Der Ablauf](#der-ablauf)). Ein zweiter Filter davor würde nur Zeit und Kontingent kosten.
+Webhooks laufen von sich aus **nicht** über den Herzschlag: Ein Webhook bringt seinen Filter selbst mit, denn sein Ablauf entscheidet ohne Modell, ob er den Agenten mit `jarvos-prompt` weckt oder Neues mit `jarvos-event` dem Herzschlag gibt (siehe [Der Ablauf](#der-ablauf)). Ein zweiter Filter davor würde nur Zeit und Kontingent kosten.
 
-**Eigene Initiative:** Stündlich (im erweiterten Modus einstellbar) schaut der Ereignis-Wächter mit dem schnellen Modell selbst nach, ob in Kalendern, Postfächern, Aufgabenlisten oder über installierte Skills etwas Neues oder bald Anstehendes wartet. Was er nachsieht, entscheidet er selbst; er hat dafür nur Lesewerkzeuge und gibt nur tatsächlich Gelesenes weiter. Bereits Ausgewähltes und der nächste Zeitpunkt bleiben nach einem Neustart erhalten.
+**Eigene Initiative:** Stündlich (im erweiterten Modus einstellbar) schaut der Herzschlag mit dem schnellen Modell selbst nach, ob in Kalendern, Postfächern, Aufgabenlisten oder über installierte Skills etwas Neues oder bald Anstehendes wartet. Was er nachsieht, entscheidet er selbst; er hat dafür nur Lesewerkzeuge und gibt nur tatsächlich Gelesenes weiter. Bereits Ausgewähltes und der nächste Zeitpunkt bleiben nach einem Neustart erhalten.
 
 **MCP-Server:** Meldungen aus Abonnements nimmt Jarv-OS bei der minütlichen Abfrage mit (siehe [Kapitel 6](06-sicherheit-und-vertrauen.md#mcp-server)).
 
 **Stufen der Proaktivität** (erweiterter Modus, Standard „mittel“, `proactivity` in den Einstellungen):
 
-| Stufe | Ereignis-Wächter | Agent |
+| Stufe | Herzschlag | Agent |
 |-------|------------------|-------|
 | **Niedrig** | schweigt, Neues wird verworfen | nutzt die Konten nur, wenn man fragt |
 | **Mittel** | meldet, was bald wichtig ist: Nachrichten echter Menschen, die etwas erwarten, geänderte Termine, Einladungen, Fristen, Zahlungen, Lieferungen, Sicherheitshinweise | darf sich bei Kalender und Mail selbst passende Zeitpläne anlegen und sagt es |

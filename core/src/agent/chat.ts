@@ -53,7 +53,7 @@ const eventLabels = {
   watcher: 'Watcher',
   process: 'Background process',
   hatching: 'Onboarding',
-  connector: 'Event watcher (connectors)',
+  connector: 'Heartbeat',
 } as const;
 
 /** Was der Agent zu einer Nachricht zu lesen bekommt. Ereignisse tragen ihre Herkunft. */

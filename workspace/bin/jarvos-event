@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Reicht Neues aus dem Ablauf eines Auslösers an den Ereignis-Wächter weiter, der es gegen
+# Reicht Neues aus dem Ablauf eines Auslösers an den Herzschlag weiter, der es gegen
 # die Regeln der Person prüft und nur Wichtiges an den Agenten gibt.
 #   jarvos-event ["Daten"]
 # Ohne Daten bekommt der Wächter die Nutzlast des Auslösers ($JARVOS_PAYLOAD).

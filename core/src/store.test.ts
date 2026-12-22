@@ -251,3 +251,19 @@ it('liest ein Gespräch nach Neustart auch bei großen fremden Verläufen geziel
     rmSync(dir, { recursive: true, force: true });
   }
 }, 60000);
+
+it('löscht alte Events, ohne Objekte oder die laufende Nummer zu verlieren', () => {
+  let now = new Date('2026-01-01T10:00:00Z');
+  const store = new Store(':memory:', () => now);
+  const create = (title: string) =>
+    store.dispatch({ type: 'object.create', kind: 'task', data: { title } }, 'user').id;
+  const old = create('Alt');
+  now = new Date('2026-05-01T10:00:00Z');
+  create('Neu');
+  store.pruneEvents(new Date('2026-02-01T10:00:00Z'));
+  expect(store.eventsSince(0)).toHaveLength(1);
+  expect(store.get(old)?.data).toMatchObject({ title: 'Alt' });
+  store.pruneEvents(new Date('2026-06-01T10:00:00Z'));
+  expect(store.seq).toBe(2);
+  store.close();
+});

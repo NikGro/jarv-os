@@ -53,6 +53,7 @@ describe('parseObjectData', () => {
       watcher: 'ways',
     };
     expect(parseObjectData('job', job).watcher).toBe('sync');
+    expect(parseObjectData('job', { ...job, watcher: 'heartbeat' }).watcher).toBe('tasks');
   });
 
   it('lehnt ungültige Farben des Wesens ab', () => {

@@ -46,7 +46,7 @@ function parseCall(line: string): Call | null {
 /**
  * Startet einen Befehl in einer Login-Shell mit Zeilenpuffer und meldet jede Zeile seiner
  * Ausgabe und Fehler. Mit `prompts` bekommt er Kanal 3, über den `jarvos-prompt` den Agenten
- * weckt und `jarvos-event` dem Ereignis-Wächter Neues gibt. Endet der Befehl, nennt er seinen Exit-Code und bei Fehlern die letzten Zeilen.
+ * weckt und `jarvos-event` dem Herzschlag Neues gibt. Endet der Befehl, nennt er seinen Exit-Code und bei Fehlern die letzten Zeilen.
  * Gibt zurück, wie man ihn beendet; dabei endet die ganze Prozessgruppe des Befehls.
  */
 export function watch(

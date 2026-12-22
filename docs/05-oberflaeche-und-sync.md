@@ -20,7 +20,7 @@ type JObject = {
 };
 ```
 
-- **Jede Änderung** ist ein **Event** im Event-Log (`object.created`, `object.patched`, `object.deleted`) mit Urheber.
+- **Jede Änderung** ist ein **Event** im Event-Log (`object.created`, `object.patched`, `object.deleted`) mit Urheber. Einträge bleiben dort 90 Tage; Objekte und Gespräche selbst bleiben.
 - Der **Agent ändert Objekte über dieselben Tools**, die auch die GUI nutzt. Es gibt keine Hintertür.
 - **Clients abonnieren** Objekte und Abfragen und bekommen **Patches** (JSON-Patch) in Echtzeit über WebSocket.
 - **Verläufe kommen in Stücken:** Beim Verbinden schickt der Core je Gespräch die jüngsten 100 Nachrichten. Ältere lädt die Oberfläche beim Hochscrollen nach, bei einem Suchtreffer gleich bis zur gefundenen Nachricht. So bleibt das Öffnen schnell, egal wie lang die Gespräche werden. Große Nachrichten und die Dateien der Web-GUI gehen komprimiert über die Leitung.
@@ -79,7 +79,7 @@ Aufgaben sind der **gemeinsame Plan**, keine eigene Ansicht in der Navigation. M
 
 - **Im Verlauf:** Aufgaben, die der Agent in einer Antwort anlegt oder ändert, erscheinen darunter als Karten: abhaken, aufklappen, Bezeichnung und Inhalt in voller Länge lesen und bearbeiten, löschen.
 - **Im Kopf des Chats:** Ein Listen-Symbol zählt die offenen Aufgaben. Es öffnet den Plan als **Vollbildseite**: oben „Offen“ in der Reihenfolge, in der die Punkte dazukamen, darunter „Zuletzt erledigt“. Jeder Punkt klappt auf wie im Verlauf.
-- **Erledigtes räumt sich weg:** Eine abgehakte Aufgabe bleibt nach ihrer letzten Änderung noch etwa eine Stunde stehen, dann nimmt der Core sie aus dem Plan (`core/src/tasks.ts`). Das Event-Log behält ihre Geschichte.
+- **Erledigtes räumt sich weg:** Eine abgehakte Aufgabe bleibt nach ihrer letzten Änderung noch etwa eine Stunde stehen, dann nimmt der Core sie aus dem Plan (`core/src/sweeper.ts`).
 - Der Aufgaben-Wächter aktualisiert den Inhalt nach jedem Schritt und meldet Abschluss oder Pause im Chat.
 
 ## Generative UI in Web und Apps
@@ -287,7 +287,7 @@ Hintergrundarbeit hat einen **eigenen Ort**: den Reiter **Wächter** im Arbeitsp
 
 **Umgesetzt (erste Stufe):** Der Reiter **Wächter** im Arbeitsplatz hat zwei Teile:
 
-- **Wächter von Jarv-OS** stehen oben und immer da, auch wenn sie gerade nicht laufen: Lern-, Synchronitäts-, Aufgaben- und Ereignis-Wächter (siehe [Kapitel 3](03-agent-und-wissen.md#wächter-unabhängige-prüfer-im-hintergrund)). Jeder zeigt Takt, Zustand als Farbe (grün läuft, gelb schläft, rot unerwartet gestoppt) und wann er zuletzt lief; aufgeklappt das Ergebnis des letzten Durchgangs, etwa was der Lern-Wächter abgelegt oder welche Abweichungen der Synchronitäts-Wächter bemerkt hat. Im erweiterten Modus stellt man dort ein, wie oft der Synchronitäts-Wächter läuft (15, 30, 60 oder 120 Minuten), und beim Ereignis-Wächter, wie oft er von sich aus nachschaut, und die Eigeninitiative (niedrig, mittel, hoch, siehe [Kapitel 4](04-proaktivitaet.md#verbindungen-und-ereignis-wächter)).
+- **Wächter von Jarv-OS** stehen oben und immer da, auch wenn sie gerade nicht laufen: Lern-, Synchronitäts- und Aufgaben-Wächter sowie der Herzschlag (siehe [Kapitel 3](03-agent-und-wissen.md#wächter-unabhängige-prüfer-im-hintergrund)). Jeder zeigt Takt, Zustand als Farbe (grün läuft, gelb schläft, rot unerwartet gestoppt) und wann er zuletzt lief; aufgeklappt das Ergebnis des letzten Durchgangs, etwa was der Lern-Wächter abgelegt oder welche Abweichungen der Synchronitäts-Wächter bemerkt hat. Im erweiterten Modus stellt man dort ein, wie oft der Synchronitäts-Wächter läuft (15, 30, 60 oder 120 Minuten), und beim Herzschlag, wie oft er von sich aus nachschaut, und die Eigeninitiative (niedrig, mittel, hoch, siehe [Kapitel 4](04-proaktivitaet.md#verbindungen-und-herzschlag)).
 - **Temporäre Wächter** sind die Helfer und Prozesse, die der Agent gestartet hat, über alle Gespräche und jeweils mit Link zum Gespräch: Laufendes steht oben. Jeder Eintrag zeigt Art, Startzeit und Zustand und lässt sich aufklappen: Auftrag oder Befehl, woran ein Helfer gerade ist, die letzten Zeilen eines Prozesses und am Ende das Ergebnis. Prozesse lassen sich dort stoppen; Helfer enden mit der Antwort, die man im Chat stoppt. Was fertig ist, verschwindet aus der Liste; Gestopptes und Fehlgeschlagenes bleibt einen Tag stehen.
 
 Im Chat erscheinen die Wächter nicht, damit das Gespräch ruhig bleibt.
