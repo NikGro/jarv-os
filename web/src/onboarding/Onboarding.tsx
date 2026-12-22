@@ -14,6 +14,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import { Providers } from '@/account/Providers';
 import { needsConnection, useAccount } from '@/account/useAccount';
 import { ErrorNote } from '@/components/error-note';
+import { IconButton } from '@/components/icon-button';
 import { Button } from '@/components/ui/button';
 import { Creature } from '@/creature/Creature';
 import { CreatureLookEditor, CreatureNameRow } from '@/creature/CreatureBuilder';
@@ -24,7 +25,13 @@ import { cn } from '@/lib/utils';
 import { MigrationSettings } from '@/migration/MigrationSettings';
 import { HatchingChat } from '@/onboarding/HatchingChat';
 import { Permissions } from '@/onboarding/Permissions';
-import { resumeStep, stepsFor, type OnboardingStep } from '@/onboarding/steps';
+import {
+  nextStep,
+  ONBOARDING_STEPS,
+  previousStep,
+  resumeStep,
+  type OnboardingStep,
+} from '@/onboarding/steps';
 import { navigate } from '@/router';
 import { TimeSettings } from '@/time';
 import { AppearanceSettings, ModeSettings } from '@/views/Settings';
@@ -50,8 +57,9 @@ const explanations: [LucideIcon, MessageKey][] = [
 ];
 
 /** Punkte oben: erledigte Schritte gefüllt, der aktuelle als Pille. */
-function Progress({ steps, index }: { steps: OnboardingStep[]; index: number }) {
+function Progress({ index }: { index: number }) {
   const { t } = useI18n();
+  const steps = ONBOARDING_STEPS;
   return (
     <div
       className="flex items-center gap-1.5"
@@ -99,27 +107,29 @@ function Flow({ initiallyConnected }: { initiallyConnected: boolean }) {
   const creature = objectsOfKind(objects, 'creature')[0];
   const name = creature?.data.name ?? t('app.name');
 
-  // Die Schritte stehen fest, damit sie sich nicht verschieben, sobald ein Anbieter verbunden ist.
-  const [steps] = useState(() => stepsFor(initiallyConnected));
-  const [step, setStep] = useState(() => resumeStep(steps, localStorage.getItem(STEP_KEY)));
+  const connected = account ? !needsConnection(account) : initiallyConnected;
+  const [step, setStep] = useState(() =>
+    resumeStep(localStorage.getItem(STEP_KEY), initiallyConnected),
+  );
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const page = useRef<HTMLElement>(null);
 
-  const index = Math.max(0, steps.indexOf(step));
-  const current = steps[index] ?? 'welcome';
-  const go = (offset: number) => {
-    if (pending || moving) return;
-    const next = steps[index + offset];
-    if (!next) return;
-    localStorage.setItem(STEP_KEY, next);
-    setStep(next);
+  // Geht die Verbindung unterwegs verloren, führt der Weg über das Verbinden.
+  const current = resumeStep(step, connected);
+  const index = ONBOARDING_STEPS.indexOf(current);
+  const previous = previousStep(current);
+  const open = (target: OnboardingStep) => {
+    localStorage.setItem(STEP_KEY, target);
+    setStep(target);
     setError(null);
     page.current?.scrollTo({ top: 0 });
   };
+  const next = () => {
+    open(nextStep(current, connected));
+  };
 
   const finish = () => {
-    if (pending || moving) return;
     setPending(true);
     jarv
       .request('onboarding.finish', {})
@@ -133,14 +143,11 @@ function Flow({ initiallyConnected }: { initiallyConnected: boolean }) {
       });
   };
 
-  const connected = !!account && !needsConnection(account);
   const main = mainConversation(objects);
   const hatching = main && hatchingOf(objects, main.id);
   const hatched = hatching !== undefined && agendaDone(hatching);
   // KI-Anbieter verbinden und das Hatching wollen erledigt sein; überspringen geht trotzdem.
-  const [moving, setMoving] = useState(false);
-  const blocked =
-    (current === 'claude' && !connected) || (current === 'hatching' && connected && !hatched);
+  const blocked = (current === 'claude' && !connected) || (current === 'hatching' && !hatched);
   const finished =
     current === 'done' ||
     (current === 'claude' && connected) ||
@@ -156,13 +163,7 @@ function Flow({ initiallyConnected }: { initiallyConnected: boolean }) {
             title={t('onboarding.welcome.title', { name })}
             text={t('onboarding.welcome.text')}
           />
-          <Button
-            size="lg"
-            className="justify-self-center rounded-full px-8"
-            onClick={() => {
-              go(1);
-            }}
-          >
+          <Button size="lg" className="justify-self-center rounded-full px-8" onClick={next}>
             {t('onboarding.welcome.start')}
             <ArrowRight />
           </Button>
@@ -201,36 +202,10 @@ function Flow({ initiallyConnected }: { initiallyConnected: boolean }) {
       );
       break;
     case 'migration':
-      body = connected ? (
-        <MigrationSettings
-          creatureName={name}
-          onBusy={setMoving}
-          onSkip={() => {
-            go(1);
-          }}
-        />
-      ) : (
-        <div className="grid justify-items-center gap-4 text-center">
-          <p className="text-muted-foreground">{t('migration.needsProvider', { name })}</p>
-          <Button
-            className="rounded-full px-6"
-            onClick={() => {
-              go(-1);
-            }}
-          >
-            {t('migration.connect')}
-          </Button>
-        </div>
-      );
+      body = <MigrationSettings creatureName={name} onNext={next} />;
       break;
     case 'hatching':
-      body = connected ? (
-        <HatchingChat name={name} />
-      ) : (
-        <p className="text-center text-muted-foreground">
-          {t('onboarding.hatching.later', { name })}
-        </p>
-      );
+      body = <HatchingChat name={name} />;
       break;
     case 'time':
       body = <TimeSettings />;
@@ -270,9 +245,21 @@ function Flow({ initiallyConnected }: { initiallyConnected: boolean }) {
       className="flex h-(--app-height) flex-col overflow-y-auto overscroll-contain bg-[radial-gradient(ellipse_at_top,var(--glow),transparent_55%)]"
     >
       <header className="mx-auto flex w-full max-w-2xl items-center justify-between gap-3 px-4 pt-[calc(var(--status-bar)+1.25rem)]">
-        <Progress steps={steps} index={index} />
+        <div className="flex min-h-9 items-center gap-2">
+          {previous && (
+            <IconButton
+              icon={ArrowLeft}
+              label={t('onboarding.back')}
+              size="icon-sm"
+              onClick={() => {
+                open(previous);
+              }}
+            />
+          )}
+          <Progress index={index} />
+        </div>
         <span className="text-xs text-muted-foreground">
-          {t('onboarding.progress', { step: index + 1, total: steps.length })}
+          {t('onboarding.progress', { step: index + 1, total: ONBOARDING_STEPS.length })}
         </span>
       </header>
       {/* Im Hatching füllt das Gespräch die Höhe, damit das Eingabefeld über der Leiste bleibt */}
@@ -295,37 +282,16 @@ function Flow({ initiallyConnected }: { initiallyConnected: boolean }) {
         {body}
         <ErrorNote error={error} className="text-center" />
       </div>
-      {framed && (
+      {/* Der Import bringt seine eigenen Knöpfe mit */}
+      {framed && current !== 'migration' && (
         <footer className="sticky bottom-0 border-t bg-background/95">
-          <div className="mx-auto flex w-full max-w-2xl items-center gap-2 px-4 py-3">
-            <Button
-              variant="ghost"
-              disabled={pending || moving}
-              onClick={() => {
-                go(-1);
-              }}
-            >
-              <ArrowLeft />
-              {t('onboarding.back')}
-            </Button>
-            <span className="flex-1" />
+          <div className="mx-auto flex w-full max-w-2xl items-center justify-end gap-2 px-4 py-3">
             {blocked && (
-              <Button
-                variant="ghost"
-                onClick={() => {
-                  go(1);
-                }}
-              >
+              <Button variant="ghost" onClick={next}>
                 {t('onboarding.skip')}
               </Button>
             )}
-            <Button
-              className="rounded-full px-6"
-              disabled={pending || blocked || moving}
-              onClick={() => {
-                go(1);
-              }}
-            >
+            <Button className="rounded-full px-6" disabled={blocked} onClick={next}>
               {t('onboarding.next')}
               <ArrowRight />
             </Button>

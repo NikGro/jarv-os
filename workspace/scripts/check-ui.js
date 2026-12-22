@@ -67,6 +67,8 @@ try {
       systemRequest,
       accepted,
       summaryCalls = 0,
+      onboarded = true,
+      provider = 'missing',
       releaseHistory;
     await p.routeWebSocket(/.*/, (ws) => {
       wire = ws;
@@ -110,7 +112,7 @@ try {
         }
         const result =
           {
-            'access.current': { onboarded: true, resetRequired: false },
+            'access.current': { onboarded, resetRequired: false },
             'system.status': {
               version: '1.0',
               available: '1.1',
@@ -129,7 +131,7 @@ try {
             'account.provider.finish':
               method === 'account.provider.finish' && !params.cancel && ++deviceChecks === 2,
             'account.status': {
-              state: 'missing',
+              state: provider,
               connected: [],
               limit: limited ? { until: null } : null,
             },
@@ -318,9 +320,12 @@ try {
         await p.getByText('Auch unterwegs erreichbar').waitFor();
       }
       if (route === 'settings/migration' && width === 390) {
+        await p.getByText('Noch offen').click();
         await p.getByText('Kalender neu verbinden').waitFor();
+        await p.getByText('Automationen, erst einmal pausiert').click();
         await p.getByText('Morgenbriefing').click();
         await p.getByText(/Mo, Di um 07:00/).waitFor();
+        await p.getByRole('main').getByText('Skills', { exact: true }).click();
         await p.getByRole('checkbox', { name: 'tee-kochen' }).click();
         await p.getByRole('button', { name: '4 übernehmen' }).click();
         await p.waitForTimeout(100);
@@ -548,6 +553,22 @@ try {
         await p.reload();
         await p.waitForTimeout(800);
       }
+    }
+    if (width === 390) {
+      // Der Import bei der Einrichtung: ohne Menüleiste, und ohne KI-Anbieter nicht erreichbar.
+      onboarded = false;
+      provider = 'working';
+      await p.evaluate(() => localStorage.setItem('jarvos.onboarding.step', 'migration'));
+      await p.reload();
+      await p.getByRole('heading', { name: 'Bringst du jemanden mit?' }).waitFor();
+      await p.getByRole('button', { name: 'Alles übernehmen' }).waitFor();
+      assert.equal(await p.getByRole('navigation').count(), 0);
+      provider = 'missing';
+      await p.reload();
+      await p.getByRole('heading', { name: 'KI-Anbieter' }).waitFor();
+      await p.getByRole('button', { name: 'Später' }).click();
+      await p.getByRole('heading', { name: 'Zeit', exact: true }).first().waitFor();
+      assert.equal(await p.getByRole('button', { name: 'Zurück' }).count(), 0);
     }
     await p.close();
   }

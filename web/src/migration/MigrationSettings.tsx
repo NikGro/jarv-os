@@ -1,6 +1,6 @@
 import type { MoveStatus } from '@jarvos/schema';
+import { ArrowRight, Check, CircleHelp, Copy, FileQuestion, Files } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { CopyButton } from '@/components/copy-button';
 import { ErrorNote } from '@/components/error-note';
 import { Meter } from '@/components/meter';
 import { Section } from '@/components/section';
@@ -9,6 +9,8 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { formatDateTime } from '@/format';
 import { useI18n } from '@/i18n';
 import { useRemote } from '@/jarv';
+import { copyText } from '@/lib/clipboard';
+import { Disclosure } from '@/migration/Disclosure';
 import { MigrationReview } from '@/migration/MigrationReview';
 import { useAction } from '@/useAction';
 import { formatSize } from '@/workspace/paths';
@@ -31,18 +33,40 @@ function usePrompt(info: MoveStatus | undefined): string {
   ].join('\n\n');
 }
 
+/** Der Auftrag zum Kopieren; nachlesen lässt er sich auf Wunsch. */
+function Prompt({ text }: { text: string }) {
+  const { t } = useI18n();
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="grid min-w-0 gap-2">
+      <Button
+        className="justify-self-start"
+        onClick={() => {
+          void copyText(text).then(() => {
+            setCopied(true);
+          });
+        }}
+      >
+        {copied ? <Check /> : <Copy />}
+        {t(copied ? 'common.copied' : 'migration.copy')}
+      </Button>
+      <Disclosure label={t('migration.show')}>
+        <p className="whitespace-pre-wrap wrap-anywhere text-muted-foreground">{text}</p>
+      </Disclosure>
+    </div>
+  );
+}
+
 /**
  * Der Import von einem früheren Assistenten: erst die Übergabe, dann das Einsortieren im
- * Hintergrund und zuletzt die Prüfung. `onSkip` bietet beim Einrichten den Neuanfang an.
+ * Hintergrund und zuletzt die Prüfung. Mit `onNext` ist er ein Schritt der Einrichtung.
  */
 export function MigrationSettings({
   creatureName,
-  onBusy,
-  onSkip,
+  onNext,
 }: {
   creatureName: string;
-  onBusy?: (busy: boolean) => void;
-  onSkip?: () => void;
+  onNext?: () => void;
 }) {
   const { t, locale } = useI18n();
   const { attempt, client, error } = useAction();
@@ -53,12 +77,9 @@ export function MigrationSettings({
   const state = data?.state;
   const open = state === 'waiting' || state === 'receiving';
   const running = open || state === 'sorting';
+  // Bei der Einrichtung geht es nach dem Import weiter; sonst lässt er sich wiederholen.
+  const startable = state === 'idle' || (state === 'done' && !onNext);
 
-  useEffect(() => {
-    onBusy?.(
-      pending || running || state === 'review' || state === 'failed' || (!state && !loadError),
-    );
-  }, [pending, running, state, onBusy, loadError]);
   useEffect(() => {
     if (!running) return;
     const timer = setInterval(reload, 2500);
@@ -92,54 +113,64 @@ export function MigrationSettings({
     : state === 'sorting' || state === 'review' || state === 'failed'
       ? t('migration.step.sort')
       : undefined;
+  const notes = (
+    <>
+      {data?.open && (
+        <li>
+          <Disclosure icon={CircleHelp} label={t('migration.openPoints')}>
+            <p className="whitespace-pre-wrap wrap-anywhere text-muted-foreground">{data.open}</p>
+          </Disclosure>
+        </li>
+      )}
+      {data?.left && data.left.length > 0 && (
+        <li>
+          <Disclosure icon={FileQuestion} label={t('migration.left')} aside={data.left.length}>
+            <p className="wrap-anywhere text-muted-foreground">{data.left.join(', ')}</p>
+          </Disclosure>
+        </li>
+      )}
+    </>
+  );
 
   return (
-    <Section title={step} description={t('migration.hint', { name: creatureName })}>
+    <Section title={step}>
       <div className="grid min-w-0 grid-cols-1 gap-4 text-sm">
         {text && <p role="status">{text}</p>}
 
-        {(state === 'idle' || state === 'done') && (
-          <label className="flex items-center gap-2.5">
-            <Checkbox
-              checked={chats}
-              onCheckedChange={(checked) => {
-                setChats(checked === true);
-              }}
-            />
-            {t('migration.chats')}
-          </label>
+        {startable && (
+          <>
+            <label className="flex items-center gap-2.5">
+              <Checkbox
+                checked={chats}
+                onCheckedChange={(checked) => {
+                  setChats(checked === true);
+                }}
+              />
+              {t('migration.chats')}
+            </label>
+            <p className="text-xs text-muted-foreground">{t('migration.hint')}</p>
+          </>
         )}
 
         {open && !data?.online && (
           <p className="text-muted-foreground">{t('migration.connecting')}</p>
         )}
-        {prompt && (
-          <div className="relative min-w-0">
-            <pre className="max-h-64 overflow-auto rounded-xl bg-muted p-3 pr-12 font-sans text-sm whitespace-pre-wrap wrap-anywhere">
-              {prompt}
-            </pre>
-            <div className="absolute top-1 right-1">
-              <CopyButton text={prompt} label={t('common.copy')} />
-            </div>
-          </div>
-        )}
+        {prompt && <Prompt text={prompt} />}
         {open && data && data.files.length > 0 && (
-          <details>
-            <summary className="cursor-pointer">
-              {t('migration.files', {
-                count: data.files.length,
-                size: formatSize(data.bytes, locale),
-              })}
-            </summary>
-            <ul className="mt-2 max-h-48 overflow-auto rounded-xl bg-muted p-3 wrap-anywhere">
+          <Disclosure
+            icon={Files}
+            label={t('migration.files', { count: data.files.length })}
+            aside={formatSize(data.bytes, locale)}
+          >
+            <ul className="max-h-48 overflow-auto wrap-anywhere text-muted-foreground">
               {data.files.map((name) => (
                 <li key={name}>{name}</li>
               ))}
             </ul>
-          </details>
+          </Disclosure>
         )}
         {data?.expires && (
-          <p className="text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             {t('migration.expires', { time: formatDateTime(data.expires, locale) })}
           </p>
         )}
@@ -148,21 +179,7 @@ export function MigrationSettings({
           <Meter label={t('migration.progress')} value={(data?.progress ?? 0) * 100} />
         )}
 
-        {data?.open && (
-          <div className="grid gap-1 rounded-xl bg-muted p-3">
-            <strong className="font-medium">{t('migration.openPoints')}</strong>
-            <p className="whitespace-pre-wrap wrap-anywhere">{data.open}</p>
-          </div>
-        )}
-        {data?.left && data.left.length > 0 && (
-          <details>
-            <summary className="cursor-pointer">
-              {t('migration.left', { count: data.left.length })}
-            </summary>
-            <p className="mt-2 text-muted-foreground wrap-anywhere">{data.left.join(', ')}</p>
-          </details>
-        )}
-        {state === 'review' && data?.review && (
+        {state === 'review' && data?.review ? (
           <MigrationReview
             key={data.review.id}
             review={data.review}
@@ -171,11 +188,15 @@ export function MigrationSettings({
               const id = data.review?.id ?? '';
               void act(() => client.request('migration.review', { id, accept }));
             }}
-          />
+          >
+            {notes}
+          </MigrationReview>
+        ) : (
+          <ul className="grid min-w-0 divide-y empty:hidden">{notes}</ul>
         )}
 
         <div className="flex flex-wrap gap-2 empty:hidden">
-          {(state === 'idle' || state === 'done') && (
+          {startable && (
             <Button
               disabled={pending}
               variant={state === 'done' ? 'secondary' : 'default'}
@@ -184,9 +205,15 @@ export function MigrationSettings({
               {t('migration.open')}
             </Button>
           )}
-          {onSkip && (state === 'idle' || state === 'unavailable') && (
-            <Button variant="secondary" disabled={pending} onClick={onSkip}>
+          {onNext && (state === 'idle' || state === 'unavailable' || (!state && loadError)) && (
+            <Button variant="secondary" disabled={pending} onClick={onNext}>
               {t('migration.fresh')}
+            </Button>
+          )}
+          {onNext && state === 'done' && (
+            <Button onClick={onNext}>
+              {t('onboarding.next')}
+              <ArrowRight />
             </Button>
           )}
           {((open && data && data.files.length > 0) || state === 'failed') && (
@@ -200,7 +227,7 @@ export function MigrationSettings({
           {(running || state === 'failed') && (
             <Button
               disabled={pending}
-              variant="secondary"
+              variant="ghost"
               onClick={() => {
                 if (!data?.files.length || window.confirm(t('migration.confirm')))
                   void act(() => client.request('migration.cancel', {}));

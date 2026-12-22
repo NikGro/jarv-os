@@ -1,12 +1,21 @@
 import type { MoveChange, MoveStatus } from '@jarvos/schema';
-import { useState } from 'react';
+import { Blocks, Brain, MessagesSquare, NotebookText, Zap, type LucideIcon } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { useI18n } from '@/i18n';
+import { Disclosure } from '@/migration/Disclosure';
 import { describeRepeat } from '@/views/Triggers';
 
-const GROUPS = ['memory', 'skill', 'trigger', 'note', 'journal'] as const;
-type Group = (typeof GROUPS)[number];
+type Group = 'memory' | 'skill' | 'trigger' | 'note' | 'journal';
+
+const groups: [Group, LucideIcon][] = [
+  ['memory', Brain],
+  ['skill', Blocks],
+  ['trigger', Zap],
+  ['note', NotebookText],
+  ['journal', MessagesSquare],
+];
 
 function groupOf({ kind }: MoveChange): Group {
   return kind === 'user' || kind === 'character' ? 'memory' : kind;
@@ -50,18 +59,17 @@ function useDescribe(): (change: MoveChange) => { title: string; body: string } 
   };
 }
 
-const pre =
-  'max-h-64 overflow-auto rounded-xl bg-muted p-3 font-sans whitespace-pre-wrap wrap-anywhere';
-
-/** Die Vorschläge des Helfers nach Art, alle vorausgewählt; übernommen wird in einem Schritt. */
+/** Die Vorschläge nach Art zusammengefasst, alle ausgewählt; `children` sind weitere Zeilen. */
 export function MigrationReview({
   review,
   pending,
   onAccept,
+  children,
 }: {
   review: NonNullable<MoveStatus['review']>;
   pending: boolean;
   onAccept: (accept: number[]) => void;
+  children: ReactNode;
 }) {
   const { t } = useI18n();
   const describe = useDescribe();
@@ -70,46 +78,59 @@ export function MigrationReview({
   const accepted = items.filter(({ index }) => !excluded.has(index)).map(({ index }) => index);
 
   return (
-    <div className="grid min-w-0 gap-5">
+    <>
       {review.changed && <p className="text-warning">{t('migration.changed')}</p>}
-      {GROUPS.map((group) => {
-        const members = items.filter(({ change }) => groupOf(change) === group);
-        if (members.length === 0) return null;
-        return (
-          <section key={group} className="grid min-w-0 gap-2">
-            <h3 className="font-medium">{t(`migration.kind.${group}`)}</h3>
-            <ul className="grid min-w-0 divide-y rounded-2xl border">
-              {members.map(({ change, index, title, body }) => (
-                <li key={index} className="flex min-w-0 items-start gap-3 p-3">
-                  <Checkbox
-                    aria-label={title}
-                    checked={!excluded.has(index)}
-                    disabled={pending}
-                    onCheckedChange={(checked) => {
-                      const next = new Set(excluded);
-                      if (checked === true) next.delete(index);
-                      else next.add(index);
-                      setExcluded(next);
-                    }}
-                  />
-                  <details className="min-w-0 flex-1">
-                    <summary className="cursor-pointer wrap-anywhere">{title}</summary>
-                    <div className="mt-2 grid min-w-0 gap-2">
-                      <pre className={pre}>{body}</pre>
-                      {'previous' in change && change.previous && (
-                        <>
-                          <span className="text-muted-foreground">{t('migration.previous')}</span>
-                          <pre className={pre}>{change.previous}</pre>
-                        </>
-                      )}
-                    </div>
-                  </details>
-                </li>
-              ))}
-            </ul>
-          </section>
-        );
-      })}
+      <ul className="grid min-w-0 divide-y empty:hidden">
+        {groups.map(([group, icon]) => {
+          const members = items.filter(({ change }) => groupOf(change) === group);
+          if (members.length === 0) return null;
+          const chosen = members.filter(({ index }) => !excluded.has(index)).length;
+          return (
+            <li key={group}>
+              <Disclosure
+                icon={icon}
+                label={t(`migration.kind.${group}`)}
+                aside={
+                  chosen === members.length
+                    ? chosen
+                    : t('migration.chosen', { count: chosen, total: members.length })
+                }
+              >
+                <ul className="grid min-w-0">
+                  {members.map(({ change, index, title, body }) => (
+                    <li key={index} className="flex min-w-0 items-start gap-3">
+                      <Checkbox
+                        className="mt-3"
+                        aria-label={title}
+                        checked={!excluded.has(index)}
+                        disabled={pending}
+                        onCheckedChange={(checked) => {
+                          const next = new Set(excluded);
+                          if (checked === true) next.delete(index);
+                          else next.add(index);
+                          setExcluded(next);
+                        }}
+                      />
+                      <Disclosure label={title}>
+                        <div className="grid max-h-72 min-w-0 gap-3 overflow-auto whitespace-pre-wrap wrap-anywhere text-muted-foreground">
+                          <p>{body}</p>
+                          {'previous' in change && change.previous && (
+                            <p>
+                              <span className="font-medium">{t('migration.previous')}</span>
+                              {`\n${change.previous}`}
+                            </p>
+                          )}
+                        </div>
+                      </Disclosure>
+                    </li>
+                  ))}
+                </ul>
+              </Disclosure>
+            </li>
+          );
+        })}
+        {children}
+      </ul>
       <div className="flex flex-wrap gap-2">
         {accepted.length > 0 && (
           <Button
@@ -118,19 +139,21 @@ export function MigrationReview({
               onAccept(accepted);
             }}
           >
-            {t('migration.apply', { count: accepted.length })}
+            {accepted.length === items.length
+              ? t('migration.applyAll')
+              : t('migration.apply', { count: accepted.length })}
           </Button>
         )}
         <Button
-          variant="secondary"
+          variant={accepted.length > 0 ? 'ghost' : 'default'}
           disabled={pending}
           onClick={() => {
-            if (review.changes.length === 0 || window.confirm(t('migration.confirm'))) onAccept([]);
+            if (items.length === 0 || window.confirm(t('migration.confirm'))) onAccept([]);
           }}
         >
-          {t('migration.discard')}
+          {t(items.length === 0 ? 'migration.close' : 'migration.discard')}
         </Button>
       </div>
-    </div>
+    </>
   );
 }
