@@ -9,18 +9,8 @@ import {
 } from '@jarvos/schema';
 import type { Access } from './access.js';
 import { authenticate } from './auth.js';
+import { readBody } from './body.js';
 import { SpeechError, type Speech } from './speech.js';
-
-async function readBody(request: IncomingMessage, limit: number): Promise<Buffer | null> {
-  const chunks: Buffer[] = [];
-  let size = 0;
-  for await (const chunk of request as AsyncIterable<Buffer>) {
-    size += chunk.length;
-    if (size > limit) return null;
-    chunks.push(chunk);
-  }
-  return Buffer.concat(chunks);
-}
 
 function sendJson(response: ServerResponse, status: number, body: unknown): void {
   response.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body));

@@ -1,7 +1,7 @@
 import { once } from 'node:events';
 import { existsSync, mkdtempSync } from 'node:fs';
 import { createServer, type Server as HttpServer } from 'node:http';
-import { createServer as createTcpServer, type AddressInfo, type Server } from 'node:net';
+import { connect, createServer as createTcpServer, type AddressInfo, type Server } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createRelayServer } from '@jarvos/relay/server';
@@ -201,13 +201,23 @@ it('übersteht große Anfragen, die der Core ablehnt', async () => {
   const { address, remote } = await startCore();
   const key = new URL(remote.status(`http://${address}`).link ?? '').searchParams.get('k') ?? '';
   const app = await startApp(`ws://${address}/tunnel`, fromBase64Url(key));
-  const upload = await fetch(`http://${app}/auth/login`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: Buffer.alloc(4 * STREAM_WINDOW),
+  const socket = connect(Number(app.split(':')[1]), '127.0.0.1');
+  cleanups.push(() => socket.destroy());
+  let received = '';
+  socket.on('data', (data) => {
+    received += data.toString();
   });
-  expect(upload.status).toBe(400);
-  expect((await fetch(`http://${app}/health`)).status).toBe(200);
+  const size = 4 * STREAM_WINDOW;
+  socket.write(
+    'POST /auth/login HTTP/1.1\r\nHost: jarv\r\nContent-Type: application/json\r\n' +
+      `Content-Length: ${String(size)}\r\n\r\n`,
+  );
+  socket.write(Buffer.alloc(size));
+  // Dieselbe Verbindung trägt danach die nächste Anfrage.
+  socket.write('GET /health HTTP/1.1\r\nHost: jarv\r\n\r\n');
+  await vi.waitFor(() => {
+    expect(received).toMatch(/^HTTP\/1\.1 400 .*HTTP\/1\.1 200 /s);
+  });
 });
 
 it('behält den Geräteschlüssel über einen Neustart', () => {

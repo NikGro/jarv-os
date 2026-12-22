@@ -7,6 +7,7 @@ import {
   type LoginResponse,
 } from '@jarvos/schema';
 import { AccessError, ThrottledError, type Access, type Device, type Session } from './access.js';
+import { readBody } from './body.js';
 
 export const AUTH_PATH = '/auth';
 const MAX_BODY = 4096;
@@ -113,15 +114,10 @@ async function readJson(request: IncomingMessage): Promise<unknown> {
   if (!request.headers['content-type']?.startsWith('application/json')) {
     throw new AccessError('Erwartet wird JSON.');
   }
-  const chunks: Buffer[] = [];
-  let size = 0;
-  for await (const chunk of request as AsyncIterable<Buffer>) {
-    size += chunk.length;
-    if (size > MAX_BODY) throw new AccessError('Anfrage zu groß.');
-    chunks.push(chunk);
-  }
+  const body = await readBody(request, MAX_BODY);
+  if (!body) throw new AccessError('Anfrage zu groß.');
   try {
-    return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    return JSON.parse(body.toString('utf8'));
   } catch {
     throw new AccessError('Ungültiges JSON.');
   }

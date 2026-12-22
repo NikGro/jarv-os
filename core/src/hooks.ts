@@ -1,4 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { readBody } from './body.js';
 import type { WebhookResult } from './proactive.js';
 
 const MAX_BODY = 64 * 1024;
@@ -11,17 +12,6 @@ const statuses: Record<WebhookResult, number> = {
   not_found: 404,
   disabled: 409,
 };
-
-async function readText(request: IncomingMessage): Promise<string | null> {
-  const chunks: Buffer[] = [];
-  let size = 0;
-  for await (const chunk of request as AsyncIterable<Buffer>) {
-    size += chunk.length;
-    if (size > MAX_BODY) return null;
-    chunks.push(chunk);
-  }
-  return Buffer.concat(chunks).toString('utf8');
-}
 
 /**
  * Beantwortet `POST /hooks/<id>`. Der Schlüssel kommt als `Authorization: Bearer`,
@@ -51,10 +41,10 @@ export function handleHooks(
       : null) ??
     url.searchParams.get('key') ??
     '';
-  void readText(request).then(
+  void readBody(request, MAX_BODY).then(
     (payload) => {
       if (payload === null) reply(413);
-      else reply(statuses[handler(id, key, payload)]);
+      else reply(statuses[handler(id, key, payload.toString('utf8'))]);
     },
     () => {
       reply(400);

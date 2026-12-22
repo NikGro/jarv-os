@@ -50,9 +50,10 @@ async function readJson(request: IncomingMessage): Promise<Record<string, unknow
   let size = 0;
   for await (const chunk of request as AsyncIterable<Buffer>) {
     size += chunk.length;
-    if (size > MAX_BODY) throw new RequestError(413, 'Anfrage zu groß.');
-    chunks.push(chunk);
+    // Auch eine zu große Anfrage wird bis zum Ende gelesen, sonst bliebe die Verbindung blockiert.
+    if (size <= MAX_BODY) chunks.push(chunk);
   }
+  if (size > MAX_BODY) throw new RequestError(413, 'Anfrage zu groß.');
   try {
     const value: unknown = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
     if (typeof value !== 'object' || value === null) throw new Error();
