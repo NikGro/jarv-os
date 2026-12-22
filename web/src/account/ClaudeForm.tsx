@@ -1,49 +1,16 @@
-import { ApiAccount, ProviderPicker } from './ApiAccount';
-import type { AccountState, AccountStatus, UsageWindow } from '@jarvos/schema';
 import { useEffect, useState, type SubmitEvent } from 'react';
-import { ExternalLink, Eye, EyeOff, Loader2, LogIn, RotateCcw, Unplug } from 'lucide-react';
-import { ConfirmButton } from '@/components/confirm-button';
+import { ExternalLink, Eye, EyeOff, Loader2, LogIn, RotateCcw } from 'lucide-react';
 import { CopyButton } from '@/components/copy-button';
 import { ErrorNote } from '@/components/error-note';
-import { Meter } from '@/components/meter';
-import { Section } from '@/components/section';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { formatDateTime } from '@/format';
 import { useI18n } from '@/i18n';
-import { useClient, useJarvState, useRemote } from '@/jarv';
+import { useClient, useJarvState } from '@/jarv';
 
 const SETUP_COMMAND = 'claude setup-token';
-const TOKEN_ENV = 'CLAUDE_CODE_OAUTH_TOKEN';
-
-/** Zustand des Claude-Kontos, live gehalten über Änderungsmeldungen des Cores. */
-export function useAccount(): AccountStatus | undefined {
-  return useRemote('account.status', {}, 'account').data;
-}
-
-/** Ob der Agent sicher nicht antworten kann und der Nutzer zuerst verbinden muss. */
-export function needsConnection(account: AccountStatus | undefined): boolean {
-  return account?.state === 'missing' || account?.state === 'rejected';
-}
-
-export function AccountBadge({ state }: { state: AccountState }) {
-  const { t } = useI18n();
-  const tone: Record<AccountState, string> = {
-    working: 'bg-success/15 text-success',
-    unchecked: 'bg-warning/15 text-warning',
-    missing: 'bg-muted text-muted-foreground',
-    rejected: 'bg-destructive/15 text-destructive',
-  };
-  return (
-    <Badge variant="secondary" className={tone[state]}>
-      {t(`account.state.${state}`)}
-    </Badge>
-  );
-}
 
 /** Fallback: das Token aus `claude setup-token` auf einem anderen Rechner selbst einfügen. */
-function TokenForm({ onConnected }: { onConnected?: (() => void) | undefined }) {
+function TokenForm() {
   const { t } = useI18n();
   const jarv = useClient();
   const { status } = useJarvState();
@@ -60,7 +27,6 @@ function TokenForm({ onConnected }: { onConnected?: (() => void) | undefined }) 
       .request('account.connect', { token })
       .then(() => {
         setToken('');
-        onConnected?.();
       })
       .catch((e: unknown) => {
         setError(e instanceof Error ? e.message : String(e));
@@ -127,7 +93,7 @@ type LoginStep = { step: 'idle' } | { step: 'starting' } | { step: 'code'; url: 
  * Anmeldung per Knopf: Der Core startet `claude setup-token` im Hintergrund, die Person
  * meldet sich bei Claude an und fügt den Code ein, den Claude danach zeigt.
  */
-function LoginFlow({ onConnected }: { onConnected?: (() => void) | undefined }) {
+function LoginFlow() {
   const { t } = useI18n();
   const jarv = useClient();
   const { status } = useJarvState();
@@ -176,7 +142,6 @@ function LoginFlow({ onConnected }: { onConnected?: (() => void) | undefined }) 
       .request('account.login.finish', { code })
       .then(() => {
         setLogin({ step: 'idle' });
-        onConnected?.();
       })
       .catch((e: unknown) => {
         // Claude Code beendet sich nach einem Fehler; eine neue Anmeldung braucht einen neuen Link
@@ -269,19 +234,12 @@ function StepNumber({ value }: { value: number }) {
 }
 
 /** Verbinden mit Claude: per Knopf, wahlweise mit einem selbst erzeugten Token. */
-export function ConnectForm({ onConnected }: { onConnected?: () => void }) {
-  return (
-    <ProviderPicker onConnected={onConnected}>
-      <ClaudeForm onConnected={onConnected} />
-    </ProviderPicker>
-  );
-}
-function ClaudeForm({ onConnected }: { onConnected?: (() => void) | undefined }) {
+export function ClaudeForm() {
   const { t } = useI18n();
   const [manual, setManual] = useState(false);
   return (
     <div className="grid gap-3">
-      {manual ? <TokenForm onConnected={onConnected} /> : <LoginFlow onConnected={onConnected} />}
+      {manual ? <TokenForm /> : <LoginFlow />}
       <p className="text-xs text-muted-foreground">{t('account.privacy')}</p>
       <Button
         type="button"
@@ -294,164 +252,5 @@ function ClaudeForm({ onConnected }: { onConnected?: (() => void) | undefined })
         {manual ? t('account.guided') : t('account.manual')}
       </Button>
     </div>
-  );
-}
-
-/** Ab diesem Anteil wird ein Kontingent als knapp hervorgehoben. */
-const USAGE_WARNING_PERCENT = 80;
-
-/**
- * Wie viel von den Kontingenten des Abos verbraucht ist und wann sie wieder frei werden.
- * Nennt Claude keine Zahlen, bleibt der Bereich weg.
- */
-function UsageWindows() {
-  const { t, locale } = useI18n();
-  const windows = useRemote('account.usage', {}, 'account').data;
-  if (!windows?.length) return null;
-  const label = (window: UsageWindow) =>
-    window.kind === 'model'
-      ? t('account.usage.model', { model: window.label ?? '' })
-      : t(`account.usage.${window.kind}`);
-  return (
-    <div className="grid gap-3">
-      <h3 className="text-sm font-medium">{t('account.usage.title')}</h3>
-      {windows.map((window) => (
-        <Meter
-          key={`${window.kind}-${window.label ?? ''}`}
-          label={label(window)}
-          value={window.utilization}
-          hint={
-            window.resetsAt &&
-            t('account.usage.resets', { time: formatDateTime(window.resetsAt, locale) })
-          }
-          className={
-            window.utilization >= 100
-              ? 'bg-destructive'
-              : window.utilization >= USAGE_WARNING_PERCENT
-                ? 'bg-warning'
-                : undefined
-          }
-        />
-      ))}
-    </div>
-  );
-}
-
-/** Verbundenes Konto: Herkunft, letzte erfolgreiche Anfrage, prüfen, ersetzen, trennen. */
-function ConnectedAccount({ account }: { account: AccountStatus }) {
-  const { t, locale } = useI18n();
-  const jarv = useClient();
-  const [replacing, setReplacing] = useState(false);
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const run = (method: 'account.check' | 'account.disconnect') => {
-    setPending(true);
-    setError(null);
-    jarv
-      .request(method, {})
-      .catch((e: unknown) => {
-        setError(e instanceof Error ? e.message : String(e));
-      })
-      .finally(() => {
-        setPending(false);
-      });
-  };
-
-  if (replacing) {
-    return (
-      <>
-        <ConnectForm
-          onConnected={() => {
-            setReplacing(false);
-          }}
-        />
-        <Button
-          variant="link"
-          className="h-auto justify-self-start p-0"
-          onClick={() => {
-            setReplacing(false);
-          }}
-        >
-          {t('common.back')}
-        </Button>
-      </>
-    );
-  }
-
-  return (
-    <div className="grid gap-3">
-      <p className="text-sm text-muted-foreground">
-        {account.source === 'env'
-          ? t('account.source.env', { variable: TOKEN_ENV })
-          : t('account.source.stored')}
-        {account.lastOkAt && (
-          <> {t('account.last_ok', { time: formatDateTime(account.lastOkAt, locale) })}</>
-        )}
-      </p>
-      <div className="flex flex-wrap gap-2">
-        <Button
-          variant="secondary"
-          disabled={pending}
-          onClick={() => {
-            run('account.check');
-          }}
-        >
-          {pending ? t('account.checking') : t('account.check')}
-        </Button>
-        <Button
-          variant="secondary"
-          onClick={() => {
-            setReplacing(true);
-          }}
-        >
-          {t('api.change')}
-        </Button>
-        {account.source === 'stored' && (
-          <ConfirmButton
-            icon={Unplug}
-            showLabel
-            label={t('account.disconnect')}
-            confirmLabel={t('account.confirm_disconnect')}
-            onConfirm={() => {
-              run('account.disconnect');
-            }}
-          />
-        )}
-      </div>
-      <ErrorNote error={error} />
-      <UsageWindows />
-    </div>
-  );
-}
-
-/** Bereich in den Einstellungen. */
-export function AccountSettings() {
-  const { t } = useI18n();
-  const account = useAccount();
-  if (account?.provider)
-    return (
-      <Section>
-        <ApiAccount
-          key={JSON.stringify([account.provider, account.model, account.login])}
-          account={account}
-        >
-          <ClaudeForm />
-        </ApiAccount>
-        {account.login === 'chatgpt' && <UsageWindows />}
-      </Section>
-    );
-  return (
-    <Section>
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <span className="font-medium">{needsConnection(account) ? t('api.choose') : 'Claude'}</span>
-        {account && <AccountBadge state={account.state} />}
-      </div>
-      {account?.state === 'rejected' && (
-        <p className="text-sm text-destructive">{t('account.rejected_hint')}</p>
-      )}
-      {account &&
-        (needsConnection(account) ? <ConnectForm /> : <ConnectedAccount account={account} />)}
-    </Section>
   );
 }

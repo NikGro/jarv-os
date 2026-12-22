@@ -31,7 +31,6 @@ export function Workspace({ param, creatureName }: { param: string | null; creat
   return (
     <Page wide>
       <PageHeader title={t('workspace.title')} />
-      <p className="-mt-2 text-muted-foreground">{t('workspace.hint', { name: creatureName })}</p>
       <TabLinks
         label={t('workspace.title')}
         tabs={WORKSPACE_TABS.map((id) => ({

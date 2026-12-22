@@ -23,17 +23,17 @@ export function useChatScroll(conversationId: string | undefined, targetId?: str
     element?.scrollTo({ top: element.scrollHeight, behavior });
   }, []);
 
-  // The unmasked history runs behind the entire header and composer. Their actual
-  // heights include the optional creature, notices and multi-line drafts.
+  // Der Verlauf läuft hinter Kopf und Eingabefeld durch. Gemessen wird ihre wirkliche Höhe,
+  // mit Wesen, Hinweisen und mehrzeiligem Text.
   useLayoutEffect(() => {
     const top = header.current;
     const bottom = footer.current;
     const frame = viewport.current;
     if (!top || !bottom || !frame) return;
     const measure = () => {
-      frame.style.setProperty('--under-header', String(top.getBoundingClientRect().height) + 'px');
+      frame.style.setProperty('--under-top', String(top.getBoundingClientRect().height) + 'px');
       frame.style.setProperty(
-        '--under-composer',
+        '--under-bottom',
         String(bottom.getBoundingClientRect().height) + 'px',
       );
       if (follow.current) scrollToBottom('auto');

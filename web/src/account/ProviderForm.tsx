@@ -1,10 +1,8 @@
-import { useEffectEvent, useEffect, useRef, useState, type ReactNode } from 'react';
-import { ExternalLink, Unplug } from 'lucide-react';
-import type { AccountStatus, LoginChallenge } from '@jarvos/schema';
+import { useEffect, useRef, useState } from 'react';
+import { ExternalLink } from 'lucide-react';
+import type { LoginChallenge } from '@jarvos/schema';
 import { Button } from '@/components/ui/button';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { CopyButton } from '@/components/copy-button';
-import { ConfirmButton } from '@/components/confirm-button';
 import { Input } from '@/components/ui/input';
 import { Field } from '@/components/field';
 import { ErrorNote } from '@/components/error-note';
@@ -12,122 +10,26 @@ import { useI18n } from '@/i18n';
 import { useJarvState } from '@/jarv';
 import { useAction } from '@/useAction';
 
-type Provider = 'openai' | 'gemini';
-export function ProviderPicker({
-  children,
-  initial = 'claude',
-  onConnected,
-}: {
-  children: ReactNode;
-  onConnected?: (() => void) | undefined;
-  initial?: Provider | 'claude';
-}) {
-  const { t } = useI18n();
-  return (
-    <Tabs defaultValue={initial} className="min-w-0 gap-4">
-      <TabsList
-        aria-label={t('settings.section.claude')}
-        className="grid w-full auto-cols-fr grid-flow-col gap-0.5"
-      >
-        {children && (
-          <TabsTrigger className="px-1" value="claude">
-            Claude
-          </TabsTrigger>
-        )}
-        <TabsTrigger className="px-1" value="openai">
-          ChatGPT
-        </TabsTrigger>
-        <TabsTrigger className="px-1" value="gemini">
-          Gemini
-        </TabsTrigger>
-      </TabsList>
-      {children && <TabsContent value="claude">{children}</TabsContent>}
-      {(['openai', 'gemini'] as const).map((provider) => (
-        <TabsContent value={provider} key={provider}>
-          <ProviderForm provider={provider} onConnected={onConnected} />
-        </TabsContent>
-      ))}
-    </Tabs>
-  );
-}
+export type ApiProvider = 'openai' | 'gemini';
 
-export function ApiAccount({ account, children }: { account: AccountStatus; children: ReactNode }) {
+/** Verbinden mit ChatGPT oder Gemini: per Anmeldung oder mit einem API-Schlüssel. */
+export function ProviderForm({ provider }: { provider: ApiProvider }) {
   const { t } = useI18n();
   const { attempt, client, error } = useAction();
-  const [change, setChange] = useState(false);
-  const label =
-    account.login === 'chatgpt'
-      ? 'ChatGPT'
-      : account.login === 'google'
-        ? 'Google Gemini'
-        : account.provider === 'openai'
-          ? 'OpenAI API'
-          : 'Gemini API';
-  return (
-    <div className="grid min-w-0 gap-4">
-      <h3 className="font-medium [overflow-wrap:anywhere]">
-        {label} · {account.model}
-      </h3>
-      {account.state === 'rejected' && (
-        <p className="text-sm text-destructive">{t('api.rejected')}</p>
-      )}
-      <div className="flex flex-wrap gap-2">
-        <Button
-          variant="secondary"
-          onClick={() => {
-            setChange(!change);
-          }}
-        >
-          {t(change ? 'common.cancel' : 'api.change')}
-        </Button>
-        <ConfirmButton
-          icon={Unplug}
-          showLabel
-          label={t(account.claudeAvailable ? 'api.returnClaude' : 'api.disconnect')}
-          confirmLabel={t('account.confirm_disconnect')}
-          onConfirm={() => {
-            void attempt(() => client.request('account.api', null));
-          }}
-        />
-      </div>
-      <ErrorNote error={error} />
-      {change && account.provider && (
-        <ProviderPicker
-          initial={account.provider}
-          onConnected={() => {
-            setChange(false);
-          }}
-        >
-          {children}
-        </ProviderPicker>
-      )}
-    </div>
-  );
-}
-
-function ProviderForm({
-  provider,
-  onConnected,
-}: {
-  provider: Provider;
-  onConnected: (() => void) | undefined;
-}) {
-  const { t } = useI18n();
-  const { attempt, client, error } = useAction();
-  const [keyMode, setKeyMode] = useState(false);
   const [busy, setBusy] = useState(false);
   const [challenge, setChallenge] = useState<LoginChallenge | null>(null);
   const [waiting, setWaiting] = useState(false);
   const chat = provider === 'openai';
+  // Bei Google braucht die Anmeldung ein eigenes Cloud-Projekt, der Schlüssel ist dort der kurze Weg.
+  const [keyMode, setKeyMode] = useState(!chat);
   const google = !chat && !keyMode;
   const redirect = location.origin + '/connect/gemini';
   const secure =
     location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname);
   const { status } = useJarvState();
   const checking = useRef(false);
-  const connected = useEffectEvent(() => onConnected?.());
-  // Only the tab that initiated device authorization can complete this challenge.
-  // Pause in the background and resume when returning from OpenAI or reconnecting.
+  // Nur die Seite, die die Anmeldung begonnen hat, kann sie abschließen. Im Hintergrund ruht die
+  // Abfrage und läuft weiter, sobald die Person von OpenAI zurückkommt.
   useEffect(() => {
     if (!chat || !challenge || status !== 'online' || busy) return;
     let active = true;
@@ -140,7 +42,6 @@ function ProviderForm({
       checking.current = false;
       if (!active || ok === false) return;
       setChallenge(null);
-      if (ok) connected();
     };
     const resume = () => {
       void poll();
@@ -161,7 +62,6 @@ function ProviderForm({
     );
     setWaiting(!cancel && ok === false);
     if (cancel || ok === undefined || ok) setChallenge(null);
-    if (ok) onConnected?.();
     setBusy(false);
   };
   if (challenge)
@@ -234,8 +134,7 @@ function ProviderForm({
           if (keyMode) {
             void attempt(() =>
               client.request('account.api', { provider, key: value('key'), ...models }),
-            ).then((result) => {
-              if (result) onConnected?.();
+            ).then(() => {
               setBusy(false);
             });
           } else {
@@ -298,21 +197,22 @@ function ProviderForm({
           </>
         )}
         {(keyMode || google) && (
-          <>
-            <Field label={t('api.model')}>
-              <Input name="model" defaultValue={chat ? 'gpt-4.1' : 'gemini-3.8-flash'} required />
-            </Field>
-            <Field label={t('api.fast')}>
-              <Input
-                name="fast"
-                defaultValue={chat ? 'gpt-4.1-mini' : 'gemini-3.5-flash-lite'}
-                required
-              />
-            </Field>
-          </>
+          <details className="rounded-xl bg-muted/60 px-3 py-2">
+            <summary className="cursor-pointer text-sm text-muted-foreground">
+              {t('settings.models.title')}
+            </summary>
+            <div className="grid gap-3 py-2">
+              <Field label={t('api.model')}>
+                <Input name="model" defaultValue={chat ? 'gpt-4.1' : 'gemini-3.8-flash'} />
+              </Field>
+              <Field label={t('api.fast')}>
+                <Input name="fast" defaultValue={chat ? 'gpt-4.1-mini' : 'gemini-3.5-flash-lite'} />
+              </Field>
+            </div>
+          </details>
         )}
         <label className="flex items-start gap-2 text-sm text-muted-foreground">
-          <input type="checkbox" required className="mt-1 shrink-0" />
+          <input type="checkbox" required className="mt-1 shrink-0 accent-primary" />
           {chat && !keyMode
             ? t('api.chatConsent')
             : t('api.cost', { provider: chat ? 'OpenAI' : 'Google Gemini' })}

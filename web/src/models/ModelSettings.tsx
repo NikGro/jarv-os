@@ -1,4 +1,4 @@
-import { useAccount } from '@/account';
+import { useAccount } from '@/account/useAccount';
 import { CLAUDE_MODELS, ClaudeModel, type ModelRole } from '@jarvos/schema';
 import { ErrorNote } from '@/components/error-note';
 import { Section } from '@/components/section';

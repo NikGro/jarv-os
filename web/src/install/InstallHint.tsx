@@ -15,7 +15,7 @@ export function InstallHint() {
   return (
     <div
       role="status"
-      className="flex items-center gap-2.5 rounded-2xl border bg-card/70 px-4 py-2 text-sm"
+      className="flex items-center gap-2.5 rounded-2xl border bg-card/70 py-0.5 pr-1 pl-4 text-xs md:text-sm"
     >
       {offer === 'prompt' ? (
         <Download className="size-4 shrink-0 text-primary" aria-hidden="true" />

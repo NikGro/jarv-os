@@ -11,9 +11,9 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
-import { ConnectForm, needsConnection, useAccount } from '@/account';
+import { Providers } from '@/account/Providers';
+import { needsConnection, useAccount } from '@/account/useAccount';
 import { ErrorNote } from '@/components/error-note';
-import { Section } from '@/components/section';
 import { Button } from '@/components/ui/button';
 import { Creature } from '@/creature/Creature';
 import { CreatureLookEditor, CreatureNameRow } from '@/creature/CreatureBuilder';
@@ -190,9 +190,7 @@ function Flow({ id, initiallyConnected }: { id: string; initiallyConnected: bool
           {t('onboarding.claude.done')}
         </p>
       ) : (
-        <Section>
-          <ConnectForm />
-        </Section>
+        <Providers />
       );
       break;
     case 'creature':

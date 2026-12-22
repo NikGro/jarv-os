@@ -1,6 +1,6 @@
 import { Hourglass } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { useAccount } from '@/account';
+import { useAccount } from '@/account/useAccount';
 import { formatDateTime, formatTime, isoDate } from '@/format';
 import { useI18n } from '@/i18n';
 

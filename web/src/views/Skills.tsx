@@ -1,4 +1,4 @@
-import { Plus, X } from 'lucide-react';
+import { Library, X } from 'lucide-react';
 import { IconButton } from '@/components/icon-button';
 import { Page, PageHeader } from '@/components/page';
 import { TabLinks } from '@/components/tab-links';
@@ -17,7 +17,7 @@ export function Skills({ param, creatureName }: { param: string | null; creature
   const skill = section === 'library' && name ? name : null;
   return (
     <Page wide>
-      <PageHeader title={t('skills.title')} />
+      <PageHeader title={t('skills.title')} back={routeHref('settings')} />
       <div className="flex min-w-0 items-center justify-between gap-3">
         <TabLinks
           className="min-w-0"
@@ -36,7 +36,7 @@ export function Skills({ param, creatureName }: { param: string | null; creature
           ]}
         />
         <IconButton
-          icon={catalog ? X : Plus}
+          icon={catalog ? X : Library}
           variant="secondary"
           className="border text-foreground"
           label={t(catalog ? 'skills.catalog.close' : 'skills.catalog.open')}

@@ -311,7 +311,7 @@ export function Connections({ catalog }: { catalog: boolean }) {
           <ErrorNote error={error ?? available.error} />
         </>
       )}
-      <McpLibrary catalog={catalog} needle={needle} />
+      <McpLibrary catalog={catalog} needle={needle} alone={!catalog && connectors.length === 0} />
     </>
   );
 }

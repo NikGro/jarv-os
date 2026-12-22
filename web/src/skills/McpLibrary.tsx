@@ -1,9 +1,13 @@
 import { useState } from 'react';
-import { Plus, Zap } from 'lucide-react';
+import { Plug, Plus, Zap } from 'lucide-react';
 import type { McpInput } from '@jarvos/schema';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ErrorNote } from '@/components/error-note';
+import { ConfirmButton } from '@/components/confirm-button';
+import { EmptyState } from '@/components/page';
+import { Switch } from '@/components/ui/switch';
+import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { useRemote } from '@/jarv';
 import { useAction } from '@/useAction';
@@ -108,7 +112,17 @@ function McpCatalog({ add, busy }: { add: (input: McpInput) => void; busy: boole
   );
 }
 
-export function McpLibrary({ catalog, needle }: { catalog: boolean; needle: string }) {
+/** Die verbundenen MCP-Server oder, im Katalog, die Auswahl zum Hinzufügen. */
+export function McpLibrary({
+  catalog,
+  needle,
+  alone,
+}: {
+  catalog: boolean;
+  needle: string;
+  /** Außer den MCP-Servern steht nichts auf der Seite. */
+  alone: boolean;
+}) {
   const { t } = useI18n();
   const list = useRemote('mcp.list', {}, null);
   const { client, attempt, error } = useAction();
@@ -140,6 +154,7 @@ export function McpLibrary({ catalog, needle }: { catalog: boolean; needle: stri
           {added} · {t('mcp.connected')}
         </p>
       )}
+      {alone && list.data?.length === 0 && <EmptyState>{t('connectors.empty')}</EmptyState>}
       {catalog ? (
         <McpCatalog
           busy={busy}
@@ -158,46 +173,52 @@ export function McpLibrary({ catalog, needle }: { catalog: boolean; needle: stri
           }
         />
       ) : (
-        rows?.map((row) => (
-          <article key={row.id} className="grid gap-3 rounded-2xl border bg-card p-4">
-            <div className="flex flex-wrap items-center gap-2">
-              <h3 className="font-medium wrap-anywhere">{row.name}</h3>
-              <Badge variant="soft">MCP</Badge>
-              {row.instant && (
-                <Badge variant="soft">
-                  <Zap />
-                  {t('connectors.instant')}
-                </Badge>
-              )}
-            </div>
-            <span
-              className={
-                row.state === 'failed'
-                  ? 'text-sm text-destructive'
-                  : 'text-sm text-muted-foreground'
-              }
-            >
-              {t(`mcp.${row.state}`)}
-            </span>
-            <div className="flex flex-wrap gap-2">
-              {([row.state === 'connected' ? 'disable' : 'enable', 'delete'] as const).map(
-                (action) => (
-                  <Button
-                    key={action}
+        !!rows?.length && (
+          <ul className="grid auto-rows-fr gap-3 lg:grid-cols-2">
+            {rows.map((row) => (
+              <li key={row.id} className="grid content-start gap-2 rounded-2xl border p-4">
+                <div className="flex items-center gap-2">
+                  <Plug className="size-6 shrink-0 p-0.5 text-primary" aria-hidden="true" />
+                  <div className="grid min-w-0 flex-1 gap-0.5">
+                    <strong className="truncate font-medium">{row.name}</strong>
+                    <span
+                      className={cn(
+                        'text-sm text-muted-foreground',
+                        row.state === 'failed' && 'text-destructive',
+                      )}
+                    >
+                      {t(`mcp.${row.state}`)}
+                    </span>
+                  </div>
+                  <Switch
+                    checked={row.state !== 'off'}
                     disabled={busy}
-                    variant="secondary"
-                    onClick={() => {
-                      if (action !== 'delete' || window.confirm(t('mcp.confirm')))
-                        void run(() => client.request('mcp.change', { id: row.id, action }));
-                    }}
-                  >
-                    {t(`mcp.${action}`)}
-                  </Button>
-                ),
-              )}
-            </div>
-          </article>
-        ))
+                    aria-label={row.name}
+                    onCheckedChange={(on) =>
+                      void run(() =>
+                        client.request('mcp.change', {
+                          id: row.id,
+                          action: on ? 'enable' : 'disable',
+                        }),
+                      )
+                    }
+                  />
+                  <ConfirmButton
+                    label={t('mcp.delete')}
+                    confirmLabel={t('mcp.confirm')}
+                    onConfirm={() =>
+                      void run(() => client.request('mcp.change', { id: row.id, action: 'delete' }))
+                    }
+                  />
+                </div>
+                <Badge variant="soft">
+                  {row.instant && <Zap aria-hidden="true" />}
+                  {t(row.instant ? 'connectors.instant' : 'mcp.badge')}
+                </Badge>
+              </li>
+            ))}
+          </ul>
+        )
       )}
     </>
   );

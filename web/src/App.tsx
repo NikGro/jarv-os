@@ -14,6 +14,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { ConversationList } from '@/chat/ConversationList';
+import { ConnectionBadge } from '@/components/connection-badge';
 import { IconButton } from '@/components/icon-button';
 import { Creature } from '@/creature/Creature';
 import { Presence } from '@/creature/Presence';
@@ -32,9 +33,8 @@ import { Skills } from '@/views/Skills';
 import { Settings } from '@/views/Settings';
 import { Workspace } from '@/views/Workspace';
 
-/** `main`: der wichtigste Ort; im Menü unten auf dem Handy ist er immer leicht hervorgehoben. */
-const nav: Record<View, { key: MessageKey; icon: LucideIcon; main?: boolean }> = {
-  chat: { key: 'nav.chat', icon: MessageCircle, main: true },
+const nav: Record<View, { key: MessageKey; icon: LucideIcon }> = {
+  chat: { key: 'nav.chat', icon: MessageCircle },
   triggers: { key: 'nav.triggers', icon: Zap },
   skills: { key: 'nav.skills', icon: Blocks },
   workspace: { key: 'nav.workspace', icon: SquareTerminal },
@@ -57,53 +57,52 @@ function ThemeToggle({ className }: { className?: string }) {
   );
 }
 
-function NavLink({ view, active, compact }: { view: View; active: boolean; compact?: boolean }) {
+function NavLink({ view, active }: { view: View; active: boolean }) {
   const { t } = useI18n();
-  const more = compact && view === 'settings';
-  const { key, icon, main = false } = nav[view];
-  const Icon = more ? Ellipsis : icon;
+  const { key, icon: Icon } = nav[view];
   return (
     <a
       href={routeHref(view)}
       aria-current={active ? 'page' : undefined}
-      className={cn(
-        'flex items-center text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50',
-        compact
-          ? 'group min-w-0 flex-1 flex-col gap-1 rounded-2xl py-1.5 text-[10px] aria-[current=page]:font-semibold aria-[current=page]:text-foreground'
-          : 'gap-3 rounded-xl px-3 py-2 text-sm hover:bg-accent aria-[current=page]:bg-accent aria-[current=page]:font-medium aria-[current=page]:text-foreground',
-      )}
+      className="flex items-center gap-3 rounded-xl px-3 py-2 text-sm text-muted-foreground transition-colors outline-none hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-[current=page]:bg-accent aria-[current=page]:font-medium aria-[current=page]:text-foreground"
     >
-      {compact ? (
-        // Auf dem Handy trägt das aktive Symbol eine Pille in der Farbe des Wesens; das Symbol
-        // des Chats hat diese Farbe immer, damit er als Hauptort auffällt.
-        <span className="grid h-7 w-12 max-w-full place-items-center rounded-full transition-colors group-aria-[current=page]:bg-primary/15">
-          <Icon className={cn('size-5 shrink-0', (active || main) && 'text-primary')} />
-        </span>
-      ) : (
-        <Icon className={cn('size-4.5 shrink-0', active && 'text-primary')} />
-      )}
-      <span className="max-w-full truncate">{t(more ? 'nav.more' : key)}</span>
+      <Icon className={cn('size-4.5 shrink-0', active && 'text-primary')} />
+      <span className="truncate">{t(key)}</span>
     </a>
   );
 }
 
-const mobileViews = ['chat', 'triggers', 'workspace'] as const;
-const moreViews = ['skills', 'memory', 'settings'] as const;
+/** Auf dem Handy: vier Orte. Hinter „Mehr“ liegen Gedächtnis, Skills & Tools und Einstellungen. */
+const mobileNav: { views: readonly [View, ...View[]]; key: MessageKey; icon: LucideIcon }[] = [
+  { views: ['chat'], ...nav.chat },
+  { views: ['triggers'], ...nav.triggers },
+  { views: ['workspace'], ...nav.workspace },
+  { views: ['settings', 'memory', 'skills'], key: 'nav.more', icon: Ellipsis },
+];
 
-function MobileNav({ current }: { current: View }) {
+/** Navigation unten: nur Symbole, damit dem Inhalt möglichst viel Höhe bleibt. */
+function MobileNav({ current, className }: { current: View; className?: string }) {
   const { t } = useI18n();
-  const moreActive = moreViews.some((view) => view === current);
   return (
     <nav
-      className="shrink-0 px-3 pt-1.5 pb-[calc(0.5rem+env(safe-area-inset-bottom))] md:hidden"
+      className={cn(
+        'flex h-(--nav-height) items-start justify-center gap-1 bg-linear-to-t from-background/90 to-transparent px-3 pt-0.5 md:hidden',
+        className,
+      )}
       aria-label={t('nav.label')}
     >
-      <div className="mx-auto flex max-w-md items-stretch rounded-3xl border bg-card p-1 shadow-sm">
-        {mobileViews.map((view) => (
-          <NavLink key={view} view={view} active={current === view} compact />
-        ))}
-        <NavLink view="settings" active={moreActive} compact />
-      </div>
+      {mobileNav.map(({ views: [first, ...others], key, icon: Icon }) => (
+        <a
+          key={first}
+          href={routeHref(first)}
+          aria-label={t(key)}
+          title={t(key)}
+          aria-current={current === first || others.includes(current) ? 'page' : undefined}
+          className="grid h-11 w-18 place-items-center rounded-full text-foreground/65 transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-[current=page]:bg-primary/15 aria-[current=page]:text-primary"
+        >
+          <Icon className="size-6" />
+        </a>
+      ))}
     </nav>
   );
 }
@@ -126,32 +125,6 @@ export function App() {
   const moodLabel = t('creature.label', { name, mood: t(`creature.mood.${mood}`) });
   // Im Chat wacht das Wesen über dem Verlauf; oben in der Leiste steht es dann ruhig.
   const inChat = route.view === 'chat';
-  const navigation = <MobileNav current={route.view} />;
-  useLayoutEffect(() => {
-    const node = main.current;
-    const frame = node?.parentElement;
-    if (inChat || !node || !frame) return;
-    const update = () => {
-      frame.dataset.top = String(node.scrollTop > 1);
-      frame.dataset.bottom = String(node.scrollTop + node.clientHeight < node.scrollHeight - 1);
-    };
-    const resize = new ResizeObserver(update);
-    const refresh = () => {
-      resize.disconnect();
-      resize.observe(node);
-      for (const child of node.children) resize.observe(child);
-      update();
-    };
-    const mutation = new MutationObserver(refresh);
-    mutation.observe(node, { childList: true });
-    refresh();
-    node.addEventListener('scroll', update, { passive: true });
-    return () => {
-      resize.disconnect();
-      mutation.disconnect();
-      node.removeEventListener('scroll', update);
-    };
-  }, [inChat, route.view]);
   const conversationId = inChat ? (activeConversation(objects, route.param)?.id ?? null) : null;
   useAnnouncements(name);
 
@@ -176,27 +149,19 @@ export function App() {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        {!inChat && (
-          <header className="flex shrink-0 items-center gap-2 px-3 py-2 md:hidden">
-            <Creature size={34} mood={mood} label={moodLabel} />
-            <Presence name={name} mood={mood} className="flex-1" />
-            <ThemeToggle />
-          </header>
-        )}
-
-        <div
-          className={cn(
-            'relative flex min-h-0 flex-1 flex-col',
-            !inChat && 'scroll-edges mobile-edges',
-          )}
-        >
+        {!inChat && <ConnectionBadge className="justify-center py-1 md:hidden" />}
+        <div className="relative flex min-h-0 flex-1 flex-col">
           <main
             ref={main}
             className={cn('min-h-0 flex-1', inChat ? 'overflow-hidden' : 'overflow-y-auto')}
           >
             {visited.chat !== undefined && (
               <Activity mode={route.view === 'chat' ? 'visible' : 'hidden'}>
-                <Chat creatureName={name} param={visited.chat} navigation={inChat && navigation} />
+                <Chat
+                  creatureName={name}
+                  param={visited.chat}
+                  navigation={<MobileNav current="chat" />}
+                />
               </Activity>
             )}
             {visited.triggers !== undefined && (
@@ -225,9 +190,18 @@ export function App() {
               </Activity>
             )}
           </main>
+          {!inChat && (
+            <>
+              <div
+                aria-hidden="true"
+                className="edge edge-bottom [--under-bottom:var(--nav-height)] md:hidden"
+              >
+                <span />
+              </div>
+              <MobileNav current={route.view} className="absolute inset-x-0 bottom-0 z-10" />
+            </>
+          )}
         </div>
-
-        {!inChat && navigation}
       </div>
     </div>
   );

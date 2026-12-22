@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { useAccount } from '@/account';
+import { useAccount } from '@/account/useAccount';
 import { useJarvState } from '@/jarv';
 import { GestureQueue, type GestureCue } from '@/creature/gesture';
 import { deriveMood, nextMoodChange, type Mood } from '@/creature/mood';

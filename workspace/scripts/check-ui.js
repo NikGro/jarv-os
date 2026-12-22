@@ -215,8 +215,11 @@ try {
         );
       }
       if (route === 'settings/claude') {
-        const panel = p.getByRole('tabpanel').filter({ visible: true }).last();
-        await p.getByRole('tab', { name: 'ChatGPT', exact: true }).click();
+        const panel = p
+          .getByRole('main')
+          .getByRole('listitem')
+          .filter({ has: p.locator('[aria-expanded=true]:visible') });
+        await p.getByRole('button', { name: /^ChatGPT/ }).click();
         await panel.getByRole('checkbox').check();
         await panel.getByRole('button', { name: 'Mit ChatGPT anmelden' }).click();
         await panel.getByText('TEST-ONLY').waitFor();
@@ -227,7 +230,9 @@ try {
         } else {
           await panel.getByRole('button', { name: 'Abbrechen' }).click();
         }
-        await p.getByRole('tab', { name: 'Gemini', exact: true }).click();
+        await p.getByRole('button', { name: /^Gemini/ }).click();
+        await panel.getByLabel('API-Schlüssel', { exact: true }).waitFor();
+        await panel.getByRole('button', { name: 'Mit Konto anmelden' }).click();
         await panel.getByLabel('Google Cloud-Projekt-ID').fill('jarv-test');
         await panel.getByLabel('OAuth Client ID').fill('test.apps.googleusercontent.com');
         await panel.getByLabel('OAuth Client Secret').fill('demo');
@@ -243,13 +248,13 @@ try {
         const nav = p.getByRole('navigation', { name: 'Hauptnavigation' });
         const more = nav.getByRole('link', { name: 'Mehr' });
         const overview = p.getByRole('navigation', { name: 'Mehr', exact: true });
-        await overview.getByRole('link', { name: 'Werkzeuge' }).click();
-        await p.waitForURL('**/#skills/tools');
+        await overview.getByRole('link', { name: 'Skills & Tools' }).click();
+        await p.waitForURL('**/#skills');
         await more.press('Enter');
         await p.waitForURL('**/#settings');
         assert.equal(await p.getByRole('dialog').count(), 0);
-        await overview.getByRole('link', { name: 'Entscheidungen' }).click();
-        await p.waitForURL('**/#memory/decisions');
+        await overview.getByRole('link', { name: 'Gedächtnis' }).click();
+        await p.waitForURL('**/#memory');
         await more.click();
         await overview.getByRole('link', { name: 'Tresor', exact: true }).click();
         await p.getByRole('heading', { name: 'Tresor', exact: true }).first().waitFor();
@@ -259,14 +264,14 @@ try {
       if (route === 'chat') {
         const t = p.locator('textarea:visible').first();
         if (width === 390) {
-          const history = p.locator('.chat-history:visible');
+          const history = p.locator('.edge-content:visible');
           await history.evaluate((el) => {
             el.scrollTop = el.scrollHeight / 3;
           });
           assert.ok(
             await history.evaluate((el) => {
               const frame = el.parentElement;
-              const edges = frame.querySelectorAll('.chat-edge');
+              const edges = frame.querySelectorAll('.edge');
               return (
                 getComputedStyle(el).maskImage === 'none' &&
                 edges.length === 2 &&
@@ -297,7 +302,7 @@ try {
             el.scrollTop = el.scrollHeight;
           });
           await p.waitForFunction(() => {
-            const el = document.querySelector('.chat-history');
+            const el = document.querySelector('.edge-content');
             return el.scrollHeight - el.scrollTop - el.clientHeight < 1;
           });
           await t.fill('Mehrzeiliger Entwurf\n'.repeat(10));
@@ -308,7 +313,7 @@ try {
             const last = [...document.querySelectorAll('p')].find(
               (line) => line.textContent === 'Letzte Testnachricht',
             );
-            const history = last?.closest('.chat-history');
+            const history = last?.closest('.edge-content');
             if (!last || !history) return false;
             const composer = document.querySelector('textarea');
             return (
@@ -346,7 +351,7 @@ try {
           await p.getByRole('link', { name: /Testnachricht 5/ }).click();
           await p.waitForFunction(() => {
             const hit = document.getElementById('message-m4');
-            const history = hit?.closest('.chat-history');
+            const history = hit?.closest('.edge-content');
             return (
               hit &&
               history &&

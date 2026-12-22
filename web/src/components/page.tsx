@@ -1,5 +1,20 @@
+import { ArrowLeft } from 'lucide-react';
 import type { ComponentProps, ReactNode } from 'react';
+import { Button } from '@/components/ui/button';
+import { useI18n } from '@/i18n';
 import { cn } from '@/lib/utils';
+
+/** Auf dem Handy: zurück ins Menü, aus dem die Ansicht kam. */
+export function BackLink({ href }: { href: string }) {
+  const { t } = useI18n();
+  return (
+    <Button variant="ghost" size="icon" className="-ml-2 rounded-full md:hidden" asChild>
+      <a href={href} aria-label={t('common.back')} title={t('common.back')}>
+        <ArrowLeft />
+      </a>
+    </Button>
+  );
+}
 
 /** Rahmen einer Ansicht: lesbare Breite, Abstand zum Rand, scrollt im Inhaltsbereich. */
 export function Page({
@@ -10,7 +25,7 @@ export function Page({
   return (
     <div
       className={cn(
-        'mx-auto grid w-full grid-cols-[minmax(0,1fr)] content-start gap-4 px-4 pt-5 pb-12 md:px-6 md:pt-7',
+        'mx-auto grid w-full grid-cols-[minmax(0,1fr)] content-start gap-4 px-4 pt-4 pb-[calc(var(--nav-height)+1.5rem)] md:px-6 md:pt-7 md:pb-12',
         wide ? 'max-w-6xl' : 'max-w-3xl',
         className,
       )}
@@ -19,19 +34,22 @@ export function Page({
   );
 }
 
-/** Kopf einer Ansicht: Titel, daneben Zähler oder Aktionen. */
+/** Kopf einer Ansicht: Titel, daneben Zähler oder Aktionen; `back` führt auf dem Handy zurück. */
 export function PageHeader({
   title,
+  back,
   children,
   className,
 }: {
   title: ReactNode;
+  back?: string;
   children?: ReactNode;
   className?: string;
 }) {
   return (
-    <header className={cn('flex flex-wrap items-center gap-3', className)}>
-      <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+    <header className={cn('flex flex-wrap items-center gap-2', className)}>
+      {back && <BackLink href={back} />}
+      <h1 className="text-xl font-semibold tracking-tight md:text-2xl">{title}</h1>
       {children && <div className="ml-auto flex items-center gap-2">{children}</div>}
     </header>
   );

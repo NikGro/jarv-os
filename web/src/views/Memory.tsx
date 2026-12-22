@@ -29,7 +29,7 @@ export function Memory({ param }: { param: string | null }) {
 
   return (
     <Page>
-      <PageHeader title={t('memory.title')} />
+      <PageHeader title={t('memory.title')} back={routeHref('settings')} />
       <TabLinks
         label={t('memory.title')}
         tabs={tabs.map((value) => ({

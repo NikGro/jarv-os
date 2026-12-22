@@ -4,11 +4,8 @@ import { recommendedSettings, type ClientObject } from '@jarvos/schema';
 import type { ThemePreference } from '@jarvos/theme';
 import {
   LoaderCircle,
-  ArrowLeft,
   Blocks,
   Brain,
-  ListChecks,
-  Wrench,
   Bell,
   ChevronRight,
   Clock,
@@ -26,12 +23,12 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { startTransition, useEffect, useState } from 'react';
-import { AccountSettings } from '@/account';
+import { Providers } from '@/account/Providers';
 import { ApprovalSettings } from '@/approvals/ApprovalSettings';
 import { VaultSettings } from '@/vault/VaultSettings';
 import { MigrationSettings } from '@/migration/MigrationSettings';
 import { AccessSettings } from '@/auth';
-import { Page } from '@/components/page';
+import { BackLink, Page } from '@/components/page';
 import { ConfirmButton } from '@/components/confirm-button';
 import { ErrorNote } from '@/components/error-note';
 import { Section } from '@/components/section';
@@ -91,7 +88,7 @@ function CreatureSettings({ creature }: { creature: ClientObject<'creature'> | u
   if (!ready || !creature)
     return (
       <div
-        className="grid min-h-64 place-items-center"
+        className="grid place-items-center max-md:fixed max-md:inset-0 md:min-h-64"
         role="status"
         aria-label={t('common.loading')}
       >
@@ -274,33 +271,20 @@ function MenuLink({
   );
 }
 
+/** Auf dem Handy über den Einstellungen: was am Desktop in der Seitenleiste steht. */
 function MoreSections() {
   const { t } = useI18n();
   return (
-    <nav aria-label={t('nav.more')} className="grid gap-5 md:hidden">
-      <section className="grid gap-3">
-        <h2 className="text-xl font-semibold tracking-tight">{t('nav.memory')}</h2>
-        <Card className="gap-0.5 p-1.5">
-          <MenuLink href={routeHref('memory', 'memory')} icon={Brain} label="memory.tab.memory" />
-          <MenuLink
-            href={routeHref('memory', 'decisions')}
-            icon={ListChecks}
-            label="memory.tab.decisions"
-          />
-          <MenuLink
-            href={routeHref('settings', 'vault')}
-            icon={LockKeyhole}
-            label="settings.section.vault"
-          />
-        </Card>
-      </section>
-      <section className="grid gap-3">
-        <h2 className="text-xl font-semibold tracking-tight">{t('nav.skills')}</h2>
-        <Card className="gap-0.5 p-1.5">
-          <MenuLink href={routeHref('skills')} icon={Blocks} label="skills.tab.skills" />
-          <MenuLink href={routeHref('skills', 'tools')} icon={Wrench} label="skills.tab.tools" />
-        </Card>
-      </section>
+    <nav aria-label={t('nav.more')} className="md:hidden">
+      <Card className="gap-0.5 p-1.5">
+        <MenuLink href={routeHref('memory')} icon={Brain} label="nav.memory" />
+        <MenuLink href={routeHref('skills')} icon={Blocks} label="nav.skills" />
+        <MenuLink
+          href={routeHref('settings', 'vault')}
+          icon={LockKeyhole}
+          label="settings.section.vault"
+        />
+      </Card>
     </nav>
   );
 }
@@ -384,9 +368,11 @@ export function Settings({
       )}
     >
       <div className={cn('grid gap-4 md:sticky md:top-0', chosen && 'max-md:hidden')}>
-        <h1 className="sr-only md:hidden">{t('nav.more')}</h1>
+        <h1 className="text-xl font-semibold tracking-tight md:hidden">{t('nav.more')}</h1>
         <MoreSections />
-        <h2 className="text-xl font-semibold tracking-tight md:text-2xl">{t('settings.title')}</h2>
+        <h2 className="px-1 text-sm font-medium text-muted-foreground md:px-0 md:text-2xl md:font-semibold md:tracking-tight md:text-foreground">
+          {t('settings.title')}
+        </h2>
         <nav className="grid gap-3" aria-label={t('settings.title')}>
           <Card className="p-1.5">
             <SectionNav sections={personalSections} active={chosen} />
@@ -412,17 +398,12 @@ export function Settings({
         )}
       >
         <header className="flex items-center gap-2">
-          <Button variant="ghost" size="icon" className="-ml-2 rounded-full md:hidden" asChild>
-            <a
-              href={routeHref(
-                'settings',
-                inAdvanced && chosen !== 'advanced' ? 'advanced' : undefined,
-              )}
-              aria-label={t('common.back')}
-            >
-              <ArrowLeft />
-            </a>
-          </Button>
+          <BackLink
+            href={routeHref(
+              'settings',
+              inAdvanced && chosen !== 'advanced' ? 'advanced' : undefined,
+            )}
+          />
           <h2 className="text-xl font-semibold tracking-tight">{t(sectionLabel(active))}</h2>
         </header>
         {active === 'advanced' && (
@@ -442,7 +423,7 @@ export function Settings({
         )}
         {active === 'creature' && (!narrow || chosen) && <CreatureSettings creature={creature} />}
         {active === 'appearance' && <AppearanceSettings />}
-        {active === 'claude' && <AccountSettings />}
+        {active === 'claude' && <Providers />}
         {active === 'models' && <ModelSettings />}
         {active === 'watchers' && <WatcherSettings />}
         {active === 'engine' && <SpeechSettings engineOnly />}

@@ -6,7 +6,6 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. **Jet
 
 ### Wesen
 
-- **Ladekreis mittig:** Der Ladekreis beim Öffnen der Seite zum Wesen sitzt auf dem Handy nicht mittig.
 - **Animationen:**
   - Das Zwinkern bekommt ein, zwei Bilder mehr, damit es flüssig wirkt.
   - **Schlafen:** Augen zu, „Zzz“ steigt auf; bleibt, solange Jarv nichts tut.
@@ -18,8 +17,6 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. **Jet
 
 ### Oberfläche
 
-- **Verlauf statt Balken oben und unten:** Im Chat und auf dem Handy in fast allen Ansichten liegt oben hinter der Leiste mit dem Wesen ein Balken in Hintergrundfarbe mit Verlauf, unten hinter dem Eingabefeld ebenso. Stattdessen gibt es dort keinen farbigen Balken mehr: Der Inhalt darunter wird mit einem Verlauf allmählich weichgezeichnet (Blur).
-- **„Mehr“ statt „Optionen“:** Gedächtnis sowie Skills & Tools wandern aus der unteren Leiste in das Menü, das bisher „Optionen“ heißt und dann „Mehr“ heißt. Das Menü wird in Gruppen gegliedert, etwa „Einstellungen“ und eine allgemeinere Gruppe für Gedächtnis, Skills & Tools und den Tresor (der Tresor ist keine Einstellung).
 - **Werkzeuge:** „Werkzeuge“ bekommt eine Suchleiste wie „Skills“. Die Zeile „Zuletzt abgeholt“ mit Datum und Uhrzeit fällt bei den Verbindungen weg. Die Kacheln sind möglichst alle gleich groß.
 - **Weniger Erklärtexte:** Überall stehen zu viele Erklärungen, etwa der lange Text unter „Auslöser“ („Jarv meldet sich auch von selbst. Jeder Auslöser hat einen Anlass …“). Auf ein Minimum kürzen.
 - **Erweiterte Einstellungen als eigener Menüpunkt:** Alle Einstellungen des erweiterten Modus stehen gesammelt in einem eigenen Menüpunkt mit Untermenü, statt verstreut in den Einstellungen. Dort gibt es einen Knopf „Zurücksetzen“, der alles wieder auf die Empfehlung stellt, und einen dauerhaften Hinweis, dass Jarv-OS sich mit geänderten Einstellungen anders verhalten kann als empfohlen. Was man dort einstellt, bleibt gültig; heute setzt der empfohlene Modus etwa die Freigaben still auf „Gefährliche“ zurück.
@@ -44,7 +41,6 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. **Jet
   - **In der Oberfläche:** eine Suche in der Übersicht mit dem Chat und den Projekten; ein Treffer öffnet das Gespräch an der Stelle.
   - **Für Jarv:** wie die Sitzungssuche von Hermes. Sein Suchwerkzeug durchsucht alle Gespräche und die Hintergrundarbeit; erst bei einer Suche fasst ein günstiges Modell die Treffer zusammen, statt jedes Gespräch vorab.
   - **Lagebild:** Statt der zehn neuesten Journal-Einträge stehen im Prompt die zuletzt aktiven Gespräche und Hintergrundaufgaben mit Titel und Zeit.
-- **Reiterleiste ohne Scrollleiste:** Wischt man auf dem Handy durch die Reiter des Gedächtnisses, erscheint eine Scrollleiste. Sie soll dort nicht erscheinen.
 
 ### Wächter
 

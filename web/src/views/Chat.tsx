@@ -5,7 +5,8 @@ import type { Conversation } from '@jarvos/sdk';
 import { mainConversation, messagesOf, newConversationAction, sendAction } from '@jarvos/sdk';
 import { ArrowDown, Menu } from 'lucide-react';
 import { type ReactNode, Fragment, useEffect, useRef, useState } from 'react';
-import { ConnectForm, needsConnection, useAccount } from '@/account';
+import { Providers } from '@/account/Providers';
+import { needsConnection, useAccount } from '@/account/useAccount';
 import { LimitBanner } from '@/chat/LimitBanner';
 import { Composer } from '@/chat/Composer';
 import { ConversationList } from '@/chat/ConversationList';
@@ -24,6 +25,7 @@ import { useI18n } from '@/i18n';
 import { InstallHint } from '@/install/InstallHint';
 import { useJarvState } from '@/jarv';
 import { Plan } from '@/plan/Plan';
+import { cn } from '@/lib/utils';
 import { navigate } from '@/router';
 import { useAutoRead } from '@/speech/ReadAloud';
 import { useAction } from '@/useAction';
@@ -37,29 +39,22 @@ const suggestions: MessageKey[] = [
 
 /**
  * Das Wesen wacht über das Gespräch: Es zeigt allein durch seine Bewegung, ob es nachdenkt,
- * arbeitet oder schreibt, und reagiert mit Gesten auf Wendepunkte. Oben über dem Verlauf
- * steht es groß mit Namen, neben dem Eingabefeld klein.
+ * arbeitet oder schreibt, und reagiert mit Gesten auf Wendepunkte. Es steht oben in der Mitte
+ * des Kopfes oder klein neben dem Eingabefeld.
  */
 function Watcher({ name, beside = false }: { name: string; beside?: boolean }) {
   const { t } = useI18n();
   const mood = useMood();
   const cue = useGesture();
   const narrow = useNarrow();
-  const creature = (
-    <Creature
-      size={beside ? (narrow ? 48 : 64) : narrow ? 72 : 112}
-      mood={mood}
-      cue={cue}
-      label={t('creature.label', { name, mood: t(`creature.mood.${mood}`) })}
-    />
-  );
-  if (beside) return <div className="flex shrink-0 items-center">{creature}</div>;
   return (
-    <div className="flex shrink-0 flex-col items-center">
-      {creature}
-      <p className="text-sm font-semibold" aria-hidden="true">
-        {name}
-      </p>
+    <div className="flex shrink-0 items-center">
+      <Creature
+        size={beside ? (narrow ? 48 : 64) : narrow ? 64 : 96}
+        mood={mood}
+        cue={cue}
+        label={t('creature.label', { name, mood: t(`creature.mood.${mood}`) })}
+      />
     </div>
   );
 }
@@ -94,6 +89,8 @@ export function Chat({
   const place = useCreaturePlace();
   const conversation = activeConversation(objects, param);
   const messages = conversation ? messagesOf(objects, conversation.id) : [];
+  // Im Chat steht der Name des Wesens im Kopf, in einem Projekt dessen Titel.
+  const project = conversation?.data.kind === 'project' ? conversation : null;
   const targetId = param?.split('/')[1];
   const {
     scroller,
@@ -142,24 +139,33 @@ export function Chat({
   return (
     <div className="isolate flex h-full min-h-0 flex-col bg-background">
       <div ref={header} className="relative z-10 shrink-0">
-        <header className="flex items-center gap-1 px-3 pt-2 md:px-6 md:pt-4">
-          <IconButton
-            icon={Menu}
-            label={t('chat.conversations')}
-            className="md:hidden"
-            onClick={() => {
-              setDrawerOpen(true);
-            }}
-          />
-          <h1 className="min-w-0 flex-1 truncate text-center text-sm font-semibold text-foreground md:text-left">
-            {conversation?.data.kind === 'main'
-              ? t('chat.main')
-              : conversation?.data.title || t('chat.untitled')}
-          </h1>
-          <Plan creatureName={creatureName} />
-          <ConnectionBadge className="md:hidden" />
+        <header className="grid grid-cols-[1fr_auto_1fr] items-start px-3 pt-1 md:px-6 md:pt-3">
+          <div className="flex min-w-0 items-center gap-1 pt-1.5">
+            <IconButton
+              icon={Menu}
+              label={t('chat.conversations')}
+              className="md:hidden"
+              onClick={() => {
+                setDrawerOpen(true);
+              }}
+            />
+            <ConnectionBadge className="md:hidden" />
+          </div>
+          <div className="grid max-w-[55vw] justify-items-center">
+            {place === 'top' && <Watcher name={creatureName} />}
+            <h1
+              className={cn(
+                'max-w-full truncate text-sm leading-5 font-semibold',
+                place === 'composer' && (project ? 'pt-3.5' : 'sr-only'),
+              )}
+            >
+              {project ? project.data.title || t('chat.untitled') : creatureName}
+            </h1>
+          </div>
+          <div className="justify-self-end pt-1.5">
+            <Plan creatureName={creatureName} />
+          </div>
         </header>
-        {place === 'top' && <Watcher name={creatureName} />}
       </div>
 
       <Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>
@@ -175,19 +181,19 @@ export function Chat({
         </SheetContent>
       </Sheet>
 
-      <div className="chat-viewport relative flex min-h-0 flex-1 flex-col" ref={viewport}>
-        <div aria-hidden="true" className="chat-edge chat-edge-top">
+      <div className="edge-viewport relative flex min-h-0 flex-1 flex-col" ref={viewport}>
+        <div aria-hidden="true" className="edge edge-top">
           <span />
         </div>
-        <div aria-hidden="true" className="chat-edge chat-edge-bottom">
+        <div aria-hidden="true" className="edge edge-bottom">
           <span />
         </div>
         <div
           ref={scroller}
-          className="chat-history min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]"
+          className="edge-content min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]"
           onScroll={onScroll}
         >
-          <div ref={content} className="mx-auto w-full max-w-3xl px-4 py-6 md:px-6">
+          <div ref={content} className="mx-auto w-full max-w-3xl px-4 pt-3 pb-4 md:px-6 md:py-6">
             {messages.length === 0 ? (
               <div className="grid justify-items-center gap-3 pt-6 text-center">
                 <h2 className="text-2xl font-semibold tracking-tight">
@@ -200,14 +206,14 @@ export function Chat({
                   </div>
                 )}
                 {needsConnection(account) ? (
-                  <div className="grid w-full max-w-lg gap-2 rounded-2xl border bg-card p-5 text-left">
+                  <div className="grid w-full max-w-lg gap-2 text-left">
                     <h3 className="font-semibold">
                       {t('account.onboarding_title', { name: creatureName })}
                     </h3>
                     <p className="text-sm text-muted-foreground">
                       {t('account.onboarding_text', { name: creatureName })}
                     </p>
-                    <ConnectForm />
+                    <Providers />
                   </div>
                 ) : conversation?.data.brief ? (
                   <p className="text-muted-foreground">{t('chat.empty')}</p>
@@ -262,7 +268,7 @@ export function Chat({
         </div>
       </div>
       <div ref={footer} className="relative z-10 shrink-0">
-        <div className="relative mx-auto grid w-full max-w-3xl min-w-0 shrink-0 gap-1.5 px-3 pt-1.5 pb-3 md:px-6 md:pb-4">
+        <div className="relative mx-auto grid w-full max-w-3xl min-w-0 shrink-0 gap-1.5 px-3 pt-1.5 pb-1 md:px-6 md:pb-4">
           {!atBottom && (
             <IconButton
               icon={ArrowDown}
