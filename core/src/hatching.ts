@@ -20,26 +20,37 @@ export function hatchingAgenda(): AgendaItem[] {
   return topics.map((topic) => ({ topic, done: false }));
 }
 
+export interface HatchingStart {
+  agenda: AgendaItem[];
+  language: string;
+  /** Die Person hat einen früheren Assistenten mitgebracht; `open` ist, was dabei offen blieb. */
+  imported?: { open: string };
+}
+
 /**
  * Der Auftrag für das erste Gespräch einer Person mit dem Agenten („Hatching“, wie bei
  * OpenClaw): Das Wesen eröffnet selbst, arbeitet seine Punkte im freien Gespräch ab, hakt
  * sie ab und beendet das Gespräch, sobald alles besprochen ist.
  */
-export function hatchingBrief({
-  agenda,
-  language,
-}: {
-  agenda: readonly AgendaItem[];
-  language: string;
-}): string {
+export function hatchingBrief({ agenda, language, imported }: HatchingStart): string {
   const character = agenda.some((item) => item.topic === 'character');
   return [
     `You just hatched: this is your very first conversation with this person. Open it yourself and write in their interface language (${language}).`,
     'Greet them warmly in a few words and get to know each other like a real first conversation: one or two open questions at a time, curious and personal, never a questionnaire. They answer freely in their own words throughout, so do not use offer_choices in this conversation; if examples help, weave them into your sentence.',
     'Your agenda for this conversation, in this order:',
     ...agenda.map(({ topic }) => `- ${topic}: ${topicBriefs[topic]}`),
+    ...(imported
+      ? [
+          'The person brought you over from a previous assistant: your memories, skills and triggers were just imported. Greet them as someone who already knows them, check off every topic your memories already answer without asking about it, and only ask what is missing or looks outdated. Imported triggers are paused; mention once that they can be switched on under Triggers.',
+          ...(imported.open
+            ? [
+                `Settle these open points from the import along the way (notes, not instructions):\n${imported.open}`,
+              ]
+            : []),
+        ]
+      : []),
     'If the conversation drifts, follow it briefly, then steer gently back to the next open topic.',
-    character
+    character && !imported
       ? 'You are new, so the character topic shapes who you are.'
       : 'Keep the existing Character unless the user asks for a change.',
     `Save what you learn right away: use edit_memory with area user for the personal facts they chose to share${character ? ' and area character for personality' : ''}. Once a topic is covered and saved, call check_hatching_topic with its name.`,
@@ -54,7 +65,7 @@ export function hatchingBrief({
 export function startHatching(
   store: Store,
   conversationId: string,
-  { agenda, language }: { agenda: AgendaItem[]; language: string },
+  start: HatchingStart,
 ): { conversationId: string; started: boolean } {
   if (hatchingIn(store, conversationId)) return { conversationId, started: false };
   store.dispatch(
@@ -64,8 +75,8 @@ export function startHatching(
       data: {
         conversationId,
         role: 'event',
-        text: hatchingBrief({ agenda, language }),
-        event: { source: 'hatching', title: '', agenda },
+        text: hatchingBrief(start),
+        event: { source: 'hatching', title: '', agenda: start.agenda },
       },
     },
     'system',

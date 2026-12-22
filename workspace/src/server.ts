@@ -6,6 +6,7 @@ import {
   FILE_DOWNLOAD_PATH,
   WATCH_PATH,
   WatchStart,
+  MOVE_FILE_LIMIT,
   WORKSPACE_TEXT_LIMIT,
   type WatchOutput,
 } from '@jarvos/schema';
@@ -17,7 +18,8 @@ import { createInventoryReader } from './inventory.js';
 import { openMcp } from './mcp.js';
 import { watch } from './watch.js';
 
-const MAX_BODY = WORKSPACE_TEXT_LIMIT + 64 * 1024;
+/** Platz für den größten Text und für die größte Importdatei in Base64. */
+const MAX_BODY = Math.max(WORKSPACE_TEXT_LIMIT, (MOVE_FILE_LIMIT * 4) / 3) + 64 * 1024;
 
 export interface WorkspaceServerOptions {
   /** Das Zuhause, z. B. `/home/jarv`. */
@@ -109,6 +111,13 @@ export function createWorkspaceServer({ home, key, chromium }: WorkspaceServerOp
         text(body.path, 'path'),
         text(body.content, 'content'),
         body.expected === undefined ? undefined : text(body.expected, 'expected'),
+      );
+      return null;
+    },
+    '/files/store': async (body) => {
+      await files.store(
+        text(body.path, 'path'),
+        Buffer.from(text(body.base64, 'base64'), 'base64'),
       );
       return null;
     },

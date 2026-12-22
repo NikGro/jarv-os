@@ -139,10 +139,17 @@ export class Skills {
     });
   }
 
-  /** Legt den Skill an oder ersetzt seine `SKILL.md`; weitere Dateien bleiben. */
-  write(name: string, description: string, body: string): void {
+  /** Legt den Skill an oder ersetzt seine `SKILL.md` und `files`; weitere Dateien bleiben. */
+  write(
+    name: string,
+    description: string,
+    body: string,
+    files: ReadonlyMap<string, Uint8Array> = new Map(),
+  ): void {
     const dir = this.#dir(name);
+    const targets = this.#targets(dir, files);
     mkdirSync(dir, { recursive: true });
+    this.#store(targets);
     writeFileSync(join(dir, SKILL_FILE), formatSkill(name, description, body));
     this.changes.emit();
   }
@@ -156,16 +163,9 @@ export class Skills {
     if (existsSync(dir) && this.read(name).source !== source)
       throw new SkillsError(`Es gibt schon einen Skill namens ${name}.`);
     if (!files.has(SKILL_FILE)) throw new SkillsError(`${SKILL_FILE} fehlt.`);
-    const targets = [...files].map(([path, content]) => {
-      const target = resolve(dir, path);
-      if (!target.startsWith(dir + sep)) throw new SkillsError(`Ungültiger Pfad: ${path}`);
-      return [target, content] as const;
-    });
+    const targets = this.#targets(dir, files);
     rmSync(dir, { recursive: true, force: true });
-    for (const [target, content] of targets) {
-      mkdirSync(dirname(target), { recursive: true });
-      writeFileSync(target, content);
-    }
+    this.#store(targets);
     writeFileSync(join(dir, SOURCE_FILE), `${source}\n`);
     this.changes.emit();
   }
@@ -182,6 +182,22 @@ export class Skills {
       throw new SkillsError(`Ungültiger Name: ${name} (Kleinbuchstaben, Ziffern und Bindestriche)`);
     }
     return join(this.#root, name);
+  }
+
+  /** Die Ziele der Dateien im Ordner des Skills; keines darf außerhalb liegen. */
+  #targets(dir: string, files: ReadonlyMap<string, Uint8Array>): [string, Uint8Array][] {
+    return [...files].map(([path, content]) => {
+      const target = resolve(dir, path);
+      if (!target.startsWith(dir + sep)) throw new SkillsError(`Ungültiger Pfad: ${path}`);
+      return [target, content];
+    });
+  }
+
+  #store(targets: readonly [string, Uint8Array][]): void {
+    for (const [target, content] of targets) {
+      mkdirSync(dirname(target), { recursive: true });
+      writeFileSync(target, content);
+    }
   }
 
   #files(dir: string): string[] {

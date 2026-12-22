@@ -2,6 +2,7 @@ import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { MOVE_FILE_LIMIT } from '@jarvos/schema';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
 import { createWorkspaceServer } from './server.js';
@@ -71,6 +72,13 @@ describe('Arbeitsplatz', () => {
       content: null,
       binary: true,
     });
+    // Importierte Dateien kommen in Base64, bis zur Obergrenze eines Imports.
+    const large = Buffer.alloc(MOVE_FILE_LIMIT, 7).toString('base64');
+    expect((await call('/files/store', { path: 'import/a.bin', base64: large })).status).toBe(200);
+    expect((await call('/files/list', { path: 'import' })).body.result).toMatchObject([
+      { name: 'a.bin', size: MOVE_FILE_LIMIT },
+    ]);
+    await call('/files/delete', { path: 'import' });
     const outside = await call('/files/read', { path: '../../etc/passwd' });
     expect(outside.status).toBe(400);
     expect(outside.body.error).toContain('außerhalb');

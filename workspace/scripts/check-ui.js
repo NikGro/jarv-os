@@ -45,7 +45,7 @@ const chatMessages = (from, to) =>
   );
 const b = await chromium.launch({
   executablePath: process.env.JARVOS_CHROMIUM || '/usr/bin/chromium',
-  args: ['--disable-webgl'],
+  args: ['--disable-webgl', '--host-resolver-rules=MAP jarv.test 127.0.0.1'],
 });
 try {
   for (const width of [320, 390, 1280]) {
@@ -65,6 +65,7 @@ try {
       limited = false,
       deviceChecks = 0,
       systemRequest,
+      accepted,
       summaryCalls = 0,
       releaseHistory;
     await p.routeWebSocket(/.*/, (ws) => {
@@ -85,6 +86,7 @@ try {
           return;
         }
         if (method === 'system.update') systemRequest = params.request;
+        if (method === 'migration.review') accepted = params;
         if (method === 'history.summarize') {
           assert.deepEqual(params, { query: 'Testnachricht 5', language: 'de' });
           summaryCalls++;
@@ -157,7 +159,41 @@ try {
             'connectors.available': { google: true, microsoft: true, icloud: true },
             'memory.read': { content: stored, limit: 5000 },
             'workspace.status': { state: 'online' },
-            'migration.status': { state: 'unavailable', files: [], bytes: 0, online: false },
+            'migration.status': {
+              state: 'review',
+              online: false,
+              files: ['a.md'],
+              bytes: 4,
+              open: '- Kalender neu verbinden',
+              left: ['lang.md'],
+              applied: 0,
+              review: {
+                id: 'r',
+                changed: false,
+                changes: [
+                  { kind: 'user', content: 'Mag Tee.', previous: 'Mag Kaffee.' },
+                  {
+                    kind: 'skill',
+                    name: 'tee-kochen',
+                    description: 'Wenn Tee gewünscht ist',
+                    instructions: 'Ziehen lassen',
+                    files: [{ from: 'a.md', path: 'scripts/run.sh' }],
+                    previous: '',
+                  },
+                  {
+                    kind: 'trigger',
+                    trigger: {
+                      type: 'schedule',
+                      title: 'Morgenbriefing',
+                      repeat: { type: 'daily', time: '07:00', days: [1, 2] },
+                      run: 'jarvos-prompt "Briefing"',
+                    },
+                  },
+                  { kind: 'note', path: 'projekte/garten.md', content: 'Beete' },
+                  { kind: 'journal', topic: 'Teesorten', summary: 'Im Mai', details: '' },
+                ],
+              },
+            },
           }[method] ?? [];
         ws.send(JSON.stringify({ type: 'response', requestId, ok: true, result }));
       });
@@ -217,6 +253,7 @@ try {
       'settings',
       'settings/claude',
       'settings/advanced',
+      'settings/migration',
       'settings/app',
       'settings/updates',
       'settings/creature',
@@ -279,6 +316,15 @@ try {
       if (route === 'settings/app') {
         await p.getByRole('img', { name: 'QR-Code zum Koppeln der App' }).waitFor();
         await p.getByText('Auch unterwegs erreichbar').waitFor();
+      }
+      if (route === 'settings/migration' && width === 390) {
+        await p.getByText('Kalender neu verbinden').waitFor();
+        await p.getByText('Morgenbriefing').click();
+        await p.getByText(/Mo, Di um 07:00/).waitFor();
+        await p.getByRole('checkbox', { name: 'tee-kochen' }).click();
+        await p.getByRole('button', { name: '4 übernehmen' }).click();
+        await p.waitForTimeout(100);
+        assert.deepEqual(accepted, { id: 'r', accept: [0, 2, 3, 4] });
       }
       if (route === 'settings/updates') {
         await p.getByText('Neuigkeiten der Testversion').waitFor();
@@ -502,6 +548,38 @@ try {
         await p.reload();
         await p.waitForTimeout(800);
       }
+    }
+    await p.close();
+  }
+  // Der erste Start: am Rechner mit QR-Code fürs Handy, am Handy gleich das Konto.
+  for (const width of [390, 1280]) {
+    console.log(width, 'setup');
+    const p = await b.newPage({
+      viewport: { width, height: 844 },
+      isMobile: width < 500,
+      hasTouch: width < 500,
+      locale: 'de-DE',
+    });
+    let configured = false;
+    await p.routeWebSocket(/.*/, (ws) => ws.close({ code: 4401 }));
+    await p.route('**/auth/status', (route) =>
+      route.fulfill({ json: { configured, authenticated: false } }),
+    );
+    await p.goto('http://jarv.test:8080/');
+    const qr = p.getByRole('img', { name: 'Auf dem Handy fortsetzen' });
+    if (width === 1280) {
+      await qr.waitFor();
+      await p.getByRole('button', { name: 'Hier fortfahren' }).click();
+    }
+    await p.getByLabel('Passwort wiederholen').waitFor();
+    assert.equal(await qr.count(), 0);
+    if (width === 1280) {
+      // Legt das Handy das Konto an, wartet hier die Anmeldung.
+      await p.reload();
+      await qr.waitFor();
+      configured = true;
+      await qr.waitFor({ state: 'hidden' });
+      await p.getByLabel('Passwort', { exact: true }).waitFor();
     }
     await p.close();
   }

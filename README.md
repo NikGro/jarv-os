@@ -39,7 +39,7 @@ jarv-os/
 ├── core/                   # Core (TypeScript): Event-Log in SQLite, Live-Sync, Wissen, Agent
 ├── web/                    # Web-GUI (React + Vite): Chat mit Plan, Auslöser, Skills & Tools, Arbeitsplatz, Gedächtnis, Einstellungen
 ├── workspace/              # Arbeitsplatz-Dienst: Befehle, Dateien, Browser und Abläufe der Auslöser im Zuhause des Agenten
-├── relay/                  # Projekt-Server: Umzug früherer Assistenten, Verbindung zwischen App und Gerät
+├── relay/                  # Projekt-Server: Import früherer Assistenten, Verbindung zwischen App und Gerät
 ├── tools/                  # Werkzeug-Sammlung: Werkzeuge für den Agenten, Beiträge per Pull-Request
 ├── packages/
 │   ├── schema/             # gemeinsame Typen: Objekte, Aktionen, Events, Sync, JSON-Patch
@@ -141,7 +141,7 @@ Phase 0 (Fundament) läuft. Das geht heute:
 - **KI-Anbieter:** Claude, ChatGPT oder Gemini.
 - **Sprache:** Diktieren und Vorlesen, auf dem Gerät mit Whisper und Piper oder über den Browser. Oberfläche in Deutsch und Englisch.
 - **Handy:** als installierbare Web-App oder als iPhone-App über SideStore, einzurichten unter **Einstellungen → App**.
-- **Projekt-Server:** ein eigener kleiner Container für den Umzug früherer Assistenten und die iPhone-App unterwegs, siehe [`relay/`](relay/README.md).
+- **Projekt-Server:** ein eigener kleiner Container für den Import früherer Assistenten und die iPhone-App unterwegs, siehe [`relay/`](relay/README.md).
 
 Den genauen Stand zeigt die [Roadmap](docs/07-technik-und-roadmap.md#phase-0--fundament-prototyp), die Grundsatzentscheidungen stehen in [Kapitel 0](docs/00-entscheidungen.md), offene Fragen in [Kapitel 8](docs/08-offene-fragen.md).
 

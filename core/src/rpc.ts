@@ -111,6 +111,11 @@ function createHandlers({
     if (!workspace) throw new RpcError('Es ist kein Arbeitsplatz eingerichtet.');
     return workspace;
   };
+  const requireProvider = (): void => {
+    const { state } = providers?.status() ?? account.status();
+    if (state === 'missing' || state === 'rejected')
+      throw new RpcError('Kein KI-Anbieter verbunden.');
+  };
   return {
     'history.search': ({ query }) => searchPast(store, journal, query),
     'history.summarize': ({ query, language }) =>
@@ -170,7 +175,8 @@ function createHandlers({
     },
     'migration.open': ({ chats }) => {
       if (!findSettings(store)?.data.advanced && access.current().onboarded)
-        throw new RpcError('Umzug nur beim Einrichten oder im erweiterten Modus verfügbar.');
+        throw new RpcError('Import nur beim Einrichten oder im erweiterten Modus verfügbar.');
+      requireProvider();
       return migration.moves.open(chats);
     },
     'migration.review': ({ id, accept }) => migration.moves.review(id, accept),
@@ -275,13 +281,12 @@ function createHandlers({
       return null;
     },
     'onboarding.hatch': ({ language }) => {
-      const { state } = providers?.status() ?? account.status();
-      if (state === 'missing' || state === 'rejected') {
-        throw new RpcError('Kein KI-Anbieter verbunden.');
-      }
+      requireProvider();
+      const { applied, open } = migration.moves.status();
       return startHatching(store, chat.ensureMain(), {
         agenda: hatchingAgenda(),
         language,
+        ...(applied ? { imported: { open: open ?? '' } } : {}),
       });
     },
     'access.sessions': (_, sessionId) => access.sessions(sessionId),

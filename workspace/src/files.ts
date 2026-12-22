@@ -119,6 +119,11 @@ export class HomeFiles {
     if (Buffer.byteLength(content) > WORKSPACE_TEXT_LIMIT) {
       throw new FilesError('Die Datei ist zu groß.');
     }
+    await this.store(path, content);
+  }
+
+  /** Legt eine Datei beliebigen Inhalts ab, etwa aus einem Import. */
+  async store(path: string, content: string | Uint8Array): Promise<void> {
     const full = this.resolve(path);
     if (full === this.root) throw new FilesError('Kein Dateiname angegeben.');
     await mkdir(dirname(full), { recursive: true });

@@ -1,119 +1,192 @@
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { MoveChange, JarvObject } from '@jarvos/schema';
+import type { JarvObject, MoveChange } from '@jarvos/schema';
 import { describe, expect, it } from 'vitest';
-import { Approvals } from '../approvals.js';
 import { Jobs } from '../jobs.js';
 import { Journal } from '../journal.js';
 import { Knowledge } from '../knowledge.js';
+import type { MoveFile, MoveRound } from '../moves.js';
 import { ensureSettings } from '../settings.js';
 import { Skills } from '../skills.js';
 import { Store } from '../store.js';
+import type { Workspace } from '../workspace.js';
 import { Migration } from './migration.js';
-import type { AgentProvider, AgentRunInput } from './provider.js';
-import { createTools } from './tools.js';
+import type { AgentOutput, AgentProvider, AgentRunInput } from './provider.js';
 
-function setup(provider: AgentProvider) {
-  const dir = mkdtempSync(join(tmpdir(), 'jarvos-umzug-'));
+type Call = (name: string, args: Record<string, unknown>) => Promise<string>;
+
+/** Ein Helfer, der `script` abarbeitet; Fehler eines Werkzeugs bekommt er wie ein Modell zurück. */
+function setup(script: (call: Call) => AsyncIterable<AgentOutput>) {
+  const dir = mkdtempSync(join(tmpdir(), 'jarvos-import-'));
   const store = new Store(':memory:');
   ensureSettings(store);
   const knowledge = new Knowledge(join(dir, 'wissen'));
   const skills = new Skills(join(dir, 'skills'));
   const journal = new Journal(':memory:');
-  const jobs = new Jobs({ store, open: null, journal });
-  const tools = createTools({
-    store,
-    knowledge,
-    journal,
-    skills,
-    approvals: new Approvals({ store, timeZone: () => 'Europe/Berlin' }),
-  });
+  const runs: AgentRunInput[] = [];
+  const provider: AgentProvider = {
+    run(input) {
+      runs.push(input);
+      return script(async (name, args) => {
+        const tool = input.tools.find((item) => item.name === name);
+        if (!tool) return `Unknown tool ${name}`;
+        try {
+          return await tool.run(args, input.context);
+        } catch (error) {
+          return `Error: ${error instanceof Error ? error.message : String(error)}`;
+        }
+      });
+    },
+  };
+  const home = new Map<string, string>();
+  const put = (path: string, content: string | Uint8Array) => {
+    home.set(path, Buffer.from(content).toString());
+    return Promise.resolve();
+  };
   const conversationId = store.dispatch(
     { type: 'object.create', kind: 'conversation', data: { kind: 'main' } },
     'system',
   ).id;
   const migration = new Migration({
+    store,
     knowledge,
     skills,
     journal,
     provider,
-    jobs,
-    tools,
+    jobs: new Jobs({ store, open: null, journal }),
+    workspace: { write: put, store: put } as unknown as Workspace,
     mainConversation: () => conversationId,
   });
   const job = () =>
-    Object.values(store.objects).find((o): o is JarvObject<'job'> => o.kind === 'job');
-  return { migration, knowledge, skills, journal, job };
+    Object.values(store.objects).find((o): o is JarvObject<'job'> => o.kind === 'job')?.data;
+  return { migration, store, knowledge, skills, journal, home, runs, job };
 }
 
-describe('Umzug', () => {
-  it('sortiert den Export mit den Werkzeugen ein und zeigt sich als Helfer', async () => {
-    const seen: AgentRunInput[] = [];
-    const provider: AgentProvider = {
-      async *run(options) {
-        seen.push(options);
-        const tool = (name: string) => options.tools.find((t) => t.name === name);
-        await tool('write_user_memory')?.run({ content: 'Anna mag Tee.' }, options.context);
-        await tool('add_journal_entry')?.run(
-          { topic: 'Umzug geplant', summary: 'Im März über den Umzug gesprochen.' },
-          options.context,
+function round(texts: Record<string, string | null>, chats = true): MoveRound {
+  const files: MoveFile[] = Object.entries(texts).map(([name, text]) => ({
+    name,
+    text,
+    size: text?.length ?? 3,
+  }));
+  return {
+    files,
+    chats,
+    positions: {},
+    changes: [],
+    open: '',
+    signal: new AbortController().signal,
+    moved: () => undefined,
+  };
+}
+
+const done: AgentOutput = { type: 'done', sessionId: 'test' };
+
+describe('Import', () => {
+  it('macht aus den Dateien Vorschläge und übernimmt erst nach der Prüfung', async () => {
+    const { migration, store, knowledge, skills, journal, home, job } = setup(
+      async function* (call) {
+        yield { type: 'text', delta: 'Ich sehe mir das an.' };
+        yield { type: 'tool', name: 'read_import' };
+        expect(await call('read_import', { name: 'memory.md', offset: 0 })).toBe('Anna mag Tee.');
+        expect(await call('propose_memory', { area: 'user', content: 'x'.repeat(4000) })).toContain(
+          'Too long',
         );
-        yield { type: 'text', delta: 'Gedächtnis und Journal ergänzt.' };
-        yield { type: 'done', sessionId: 'test' };
+        await call('propose_memory', { area: 'user', content: 'Anna mag Tee.' });
+        await call('propose_note', { path: 'projekte/garten.md', content: 'Beete' });
+        await call('propose_skill', {
+          name: 'tee-kochen',
+          description: 'Wenn Tee gewünscht ist',
+          instructions: 'Ziehen lassen',
+          files: [{ from: 'skills/tee/run.sh', path: 'scripts/run.sh' }],
+        });
+        await call('propose_trigger', {
+          type: 'schedule',
+          title: 'Morgens',
+          repeat: { type: 'daily', time: '07:00', days: [1] },
+          run: 'jarvos-prompt "Guten Morgen"',
+        });
+        await call('propose_journal_entry', { topic: 'Teesorten', summary: 'Im Mai', details: '' });
+        yield { type: 'text', delta: 'Kalender neu verbinden' };
+        yield done;
       },
-    };
-    const { migration, knowledge, journal, job } = setup(provider);
-    const changes: MoveChange[] = [];
-    expect(await migration.run('# About me\nAnna mag Tee.', true, changes)).toBe(true);
+    );
+    const work = round({ 'memory.md': 'Anna mag Tee.', 'skills/tee/run.sh': 'echo Tee' });
+    expect(await migration.sort(work)).toBe('Kalender neu verbinden');
+    expect(work.positions).toEqual({ 'memory.md': 13 });
+    expect(job()).toMatchObject({ state: 'done', output: 'Kalender neu verbinden' });
     expect(knowledge.read('user')).toBe('');
-    for (const entry of changes) {
-      migration.apply(entry, 'test');
-      migration.apply(entry, 'test');
-    }
-    expect(journal.search('Umzug geplant', 10)).toHaveLength(1);
+    expect(work.changes).toHaveLength(5);
 
-    expect(seen[0]?.prompt).toContain('Anna mag Tee.');
-    expect(seen[0]?.tools.map((t) => t.name).sort()).toEqual([
-      'add_journal_entry',
-      'read_skill',
-      'write_character',
-      'write_skill',
-      'write_user_memory',
-    ]);
+    const files = new Map([['skills/tee/run.sh', Buffer.from('echo Tee')]]);
+    await migration.keep(files);
+    for (const change of work.changes) expect(await migration.apply(change, files)).toBeNull();
     expect(knowledge.read('user')).toBe('Anna mag Tee.');
-    expect(journal.search('Umzug', 10).map((e) => e.subject)).toContain('Umzug geplant');
-    expect(job()?.data).toMatchObject({
-      type: 'agent',
-      state: 'done',
-      output: 'Gedächtnis und Journal ergänzt.',
+    expect(skills.readFile('tee-kochen', 'scripts/run.sh')).toBe('echo Tee');
+    expect(journal.search('Teesorten', 10)).toHaveLength(1);
+    expect(Object.fromEntries(home)).toEqual({
+      'import/original/skills/tee/run.sh': 'echo Tee',
+      'import/notizen/projekte/garten.md': 'Beete',
     });
+    expect(store.byKind('schedule')[0]?.data).toMatchObject({ title: 'Morgens', enabled: false });
+    migration.close();
   });
 
-  it('lässt frühere Gespräche ohne Wunsch weg und meldet Fehler am Helfer', async () => {
-    const seen: AgentRunInput[] = [];
-    const provider: AgentProvider = {
-      async *run(options) {
-        seen.push(options);
-        await Promise.resolve();
-        yield { type: 'error', reason: 'limited', detail: 'Kein Kontingent' };
-      },
-    };
-    const { migration, job } = setup(provider);
-    await migration.run('Notizen', false, []);
-    expect(seen[0]?.tools.map((t) => t.name)).not.toContain('add_journal_entry');
-    expect(job()?.data).toMatchObject({ state: 'failed', output: 'Kein Kontingent' });
+  it('gibt dem Helfer nur Lesen und Vorschlagen, ohne Gespräche, wenn sie nicht gewünscht sind', async () => {
+    const { migration, runs } = setup(async function* () {
+      yield await Promise.resolve(done);
+    });
+    expect(await migration.sort(round({ 'a.md': 'x' }, false))).toBe('');
+    expect(runs[0]?.tools.map(({ name }) => name).sort()).toEqual([
+      'finish_files',
+      'propose_memory',
+      'propose_note',
+      'propose_skill',
+      'propose_trigger',
+      'read_import',
+      'read_skill',
+      'search_import',
+    ]);
+    migration.close();
   });
-});
 
-it('wertet einen leeren Antwortstrom als fehlgeschlagen', async () => {
-  const { migration, job } = setup({
-    async *run() {
+  it('liest je Durchgang nur begrenzt und merkt sich die Stelle', async () => {
+    const { migration } = setup(async function* (call) {
+      for (let offset = 0; offset < 150_000; offset += 30_000)
+        await call('read_import', { name: 'lang.md', offset });
+      expect(await call('read_import', { name: 'lang.md', offset: 150_000 })).toContain('enough');
+      expect(await call('search_import', { query: 'NADEL' })).toContain('lang.md @');
+      yield done;
+    });
+    const work = round({ 'lang.md': 'a'.repeat(200_000) + 'Nadel' });
+    await migration.sort(work);
+    expect(work.positions).toEqual({ 'lang.md': 150_000 });
+    migration.close();
+  });
+
+  it('gibt einen Vorschlag zurück, wenn sich das Gedächtnis inzwischen geändert hat', async () => {
+    const { migration, knowledge } = setup(async function* () {
+      yield await Promise.resolve(done);
+    });
+    const change: MoveChange = { kind: 'user', content: 'Neu', previous: '' };
+    knowledge.write('user', 'Zwischenstand');
+    const again = await migration.apply(change, new Map());
+    expect(again).toEqual({ ...change, previous: 'Zwischenstand' });
+    expect(again && (await migration.apply(again, new Map()))).toBeNull();
+    expect(knowledge.read('user')).toBe('Neu');
+    migration.close();
+  });
+
+  it.each<[string, AgentOutput[]]>([
+    ['Fehler', [{ type: 'error', reason: 'limited', detail: 'Kein Kontingent' }]],
+    ['leeren Antwortstrom', [{ type: 'thinking' }]],
+  ])('wertet einen %s als gescheitert', async (_, outputs) => {
+    const { migration, job } = setup(async function* () {
       await Promise.resolve();
-      yield { type: 'thinking' };
-    },
+      yield* outputs;
+    });
+    expect(await migration.sort(round({ 'a.md': 'x' }))).toBeNull();
+    expect(job()?.state).toBe('failed');
+    migration.close();
   });
-  expect(await migration.run('Text', true, [])).toBe(false);
-  expect(job()?.data.state).toBe('failed');
-  migration.close();
 });

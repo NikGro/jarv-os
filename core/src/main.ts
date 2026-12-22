@@ -211,7 +211,7 @@ const migration = new Migration({
   relay: config.relayUrl,
   ...context,
   provider,
-  tools,
+  workspace: workspace ?? undefined,
   mainConversation: () => chat.ensureMain(),
 });
 const syncWatcher = new SyncWatcher({

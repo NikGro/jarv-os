@@ -71,7 +71,7 @@ function addressOf(request: IncomingMessage): string {
 /**
  * Der Projekt-Server: Geräte verbinden sich ausgehend und weisen sich mit ihrem Schlüssel
  * aus, Apps verbinden sich mit der Kennung eines Geräts. Er reicht nur verschlüsselte
- * Bytes weiter und speichert nichts. Unter `/moves/` vermittelt er den Umzug früherer Assistenten.
+ * Bytes weiter und speichert nichts. Unter `/moves/` vermittelt er den Import früherer Assistenten.
  */
 export function createRelayServer({
   maxClientsPerDevice = 8,

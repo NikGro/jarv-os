@@ -18,6 +18,7 @@ import {
   Channel,
   ObjectId,
   type ConnectorProvider,
+  type Repeat,
   type ObjectMap,
   type JobState,
   type JobType,
@@ -155,29 +156,50 @@ export interface UsageWindow {
  * Anfragen, die keine Objekte verändern: Gedächtnis und Skills lesen und pflegen, Läufe steuern.
  * Jede Methode hat ein Schema für ihre Parameter; die Ergebnistypen stehen in `RpcResults`.
  */
+/** Ein Vorschlag des Import-Helfers. Übernommen wird er erst nach der Prüfung. */
 export type MoveChange =
-  | { kind: 'user' | 'character'; content: string; previous: string }
-  | { kind: 'skill'; name: string; description: string; instructions: string; previous: string }
+  | { kind: Pillar; content: string; previous: string }
+  | {
+      kind: 'skill';
+      name: string;
+      description: string;
+      instructions: string;
+      /** Übertragene Dateien (`from`), die mit in den Ordner des Skills kommen. */
+      files: { from: string; path: string }[];
+      previous: string;
+    }
+  | { kind: 'note'; path: string; content: string }
+  | { kind: 'trigger'; trigger: MoveTrigger }
   | { kind: 'journal'; topic: string; summary: string; details: string };
-export interface MoveStatus {
-  chats?: boolean;
-  preview?: { id: string; changes: MoveChange[] };
-  progress?: {
-    completed: number;
-    total: number;
-    archived: string[];
-    applied: number;
-    skipped: number;
-  };
 
+/** Ein Auslöser aus dem Import; er entsteht immer pausiert. */
+export type MoveTrigger = { title: string; run: string } & (
+  { type: 'schedule'; repeat: Repeat } | { type: 'webhook' } | { type: 'watcher'; command: string }
+);
+
+/** Größte Datei, die ein Import annimmt. */
+export const MOVE_FILE_LIMIT = 2 * 1024 * 1024;
+
+export interface MoveStatus {
   state:
     'unavailable' | 'idle' | 'waiting' | 'receiving' | 'sorting' | 'review' | 'done' | 'failed';
   online: boolean;
   files: string[];
   bytes: number;
+  chats?: boolean;
   url?: string;
   password?: string;
   expires?: string;
+  /** Anteil der gesichteten Texte beim Einsortieren, 0 bis 1. */
+  progress?: number;
+  /** Die Vorschläge zur Prüfung. `changed`: Der heutige Stand wich beim Übernehmen ab. */
+  review?: { id: string; changes: MoveChange[]; changed: boolean };
+  /** Dateien, die der Helfer nicht vollständig gesichtet hat. */
+  left?: string[];
+  /** Was nur die Person klären kann, in den Worten des Helfers. */
+  open?: string;
+  /** Wie viele Vorschläge übernommen wurden. */
+  applied?: number;
 }
 export const McpInput = z.object({
   origin: z.string().max(512).optional(),
@@ -237,7 +259,8 @@ export const rpcMethods = {
   /** Übernimmt einen Skill aus dem Katalog mit allen Dateien. */
   'skills.adopt': z.object({ source: CatalogSource, name: SkillName }),
   'migration.open': z.object({ chats: z.boolean().default(true) }),
-  'migration.review': z.object({ id: z.string(), accept: z.boolean() }),
+  /** Übernimmt die Vorschläge mit diesen Nummern und verwirft die übrigen. */
+  'migration.review': z.object({ id: z.string(), accept: z.array(z.number().int().min(0)) }),
   'migration.status': z.object({}),
   'migration.finish': z.object({}),
   'migration.cancel': z.object({}),

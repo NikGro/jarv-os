@@ -39,6 +39,14 @@ describe('Hatching', () => {
     expect(later).toContain('do not use offer_choices');
   });
 
+  it('weiß nach einem Import, dass es die Person schon kennt', () => {
+    const start = { agenda: hatchingAgenda(), language: 'de' };
+    expect(hatchingBrief(start)).toContain('You are new');
+    const brief = hatchingBrief({ ...start, imported: { open: 'Kalender verbinden' } });
+    expect(brief).not.toContain('You are new');
+    expect(brief).toContain('Kalender verbinden');
+  });
+
   it('hakt Punkte ab, bis nichts mehr offen ist', () => {
     const { store, main, events } = setup();
     startHatching(store, main, { agenda: previousAgenda(), language: 'de' });

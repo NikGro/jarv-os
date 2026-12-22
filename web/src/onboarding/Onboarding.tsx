@@ -37,7 +37,7 @@ const texts: Record<Exclude<OnboardingStep, 'welcome' | 'done'>, [MessageKey, Me
   permissions: ['onboarding.permissions.title', 'onboarding.permissions.text'],
   claude: ['onboarding.claude.title', 'onboarding.claude.text'],
   creature: ['onboarding.creature.title', 'onboarding.creature.text'],
-  migration: ['settings.section.migration', 'migration.intro'],
+  migration: ['onboarding.migration.title', 'migration.intro'],
   hatching: ['onboarding.hatching.title', 'onboarding.hatching.text'],
   time: ['onboarding.time.title', 'onboarding.time.text'],
 };
@@ -201,7 +201,27 @@ function Flow({ initiallyConnected }: { initiallyConnected: boolean }) {
       );
       break;
     case 'migration':
-      body = <MigrationSettings creatureName={name} onBusy={setMoving} />;
+      body = connected ? (
+        <MigrationSettings
+          creatureName={name}
+          onBusy={setMoving}
+          onSkip={() => {
+            go(1);
+          }}
+        />
+      ) : (
+        <div className="grid justify-items-center gap-4 text-center">
+          <p className="text-muted-foreground">{t('migration.needsProvider', { name })}</p>
+          <Button
+            className="rounded-full px-6"
+            onClick={() => {
+              go(-1);
+            }}
+          >
+            {t('migration.connect')}
+          </Button>
+        </div>
+      );
       break;
     case 'hatching':
       body = connected ? (

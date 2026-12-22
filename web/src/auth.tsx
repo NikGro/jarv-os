@@ -16,6 +16,7 @@ import { Creature } from '@/creature/Creature';
 import { formatDateTime } from '@/format';
 import { useI18n } from '@/i18n';
 import { useClient, useRemote } from '@/jarv';
+import { canHandOff, Handoff } from '@/onboarding/Handoff';
 
 /** Schickt eine Anfrage an `/auth/*` und wirft den Fehlertext des Cores. */
 async function authPost(path: 'setup' | 'login' | 'logout', body: object): Promise<void> {
@@ -72,26 +73,36 @@ export function AuthScreen() {
   const [repeat, setRepeat] = useState('');
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [handoff, setHandoff] = useState(canHandOff);
+
+  const mode = status?.configured === false ? 'setup' : 'login';
+  const waiting = handoff && mode === 'setup';
 
   useEffect(() => {
     let current = true;
-    fetch('/auth/status')
-      .then((response) => response.json() as Promise<AuthStatus>)
-      .then((result) => {
-        if (!current) return;
-        // Schon angemeldet, etwa in einem anderen Tab: einfach neu verbinden.
-        if (result.authenticated) jarv.reconnect();
-        else setStatus(result);
-      })
-      .catch(() => {
-        if (current) setError(t('auth.unreachable'));
-      });
+    const check = () => {
+      fetch('/auth/status')
+        .then((response) => response.json() as Promise<AuthStatus>)
+        .then((result) => {
+          if (!current) return;
+          setError(null);
+          // Schon angemeldet, etwa in einem anderen Tab: einfach neu verbinden.
+          if (result.authenticated) jarv.reconnect();
+          else setStatus(result);
+        })
+        .catch(() => {
+          if (current) setError(t('auth.unreachable'));
+        });
+    };
+    check();
+    // Entsteht das Konto inzwischen auf dem Handy, folgt hier die Anmeldung.
+    const timer = waiting ? setInterval(check, 3000) : undefined;
     return () => {
       current = false;
+      clearInterval(timer);
     };
-  }, [jarv, t]);
+  }, [jarv, t, waiting]);
 
-  const mode = status?.configured === false ? 'setup' : 'login';
   // Wer ein neues Konto anlegt, wiederholt das Passwort
   const setup = mode !== 'login';
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
@@ -119,7 +130,14 @@ export function AuthScreen() {
         onSubmit={submit}
       >
         <Creature size={120} mood={pending ? 'thinking' : 'awake'} />
-        {status && (
+        {waiting && (
+          <Handoff
+            onStay={() => {
+              setHandoff(false);
+            }}
+          />
+        )}
+        {status && !waiting && (
           <>
             <div className="grid gap-1 text-center">
               <h1 className="text-2xl font-semibold tracking-tight">{t(`auth.${mode}.title`)}</h1>

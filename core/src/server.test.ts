@@ -115,7 +115,6 @@ async function startCore(multiple = false): Promise<TestCore> {
       catalog: new SkillCatalog(context.skills, []),
       migration: new Migration({
         ...context,
-        tools: [],
         provider,
         mainConversation: () => chat.ensureMain(),
       }),
@@ -299,10 +298,10 @@ describe('Sync zwischen Core und Clients', () => {
     expect(await b.request('tools.list', {})).toEqual([]);
   });
 
-  it('öffnet den Umzug nach dem Onboarding nur im erweiterten Modus', async () => {
+  it('öffnet den Import nur mit KI-Anbieter und nach dem Onboarding nur im erweiterten Modus', async () => {
     const client = connect(await startCore());
     await waitFor(client, (s) => s.status === 'online');
-    expect(await client.request('migration.open', {})).toMatchObject({ state: 'unavailable' });
+    await expect(client.request('migration.open', {})).rejects.toThrow('Kein KI-Anbieter');
     await client.request('onboarding.finish', {});
     await expect(client.request('migration.open', {})).rejects.toThrow('erweiterten Modus');
   });

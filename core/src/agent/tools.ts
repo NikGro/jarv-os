@@ -26,7 +26,7 @@ import { approve } from './approve.js';
 import { defineTool, type AgentTool, type RunContext } from './provider.js';
 
 /** Der Ablauf, den jeder Auslöser startet, wenn er anschlägt. */
-const RUN = z
+export const RUN = z
   .string()
   .trim()
   .min(1)

@@ -50,7 +50,7 @@ jarv-os/
 ├── web/                    # Web-GUI / PWA / Telegram Mini App
 ├── ios/                    # iPhone-App (Swift): Hülle um die Web-GUI mit eigenem Tunnel
 ├── workspace/              # Arbeitsplatz-Dienst (Befehle, Dateien, Browser, laufende Befehle mit jarvos-prompt); später Images für Zuhause und Werkbänke
-├── relay/                  # Projekt-Server: Umzug früherer Assistenten, verschlüsselte Nachrichten zwischen App und Gerät, später Katalog
+├── relay/                  # Projekt-Server: Import früherer Assistenten, verschlüsselte Nachrichten zwischen App und Gerät, später Katalog
 ├── extensions/             # offizielle Integrationen, Kanäle, MCP-Pakete
 ├── skills/builtin/         # mitgelieferte Skills
 ├── evals/                  # Eval-Suite pro Anbieter/Modellrolle
@@ -85,14 +85,14 @@ Stand: ✅ erledigt · ⏸ auf Halde · ⬜ offen
 - ✅ Proaktivität: Aufgaben-Wächter mit getrennter Fortschrittsprüfung, Auslöser mit genau einem Anlass (Zeit: einmal, täglich, im Abstand; Webhook; Skript: lang laufender Befehl im Arbeitsplatz) und einem frei gestalteten Ablauf, der den Agenten mit `jarvos-prompt` weckt, auch vom Agenten angelegt, Antworten im Chat mit Ereigniskarte, stilles „Nichts zu melden“, Zeitzone; Ansicht „Auslöser“, der Aufgaben-Wächter bei den Wächtern im Arbeitsplatz
 - ✅ Ein Konto mit Benutzername und Passwort: Sitzungen pro Gerät (Cookie im Browser, Token für Apps), Geräte abmelden, Passwort ändern, Werkseinstellungen
 - ✅ Bildschirm am Gerät (`#/geraet`): QR-Code mit selbst geprüfter Adresse, nur vom Gerät selbst abrufbar
-- ✅ Onboarding in der Web-GUI: Darstellung, Erlaubnisse, KI-Anbieter, Wesen gestalten, Kennenlernen im Chat, Umzug, Zeit; das Wesen folgt dabei dem Mauszeiger
+- ✅ Onboarding in der Web-GUI: Darstellung, Erlaubnisse, Wesen gestalten, KI-Anbieter, Import, Kennenlernen im Chat, Zeit; am Rechner vorweg ein QR-Code zum Fortsetzen auf dem Handy; das Wesen folgt dabei dem Mauszeiger
 - ✅ Fester Chat und Projekte mit Kontext aus dem Chat (selbst angelegt oder vom Agenten per Karte vorgeschlagen); Aufgaben (Bezeichnung und Inhalt) als gemeinsamer Plan: Karten im Chat und Vollbildseite aus dem Chatkopf statt eigener Ansicht
 - ✅ Läuft per `docker compose up` auf jedem Linux: Core mit Web-GUI und Arbeitsplatz als zwei Container, Daten und Zuhause in Volumes
 - ✅ Charakter, Über dich und Memory als Dateien mit Zeichenlimits, in Einträgen bearbeitet; Entscheidungen als Liste mit Kategorien und Ablauf, gelesen von allen Wächtern
 - ✅ Volltextsuche im Wortlaut aller Gespräche und der Hintergrundarbeit, in der Übersicht und als Werkzeug für den Agenten; Lagebild im Prompt
 - ✅ Ein Arbeitsplatz mit Shell und Dateien: eigener Debian-Container ohne Root-Rechte, Werkzeuge `run_command`, `list_files`, `read_file`, `write_file`, dazu Hintergrundprozesse; Ansicht „Arbeitsplatz“ mit Dateibrowser und Terminal, das live zeigt, was der Agent ausführt; Editor im erweiterten Modus, bewusst ohne eigene Shell. Im OS-Image tritt Incus an die Stelle des Containers.
 - ✅ Jarv meldet sich im Chat: proaktive Antworten mit Inhalt erscheinen als Mitteilung, die den Chat öffnet (Browser pro Gerät); stille Zeiten regelt das Gerät
-- ✅ Projekt-Server als Container: vermittelt den Umzug früherer Assistenten und reicht Ende-zu-Ende-verschlüsselte Nachrichten zwischen App und Gerät weiter
+- ✅ Projekt-Server als Container: vermittelt den Import früherer Assistenten und reicht Ende-zu-Ende-verschlüsselte Nachrichten zwischen App und Gerät weiter
 - ✅ Verschlüsselter Tunnel zwischen App und Core, zuhause direkt und unterwegs über den Projekt-Server; Kopplung per QR-Code
 - ✅ Diktat und Vorlesen im Web: Mikrofon im Chat, Vorlesen-Knopf an jeder Antwort, auf Wunsch automatisch; wählbar Whisper und Piper auf dem Gerät (Wyoming-Container im Compose-Betrieb) oder die Sprache des Browsers
 - ✅ Hintergrundarbeit: Helfer (Subagenten mit Sonnet 5.5) und Hintergrundprozesse im Arbeitsplatz, sichtbar im Arbeitsplatz unter „Wächter“
@@ -107,7 +107,7 @@ Stand: ✅ erledigt · ⏸ auf Halde · ⬜ offen
 - ✅ iPhone-App über SideStore, die die Web-GUI des Geräts zeigt
 - ✅ Web-App fürs Handy: installierbar, auf Android mit Knopf, auf dem iPhone mit Anleitung
 - ✅ Skill-Katalog: Skills von Anthropic und OpenAI lesen und bewusst übernehmen (mit Quelle, aktualisierbar), Suche für den Agenten
-- ✅ Umzugsdienst mit Einmalpasswort, Dateiübertragung und automatischem oder manuellem Abschluss. Öffentlicher Betrieb erst mit konfiguriertem Projektserver.
+- ✅ Import eines früheren Assistenten: Übergabe mit Einmalpasswort, Einsortieren durch die KI, gesammelte Prüfung. Öffentlicher Betrieb erst mit konfiguriertem Projektserver.
 - ⬜ Weitere Widgets im Chat (Tabelle, Kacheln, Freigabe, Callout) als eigener Katalog in `@jarvos/widgets`
 
 ### Phase 1 · Der Agent wird nützlich (MVP)

@@ -15,11 +15,11 @@ function reply(res: ServerResponse, status: number, body: unknown = {}) {
   res.end(JSON.stringify(body));
 }
 
-/** Alle Pfade des Umzugs beginnen so. */
+/** Alle Pfade des Imports beginnen so. */
 export const MOVES_PATH = '/moves/';
 
 /**
- * Der Umzug früherer Assistenten: Der Projekt-Server hält nur die offenen Leitungen, der Core
+ * Der Import früherer Assistenten: Der Projekt-Server hält nur die offenen Leitungen, der Core
  * quittiert erst nach lokaler Speicherung.
  */
 export function createMoves() {

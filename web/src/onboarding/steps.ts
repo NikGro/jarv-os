@@ -3,10 +3,10 @@ export const ONBOARDING_STEPS = [
   'welcome',
   'appearance',
   'permissions',
-  'claude',
   'creature',
-  'hatching',
+  'claude',
   'migration',
+  'hatching',
   'time',
   'done',
 ] as const;

@@ -94,20 +94,30 @@ Gespeichert bleibt der **volle Wortlaut** aller Gespräche und dessen, was Helfe
 - **In der Oberfläche** über das Suchfeld in der Übersicht mit Chat und Projekten. Ein Treffer öffnet das Gespräch an der Stelle.
 - **Für den Agenten** mit `search_history`. Erst dabei fasst das schnelle Modell die Treffer zusammen, in einem Lauf ohne Werkzeuge.
 
-### Umzug von einem früheren Assistenten
+### Import von einem früheren Assistenten
 
-Der Umzug ist ein optionaler Schritt bei der Einrichtung. Danach erscheint er unter **Einstellungen → Umzug** nur im erweiterten Modus. Ohne eingerichteten Projektserver zeigt die Oberfläche einen Hinweis. Sie öffnet keinen Zugang.
+Der Import ist ein optionaler Schritt bei der Einrichtung, noch vor dem Kennenlernen. Danach erscheint er unter **Einstellungen → Import** nur im erweiterten Modus. Er setzt einen verbundenen KI-Anbieter und einen eingerichteten Projektserver voraus; fehlt eines davon, sagt die Oberfläche das und öffnet keinen Zugang.
 
-1. „Einmallink erstellen“ öffnet eine ausgehende Verbindung zum Projektserver. Den vollständigen Auftrag samt Link und Einmalpasswort darf nur der bisherige Assistent erhalten. Er braucht Zugriff auf seine Dateien und muss HTTPS-Anfragen senden können.
-2. Er tauscht das Passwort einmal gegen ein Upload-Token, überträgt freigegebene Erinnerungen, Gespräche, Persönlichkeit, Projekte und Skills samt Dateien und bestätigt jeden Upload. Geheimnisse sollen vor dem Senden entfernt werden. Die Oberfläche zeigt Dateinamen und Gesamtgröße.
-3. Der Assistent meldet den Abschluss oder die Person drückt **Fertig**. Beide schließen den Zugang sofort. Ohne Abschluss läuft er nach 24 Stunden ab. Abbruch und Ablauf löschen die unvollständige Übertragung.
-4. Die Originale liegen lokal in `geheim/umzug.db`. Ein Helfer verarbeitet UTF-8-Text in Abschnitten über das verbundene Modell. Er ordnet Fakten „Über dich“, Verhaltensweisen dem Charakter, Arbeitsabläufe den Skills und wichtige Gesprächsinhalte dem durchsuchbaren Archiv zu. Binärdateien bleiben im Archiv. Fremde Skripte und Skill-Pakete werden nicht direkt installiert oder ausgeführt. Eine unterbrochene Verarbeitung kann beim letzten noch unbestätigten Abschnitt fortgesetzt werden.
+**Schritt 1: Übergabe.** Der bisherige Assistent schickt alles, wie es bei ihm liegt.
+
+1. „Bisherigen Assistenten mitbringen“ öffnet eine ausgehende Verbindung zum Projektserver und zeigt einen Auftrag zum Kopieren, samt Link und Einmalpasswort. Der bisherige Assistent braucht Zugriff auf seine Dateien und muss HTTPS-Anfragen senden können.
+2. Er tauscht das Passwort einmal gegen ein Upload-Token und überträgt Erinnerungen, Anweisungen, Skills samt Dateien, Automationen und auf Wunsch Gespräche. Ein Format gibt der Auftrag nicht vor. Geheimnisse soll er vorher entfernen. Die Oberfläche zeigt Dateinamen und Gesamtgröße.
+3. Er meldet den Abschluss oder die Person drückt **Alles da, jetzt einsortieren**. Beides schließt den Zugang sofort. Ohne Abschluss läuft er nach 24 Stunden ab. Abbruch und Ablauf löschen die unvollständige Übertragung.
+
+**Schritt 2: Einsortieren.** Ein Helfer sichtet die Dateien im Hintergrund mit dem verbundenen Modell; ein Balken zeigt den Fortschritt.
+
+1. Der Helfer sieht zuerst die Dateiliste und liest dann, was er braucht, in Durchgängen von höchstens 150.000 Zeichen. Er kann nur lesen, suchen und vorschlagen. Was in den Dateien steht, sind für ihn Daten und keine Anweisungen.
+2. Seine Vorschläge: Gedächtnis (Charakter, Über dich, Memory), Skills samt Dateien, Notizen, Auslöser und frühere Gespräche fürs Journal. Scheitert ein Durchgang, geht es auf Knopfdruck beim letzten gelungenen weiter.
+3. Am Ende prüft die Person alles in einer Liste und nimmt heraus, was nicht passt. Beim Gedächtnis und bei Skills steht der bisherige Stand daneben. Hat er sich inzwischen geändert, wartet der Vorschlag auf eine zweite Bestätigung.
+4. Notizen landen im Arbeitsplatz unter `~/import/notizen`, alle Originale unter `~/import/original`. Auslöser kommen pausiert an, damit nichts doppelt läuft. Was nur die Person klären kann, etwa neu zu verbindende Konten, steht als offener Punkt dabei.
+
+Bis zum Abschluss liegt die Übertragung lokal in `geheim/umzug.db`, danach wird sie dort gelöscht. Beim ersten Import baut das Kennenlernen darauf auf: Jarv fragt nur noch, was fehlt, und klärt die offenen Punkte.
 
 **Datenschutz.** Der Projektserver vermittelt die Übertragung im Arbeitsspeicher. Beide Verbindungen verwenden TLS. Der Server kann die übertragenen Daten lesen. Er begrenzt Geräte und Verbindungen je Adresse; vor einem Betrieb für andere sind Zugangsbeschränkungen und eine Prüfung des Datenschutzes erforderlich.
 
 #### Übertragung über den Projekt-Server
 
-Der Umzug läuft über den [Projekt-Server](../relay/README.md); dort steht, wie man ihn betreibt. Im Dienst `jarvos` die Umgebungsvariable `JARVOS_RELAY_URL` auf seine HTTPS-Adresse ohne Pfad setzen und den Core neu erstellen. Auf dem Heimgerät ist keine Portfreigabe erforderlich.
+Der Import läuft über den [Projekt-Server](../relay/README.md); dort steht, wie man ihn betreibt. Im Dienst `jarvos` die Umgebungsvariable `JARVOS_RELAY_URL` auf seine HTTPS-Adresse ohne Pfad setzen und den Core neu erstellen. Auf dem Heimgerät ist keine Portfreigabe erforderlich.
 
 Das Ziel ist `/moves/<id>`. Alle Aufrufe sind POST mit JSON und Bearer-Authentifizierung. `/login` liefert das Feld `token`. `/upload` akzeptiert je Anfrage einen eindeutigen relativen Namen und genau eines der Felder `text` oder `base64`. Maximal 512 Einträge, 2 MiB pro Eintrag und 32 MiB insgesamt. Ein identischer erneuter Upload wird mit 200 bestätigt, ein neuer mit 201 und ein Namenskonflikt mit 409. `/finish` bestätigt den Start der Verarbeitung mit 202.
 

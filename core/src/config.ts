@@ -20,7 +20,7 @@ export interface Config {
   workspaceUrl: string | undefined;
   /** Gemeinsamer Schlüssel mit dem Arbeitsplatz; der Core legt ihn an. */
   workspaceKeyFile: string;
-  /** Projekt-Server für Umzug und App, z. B. `https://relay.example.org`. */
+  /** Projekt-Server für Import und App, z. B. `https://relay.example.org`. */
   relayUrl: string | undefined;
   /** Gemeinsamer Ordner mit dem Betriebssystem; fehlt, wenn Jarv-OS nur als Container läuft. */
   systemDir: string | undefined;

@@ -220,6 +220,12 @@ export class Workspace {
     this.changes.emit();
   }
 
+  /** Legt eine Datei beliebigen Inhalts ab. */
+  async store(path: string, content: Uint8Array): Promise<void> {
+    await this.#call('/files/store', { path, base64: Buffer.from(content).toString('base64') });
+    this.changes.emit();
+  }
+
   async mkdir(path: string): Promise<void> {
     await this.#call('/files/mkdir', { path });
     this.changes.emit();
