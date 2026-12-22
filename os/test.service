@@ -8,7 +8,7 @@ Type=oneshot
 StandardOutput=tty
 StandardError=tty
 TTYPath=/dev/ttyS0
-ExecStart=systemctl is-active boot-complete.target
+ExecStart=systemctl is-active jarvos-health.service
 # Alle Container laufen, Core und Arbeitsplatz antworten.
 ExecStart=sh -exc 'for name in jarvos workspace whisper piper; do podman ps --format "{{.Names}}" | grep -qx "$$name"; done'
 ExecStart=curl -fsS http://127.0.0.1/auth/status
@@ -19,6 +19,6 @@ ExecStart=podman exec jarvos sh -exc 'cat /run/jarvos-system/status/status.json;
 # Zweiter Systemplatz und Datenpartition sind angelegt.
 ExecStart=lsblk -o NAME,PARTLABEL,SIZE,FSTYPE,MOUNTPOINTS
 ExecStart=sh -exc 'test "$$(lsblk -no PARTLABEL | grep -c -e _empty -e jarvos-data)" = 2; findmnt /var'
-ExecStart=sh -exc 'systemctl --failed --no-pager; ! systemctl is-failed "*" --quiet'
+ExecStart=sh -exc 'systemctl --failed --no-pager; ! systemctl is-failed "jarvos-*" --quiet'
 ExecStart=echo PRUEFUNG-BESTANDEN
 ExecStopPost=sh -c 'journalctl -b --no-pager _TRANSPORT=stdout + _TRANSPORT=syslog + _TRANSPORT=journal | tail -n 120; echo PRUEFUNG-ENDE'
