@@ -16,6 +16,7 @@ describe('ClaudeAccount', () => {
   it('speichert ein funktionierendes Token nur für den Core lesbar', async () => {
     const { dir, account } = setup();
     expect(account.status()).toEqual({
+      connected: [],
       state: 'missing',
       source: null,
       lastOkAt: null,

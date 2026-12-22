@@ -231,21 +231,25 @@ function createHandlers({
       if (!providers) throw new RpcError('API nicht aktiv.');
       return providers.configure(input);
     },
+    'account.switch': ({ provider }) => {
+      if (!providers) throw new RpcError('API nicht aktiv.');
+      return providers.switchTo(provider);
+    },
     'account.status': () => providers?.status() ?? account.status(),
     'account.connect': async ({ token }) => {
       const result = await account.connect(token);
-      if (providers?.api) await providers.configure(null);
+      providers?.switchTo('claude');
       return result;
     },
     'account.login.start': async () => ({ url: await login.start() }),
     'account.login.finish': async ({ code }) => {
       const result = await login.finish(code);
-      if (providers?.api) await providers.configure(null);
+      providers?.switchTo('claude');
       return result;
     },
     'account.login.pending': () => ({ url: login.pending() }),
     'account.check': () => account.check(),
-    'account.disconnect': () => account.disconnect(),
+    'account.disconnect': () => providers?.disconnect() ?? account.disconnect(),
     'account.usage': () => usage(),
     'access.current': () => access.current(),
     'system.reset': async () => {
@@ -307,7 +311,7 @@ export function createRpcHandler(context: RpcContext) {
     if (context.access.resetRequired && method !== 'access.current' && method !== 'system.reset') {
       throw new RpcError('Ein Werksreset ist erforderlich.');
     }
-    const parsed = rpcMethods[method].safeParse(params === undefined ? {} : params);
+    const parsed = rpcMethods[method].safeParse(params ?? {});
     if (!parsed.success) throw new RpcError(parsed.error.issues[0]?.message ?? 'Ungültig');
     const handler = handlers[method] as (
       p: unknown,

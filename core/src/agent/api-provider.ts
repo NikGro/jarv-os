@@ -1,7 +1,7 @@
 import { ConnectorError } from '../connectors/http.js';
 import { join } from 'node:path';
 import { z } from 'zod';
-import type { AccountStatus, UsageWindow } from '@jarvos/schema';
+import type { AccountStatus, AiProvider, ApiConfig, UsageWindow } from '@jarvos/schema';
 import type { ClaudeAccount } from '../account.js';
 import type { Store } from '../store.js';
 import { readJson, writeJson, Sealer, type Sealed } from '../sealed.js';
@@ -49,6 +49,18 @@ function headers(c: Connection): Record<string, string> {
   };
 }
 type Config = Connection & { lastOkAt: string | null; rejected: boolean; until: number };
+/** Alle verbundenen Anbieter außer Claude und welcher davon aktiv ist (`null`: Claude). */
+interface State {
+  active: ApiConfig['provider'] | null;
+  accounts: Partial<Record<ApiConfig['provider'], Config | undefined>>;
+}
+/** Früher lag hier nur der Zugang des aktiven Anbieters. */
+function readState(saved: State | Config | null): State {
+  if (!saved) return { active: null, accounts: {} };
+  return 'accounts' in saved
+    ? saved
+    : { active: saved.provider, accounts: { [saved.provider]: saved } };
+}
 interface Options {
   dir: string;
   account: ClaudeAccount;
@@ -62,7 +74,7 @@ interface Options {
 export class Providers implements AgentProvider {
   readonly #file: string;
   readonly #sealer: Sealer;
-  #config: Config | null;
+  #state: State;
   readonly logins = new ProviderLogins();
   #codex: Codex | null = null;
   #refresh: Promise<void> | null = null;
@@ -71,9 +83,9 @@ export class Providers implements AgentProvider {
     if (c.login !== 'chatgpt' || this.#config !== c) throw new Error();
     if (!this.#codex || this.#codex.closed)
       this.#codex = new Codex(c.key, (auth) => {
-        if (this.#config === c) {
+        if (this.#state.accounts[c.provider] === c) {
           c.key = auth;
-          this.#save(c);
+          this.#save();
         }
       });
     return this.#codex;
@@ -116,18 +128,29 @@ export class Providers implements AgentProvider {
     this.#file = join(o.dir, 'api-provider.json');
     this.#sealer = new Sealer(o.dir);
     const data = readJson<Sealed | null>(this.#file, null);
-    this.#config = data ? (JSON.parse(this.#sealer.open(data)) as Config) : null;
+    this.#state = readState(data ? (JSON.parse(this.#sealer.open(data)) as State | Config) : null);
   }
-  get api() {
-    return !!this.#config;
+  /** Der Zugang des aktiven Anbieters; `null`: Claude ist aktiv. */
+  get #config(): Config | null {
+    const { active, accounts } = this.#state;
+    return (active && accounts[active]) ?? null;
+  }
+  #connected(): AiProvider[] {
+    const { openai, gemini } = this.#state.accounts;
+    return [
+      ...(this.o.account.token() ? (['claude'] as const) : []),
+      ...(openai ? (['openai'] as const) : []),
+      ...(gemini ? (['gemini'] as const) : []),
+    ];
   }
   status(): AccountStatus {
     const c = this.#config;
+    const connected = this.#connected();
     return c
       ? {
+          connected,
           provider: c.provider,
           fast: c.fast,
-          claudeAvailable: !!this.o.account.token(),
           ...(c.login ? { login: c.login } : {}),
           model: c.model,
           state: c.rejected ? 'rejected' : 'working',
@@ -135,16 +158,16 @@ export class Providers implements AgentProvider {
           lastOkAt: c.lastOkAt,
           limit: c.until > Date.now() ? { until: new Date(c.until).toISOString() } : null,
         }
-      : this.o.account.status();
+      : { ...this.o.account.status(), connected };
   }
-  #save(c: Config | null) {
-    writeJson(this.#file, c ? this.#sealer.seal(JSON.stringify(c)) : null);
-    this.#config = c;
+  #save() {
+    writeJson(this.#file, this.#sealer.seal(JSON.stringify(this.#state)));
     this.o.account.changes.emit();
   }
-  async configure(input: Connection | null) {
+  /** Prüft und speichert einen Zugang und macht ihn aktiv. */
+  async configure(input: Connection) {
     const gen = this.#generation;
-    if (input && input.login !== 'chatgpt') {
+    if (input.login !== 'chatgpt') {
       const response = await fetch(roots[input.provider] + 'models', {
         headers: headers(input),
         redirect: 'error',
@@ -159,7 +182,35 @@ export class Providers implements AgentProvider {
         throw new Error('Modell nicht verfügbar.');
     }
     gen.signal.throwIfAborted();
-    this.#save(input ? { ...input, lastOkAt: null, rejected: false, until: 0 } : null);
+    this.#state.accounts[input.provider] = {
+      ...input,
+      lastOkAt: null,
+      rejected: false,
+      until: 0,
+    };
+    return this.#activate(input.provider);
+  }
+  /** Wechselt zu einem verbundenen Anbieter; die anderen Zugänge bleiben gespeichert. */
+  switchTo(provider: AiProvider): AccountStatus {
+    const next = provider === 'claude' ? null : provider;
+    if (next === this.#state.active) return this.status();
+    if (!this.#connected().includes(provider)) throw new Error('Anbieter nicht verbunden.');
+    return this.#activate(next);
+  }
+  /** Entfernt den Zugang des aktiven Anbieters. */
+  disconnect(): AccountStatus {
+    const { active, accounts } = this.#state;
+    if (!active) {
+      this.o.account.disconnect();
+      return this.status();
+    }
+    accounts[active] = undefined;
+    return this.#activate(null);
+  }
+  /** Laufendes endet und Sitzungen beginnen neu: Kennungen gehen nie an einen anderen Anbieter. */
+  #activate(provider: State['active']): AccountStatus {
+    this.#state.active = provider;
+    this.#save();
     this.close();
     this.#generation = new AbortController();
     for (const c of this.o.store.byKind('conversation'))
@@ -256,7 +307,7 @@ export class Providers implements AgentProvider {
             c.rejected = event.type === 'error' && event.reason === 'not_connected';
             c.until = event.type === 'error' && event.reason === 'limited' ? Date.now() + 60000 : 0;
             if (event.type === 'done') c.lastOkAt = new Date().toISOString();
-            this.#save(c);
+            this.#save();
           }
           yield event;
         }
@@ -271,7 +322,7 @@ export class Providers implements AgentProvider {
           } catch (error) {
             if (this.#config === c && error instanceof ConnectorError && error.status === 400) {
               c.rejected = true;
-              this.#save(c);
+              this.#save();
               yield { type: 'error', reason: 'not_connected', detail: 'Google' };
               return;
             }
@@ -280,7 +331,7 @@ export class Providers implements AgentProvider {
             if (this.#refresh === pending) this.#refresh = null;
           }
           signal.throwIfAborted();
-          this.#save(c);
+          this.#save();
         }
         const response = await fetch(roots[c.provider] + 'chat/completions', {
           method: 'POST',
@@ -297,7 +348,7 @@ export class Providers implements AgentProvider {
           signal.throwIfAborted();
           if (response.status === 429) c.until = Date.now() + 60000;
           if (response.status === 401 || response.status === 403) c.rejected = true;
-          this.#save(c);
+          this.#save();
           yield {
             type: 'error',
             reason: c.rejected ? 'not_connected' : response.status === 429 ? 'limited' : 'failed',
@@ -315,7 +366,7 @@ export class Providers implements AgentProvider {
           c.lastOkAt = new Date().toISOString();
           c.rejected = false;
           c.until = 0;
-          this.#save(c);
+          this.#save();
           yield { type: 'done', sessionId };
           return;
         }

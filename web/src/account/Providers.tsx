@@ -1,4 +1,4 @@
-import type { AccountState, AccountStatus } from '@jarvos/schema';
+import { AiProvider, type AccountState, type AccountStatus } from '@jarvos/schema';
 import { ChevronDown, Unplug } from 'lucide-react';
 import { useState } from 'react';
 import { ConfirmButton } from '@/components/confirm-button';
@@ -16,9 +16,7 @@ import { UsageWindows } from './UsageWindows';
 import { needsConnection, useAccount } from './useAccount';
 
 const TOKEN_ENV = 'CLAUDE_CODE_OAUTH_TOKEN';
-const PROVIDERS = ['claude', 'openai', 'gemini'] as const;
-type Provider = (typeof PROVIDERS)[number];
-const names: Record<Provider, string> = { claude: 'Claude', openai: 'ChatGPT', gemini: 'Gemini' };
+const names: Record<AiProvider, string> = { claude: 'Claude', openai: 'ChatGPT', gemini: 'Gemini' };
 
 function AccountBadge({ state }: { state: AccountState }) {
   const { t } = useI18n();
@@ -74,13 +72,7 @@ function ActiveProvider({ account }: { account: AccountStatus }) {
             showLabel
             label={t('account.disconnect')}
             confirmLabel={t('account.confirm_disconnect')}
-            onConfirm={() =>
-              void run(() =>
-                provider
-                  ? client.request('account.api', null)
-                  : client.request('account.disconnect', {}),
-              )
-            }
+            onConfirm={() => void run(() => client.request('account.disconnect', {}))}
           />
         )}
       </div>
@@ -89,14 +81,14 @@ function ActiveProvider({ account }: { account: AccountStatus }) {
   );
 }
 
-/** Claude ist noch angemeldet, während ein anderer Anbieter aktiv ist: Ein Tipp genügt. */
-function ReturnToClaude() {
+/** Der Anbieter ist verbunden, aber gerade nicht aktiv: Ein Tipp genügt zum Wechseln. */
+function SwitchProvider({ provider }: { provider: AiProvider }) {
   const { t } = useI18n();
   const { attempt, client, error } = useAction();
   return (
     <div className="grid justify-items-start gap-2">
-      <Button onClick={() => void attempt(() => client.request('account.api', null))}>
-        {t('api.returnClaude')}
+      <Button onClick={() => void attempt(() => client.request('account.switch', { provider }))}>
+        {t('api.switch', { provider: names[provider] })}
       </Button>
       <ErrorNote error={error} />
     </div>
@@ -111,16 +103,19 @@ export function Providers() {
   const { t } = useI18n();
   const account = useAccount();
   const connected = !!account && !needsConnection(account);
-  const active: Provider | null = account
+  const active: AiProvider | null = account
     ? (account.provider ?? (account.state === 'missing' ? null : 'claude'))
     : null;
-  const [chosen, setChosen] = useState<{ provider: Provider | null; active: Provider | null }>();
+  const [chosen, setChosen] = useState<{
+    provider: AiProvider | null;
+    active: AiProvider | null;
+  }>();
   // Hat der Anbieter gewechselt, zeigt die Liste wieder den aktiven.
   const open = chosen?.active === active ? chosen.provider : active;
   if (!account) return null;
   return (
     <ul className="grid gap-2">
-      {PROVIDERS.map((provider) => {
+      {AiProvider.options.map((provider) => {
         const isActive = provider === active;
         const isOpen = provider === open;
         return (
@@ -160,12 +155,10 @@ export function Providers() {
                 )}
                 {isActive && connected ? (
                   <ActiveProvider account={account} />
+                ) : !isActive && account.connected.includes(provider) ? (
+                  <SwitchProvider provider={provider} />
                 ) : provider === 'claude' ? (
-                  account.claudeAvailable ? (
-                    <ReturnToClaude />
-                  ) : (
-                    <ClaudeForm />
-                  )
+                  <ClaudeForm />
                 ) : (
                   <ProviderForm provider={provider} />
                 )}

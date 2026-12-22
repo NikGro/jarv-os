@@ -50,7 +50,7 @@ Web-GUI und Apps verwenden dasselbe Konto mit Benutzername und Passwort. Beim er
 
 - **Ein Konto:** Jedes Gerät meldet sich mit demselben Konto an. Sitzungen lassen sich unter „Zugang“ einzeln abmelden. Persönliche Angaben pflegt Jarv im Gedächtnis unter „Über dich“.
 - **Alte Installationen mit mehreren Konten** verlangen einen Werksreset, weil Jarv-OS private Daten nicht zusammenführt. Bis dahin liefert die Verbindung keine Inhalte; den Reset bestätigt ein bisheriger Administrator. Benötigte Daten sichert man vorher mit der älteren Version.
-- **Werkseinstellungen** löschen nach ausdrücklicher Bestätigung das Konto, die Gespräche, das Wesen, den Tresor und die Arbeitsdateien. Ein persistenter Auftrag setzt den Arbeitsplatz und anschließend den Core zurück. Die Einrichtung beginnt danach von vorn.
+- **Werkseinstellungen** (in den erweiterten Einstellungen) löschen nach ausdrücklicher Bestätigung das Konto, die Gespräche, das Wesen, den Tresor und die Arbeitsdateien. Ein persistenter Auftrag setzt den Arbeitsplatz und anschließend den Core zurück. Die Einrichtung beginnt danach von vorn.
 - **Alte Installationen mit einem Konto** übernimmt Jarv-OS beim Start; Sitzungen bleiben erhalten. Ein früheres Einzelpasswort gehört danach zum Konto `nutzer`. Name, Geburtstag und Wohnort aus dem früheren Profil ziehen in „Über dich“, Regeln in die Entscheidungen.
 - **Speicherung:** Von jedem Passwort liegt nur ein scrypt-Hash im Datenverzeichnis (`geheim/zugang.json`, nur für den Core lesbar), dazu der Benutzername. Von jeder Sitzung liegt nur ein SHA-256-Hash ihres zufälligen Tokens dort, nie das Token selbst. Ist die Datei beschädigt, startet der Core nicht, statt eine neue Einrichtung anzubieten.
 - **Browser** bekommen ein Cookie (`HttpOnly`, `SameSite=Strict`, `Secure` über HTTPS). Der Core nimmt es nur an, wenn die Anfrage von der eigenen Oberfläche kommt (Prüfung der Herkunft), damit fremde Seiten es nicht benutzen können.
@@ -98,7 +98,7 @@ Die Zugänge der Verbindungen (OAuth-Tokens, das app-spezifische Passwort für i
 
 ## KI-Anbieter
 
-- **Zugänge** (Token, API-Schlüssel, OAuth-Zustand) speichert der Core verschlüsselt bzw. nur für sich lesbar; der Agent sieht sie nie.
+- **Zugänge** (Token, API-Schlüssel, OAuth-Zustand) speichert der Core verschlüsselt bzw. nur für sich lesbar; der Agent sieht sie nie. Das gilt auch für verbundene Anbieter, die gerade nicht aktiv sind; „Trennen“ löscht den Zugang des aktiven.
 - **ChatGPT** nutzt den offiziellen Codex-Client. Der Core prüft vor jedem Lauf, dass die Sitzung isoliert ist und keine eingebauten Werkzeuge oder Arbeitsumgebung hat; der Agent bekommt nur die Werkzeuge von Jarv-OS mit deren Freigaben. Während des Betriebs liegen die Zugangsdaten in einem privaten temporären Verzeichnis, der Client läuft mit den Rechten des Cores.
 - **Gemini** meldet sich mit PKCE, einmaligem Statuswert und registrierter Rückleitung über HTTPS oder localhost an, getrennt von der Mail- und Kalenderanbindung.
 - Beide Anmeldungen verfallen nach zehn Minuten und setzen die Zustimmung in Jarv-OS voraus. Der gewählte Anbieter bekommt auch Gedächtnis, Hintergrundaufträge und Antworten der Werkzeuge.

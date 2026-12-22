@@ -338,8 +338,6 @@ describe('Sync zwischen Core und Clients', () => {
     expect(JSON.stringify(status)).not.toContain('sk-ant');
     expect(await notified).toBe('account');
     expect(await client.request('account.disconnect', {})).toMatchObject({ state: 'missing' });
-    // Ohne Anbieter heißt zurück zu Claude; das darf nicht schon an der Prüfung der Eingabe scheitern.
-    await expect(client.request('account.api', null)).rejects.toThrow('API nicht aktiv.');
   });
 });
 

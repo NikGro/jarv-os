@@ -244,7 +244,7 @@ Dateiinhalte und Cron-Befehle verlassen den Arbeitsplatz dabei nicht: Er liefert
 
 ## Modelle und KI-Anbieter
 
-Unter **Einstellungen → KI-Anbieter** wählt man, wer Jarv antreibt. Es ist immer genau einer aktiv; ein Wechsel trennt die Modellsitzungen und lässt den lokalen Verlauf bestehen.
+Unter **Einstellungen → KI-Anbieter** wählt man, wer Jarv antreibt. Es ist immer genau einer aktiv; die Zugänge der anderen bleiben gespeichert, sodass man ohne neue Anmeldung wechselt. Ein Wechsel trennt die Modellsitzungen und lässt den lokalen Verlauf bestehen.
 
 | Anbieter | Anmeldung | Besonderheiten |
 |----------|-----------|----------------|

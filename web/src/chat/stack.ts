@@ -1,0 +1,40 @@
+import type { Message } from '@jarvos/sdk';
+
+/** Eine Nachricht im Verlauf; `repeats` sind frühere Ereignisse, die genauso gescheitert sind. */
+export interface StackedMessage {
+  message: Message;
+  repeats: Message[];
+}
+
+/** Woran man ein gescheitertes Ereignis wiedererkennt; `null`, wenn die Antwort etwas gebracht hat. */
+function failureKey(event: Message | undefined, reply: Message | undefined): string | null {
+  const source = event?.data.event;
+  if (!source || reply?.data.role !== 'agent' || reply.data.status !== 'error' || reply.data.text)
+    return null;
+  return JSON.stringify([source.source, source.sourceId, source.title, reply.data.error]);
+}
+
+/** Legt Ereignisse, die direkt hintereinander gleich scheitern, auf das jüngste zusammen. */
+export function stackFailures(messages: readonly Message[]): StackedMessage[] {
+  const stacked: StackedMessage[] = [];
+  let previous: string | null = null;
+  for (let i = 0; i < messages.length; i++) {
+    const message = messages[i];
+    const reply = messages[i + 1];
+    if (!message) continue;
+    const key = failureKey(message, reply);
+    if (!key || !reply) {
+      stacked.push({ message, repeats: [] });
+      previous = null;
+      continue;
+    }
+    const [event] = key === previous ? stacked.splice(-2) : [];
+    stacked.push(
+      { message, repeats: event ? [...event.repeats, event.message] : [] },
+      { message: reply, repeats: [] },
+    );
+    previous = key;
+    i++;
+  }
+  return stacked;
+}

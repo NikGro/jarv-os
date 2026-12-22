@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ExternalLink } from 'lucide-react';
-import type { LoginChallenge } from '@jarvos/schema';
+import type { ApiConfig, LoginChallenge } from '@jarvos/schema';
 import { Button } from '@/components/ui/button';
 import { CopyButton } from '@/components/copy-button';
 import { Input } from '@/components/ui/input';
@@ -10,10 +10,8 @@ import { useI18n } from '@/i18n';
 import { useJarvState } from '@/jarv';
 import { useAction } from '@/useAction';
 
-export type ApiProvider = 'openai' | 'gemini';
-
 /** Verbinden mit ChatGPT oder Gemini: per Anmeldung oder mit einem API-Schlüssel. */
-export function ProviderForm({ provider }: { provider: ApiProvider }) {
+export function ProviderForm({ provider }: { provider: ApiConfig['provider'] }) {
   const { t } = useI18n();
   const { attempt, client, error } = useAction();
   const [busy, setBusy] = useState(false);

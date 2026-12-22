@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { it, expect, vi } from 'vitest';
 import { Providers } from './api-provider.js';
 import { ClaudeAccount } from '../account.js';
+import { Sealer, writeJson } from '../sealed.js';
 import { Store } from '../store.js';
 import { Approvals } from '../approvals.js';
 import { ensureSettings } from '../settings.js';
@@ -61,8 +62,8 @@ it.each(['openai', 'gemini'] as const)(
       expect(mock.mock.calls[1]?.[1]?.body).toContain('"model":"b"');
       expect(await run()).toMatchObject([{ type: 'error', reason: 'limited' }]);
       expect(api.status().limit).not.toBeNull();
-      await api.configure(null);
-      expect(fresh().api).toBe(false);
+      api.disconnect();
+      expect(fresh().status()).toMatchObject({ state: 'missing', connected: [] });
     } finally {
       vi.unstubAllGlobals();
       store.close();
@@ -70,6 +71,48 @@ it.each(['openai', 'gemini'] as const)(
     }
   },
 );
+
+it('wechselt zwischen verbundenen Anbietern, ohne einen Zugang zu verlieren', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'jarv-api-'));
+  const store = new Store(':memory:');
+  const account = new ClaudeAccount(dir, () => Promise.resolve('ok'), {
+    CLAUDE_CODE_OAUTH_TOKEN: 'test-only',
+  });
+  // So sah die Datei aus, als sie nur den aktiven Anbieter kannte.
+  const saved = { provider: 'openai', key: 'alt', model: 'a', fast: 'b', lastOkAt: null };
+  writeJson(
+    join(dir, 'api-provider.json'),
+    new Sealer(dir).seal(JSON.stringify({ ...saved, rejected: false, until: 0 })),
+  );
+  const claude = {
+    run: () => {
+      throw new Error('unbenutzt');
+    },
+  };
+  const fresh = () =>
+    new Providers({ dir, store, claude, account, claudeUsage: () => Promise.resolve(null) });
+  vi.stubGlobal('fetch', () =>
+    Promise.resolve(Response.json({ data: [{ id: 'a' }, { id: 'b' }] })),
+  );
+  try {
+    const api = fresh();
+    expect(api.status()).toMatchObject({ provider: 'openai', connected: ['claude', 'openai'] });
+    expect(() => api.switchTo('gemini')).toThrow('nicht verbunden');
+    await api.configure({ provider: 'gemini', key: 'neu', model: 'a', fast: 'b' });
+    api.switchTo('claude');
+    const all = ['claude', 'openai', 'gemini'];
+    expect(fresh().status()).toMatchObject({ source: 'env', connected: all });
+    expect(fresh().status().provider).toBeUndefined();
+    api.switchTo('openai');
+    expect(fresh().status()).toMatchObject({ provider: 'openai', connected: all });
+    api.disconnect();
+    expect(fresh().status()).toMatchObject({ source: 'env', connected: ['claude', 'gemini'] });
+  } finally {
+    vi.unstubAllGlobals();
+    store.close();
+    rmSync(dir, { recursive: true });
+  }
+});
 
 it('übernimmt alte Freigaben einmal und beachtet den Widerruf in den Entscheidungen', async () => {
   const store = new Store(':memory:');

@@ -324,7 +324,8 @@ export class ChatService {
         if (abort.signal.aborted) break;
         switch (output.type) {
           case 'thinking':
-            setPhase('thinking');
+            // Zwischen zwei Werkzeugen arbeitet der Agent weiter, auch wenn er kurz überlegt.
+            if (reply.phase !== 'working') setPhase('thinking');
             break;
           case 'text':
             if (separateAfterTool && output.delta.trim()) {
@@ -349,9 +350,8 @@ export class ChatService {
             flush();
             break;
           case 'tool_result':
-            // Klappt etwas nicht, schüttelt das Wesen den Kopf; danach geht es ans Weiterdenken.
+            // Klappt etwas nicht, schüttelt das Wesen den Kopf.
             if (!output.ok) context.gesture('headshake');
-            setPhase('thinking');
             break;
           case 'subagent_started':
             subagents.add(output.id);

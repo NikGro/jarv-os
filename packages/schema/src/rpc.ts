@@ -91,8 +91,12 @@ export interface JournalEntry {
 export const AccountState = z.enum(['missing', 'unchecked', 'working', 'rejected']);
 export type AccountState = z.infer<typeof AccountState>;
 
+/** Wer den Agenten antreibt. Verbunden sein können mehrere, aktiv ist immer nur einer. */
+export const AiProvider = z.enum(['claude', 'openai', 'gemini']);
+export type AiProvider = z.infer<typeof AiProvider>;
+
 export const ApiConfig = z.object({
-  provider: z.enum(['openai', 'gemini']),
+  provider: AiProvider.exclude(['claude']),
   key: z.string().trim().min(10).max(1000),
   model: z.string().regex(/^[a-zA-Z0-9._-]{1,100}$/),
   fast: z.string().regex(/^[a-zA-Z0-9._-]{1,100}$/),
@@ -117,8 +121,10 @@ export interface LoginChallenge {
 export interface AccountStatus {
   login?: 'chatgpt' | 'google';
   fast?: string;
-  claudeAvailable?: boolean;
-  provider?: 'openai' | 'gemini';
+  /** Alle Anbieter mit gespeichertem Zugang; zwischen ihnen wechselt man ohne neue Anmeldung. */
+  connected: AiProvider[];
+  /** Der aktive Anbieter, wenn es nicht Claude ist. */
+  provider?: ApiConfig['provider'];
   model?: string;
   state: AccountState;
   /** Woher das Token kommt: in der Oberfläche eingegeben oder per Umgebungsvariable. */
@@ -191,7 +197,9 @@ export interface McpEntry {
   description: string;
 }
 export const rpcMethods = {
-  'account.api': ApiConfig.nullable(),
+  'account.api': ApiConfig,
+  /** Wechselt zu einem Anbieter, der schon verbunden ist. */
+  'account.switch': z.object({ provider: AiProvider }),
   'account.provider.start': ProviderLogin,
   'account.provider.finish': z.object({ id: z.uuid(), cancel: z.boolean() }),
   'mcp.catalog': z.object({ query: z.string().max(100) }),
@@ -253,6 +261,7 @@ export const rpcMethods = {
   /** Der Link einer offenen Anmeldung, damit sie nach einem Neuladen weitergeht. */
   'account.login.pending': z.object({}),
   'account.check': z.object({}),
+  /** Entfernt den Zugang des aktiven Anbieters; danach ist wieder Claude an der Reihe. */
   'account.disconnect': z.object({}),
   /** Die Kontingente des Abos; `null`, wenn Claude sie gerade nicht nennt. */
   'account.usage': z.object({}),
@@ -321,6 +330,7 @@ export type RpcParams<M extends RpcMethod> = z.input<(typeof rpcMethods)[M]>;
 
 export interface RpcResults {
   'account.api': AccountStatus;
+  'account.switch': AccountStatus;
   'account.provider.start': LoginChallenge;
   'account.provider.finish': boolean;
   'mcp.catalog': McpEntry[];

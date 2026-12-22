@@ -170,7 +170,7 @@ export function ConversationList({
             <a
               href={routeHref('chat', main.conversation.id)}
               aria-current={main.conversation.id === activeId ? 'page' : undefined}
-              className="flex items-center gap-2 rounded-xl px-2.5 py-2 text-sm hover:bg-accent aria-[current=page]:bg-accent aria-[current=page]:font-semibold"
+              className="flex items-center gap-2.5 rounded-2xl border bg-card px-3.5 py-3 text-sm font-semibold transition-colors hover:bg-accent aria-[current=page]:border-primary/60 aria-[current=page]:bg-primary/15"
               onClick={onNavigate}
             >
               <House className="size-4 shrink-0 text-primary" />

@@ -92,6 +92,7 @@ export class ClaudeAccount implements Credentials {
   status(): AccountStatus {
     const source = this.#stored() ? 'stored' : this.#fromEnv() ? 'env' : null;
     return {
+      connected: source ? ['claude'] : [],
       state: source ? this.#state : 'missing',
       source,
       lastOkAt: this.#lastOkAt,

@@ -96,7 +96,7 @@ it('verknüpft Google nur mit gültigem State, PKCE und Bestätigung, erneuert v
     const state = query.get('state') ?? '';
     await api.logins.callback(state, 'code');
     await expect(api.logins.callback(state, 'code')).rejects.toThrow();
-    expect(api.api).toBe(false);
+    expect(api.status().provider).toBeUndefined();
     expect(await api.finish(id, false)).toBe(true);
     expect(mock.mock.calls[0]?.[1]?.body).toContain('code_verifier=');
     expect(mock.mock.calls[1]?.[1]?.headers).toMatchObject({ 'x-goog-user-project': 'jarv-test' });
@@ -122,8 +122,8 @@ it('verknüpft Google nur mit gültigem State, PKCE und Bestätigung, erneuert v
     expect(readFileSync(join(dir, 'api-provider.json'), 'utf8')).not.toMatch(
       /access-new|refresh-test|private-test-only/,
     );
-    await next.configure(null);
-    expect(create().api).toBe(false);
+    next.disconnect();
+    expect(create().status().provider).toBeUndefined();
   } finally {
     api.close();
     store.close();

@@ -69,7 +69,7 @@ it('schaltet erst nach ChatGPT-Bestätigung um und trennt die Modellsitzungen', 
     const challenge = await api.logins.start({ provider: 'chatgpt' });
     expect(await api.finish(challenge.id, false)).toBe(false);
     test.complete(true);
-    expect(api.api).toBe(false);
+    expect(api.status().provider).toBeUndefined();
     expect(await api.finish(challenge.id, false)).toBe(true);
     await expect(api.finish(challenge.id, false)).rejects.toThrow();
     expect(store.byKind('conversation')[0]?.data.sessionId).toBeNull();
@@ -92,8 +92,8 @@ it('schaltet erst nach ChatGPT-Bestätigung um und trennt die Modellsitzungen', 
     }))
       events.push(event);
     expect(events.at(-1)).toEqual({ type: 'done', sessionId: 'api:chatgpt' });
-    await next.configure(null);
-    expect(create().api).toBe(false);
+    next.disconnect();
+    expect(create().status().provider).toBeUndefined();
   } finally {
     api.close();
     store.close();

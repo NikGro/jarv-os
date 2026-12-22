@@ -27,7 +27,7 @@ import { Providers } from '@/account/Providers';
 import { ApprovalSettings } from '@/approvals/ApprovalSettings';
 import { VaultSettings } from '@/vault/VaultSettings';
 import { MigrationSettings } from '@/migration/MigrationSettings';
-import { AccessSettings } from '@/auth';
+import { AccessSettings, FactoryResetSettings } from '@/auth';
 import { Page, PageHeader } from '@/components/page';
 import { ConfirmButton } from '@/components/confirm-button';
 import { ErrorNote } from '@/components/error-note';
@@ -392,6 +392,7 @@ export function Settings({
                 </nav>
               </Card>
             )}
+            {advanced && <FactoryResetSettings />}
           </>
         )}
         {active === 'creature' && (!narrow || chosen) && <CreatureSettings creature={creature} />}

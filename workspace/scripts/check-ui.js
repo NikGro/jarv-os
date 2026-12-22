@@ -113,7 +113,11 @@ try {
                 : { id: 'test', url: 'https://accounts.google.com/' },
             'account.provider.finish':
               method === 'account.provider.finish' && !params.cancel && ++deviceChecks === 2,
-            'account.status': { state: 'missing', limit: limited ? { until: null } : null },
+            'account.status': {
+              state: 'missing',
+              connected: [],
+              limit: limited ? { until: null } : null,
+            },
             'history.search': params?.query
               ? [
                   {

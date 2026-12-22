@@ -8,7 +8,7 @@ Der **aktuelle Stand** aller Grundsatzentscheidungen. Ändert sich eine Entschei
 |-------|--------------|---------|
 | **Name** | Das System heißt **Jarv-OS**. Den Agenten benennt jeder Nutzer selbst. | [README](../README.md) |
 | **Ein Agent** | Genau ein Hauptagent; Subagenten sind Delegationen ohne eigene Identität. | [Kap. 3](03-agent-und-wissen.md) |
-| **KI-Anbieter** | **Claude** ist voreingestellt; wahlweise **ChatGPT** (über Codex) oder **Gemini**. Es ist immer genau einer aktiv. | [Kap. 3](03-agent-und-wissen.md#modelle-und-ki-anbieter) |
+| **KI-Anbieter** | **Claude** ist voreingestellt; wahlweise **ChatGPT** (über Codex) oder **Gemini**. Es ist immer genau einer aktiv; verbundene bleiben angemeldet, sodass ein Knopf zum Wechseln genügt. | [Kap. 3](03-agent-und-wissen.md#modelle-und-ki-anbieter) |
 | **Anbindung** | Am liebsten **über das vorhandene Abo**, per Knopf in der Web-GUI: Claude Code und der Codex-Client laufen im Hintergrund und werden angezapft, wie bei Hermes. OpenAI und Gemini gehen auch per API-Schlüssel. Jarv-OS prüft jeden Zugang sofort. | [Kap. 3](03-agent-und-wissen.md#modelle-und-ki-anbieter) |
 | **Modelle** | Bei Claude je nach Aufgabe **Opus 5.5** (Hauptagent), **Sonnet 5.5** (Subagenten), **Haiku 5.5** (Wächter, Hilfsaufgaben). Im erweiterten Modus je Rolle wählbar. | [Kap. 3](03-agent-und-wissen.md#modelle-und-ki-anbieter) |
 | **Gesprächsverdichtung** | Claude Code verdichtet ein Gespräch, sobald es **25 % des Kontextfensters** füllt. Fest vorgegeben, nicht einstellbar. | [Kap. 3](03-agent-und-wissen.md#kontext-management) |

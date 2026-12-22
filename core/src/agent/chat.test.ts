@@ -427,6 +427,7 @@ describe('ChatService', () => {
         { type: 'tool', name: 'gesture' },
         { type: 'tool', name: 'read_objects' },
         { type: 'tool_result', ok: false },
+        { type: 'thinking' },
         { type: 'text', delta: 'Geht doch' },
         { type: 'done', sessionId: 's' },
       ];
@@ -436,7 +437,7 @@ describe('ChatService', () => {
       if (reply && phases.at(-1) !== reply.phase) phases.push(reply.phase);
     });
     await send('Mach mal');
-    expect(phases).toEqual(['thinking', 'working', 'thinking', 'writing', null]);
+    expect(phases).toEqual(['thinking', 'working', 'writing', null]);
     expect(messages()[1]).toMatchObject({
       tools: ['read_objects'],
       gestures: ['idea', 'headshake'],

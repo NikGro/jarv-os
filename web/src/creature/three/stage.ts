@@ -201,7 +201,7 @@ class Stage {
     const { canvas, mood, still, follow, cue } = entry.view;
     const rect = canvas.getBoundingClientRect();
     if (rect.width === 0) return;
-    const ratio = Math.min(window.devicePixelRatio || 1, 2);
+    const ratio = Math.min(window.devicePixelRatio || 1, 3);
     const pixels = Math.round(rect.width * ratio);
     if (canvas.width !== pixels || canvas.height !== pixels) {
       canvas.width = canvas.height = pixels;

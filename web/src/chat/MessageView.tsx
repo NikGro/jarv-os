@@ -56,8 +56,8 @@ const eventIcons: Record<EventSource, LucideIcon> = {
   connector: HeartPulse,
 };
 
-/** Ereigniskarte: Ein Auslöser hat den Agenten geweckt. */
-function EventCard({ message }: { message: Message }) {
+/** Ereigniskarte: Ein Auslöser hat den Agenten geweckt, bei gleichen Fehlschlägen mit ihrer Zahl. */
+function EventCard({ message, repeats }: { message: Message; repeats: readonly Message[] }) {
   const { t, locale } = useI18n();
   const { event, text } = message.data;
   if (!event || BACKGROUND_EVENT_SOURCES.has(event.source)) return null;
@@ -74,6 +74,11 @@ function EventCard({ message }: { message: Message }) {
           <span className="min-w-0 flex-1 truncate">
             {event.title ? `${label}: ${event.title}` : label}
           </span>
+          {repeats.length > 0 && (
+            <span className="rounded-full bg-muted px-2 text-xs tabular-nums">
+              ×{repeats.length + 1}
+            </span>
+          )}
           <time dateTime={message.createdAt} className="text-xs">
             {formatTime(message.createdAt, locale)}
           </time>
@@ -85,6 +90,13 @@ function EventCard({ message }: { message: Message }) {
             <pre className="max-h-48 overflow-auto rounded-lg bg-muted p-2 font-mono text-xs whitespace-pre-wrap">
               {event.payload}
             </pre>
+          )}
+          {repeats.length > 0 && (
+            <p className="text-xs text-muted-foreground">
+              {t('chat.event.repeats', {
+                times: repeats.map((m) => formatTime(m.createdAt, locale)).join(', '),
+              })}
+            </p>
           )}
         </div>
       </details>
@@ -227,12 +239,15 @@ function MessageActions({
 
 export function MessageView({
   message,
+  repeats = [],
   creatureName,
   isLast,
   onChoice,
   onRetry,
 }: {
   message: Message;
+  /** Frühere Ereignisse, die genauso gescheitert sind wie dieses. */
+  repeats?: readonly Message[];
   creatureName: string;
   isLast: boolean;
   onChoice: (text: string) => void;
@@ -243,7 +258,7 @@ export function MessageView({
   const time = formatTime(message.createdAt, locale);
   const reading = useSpeaking(message.id) !== null;
 
-  if (role === 'event') return <EventCard message={message} />;
+  if (role === 'event') return <EventCard message={message} repeats={repeats} />;
 
   if (role === 'user') {
     return (

@@ -295,10 +295,17 @@ export function AccessSettings() {
       <Section title={t('access.change')}>
         <ChangePassword />
       </Section>
-      <Section title={t('people.reset.title')} description={t('people.reset.hint')}>
-        <FactoryReset />
-      </Section>
     </>
+  );
+}
+
+/** Bereich in den erweiterten Einstellungen: alles löschen und von vorn beginnen. */
+export function FactoryResetSettings() {
+  const { t } = useI18n();
+  return (
+    <Section title={t('people.reset.title')} description={t('people.reset.hint')}>
+      <FactoryReset />
+    </Section>
   );
 }
 

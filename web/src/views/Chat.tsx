@@ -11,6 +11,7 @@ import { LimitBanner } from '@/chat/LimitBanner';
 import { Composer } from '@/chat/Composer';
 import { ConversationList } from '@/chat/ConversationList';
 import { MessageView } from '@/chat/MessageView';
+import { stackFailures } from '@/chat/stack';
 import { useChatScroll } from '@/chat/useChatScroll';
 import { ConnectionBadge } from '@/components/connection-badge';
 import { ErrorNote } from '@/components/error-note';
@@ -277,10 +278,11 @@ export function Chat({
                       >
                         {formatDay(group[0]?.createdAt ?? day, locale)}
                       </li>
-                      {group.map((message) => (
+                      {stackFailures(group).map(({ message, repeats }) => (
                         <MessageView
                           key={message.id}
                           message={message}
+                          repeats={repeats}
                           creatureName={creatureName}
                           isLast={message.id === last?.id}
                           onChoice={(text) => void send(text)}

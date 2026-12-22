@@ -175,9 +175,9 @@ export function createRig(look: RigLook = defaultLook): Rig {
   const peak = surface.peak + surface.furLength;
   const bubbleMaterial = new MeshStandardMaterial({
     color: '#ffffff',
+    emissive: '#ffffff',
+    emissiveIntensity: 0.25,
     roughness: 0.4,
-    transparent: true,
-    opacity: 0.85,
   });
   const thought = [0.06, 0.085, 0.11].map((r, i) => {
     const bubble = new Mesh(new SphereGeometry(r, 20, 14), bubbleMaterial);
