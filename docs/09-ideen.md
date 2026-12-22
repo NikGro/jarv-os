@@ -16,6 +16,7 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. **Jet
 - **Oberer Rand der Web-App:** In der iPhone-App ist er scharf, in der Web-App zeichnet iOS ihn selbst weich. Den wirkungslosen Versuch dagegen (`#top-edge` in `web/index.html`, `web/src/index.css` und der Oberflächenprüfung) samt Beschreibung in [Kapitel 5](05-oberflaeche-und-sync.md) entfernen; der Schatten hinter der Uhrzeit im hellen Modus bleibt.
 - **iPhone-App, Leiste über der Tastatur entfernen:** Die Leiste mit den Pfeilen und „Fertig“ kommt von iOS und kostet beim Schreiben Platz. Die App soll sie ausblenden; die Tastatur schließt sich dann durch Wischen oder Tippen in den Verlauf.
 - **iPhone-App, Kopf bei offener Tastatur:** Beim Schreiben rutscht der Chat nach oben: Der Kopf mit dem Wesen verschwindet, und der Verlauf läuft ungeschützt hinter Uhrzeit und Dynamic Island. Der Kopf soll stehen bleiben und nur der Verlauf kürzer werden.
+- **Freigaben ohne Link zu den Entscheidungen:** Unter Einstellungen → Freigaben den Link „Entscheidungen“ entfernen. Die Liste bleibt im Gedächtnis erreichbar.
 
 ## Zukunft
 
