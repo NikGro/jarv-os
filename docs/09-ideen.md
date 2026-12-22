@@ -8,6 +8,7 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. **Jet
 - **ChatGPT und Gemini mit echten Konten erproben:** Die Anmeldung und die Läufe sind bisher nur mit nachgestellten Antworten getestet.
 - **Updates im Voraus laden:** Findet die regelmäßige Suche eine neue Version, lädt und entpackt das Gerät sie gleich im Hintergrund auf die zweite Systempartition. Auf Knopfdruck bleibt nur der Neustart; ohne Knopfdruck startet auch nach einem Stromausfall weiter die laufende Version. Vorrätig ist immer nur ein Update: Kommt vor dem Installieren ein neueres, überschreibt es das wartende direkt. Wer begrenztes Datenvolumen hat, schaltet das Laden im Voraus in den erweiterten Einstellungen ab.
 - **Fortschritt bei Updates:** Beim Installieren zeigt Einstellungen → Updates einen Fortschrittsbalken und die geschätzte Restzeit, vom Laden bis zum Neustart.
+- **Menüpunkt „App“:** In den Einstellungen heißt er nur noch „App“ statt „iPhone-App“, ebenso überall, wo darauf verwiesen wird (Hinweis in der App, Agent, Doku).
 - **iPhone-App auf einem echten iPhone erproben:** Installieren über SideStore, zuhause und unterwegs. Der Tunnel ist bisher nur auf einem Mac gegen Core und Projekt-Server geprüft.
 
 ## Zukunft
