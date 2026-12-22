@@ -7,15 +7,17 @@ struct TunnelTest {
         guard let pairing = URL(string: CommandLine.arguments[1]).flatMap(Pairing.init(link:)) else {
             fatalError("Kopplungs-Link ist ungültig")
         }
+        NSLog("Verbindung zum Gerät")
         let (statuses, continuation) = AsyncStream<Tunnel.Status>.makeStream()
         let tunnel = Tunnel(pairing: pairing) { continuation.yield($0) }
         tunnel.wake()
         Task {
             try await Task.sleep(for: .seconds(20))
-            fatalError("Der Tunnel ist nach 20 Sekunden nicht fertig")
+            fatalError("Der Schritt ist nach 20 Sekunden nicht fertig")
         }
         for await status in statuses where status == .ready { break }
 
+        NSLog("Viele Verbindungen gleichzeitig")
         // Mehrere Verbindungen gleichzeitig, dazu Antworten mit und ohne Inhalt.
         try await withThrowingTaskGroup(of: Void.self) { group in
             for index in 0..<20 {
@@ -30,11 +32,13 @@ struct TunnelTest {
             try await group.waitForAll()
         }
 
+        NSLog("Anfrage, größer als das Fenster")
         // Eine Anfrage, die größer ist als das Fenster: Der Core lehnt sie ab, der Tunnel hält.
         var large = URLRequest(url: Tunnel.origin.appending(path: "auth/login"))
         large.httpMethod = "POST"
         large.setValue("application/json", forHTTPHeaderField: "content-type")
         _ = try? await URLSession.shared.upload(for: large, from: Data(count: 1_000_000))
+        NSLog("Neue Anfrage nach der großen")
         let (_, response) = try await URLSession.shared.data(from: Tunnel.origin.appending(path: "health"))
         precondition((response as? HTTPURLResponse)?.statusCode == 200)
         tunnel.stop()

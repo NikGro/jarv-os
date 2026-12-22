@@ -14,6 +14,7 @@ import {
   fromBase64Url,
   RELAY_CLIENT_PATH,
   startClientHandshake,
+  STREAM_CHUNK,
   STREAM_WINDOW,
   StreamKind,
   tunnelKeyOf,
@@ -71,15 +72,31 @@ async function startApp(url: string, deviceStatic: Uint8Array): Promise<string> 
       const send = (kind: number, payload: Uint8Array) => {
         tunnel.send(session.seal(encodeStreamFrame({ stream, kind, payload })));
       };
+      // Wie die App: nie mehr unterwegs, als das Gerät erlaubt.
+      let window = STREAM_WINDOW;
+      let waiting = Buffer.alloc(0);
+      const flush = () => {
+        while (waiting.length > 0 && window > 0) {
+          const chunk = waiting.subarray(0, Math.min(window, STREAM_CHUNK));
+          waiting = waiting.subarray(chunk.length);
+          window -= chunk.length;
+          send(StreamKind.data, new Uint8Array(chunk));
+        }
+      };
       receivers.set(stream, (kind, payload) => {
         if (kind === StreamKind.end) socket.end();
+        if (kind === StreamKind.credit) {
+          window += Buffer.from(payload).readUInt32BE();
+          flush();
+        }
         if (kind !== StreamKind.data) return;
         socket.write(payload, () => {
           send(StreamKind.credit, creditFor(payload.length));
         });
       });
       socket.on('data', (data) => {
-        send(StreamKind.data, new Uint8Array(data as Buffer));
+        waiting = Buffer.concat([waiting, data as Buffer]);
+        flush();
       });
       socket.on('error', () => undefined);
       socket.on('close', () => {
@@ -178,6 +195,19 @@ it('hält große Antworten zurück, bis die App sie abnimmt', async () => {
   });
   const app = await startApp(`ws://${await listen(entry)}/tunnel`, tunnelKeyOf(key.publicKey));
   expect(await (await fetch(`http://${app}/`)).text()).toHaveLength(size);
+});
+
+it('übersteht große Anfragen, die der Core ablehnt', async () => {
+  const { address, remote } = await startCore();
+  const key = new URL(remote.status(`http://${address}`).link ?? '').searchParams.get('k') ?? '';
+  const app = await startApp(`ws://${address}/tunnel`, fromBase64Url(key));
+  const upload = await fetch(`http://${app}/auth/login`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: Buffer.alloc(4 * STREAM_WINDOW),
+  });
+  expect(upload.status).toBe(400);
+  expect((await fetch(`http://${app}/health`)).status).toBe(200);
 });
 
 it('behält den Geräteschlüssel über einen Neustart', () => {

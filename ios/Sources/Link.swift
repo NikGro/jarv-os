@@ -37,7 +37,7 @@ final class Link {
         do {
             guard let sealed = try session?.seal(message) else { return }
             socket.send(.data(sealed)) { [weak self] error in self?.check(error) }
-        } catch { close() }
+        } catch { close(because: error) }
     }
 
     /// Schließt die Verbindung, wenn das Gerät nicht bald antwortet.
@@ -58,17 +58,24 @@ final class Link {
         onClose?()
     }
 
+    private func close(because error: Error) {
+        if !closed { NSLog("Verbindung zum Gerät beendet: %@", String(describing: error)) }
+        close()
+    }
+
     private func check(_ error: Error?) {
-        if error != nil { queue.async { self.close() } }
+        if let error { queue.async { self.close(because: error) } }
     }
 
     private func receive() {
         socket.receive { [weak self] result in
             self?.queue.async {
                 guard let self, !self.closed else { return }
-                guard case .success(.data(let data)) = result else { return self.close() }
-                do { try self.handle(data) } catch { return self.close() }
-                self.receive()
+                do {
+                    guard case .data(let data) = try result.get() else { throw TunnelError.frame }
+                    try self.handle(data)
+                    self.receive()
+                } catch { self.close(because: error) }
             }
         }
     }
