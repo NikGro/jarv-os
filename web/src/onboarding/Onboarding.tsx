@@ -85,25 +85,23 @@ function Heading({ title, text }: { title: string; text: string }) {
   );
 }
 
-export function Onboarding({ id }: { id: string }) {
+export function Onboarding() {
   const account = useAccount();
   if (!account) return null;
-  return <Flow key={id} id={id} initiallyConnected={!needsConnection(account)} />;
+  return <Flow initiallyConnected={!needsConnection(account)} />;
 }
-function Flow({ id, initiallyConnected }: { id: string; initiallyConnected: boolean }) {
+
+function Flow({ initiallyConnected }: { initiallyConnected: boolean }) {
   const { t } = useI18n();
   const jarv = useClient();
   const { objects } = useJarvState();
   const account = useAccount();
   const creature = objectsOfKind(objects, 'creature')[0];
   const name = creature?.data.name ?? t('app.name');
-  const stepKey = `${STEP_KEY}.${id}`;
 
   // Die Schritte stehen fest, damit sie sich nicht verschieben, sobald ein Anbieter verbunden ist.
   const [steps] = useState(() => stepsFor(initiallyConnected));
-  const [step, setStep] = useState(() =>
-    resumeStep(steps, localStorage.getItem(stepKey) ?? localStorage.getItem(STEP_KEY)),
-  );
+  const [step, setStep] = useState(() => resumeStep(steps, localStorage.getItem(STEP_KEY)));
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const page = useRef<HTMLElement>(null);
@@ -114,7 +112,7 @@ function Flow({ id, initiallyConnected }: { id: string; initiallyConnected: bool
     if (pending || moving) return;
     const next = steps[index + offset];
     if (!next) return;
-    localStorage.setItem(stepKey, next);
+    localStorage.setItem(STEP_KEY, next);
     setStep(next);
     setError(null);
     page.current?.scrollTo({ top: 0 });
@@ -126,7 +124,6 @@ function Flow({ id, initiallyConnected }: { id: string; initiallyConnected: bool
     jarv
       .request('onboarding.finish', {})
       .then(() => {
-        localStorage.removeItem(stepKey);
         localStorage.removeItem(STEP_KEY);
         navigate('chat');
       })

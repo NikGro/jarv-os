@@ -212,28 +212,6 @@
   }
 }
 
-/* Karte (Leaflet): Bedienelemente im Stil der Oberfläche, nachts abgedunkelte Kacheln */
-@layer components {
-  .leaflet-container {
-    font: inherit;
-    background: var(--muted);
-  }
-  .leaflet-bar {
-    overflow: hidden;
-    border: 1px solid var(--border) !important;
-    border-radius: 0.75rem !important;
-    box-shadow: none !important;
-  }
-  .leaflet-bar a {
-    background: var(--card);
-    color: var(--foreground);
-    border-color: var(--border);
-  }
-  [data-mode='dark'] .leaflet-tile {
-    filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.9);
-  }
-}
-
 /*
  * Der Inhalt läuft hinter Kopf, Eingabefeld und Navigation durch und wird dort allmählich
  * weichgezeichnet. Maskiert sind nur die Ebenen mit dem Blur, der Text behält seine Farbe.

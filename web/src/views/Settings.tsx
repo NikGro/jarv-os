@@ -1,6 +1,6 @@
 import { useNarrow } from '@/useNarrow';
 import { localeNames, locales, type Locale, type MessageKey } from '@jarvos/i18n';
-import { recommendedSettings, type ClientObject } from '@jarvos/schema';
+import { recommendedSettings, type JarvObject } from '@jarvos/schema';
 import type { ThemePreference } from '@jarvos/theme';
 import {
   LoaderCircle,
@@ -69,7 +69,7 @@ const themeKeys: Record<ThemePreference, MessageKey> = {
   light: 'settings.appearance.light',
 };
 
-function CreatureSettings({ creature }: { creature: ClientObject<'creature'> | undefined }) {
+function CreatureSettings({ creature }: { creature: JarvObject<'creature'> | undefined }) {
   const { t } = useI18n();
   const [ready, setReady] = useState(false);
   useEffect(() => {
@@ -102,7 +102,7 @@ function CreatureSettings({ creature }: { creature: ClientObject<'creature'> | u
   );
 }
 
-function CreatureEditor({ creature }: { creature: ClientObject<'creature'> }) {
+function CreatureEditor({ creature }: { creature: JarvObject<'creature'> }) {
   const mood = useMood();
   const look = creature.data;
 
@@ -166,7 +166,7 @@ export function AppearanceSettings() {
 }
 
 /**
- * Empfohlene oder erweiterte Bedienung für den ganzen Haushalt.
+ * Empfohlene oder erweiterte Bedienung.
  * Den erweiterten Modus bestätigt man erst nach einem Hinweis.
  */
 export function ModeSettings() {
@@ -344,7 +344,7 @@ export function Settings({
   creature,
   param,
 }: {
-  creature: ClientObject<'creature'> | undefined;
+  creature: JarvObject<'creature'> | undefined;
   param: string | null;
 }) {
   const { t } = useI18n();

@@ -1,4 +1,4 @@
-import type { ClientObject, ClientObjectMap } from '@jarvos/schema';
+import type { JarvObject, ObjectMap } from '@jarvos/schema';
 import { objectsOfKind } from '@jarvos/sdk';
 import {
   Activity,
@@ -10,7 +10,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 
-export type Job = ClientObject<'job'>;
+export type Job = JarvObject<'job'>;
 
 /** Was läuft zuerst, sonst das Neueste oben. */
 function byState(a: Job, b: Job): number {
@@ -21,7 +21,7 @@ function byState(a: Job, b: Job): number {
 }
 
 /** Die Jobs aller Gespräche, auch die der Wächter, z. B. für den Arbeitsplatz. */
-export function allJobs(objects: ClientObjectMap): Job[] {
+export function allJobs(objects: ObjectMap): Job[] {
   return objectsOfKind(objects, 'job').sort(byState);
 }
 

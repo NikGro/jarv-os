@@ -32,7 +32,7 @@ describe('Access', () => {
     expect(text).not.toContain(token);
     expect(statSync(file).mode & 0o077).toBe(0);
     expect(open().authenticate(token)).toMatchObject({ kind: 'browser' });
-    expect(access.people().map((p) => p.username)).toEqual(['anna']);
+    expect(text).toContain('"anna"');
   });
 
   it('prüft Benutzername und Passwort und lässt sich nur einmal einrichten', async () => {
@@ -50,105 +50,80 @@ describe('Access', () => {
       access.setup('ben', 'passwort ben', browser),
     ]);
     expect(attempts.filter(({ status }) => status === 'fulfilled')).toHaveLength(1);
-    expect(access.people()).toHaveLength(1);
+    expect(access.configured).toBe(true);
   });
 
-  it('meldet Personen mit ihrem eigenen Passwort an', async () => {
-    const fixture = setup();
-    const first = await fixture.access.setup('anna', 'passwort anna', browser);
-    await legacyAccess(fixture.dir);
-    const access = fixture.open();
-    const anna = access.authenticate(first);
-    if (!anna) throw new Error();
-    expect(access.resetRequired).toBe(true);
-    expect(access.canReset(anna.accountId)).toBe(true);
-    await expect(access.login('ben', 'passwort anna', browser, 'a')).rejects.toThrow(
-      'stimmt nicht',
-    );
-    await expect(access.login('niemand', 'passwort ben', browser, 'a')).rejects.toThrow(
-      'stimmt nicht',
-    );
-    const ben = access.authenticate(await access.login('BEN', 'passwort ben', browser, 'a'));
-    expect(ben?.accountId).not.toBe(anna.accountId);
-    expect(access.people(anna.accountId).map((p) => [p.username, p.current])).toEqual([
-      ['anna', true],
-      ['ben', false],
-    ]);
+  it('übernimmt ein früheres Konto samt Sitzung und gibt sein Profil einmal ab', async () => {
+    const { access: first, dir, open } = setup();
+    const token = await first.setup('anna', 'passwort anna', browser);
+    const access = await legacyAccess(dir, { profile: { firstName: 'Anna' } });
+    expect(access.resetRequired).toBe(false);
+    expect(open().authenticate(token)).toMatchObject({ kind: 'browser' });
+    const taken: unknown[] = [];
+    for (let i = 0; i < 2; i++) open().adopt((person) => taken.push(person));
+    expect(taken).toEqual([{ id: 'anna-id', profile: { firstName: 'Anna' } }]);
+    expect(await open().login('anna', 'passwort anna', browser, 'a')).toBeTruthy();
+    const file = readFileSync(join(dir, 'zugang.json'), 'utf8');
+    for (const old of ['invites', 'role', 'accountId', 'accounts', 'legacy'])
+      expect(file).not.toContain(`"${old}"`);
   });
 
-  it('trennt Sitzungen und Passwörter je Konto', async () => {
-    const fixture = setup();
-    const token = await fixture.access.setup('anna', 'passwort anna', browser);
-    await legacyAccess(fixture.dir);
-    const access = fixture.open();
-    const anna = access.authenticate(token);
-    if (!anna) throw new Error();
-    const ben = access.authenticate(await access.login('ben', 'passwort ben', browser, 'a'));
-    if (!ben) throw new Error('nicht angemeldet');
-    expect(access.sessions(anna.accountId, anna.id)).toHaveLength(1);
+  it('gibt die alten Daten erneut ab, wenn die Übernahme scheitert', async () => {
+    const { access: first, dir, open } = setup();
+    await first.setup('anna', 'passwort anna', browser);
+    const access = await legacyAccess(dir);
     expect(() => {
-      access.revoke(ben.id, anna.accountId);
-    }).toThrow('gibt es nicht');
-    await access.changePassword(anna.accountId, 'passwort anna', 'neu und lang', anna.id);
-    expect(access.isActive(ben.id)).toBe(true);
-    expect(access.canReset(ben.accountId)).toBe(false);
-  });
-
-  it('holt den alten Löschauftrag bei einem Abbruch nach und behält das andere Konto', async () => {
-    const { access, dir, open } = setup();
-    const token = await access.setup('anna', 'passwort anna', browser);
-    const path = join(dir, 'zugang.json');
-    const data = JSON.parse(readFileSync(path, 'utf8')) as object;
-    writeFileSync(path, JSON.stringify({ ...data, pendingRemoval: ['removed-id'] }));
-    expect(() => {
-      open().finishRemovals(() => {
+      access.adopt(() => {
         throw new Error('Abbruch');
       });
     }).toThrow('Abbruch');
-    const cleaned: string[] = [];
-    for (let i = 0; i < 2; i++)
-      open().finishRemovals((id) => {
-        cleaned.push(id);
-      });
-    expect(cleaned).toEqual(['removed-id']);
-    expect(open().authenticate(token)).toBeDefined();
+    const ids: string[] = [];
+    open().adopt(({ id }) => ids.push(id));
+    expect(ids).toEqual(['anna-id']);
   });
 
-  it('speichert keine Rollen und übernimmt keine früheren Einladungen', async () => {
-    const { access, dir, open } = setup();
-    await access.setup('anna', 'passwort anna', browser);
-    const path = join(dir, 'zugang.json');
-    const data = JSON.parse(readFileSync(path, 'utf8')) as { accounts: object[] };
-    expect(data.accounts[0]).not.toHaveProperty('role');
-    writeFileSync(path, JSON.stringify({ ...data, invites: [{ hash: 'old' }] }));
-    await open().login('anna', 'passwort anna', browser, 'a');
-    expect(JSON.parse(readFileSync(path, 'utf8'))).not.toHaveProperty('invites');
+  it('lässt nach mehreren Konten nur noch die Verwaltung für den Werksreset hinein', async () => {
+    const { access: first, dir, open } = setup();
+    const token = await first.setup('anna', 'passwort anna', browser);
+    await legacyAccess(dir, { ben: true });
+    const access = open();
+    expect(access.resetRequired).toBe(true);
+    expect(access.authenticate(token)).toBeDefined();
+    await expect(access.login('ben', 'passwort ben', browser, 'a')).rejects.toThrow('stimmt nicht');
+    const taken: unknown[] = [];
+    access.adopt((person) => taken.push(person));
+    expect(taken).toEqual([]);
   });
 
-  it('speichert das Profil', async () => {
+  it('beendet einzelne Sitzungen und beim Passwortwechsel alle anderen', async () => {
+    const { access } = setup();
+    const own = access.authenticate(await access.setup('anna', 'passwort anna', browser));
+    const login = async () =>
+      access.authenticate(await access.login('ANNA', 'passwort anna', browser, 'a'))?.id ?? '';
+    if (!own) throw new Error('nicht angemeldet');
+    const second = await login();
+    const third = await login();
+    access.revoke(second);
+    expect(access.isActive(second)).toBe(false);
+    expect(() => {
+      access.revoke(second);
+    }).toThrow('gibt es nicht');
+    await access.changePassword('passwort anna', 'neu und lang', own.id);
+    expect(access.isActive(third)).toBe(false);
+    expect(access.sessions(own.id)).toMatchObject([{ id: own.id, current: true }]);
+  });
+
+  it('merkt sich das abgeschlossene Onboarding', async () => {
     const { access, open } = setup();
-    const anna = access.authenticate(await access.setup('anna', 'lang genug', browser));
-    if (!anna) throw new Error('nicht angemeldet');
-    access.updateProfile(anna.accountId, {
-      firstName: 'Anna',
-      lastName: 'Berg',
-      birthday: '1990-04-12',
-      home: { label: 'Kiel', lat: 54.32, lon: 10.13 },
-    });
-    expect(open().person(anna.accountId)?.profile).toMatchObject({ firstName: 'Anna' });
-  });
-
-  it('merkt sich das abgeschlossene Onboarding je Person', async () => {
-    const { access, open } = setup();
-    const anna = access.authenticate(await access.setup('anna', 'lang genug', browser));
-    if (!anna) throw new Error('nicht angemeldet');
-    expect(access.person(anna.accountId)?.onboarded).toBe(false);
-    access.finishOnboarding(anna.accountId);
-    expect(open().person(anna.accountId)?.onboarded).toBe(true);
+    await access.setup('anna', 'lang genug', browser);
+    expect(access.current().onboarded).toBe(false);
+    access.finishOnboarding();
+    expect(open().current().onboarded).toBe(true);
   });
 
   it('übernimmt einen Zugang aus der Zeit vor den Konten', () => {
     const { dir } = setup();
+    const at = '2026-01-01T00:00:00.000Z';
     writeFileSync(
       join(dir, 'zugang.json'),
       JSON.stringify({
@@ -159,16 +134,16 @@ describe('Access', () => {
             kind: 'browser',
             name: 'Firefox',
             tokenHash: 'x',
-            createdAt: '2026-01-01T00:00:00.000Z',
-            lastUsedAt: '2026-01-01T00:00:00.000Z',
+            createdAt: at,
+            lastUsedAt: at,
           },
         ],
       }),
     );
-    const access = new Access(dir, () => Date.parse('2026-01-01T00:00:00Z'));
-    const [person] = access.people();
-    expect(person?.username).toBe(LEGACY_USERNAME);
-    expect(access.sessions(person?.id ?? '', null)).toHaveLength(1);
+    const access = new Access(dir, () => Date.parse(at));
+    expect(access.configured).toBe(true);
+    expect(readFileSync(join(dir, 'zugang.json'), 'utf8')).toContain(`"${LEGACY_USERNAME}"`);
+    expect(access.sessions(null)).toHaveLength(1);
   });
 
   it('bremst wiederholte Fehlversuche je Adresse', async () => {
@@ -188,14 +163,13 @@ describe('Access', () => {
   it('lässt Sitzungen nach 90 Tagen ohne Nutzung verfallen', async () => {
     const { access, clock } = setup();
     const token = await access.setup('anna', 'lang genug', browser);
-    const accountId = access.authenticate(token)?.accountId ?? '';
     clock.advance(89 * 24 * 3600 * 1000);
     expect(access.authenticate(token)).toBeDefined();
     clock.advance(89 * 24 * 3600 * 1000);
     expect(access.authenticate(token)).toBeDefined();
     clock.advance(91 * 24 * 3600 * 1000);
     expect(access.authenticate(token)).toBeUndefined();
-    expect(access.sessions(accountId, null)).toEqual([]);
+    expect(access.sessions(null)).toEqual([]);
   });
 
   it('richtet sich bei einer kaputten Datei nicht neu ein', () => {

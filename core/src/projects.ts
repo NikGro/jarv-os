@@ -17,11 +17,11 @@ export interface ProjectSummary {
   messageCount: number;
 }
 
-/** Die Projekte einer Person, zuletzt aktive zuerst; Vorschläge zählen erst nach dem Annehmen. */
-export function projectsOf(store: Store, owner: string | null): ProjectSummary[] {
+/** Die Projekte, zuletzt aktive zuerst; Vorschläge zählen erst nach dem Annehmen. */
+export function projectsOf(store: Store): ProjectSummary[] {
   return store
     .byKind('conversation')
-    .filter(({ data }) => data.kind === 'project' && data.owner === owner && !data.suggested)
+    .filter(({ data }) => data.kind === 'project' && !data.suggested)
     .map(({ id, createdAt, data: { title, brief } }) => {
       const { count, latest } = store.messageStats(id);
       return { id, title, brief, lastActivity: latest ?? createdAt, messageCount: count };
@@ -30,14 +30,14 @@ export function projectsOf(store: Store, owner: string | null): ProjectSummary[]
 }
 
 /** Projekte, in denen seit {@link PROJECT_IDLE_DAYS} Tagen niemand mehr geschrieben hat. */
-export function idleProjects(store: Store, owner: string | null, now: Date) {
+export function idleProjects(store: Store, now: Date) {
   const limit = now.getTime() - PROJECT_IDLE_DAYS * 24 * 60 * 60 * 1000;
-  return projectsOf(store, owner).filter(
+  return projectsOf(store).filter(
     (project) => project.messageCount > 0 && Date.parse(project.lastActivity) < limit,
   );
 }
 
-/** Die letzten Nachrichten aus dem Chat einer Person, gekürzt, als Zeilen für den Agenten. */
+/** Die letzten Nachrichten aus dem Chat, gekürzt, als Zeilen für den Agenten. */
 export function mainChatExcerpt(
   store: Store,
   main: JarvObject<'conversation'> | undefined,

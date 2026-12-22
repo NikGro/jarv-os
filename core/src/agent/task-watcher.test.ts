@@ -46,7 +46,6 @@ function setup(result: string, reserve = true, actual?: string) {
       tools: [{ name: 'write_file', input: {}, description: 'test', run: () => 'Saved test' }],
       readFile: () => Promise.resolve(actual),
       chat: () => chat,
-      owner: () => 'a',
       busy: () => false,
       reserve: () => Promise.resolve(reserve),
       rules: () => '',

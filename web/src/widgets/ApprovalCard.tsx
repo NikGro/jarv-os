@@ -1,4 +1,4 @@
-import type { ApprovalScope, ClientObject } from '@jarvos/schema';
+import type { ApprovalScope, JarvObject } from '@jarvos/schema';
 import { ShieldAlert, ShieldCheck, ShieldX } from 'lucide-react';
 import { ErrorNote } from '@/components/error-note';
 import { Button } from '@/components/ui/button';
@@ -17,7 +17,7 @@ export function ApprovalCard({
   approval,
   creatureName,
 }: {
-  approval: ClientObject<'approval'>;
+  approval: JarvObject<'approval'>;
   creatureName: string;
 }) {
   const { t } = useI18n();

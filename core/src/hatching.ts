@@ -74,20 +74,11 @@ export function startHatching(
 }
 
 /**
- * Hakt einen Punkt im Hatching der Person ab und nennt, was noch offen ist. Das Hatching
- * liegt in ihrem Hauptchat.
+ * Hakt einen Punkt im Hatching ab und nennt, was noch offen ist. Das Hatching liegt im
+ * Hauptchat.
  */
-export function checkHatchingTopic(
-  store: Store,
-  person: string,
-  topic: HatchingTopic,
-): HatchingTopic[] {
-  const main = Object.values(store.objects).find(
-    (o) =>
-      o.kind === 'conversation' &&
-      (o as JarvObject<'conversation'>).data.kind === 'main' &&
-      (o as JarvObject<'conversation'>).data.owner === person,
-  );
+export function checkHatchingTopic(store: Store, topic: HatchingTopic): HatchingTopic[] {
+  const main = store.byKind('conversation').find(({ data }) => data.kind === 'main');
   const hatching = main && hatchingIn(store, main.id);
   const event = hatching?.data.event;
   if (!hatching || !event) throw new Error('There is no hatching conversation with this person.');

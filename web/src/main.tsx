@@ -11,16 +11,16 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import '@/index.css';
 
 /**
- * Ohne gültige Sitzung zeigt die Oberfläche nur die Anmeldung, danach einmal je Person
- * das Onboarding. Solange die erste Verbindung steht, bleibt der Bildschirm leer, damit
+ * Ohne gültige Sitzung zeigt die Oberfläche nur die Anmeldung, danach einmal das
+ * Onboarding. Solange die erste Verbindung steht, bleibt der Bildschirm leer, damit
  * nichts aufblitzt.
  */
 function Gate() {
   const { status } = useJarvState();
   const { data: current, error } = useRemote('access.current', {}, 'access');
   if (status === 'unauthorized') return <AuthScreen />;
-  if (current?.resetRequired) return <LegacyInstallation canReset={current.canReset} />;
-  if (current && !current.onboarded) return <Onboarding id={current.id} />;
+  if (current?.resetRequired) return <LegacyInstallation />;
+  if (current && !current.onboarded) return <Onboarding />;
   if (!current && status !== 'offline') return error ? <p role="alert">{error}</p> : null;
   return <App />;
 }

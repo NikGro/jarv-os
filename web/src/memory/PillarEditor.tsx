@@ -8,7 +8,6 @@ import { Textarea } from '@/components/ui/textarea';
 import { useI18n } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { useRemote } from '@/jarv';
-import { useAdvancedMode } from '@/settings';
 import { useTextDraft } from '@/useTextDraft';
 import { useAction } from '@/useAction';
 
@@ -19,17 +18,11 @@ const texts: Record<Pillar, { hint: MessageKey; label: MessageKey }> = {
   character: { hint: 'memory.character.hint', label: 'memory.tab.character' },
   user: { hint: 'memory.user.hint', label: 'memory.tab.user' },
   memory: { hint: 'memory.agent.hint', label: 'memory.tab.memory' },
-  rules: { hint: 'memory.rules.hint', label: 'memory.tab.rules' },
 };
 
-/**
- * Bearbeiten eines Wissensbereichs, mit Zeichenzähler am festen Limit. Die Regeln pflegt das
- * Wesen; bearbeiten lassen sie sich nur im erweiterten Modus.
- */
+/** Bearbeiten eines Wissensbereichs, mit Zeichenzähler am festen Limit. */
 export function PillarEditor({ pillar }: { pillar: Pillar }) {
   const { t } = useI18n();
-  const advanced = useAdvancedMode();
-  const editable = pillar !== 'rules' || advanced;
   const remote = useRemote('memory.read', { pillar }, 'memory');
   const { attempt, error, client } = useAction();
 
@@ -80,7 +73,6 @@ export function PillarEditor({ pillar }: { pillar: Pillar }) {
         className="min-h-[50dvh] rounded-2xl bg-card p-4 leading-relaxed"
         value={text}
         disabled={!remote.data}
-        readOnly={!editable}
         placeholder={t('memory.empty')}
         aria-label={t(texts[pillar].label)}
         onChange={(e) => {
@@ -113,11 +105,9 @@ export function PillarEditor({ pillar }: { pillar: Pillar }) {
             {t('common.discard')}
           </Button>
         )}
-        {editable && (
-          <Button disabled={!dirty || over || saving} onClick={() => void save()}>
-            {t('common.save')}
-          </Button>
-        )}
+        <Button disabled={!dirty || over || saving} onClick={() => void save()}>
+          {t('common.save')}
+        </Button>
       </footer>
       <ErrorNote error={error ?? remote.error} />
     </section>

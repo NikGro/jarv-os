@@ -1,7 +1,7 @@
 import { webhookScope } from '@/lib/webhook-scope';
 import cronstrue from 'cronstrue';
 import 'cronstrue/locales/de.js';
-import { CronExpression, type ClientObject, type Repeat } from '@jarvos/schema';
+import { CronExpression, type JarvObject, type Repeat } from '@jarvos/schema';
 import { objectsOfKind } from '@jarvos/sdk';
 import {
   ChevronRight,
@@ -32,11 +32,11 @@ import { useTextDraft } from '@/useTextDraft';
 
 import { WEEK, weekdayName } from './triggerTime.js';
 import { CronField, ScheduleForm, WebhookForm, WatcherForm } from './TriggerForms.js';
-type Schedule = ClientObject<'schedule'>;
-type Webhook = ClientObject<'webhook'>;
-type Watcher = ClientObject<'watcher'>;
+type Schedule = JarvObject<'schedule'>;
+type Webhook = JarvObject<'webhook'>;
+type Watcher = JarvObject<'watcher'>;
 type TriggerKind = 'schedule' | 'webhook' | 'watcher';
-type Trigger = ClientObject<TriggerKind>;
+type Trigger = JarvObject<TriggerKind>;
 
 function TriggerScript({ trigger, advanced }: { trigger: Trigger; advanced: boolean }) {
   const { t } = useI18n();

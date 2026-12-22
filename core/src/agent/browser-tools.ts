@@ -64,10 +64,10 @@ export function createBrowserTools(workspace: Workspace, vault: Vault): AgentToo
           .describe('Vault entry, or "name/label" for one of its fields'),
         submit: z.boolean().optional().describe('Press Enter afterwards'),
       },
-      run: async ({ selector, text, secret, submit }, context) => {
+      run: async ({ selector, text, secret, submit }) => {
         if ((text === undefined) === (secret === undefined)) return 'Give either text or secret.';
         const secrets = secret
-          ? resolveSecrets(vault, context, { PASSWORD: secret }, browserPurpose(workspace))
+          ? resolveSecrets(vault, { PASSWORD: secret }, browserPurpose(workspace))
           : {};
         return run(
           { type: 'type', selector, text: secrets.PASSWORD ?? text ?? '', submit: submit ?? false },

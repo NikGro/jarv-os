@@ -1,36 +1,14 @@
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { Person } from '@jarvos/schema';
 import { describe, expect, it } from 'vitest';
 import { Knowledge } from '../knowledge.js';
 import { Skills } from '../skills.js';
 import { buildSystemPrompt } from './prompt.js';
 
-const anna: Person = {
-  id: 'anna-id',
-  username: 'anna',
-  createdAt: '2026-01-01T00:00:00.000Z',
-  onboarded: true,
-  current: false,
-  profile: {
-    firstName: 'Anna',
-    lastName: 'Berg',
-    birthday: '1990-04-12',
-    home: { label: 'Holstenstraße 1, Kiel', lat: 54.3233, lon: 10.1228 },
-  },
-};
-const ben: Person = {
-  ...anna,
-  id: 'ben-id',
-  username: 'ben',
-  profile: { ...anna.profile, firstName: '' },
-};
-
 type Context = Parameters<typeof buildSystemPrompt>[0];
 
 function prompt(
-  person: string | null,
   conversation: Context['conversation'] = { kind: 'main', title: '', brief: '' },
   {
     projects = [],
@@ -41,7 +19,8 @@ function prompt(
 ) {
   const dir = join(mkdtempSync(join(tmpdir(), 'jarvos-')), 'wissen');
   const knowledge = new Knowledge(dir);
-  knowledge.write('user', 'Trinkt keinen Kaffee.', anna.id);
+  knowledge.write('user', 'Trinkt keinen Kaffee.');
+  knowledge.addDecision({ category: 'Post', text: 'Keine Bankmails.', until: null });
   const skills = new Skills(join(dir, 'skills'));
   skills.write(
     'zaehlerstand-melden',
@@ -55,8 +34,6 @@ function prompt(
     skills,
     now: new Date('2026-05-01T08:00:00Z'),
     timeZone: 'Europe/Berlin',
-    people: [anna, ben],
-    person,
     conversation,
     projects,
     mainContext,
@@ -66,30 +43,21 @@ function prompt(
 }
 
 describe('buildSystemPrompt', () => {
-  it('kennt Profil und Gedächtnis der Person im Gespräch', () => {
-    const text = prompt(anna.id);
-    expect(text).toContain('You are talking to @anna.');
-    expect(text).toContain('Name: Anna Berg');
-    expect(text).toContain('Birthday: 1990-04-12');
-    expect(text).toContain('Home: Holstenstraße 1, Kiel');
+  it('kennt Gedächtnis und Entscheidungen der Person', () => {
+    const text = prompt();
+    expect(text).toContain('serves exactly one person');
     expect(text).toContain('Trinkt keinen Kaffee.');
-    expect(text).toContain('Anna (@anna), ben (@ben)');
+    expect(text).toContain('Keine Bankmails.');
   });
 
   it('listet Skills nur mit Name und Beschreibung', () => {
-    const text = prompt(anna.id);
+    const text = prompt();
     expect(text).toContain('- zaehlerstand-melden: Wenn der Stromzähler gemeldet werden soll.');
     expect(text).not.toContain('Geheim: Schritte');
   });
 
-  it('zeigt in Gesprächen für alle kein persönliches Gedächtnis', () => {
-    const text = prompt(null);
-    expect(text).toContain('shared by everyone');
-    expect(text).not.toContain('Trinkt keinen Kaffee.');
-  });
-
-  it('zeigt im Chat die Projekte der Person', () => {
-    const text = prompt(anna.id, undefined, {
+  it('zeigt im Chat die Projekte', () => {
+    const text = prompt(undefined, {
       projects: [
         {
           id: 'p1',
@@ -108,7 +76,6 @@ describe('buildSystemPrompt', () => {
 
   it('gibt Projekten Auftrag und den Kontext aus dem Chat', () => {
     const text = prompt(
-      anna.id,
       { kind: 'project', title: 'Umzug', brief: 'Plant den Umzug im März.' },
       { mainContext: ['- 2026-04-30 08:00 user: Der Umzug ist doch erst im April.'] },
     );
@@ -118,7 +85,7 @@ describe('buildSystemPrompt', () => {
   });
 
   it('nennt die verbundenen Konten und die Proaktivität', () => {
-    const text = prompt(anna.id, undefined, {
+    const text = prompt(undefined, {
       connectors: [
         {
           provider: 'google',
@@ -134,7 +101,6 @@ describe('buildSystemPrompt', () => {
   });
 
   it('verlinkt ohne Konten auf die Verbindungen', () => {
-    expect(prompt(anna.id)).toContain('(#skills/tools)');
-    expect(prompt(null)).not.toContain('Connected accounts');
+    expect(prompt()).toContain('(#skills/tools)');
   });
 });

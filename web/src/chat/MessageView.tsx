@@ -3,7 +3,7 @@ import {
   BACKGROUND_EVENT_SOURCES,
   uiBlocksToText,
   type EventSource,
-  type ClientObject,
+  type JarvObject,
   type Learned,
   type MessageError,
 } from '@jarvos/schema';
@@ -106,12 +106,10 @@ const toolKeys: Record<string, MessageKey | null> = {
   update_schedule: 'chat.tool.schedule',
   write_user_memory: 'chat.tool.write_user_memory',
   write_character: 'chat.tool.write_character',
-  update_profile: 'chat.tool.update_profile',
   list_vault: 'chat.tool.vault',
   request_secret: 'chat.tool.vault',
   save_secret: 'chat.tool.vault',
   suggest_project: 'chat.tool.suggest_project',
-  search_journal: 'chat.tool.search_journal',
   create_webhook: 'chat.tool.webhook',
   update_webhook: 'chat.tool.webhook',
   create_script_trigger: 'chat.tool.watcher',
@@ -145,18 +143,16 @@ function Attachment({ id, creatureName }: { id: string; creatureName: string }) 
   const { objects } = useJarvState();
   const object = objects[id];
   if (object?.kind === 'conversation') {
-    return <ProjectCard conversation={object as ClientObject<'conversation'>} />;
+    return <ProjectCard conversation={object as JarvObject<'conversation'>} />;
   }
-  if (object?.kind === 'file') return <FileCard file={object as ClientObject<'file'>} />;
+  if (object?.kind === 'file') return <FileCard file={object as JarvObject<'file'>} />;
   if (object?.kind === 'approval') {
-    return (
-      <ApprovalCard approval={object as ClientObject<'approval'>} creatureName={creatureName} />
-    );
+    return <ApprovalCard approval={object as JarvObject<'approval'>} creatureName={creatureName} />;
   }
   if (object?.kind === 'secret_request') {
     return (
       <SecretRequestCard
-        request={object as ClientObject<'secret_request'>}
+        request={object as JarvObject<'secret_request'>}
         creatureName={creatureName}
       />
     );
@@ -169,7 +165,7 @@ function Attachments({ ids, creatureName }: { ids: readonly string[]; creatureNa
   const { objects } = useJarvState();
   const tasks = ids
     .map((id) => objects[id])
-    .filter((o): o is ClientObject<'task'> => o?.kind === 'task');
+    .filter((o): o is JarvObject<'task'> => o?.kind === 'task');
   const rest = ids.filter((id) => objects[id]?.kind !== 'task');
   return (
     <div className="grid gap-2.5">

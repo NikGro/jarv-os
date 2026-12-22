@@ -2,7 +2,6 @@ import {
   ClientMessage,
   SYNC_PROTOCOL,
   UNAUTHORIZED_CLOSE_CODE,
-  type PatchOperation,
   type ServerMessage,
   type Topic,
 } from '@jarvos/schema';
@@ -17,7 +16,7 @@ import { RpcError, type RpcHandler } from './rpc.js';
 import { ConnectorError } from './connectors/http.js';
 import { ActionError, type Store } from './store.js';
 import { SpeechError } from './speech.js';
-import { clientObject, isVisible, ownAction, visibleOps } from './visibility.js';
+import { userAction } from './user-actions.js';
 import { CatalogError } from './skill-catalog.js';
 import { VaultError } from './vault.js';
 import { WorkspaceError } from './workspace.js';
@@ -69,8 +68,6 @@ export function createGateway(
 ): WebSocketServer {
   const wss = new WebSocketServer({ noServer: true, handleProtocols: syncProtocol });
   const sessions = new WeakMap<WebSocket, Session>();
-  /** Die Objekte, die eine Verbindung kennt. */
-  const known = new WeakMap<WebSocket, Set<string>>();
 
   const send = (socket: WebSocket, message: ServerMessage): void => {
     // Antworten auf Anfragen können eintreffen, nachdem der Client gegangen ist.
@@ -81,18 +78,6 @@ export function createGateway(
     const data = JSON.stringify(message);
     for (const client of wss.clients) {
       if (client.readyState === client.OPEN && sessions.has(client)) client.send(data);
-    }
-  };
-
-  /** Jede Verbindung bekommt nur die Änderungen an Objekten, die ihre Person sehen darf. */
-  const broadcastPatch = (seq: number, ops: PatchOperation[]): void => {
-    if (access.resetRequired) return;
-    for (const client of wss.clients) {
-      const session = sessions.get(client);
-      const ids = known.get(client);
-      if (client.readyState !== client.OPEN || !session || !ids) continue;
-      const visible = visibleOps(store, ops, session.accountId, ids);
-      if (visible.length > 0) send(client, { type: 'patch', seq, ops: visible });
     }
   };
 
@@ -109,7 +94,7 @@ export function createGateway(
 
   const unsubscribers = [
     store.subscribe(({ event, ops }) => {
-      broadcastPatch(event.seq, ops);
+      if (!access.resetRequired) broadcast({ type: 'patch', seq: event.seq, ops: [...ops] });
     }),
     ...Object.entries(topics).map(([topic, emitter]) =>
       emitter.subscribe(() => {
@@ -129,14 +114,7 @@ export function createGateway(
       return;
     }
     sessions.set(socket, session);
-    const objects = access.resetRequired
-      ? {}
-      : Object.fromEntries(
-          Object.entries(store.objects)
-            .filter(([, object]) => isVisible(store, object, session.accountId))
-            .map(([id, object]) => [id, clientObject(object)]),
-        );
-    known.set(socket, new Set(Object.keys(objects)));
+    const objects = access.resetRequired ? {} : store.objects;
     send(socket, { type: 'snapshot', seq: store.seq, objects });
 
     socket.on('message', (raw, isBinary) => {
@@ -159,8 +137,7 @@ export function createGateway(
       if (message.type === 'action') {
         try {
           if (access.resetRequired) throw new RpcError('Ein Werksreset ist erforderlich.');
-          const action = ownAction(store, message.action, session.accountId);
-          const { id } = store.dispatch(action, 'user');
+          const { id } = store.dispatch(userAction(store, message.action), 'user');
           send(socket, { type: 'result', requestId: message.requestId, ok: true, id });
         } catch (error) {
           send(socket, {
@@ -176,10 +153,7 @@ export function createGateway(
       void (async () => {
         try {
           if (!rpc) throw new RpcError('Anfragen werden nicht unterstützt');
-          const result = await rpc(method, params, {
-            sessionId: session.id,
-            accountId: session.accountId,
-          });
+          const result = await rpc(method, params, session.id);
           send(socket, { type: 'response', requestId, ok: true, result });
         } catch (error) {
           send(socket, { type: 'response', requestId, ok: false, error: errorMessage(error) });

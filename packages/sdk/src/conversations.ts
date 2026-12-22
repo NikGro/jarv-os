@@ -1,8 +1,8 @@
-import type { Action, ClientObject, ClientObjectMap } from '@jarvos/schema';
+import type { Action, JarvObject, ObjectMap } from '@jarvos/schema';
 import { objectsOfKind } from './client.js';
 
-export type Conversation = ClientObject<'conversation'>;
-export type Message = ClientObject<'message'>;
+export type Conversation = JarvObject<'conversation'>;
+export type Message = JarvObject<'message'>;
 
 export interface ConversationSummary {
   conversation: Conversation;
@@ -16,7 +16,7 @@ export interface ConversationSummary {
  * Die Gespräche zum Anzeigen: der Hauptchat zuerst, dann die Projekte, zuletzt aktive
  * zuerst. Vorschläge des Agenten erscheinen erst, wenn die Person sie annimmt.
  */
-export function summarizeConversations(objects: ClientObjectMap): ConversationSummary[] {
+export function summarizeConversations(objects: ObjectMap): ConversationSummary[] {
   const stats = new Map<string, { last: string; count: number; busy: boolean }>();
   for (const message of objectsOfKind(objects, 'message')) {
     const entry = stats.get(message.data.conversationId) ?? { last: '', count: 0, busy: false };
@@ -44,16 +44,16 @@ export function summarizeConversations(objects: ClientObjectMap): ConversationSu
 }
 
 /** Der Hauptchat der angemeldeten Person; der Core legt ihn für jedes Konto an. */
-export function mainConversation(objects: ClientObjectMap): Conversation | undefined {
+export function mainConversation(objects: ObjectMap): Conversation | undefined {
   return objectsOfKind(objects, 'conversation').find((c) => c.data.kind === 'main');
 }
 
-export function messagesOf(objects: ClientObjectMap, conversationId: string): Message[] {
+export function messagesOf(objects: ObjectMap, conversationId: string): Message[] {
   return objectsOfKind(objects, 'message').filter((m) => m.data.conversationId === conversationId);
 }
 
 /** Das Hatching in einem Gespräch: das Ereignis, mit dem der Agent es eröffnet hat. */
-export function hatchingOf(objects: ClientObjectMap, conversationId: string): Message | undefined {
+export function hatchingOf(objects: ObjectMap, conversationId: string): Message | undefined {
   return messagesOf(objects, conversationId).find((m) => m.data.event?.source === 'hatching');
 }
 

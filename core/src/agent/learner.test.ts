@@ -50,7 +50,7 @@ function setup(calls: [string, Record<string, unknown>][] = [], summary = '') {
     new Learner({ ...context, provider, jobs, tools: createTools(context) });
   const learner = createLearner();
   const conversationId = store.dispatch(
-    { type: 'object.create', kind: 'conversation', data: { kind: 'main', owner: 'anna' } },
+    { type: 'object.create', kind: 'conversation', data: { kind: 'main' } },
     'system',
   ).id;
   const say = (role: 'user' | 'agent', text: string) =>
@@ -83,7 +83,7 @@ describe('Learner', () => {
     const reply = say('agent', 'Gut zu wissen!');
     await learner.review(conversationId);
 
-    expect(knowledge.read('user', 'anna')).toBe('Fährt mit dem Rad zur Arbeit.');
+    expect(knowledge.read('user')).toBe('Fährt mit dem Rad zur Arbeit.');
     expect(skills.list().map((s) => s.name)).toEqual(['report-meter-reading']);
     expect(message(reply).data.learned).toEqual([
       { kind: 'user', name: '' },

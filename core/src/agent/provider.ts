@@ -5,8 +5,6 @@ import type { z } from 'zod';
 export interface RunContext {
   /** Der Wortlaut der aktuellen Nutzernachricht, falls die Person diesen Lauf begonnen hat. */
   userMessage?: string;
-  /** Das Konto der Person, mit der der Agent spricht; `null` in Gesprächen für alle. */
-  person: string | null;
   /** Das Gespräch, in dem der Lauf antwortet. */
   conversationId: string;
   /** Endet, wenn der Lauf gestoppt wird. */

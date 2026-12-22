@@ -30,7 +30,6 @@ const upload = z
   .strict()
   .refine((v) => (v.text === undefined) !== (v.base64 === undefined));
 interface Session {
-  owner: string;
   key: string;
   password: string;
   token: string;
@@ -45,22 +44,17 @@ interface Item {
   name: string;
   data: Uint8Array;
 }
-type Sort = (
-  person: string,
-  text: string,
-  chats: boolean,
-  changes: MoveChange[],
-) => Promise<boolean>;
-type Apply = (owner: string, change: MoveChange, id: string) => void;
+type Sort = (text: string, chats: boolean, changes: MoveChange[]) => Promise<boolean>;
+type Apply = (change: MoveChange, id: string) => void;
 function active(s: Session) {
   return s.state === 'waiting' || s.state === 'receiving';
 }
 
-/** Der lokale Core prüft die Einmalpasswörter und ordnet sie Konten zu. Originaldateien bleiben als inaktive Daten im privaten Importarchiv. */
+/** Ein laufender Umzug. Der lokale Core prüft das Einmalpasswort. Originaldateien bleiben als inaktive Daten im privaten Importarchiv. */
 export class Moves {
   readonly db: DatabaseSync;
-  readonly sessions = new Map<string, Session>();
-  readonly sockets = new Map<string, WebSocket>();
+  session: Session | undefined;
+  private socket: WebSocket | undefined;
   readonly timer: NodeJS.Timeout;
   readonly origin: string;
   readonly sort: Sort;
@@ -80,14 +74,14 @@ export class Moves {
     }
     this.db = new DatabaseSync(file);
     this.db.exec(
-      'PRAGMA secure_delete=ON; CREATE TABLE IF NOT EXISTS sessions(owner TEXT PRIMARY KEY, payload TEXT); CREATE TABLE IF NOT EXISTS items(move TEXT,name TEXT,data BLOB,owner TEXT,PRIMARY KEY(move,name))',
+      'PRAGMA secure_delete=ON; CREATE TABLE IF NOT EXISTS session(id INTEGER PRIMARY KEY CHECK(id=1), payload TEXT); CREATE TABLE IF NOT EXISTS items(move TEXT,name TEXT,data BLOB,PRIMARY KEY(move,name))',
     );
-    for (const row of this.db.prepare('SELECT payload FROM sessions').all()) {
-      const s = JSON.parse(String(row.payload)) as Session;
-      this.sessions.set(s.owner, s);
-      if (s.state === 'sorting') {
-        s.state = 'failed';
-        this.save(s);
+    const row = this.db.prepare('SELECT payload FROM session').get();
+    if (row) {
+      this.session = JSON.parse(String(row.payload)) as Session;
+      if (this.session.state === 'sorting') {
+        this.session.state = 'failed';
+        this.save(this.session);
       }
     }
     this.timer = setInterval(() => {
@@ -97,54 +91,52 @@ export class Moves {
     this.tick();
   }
   private save(s: Session) {
-    this.db.prepare('INSERT OR REPLACE INTO sessions VALUES(?,?)').run(s.owner, JSON.stringify(s));
-    this.sessions.set(s.owner, s);
+    this.db.prepare('INSERT OR REPLACE INTO session VALUES(1,?)').run(JSON.stringify(s));
+    this.session = s;
   }
   private tick() {
-    for (const s of this.sessions.values()) {
-      if (!active(s)) continue;
-      if (s.expires <= Date.now()) {
-        this.cancel(s.owner);
-        continue;
-      }
-      if (!this.origin || this.sockets.has(s.owner)) continue;
-      const ws = new WebSocket(this.origin.replace(/^http/, 'ws') + '/moves/connect', {
-        headers: { authorization: 'Bearer ' + s.key },
-        handshakeTimeout: 10000,
-        maxPayload: 4 * 1024 * 1024,
-        perMessageDeflate: false,
-      });
-      this.sockets.set(s.owner, ws);
-      ws.on('error', () => {
-        ws.terminate();
-      });
-      ws.on('close', () => {
-        if (this.sockets.get(s.owner) === ws) this.sockets.delete(s.owner);
-      });
-      ws.on('message', (raw) => {
-        try {
-          const msg = envelope.parse(
-            JSON.parse(
-              (Array.isArray(raw)
-                ? Buffer.concat(raw)
-                : Buffer.isBuffer(raw)
-                  ? raw
-                  : Buffer.from(raw)
-              ).toString(),
-            ),
-          );
-          const response = this.handle(s, msg);
-          ws.send(JSON.stringify({ id: msg.id, ...response }));
-          if (!active(s)) ws.close();
-        } catch {
-          ws.terminate();
-        }
-      });
+    const s = this.session;
+    if (!s || !active(s)) return;
+    if (s.expires <= Date.now()) {
+      this.cancel();
+      return;
     }
+    if (!this.origin || this.socket) return;
+    const ws = new WebSocket(this.origin.replace(/^http/, 'ws') + '/moves/connect', {
+      headers: { authorization: 'Bearer ' + s.key },
+      handshakeTimeout: 10000,
+      maxPayload: 4 * 1024 * 1024,
+      perMessageDeflate: false,
+    });
+    this.socket = ws;
+    ws.on('error', () => {
+      ws.terminate();
+    });
+    ws.on('close', () => {
+      if (this.socket === ws) this.socket = undefined;
+    });
+    ws.on('message', (raw) => {
+      try {
+        const msg = envelope.parse(
+          JSON.parse(
+            (Array.isArray(raw)
+              ? Buffer.concat(raw)
+              : Buffer.isBuffer(raw)
+                ? raw
+                : Buffer.from(raw)
+            ).toString(),
+          ),
+        );
+        const response = this.handle(s, msg);
+        ws.send(JSON.stringify({ id: msg.id, ...response }));
+        if (!active(s)) ws.close();
+      } catch {
+        ws.terminate();
+      }
+    });
   }
   private handle(s: Session, msg: z.infer<typeof envelope>) {
-    if (this.sessions.get(s.owner) !== s || !active(s) || s.expires <= Date.now())
-      return { status: 410 };
+    if (this.session !== s || !active(s) || s.expires <= Date.now()) return { status: 410 };
     if (msg.action === 'login') {
       if (!s.password || !valid(msg.auth, digest(s.password))) return { status: 401 };
       const token = secret();
@@ -156,7 +148,7 @@ export class Moves {
     }
     if (!valid(msg.auth, s.token)) return { status: 401 };
     if (msg.action === 'finish') {
-      if (!this.status(s.owner).files.length) return { status: 409 };
+      if (!this.status().files.length) return { status: 409 };
       this.begin(s);
       return { status: 202 };
     }
@@ -166,24 +158,24 @@ export class Moves {
     const bytes = text !== undefined ? Buffer.from(text) : Buffer.from(base64 ?? '', 'base64');
     const old = this.db.prepare('SELECT data FROM items WHERE move=? AND name=?').get(s.key, name);
     if (old) return { status: Buffer.from(old.data as Uint8Array).equals(bytes) ? 200 : 409 };
-    const info = this.status(s.owner);
+    const info = this.status();
     if (
       bytes.length > 2 * 1024 * 1024 ||
       info.bytes + bytes.length > 32 * 1024 * 1024 ||
       info.files.length >= 512
     )
       return { status: 413 };
-    this.db.prepare('INSERT INTO items VALUES(?,?,?,?)').run(s.key, name, bytes, s.owner);
+    this.db.prepare('INSERT INTO items(move,name,data) VALUES(?,?,?)').run(s.key, name, bytes);
     return { status: 201 };
   }
-  status(owner: string): MoveStatus {
-    const s = this.sessions.get(owner);
+  status(): MoveStatus {
+    const s = this.session;
     if (!s)
       return { state: this.origin ? 'idle' : 'unavailable', online: false, files: [], bytes: 0 };
     const items = this.db
       .prepare('SELECT name,length(data) AS size FROM items WHERE move=? ORDER BY rowid')
       .all(s.key);
-    const online = this.sockets.get(owner)?.readyState === WebSocket.OPEN;
+    const online = this.socket?.readyState === WebSocket.OPEN;
     return {
       state: s.state,
       chats: s.chats ?? true,
@@ -198,11 +190,10 @@ export class Moves {
         : {}),
     };
   }
-  open(owner: string, chats = true) {
-    const old = this.sessions.get(owner);
-    if (!this.origin || (old && old.state !== 'done')) return this.status(owner);
+  open(chats = true) {
+    const old = this.session;
+    if (!this.origin || (old && old.state !== 'done')) return this.status();
     this.save({
-      owner,
       key: secret(),
       password: secret(),
       token: '',
@@ -212,47 +203,40 @@ export class Moves {
       cursor: 0,
     });
     this.tick();
-    return this.status(owner);
+    return this.status();
   }
-  forget(owner: string) {
-    this.sessions.delete(owner);
-    this.sockets.get(owner)?.terminate();
-    this.sockets.delete(owner);
-    this.db.prepare('DELETE FROM sessions WHERE owner=?').run(owner);
-    this.db.prepare('DELETE FROM items WHERE owner=?').run(owner);
-  }
-  cancel(owner: string) {
-    const s = this.sessions.get(owner);
+  cancel() {
+    const s = this.session;
     if (s && s.state !== 'sorting') {
-      this.sessions.delete(owner);
-      this.sockets.get(owner)?.terminate();
-      this.sockets.delete(owner);
-      this.db.prepare('DELETE FROM sessions WHERE owner=?').run(owner);
+      this.session = undefined;
+      this.socket?.terminate();
+      this.socket = undefined;
+      this.db.exec('DELETE FROM session');
       if (s.state !== 'done') this.db.prepare('DELETE FROM items WHERE move=?').run(s.key);
     }
-    return this.status(owner);
+    return this.status();
   }
-  finish(owner: string) {
-    const s = this.sessions.get(owner);
+  finish() {
+    const s = this.session;
     if (
       s &&
       (s.state === 'failed' || (active(s) && s.expires > Date.now())) &&
-      this.status(owner).files.length
+      this.status().files.length
     ) {
-      this.sockets.get(owner)?.close();
+      this.socket?.close();
       this.begin(s);
     }
-    return this.status(owner);
+    return this.status();
   }
-  review(owner: string, id: string, accept: boolean) {
-    const s = this.sessions.get(owner);
+  review(id: string, accept: boolean) {
+    const s = this.session;
     if (!s || s.state !== 'review' || s.preview?.id !== id || !s.progress || !this.apply)
       throw new Error('Vorschau nicht mehr aktuell');
     while (s.preview.changes.length) {
       const change = s.preview.changes[0];
       if (!change) break;
       if (accept) {
-        this.apply(owner, change, id + '-' + String(s.preview.changes.length));
+        this.apply(change, id + '-' + String(s.preview.changes.length));
         s.progress.applied++;
       } else s.progress.skipped++;
       s.preview.changes.shift();
@@ -262,7 +246,7 @@ export class Moves {
     s.cursor++;
     s.progress.completed = s.cursor;
     this.begin(s);
-    return this.status(owner);
+    return this.status();
   }
   private begin(s: Session) {
     s.password = '';
@@ -270,7 +254,7 @@ export class Moves {
     s.state = 'sorting';
     this.save(s);
     void this.process(s).catch(() => {
-      if (this.sessions.get(s.owner) === s) {
+      if (this.session === s) {
         s.state = 'failed';
         this.save(s);
       }
@@ -308,8 +292,8 @@ export class Moves {
     this.save(s);
     while (s.cursor < batches.length) {
       const changes: MoveChange[] = [];
-      const ok = await this.sort(s.owner, batches[s.cursor] ?? '', s.chats ?? true, changes);
-      if (this.sessions.get(s.owner) !== s) return;
+      const ok = await this.sort(batches[s.cursor] ?? '', s.chats ?? true, changes);
+      if (this.session !== s) return;
       if (!ok) {
         s.state = 'failed';
         this.save(s);
@@ -330,8 +314,8 @@ export class Moves {
   }
   close() {
     clearInterval(this.timer);
-    this.sessions.clear();
-    for (const ws of this.sockets.values()) ws.terminate();
+    this.session = undefined;
+    this.socket?.terminate();
     this.db.close();
   }
 }

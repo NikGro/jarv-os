@@ -28,7 +28,7 @@ function setup() {
     if (!found) throw new Error(`Kein Werkzeug ${name}`);
     return found;
   };
-  const context = { person: 'anna', signal: new AbortController().signal } as RunContext;
+  const context = { signal: new AbortController().signal } as RunContext;
   return { store, tool, context };
 }
 
@@ -45,7 +45,6 @@ describe('Auslöser-Werkzeuge', () => {
     expect(webhook?.data).toMatchObject({
       title: 'Nachtmodus endet',
       run: 'sleep 1200\njarvos-prompt "Briefing"',
-      owner: 'anna',
     });
     expect(reply).toContain(`/hooks/${webhook?.id ?? ''}?key=${webhook?.data.key ?? ''}`);
 

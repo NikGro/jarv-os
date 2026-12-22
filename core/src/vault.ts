@@ -27,8 +27,6 @@ interface StoredField {
 }
 
 interface StoredEntry extends Omit<VaultEntry, 'fields'> {
-  /** Das Konto, dem der Eintrag gehört. */
-  owner: string;
   fields: StoredField[];
 }
 
@@ -41,7 +39,6 @@ interface LegacyEntry extends Omit<StoredEntry, 'fields'> {
 type Settled = Exclude<SecretRequestState, 'pending'>;
 
 export interface SecretRequest {
-  owner: string;
   conversationId: string;
   name: string;
   fields: VaultFieldRequest[];
@@ -59,8 +56,7 @@ export interface VaultOptions {
 }
 
 /**
- * Der Passwort-Tresor. Jede Person hat ihre eigenen Einträge mit so vielen Feldern, wie der
- * Dienst verlangt. Geheime Felder liegen verschlüsselt auf der Platte, der Schlüssel in einer
+ * Der Passwort-Tresor. Ein Eintrag hat so viele Felder, wie der Dienst verlangt. Geheime Felder liegen verschlüsselt auf der Platte, der Schlüssel in einer
  * eigenen Datei daneben. Der Agent sieht Beschriftungen und offene Felder und gibt
  * Geheimnisse als Umgebungsvariablen an Befehle.
  */
@@ -87,30 +83,19 @@ export class Vault {
     }
   }
 
-  forget(owner: string) {
-    for (const req of this.#requests())
-      if (req.data.owner === owner && req.data.state === 'pending') this.#settle(req.id, 'expired');
-    for (let i = this.#entries.length - 1; i >= 0; i--)
-      if (this.#entries[i]?.owner === owner) this.#entries.splice(i, 1);
-    this.#save();
+  /** Die Einträge, nach Namen sortiert, ohne Geheimnisse. */
+  list(): VaultEntry[] {
+    return this.#entries.toSorted((a, b) => a.name.localeCompare(b.name)).map(publicEntry);
   }
 
-  /** Die Einträge einer Person, nach Namen sortiert, ohne Geheimnisse. */
-  list(owner: string): VaultEntry[] {
-    return this.#entries
-      .filter((entry) => entry.owner === owner)
-      .sort((a, b) => a.name.localeCompare(b.name))
-      .map(publicEntry);
-  }
-
-  /** Legt einen Eintrag an oder ändert ihn. Ein Name kommt je Person nur einmal vor. */
-  save(owner: string, input: VaultInput): VaultEntry {
+  /** Legt einen Eintrag an oder ändert ihn. Ein Name kommt nur einmal vor. */
+  save(input: VaultInput): VaultEntry {
     const { id, name, note, fields } = VaultInput.parse(input);
     if (new Set(fields.map(({ label }) => label)).size < fields.length) {
       throw new VaultError('Jede Beschriftung kommt nur einmal vor.');
     }
-    const existing = id ? this.#own(owner, id) : this.#byName(owner, name);
-    const clash = this.#byName(owner, name);
+    const existing = id ? this.#own(id) : this.#byName(name);
+    const clash = this.#byName(name);
     if (clash && clash !== existing) throw new VaultError(`„${name}“ gibt es im Tresor schon.`);
     const stored = fields.map(({ label, secret, value }): StoredField => {
       if (!secret) return { label, value: value.trim() };
@@ -127,7 +112,6 @@ export class Vault {
     }
     const entry: StoredEntry = {
       id: randomUUID(),
-      owner,
       name,
       note,
       fields: stored,
@@ -140,25 +124,25 @@ export class Vault {
     return publicEntry(entry);
   }
 
-  remove(owner: string, id: string): void {
-    const index = this.#entries.indexOf(this.#own(owner, id));
+  remove(id: string): void {
+    const index = this.#entries.indexOf(this.#own(id));
     this.#entries.splice(index, 1);
     this.#save();
   }
 
   /** Ein geheimes Feld für die Person selbst, etwa zum Nachschauen. */
-  reveal(owner: string, id: string, label: string): string {
-    return this.#value(this.#own(owner, id), label);
+  reveal(id: string, label: string): string {
+    return this.#value(this.#own(id), label);
   }
 
   /**
    * Ein Wert für den Agenten; die Nutzung wird mit ihrem Zweck vermerkt. `reference` ist der
    * Name des Eintrags (dann gilt sein erstes Geheimnis) oder „Name/Beschriftung“.
    */
-  use(owner: string, reference: string, purpose: string): string {
+  use(reference: string, purpose: string): string {
     const slash = reference.lastIndexOf('/');
-    const whole = this.#byName(owner, reference);
-    const entry = whole ?? (slash > 0 ? this.#byName(owner, reference.slice(0, slash)) : undefined);
+    const whole = this.#byName(reference);
+    const entry = whole ?? (slash > 0 ? this.#byName(reference.slice(0, slash)) : undefined);
     if (!entry) throw new VaultError(`„${reference}“ steht nicht im Tresor.`);
     const value = this.#value(entry, whole ? undefined : reference.slice(slash + 1).trim());
     entry.uses = [{ at: this.#now().toISOString(), purpose }, ...entry.uses].slice(0, USE_LIMIT);
@@ -179,7 +163,6 @@ export class Vault {
    * über `answer` direkt in den Tresor, nie in den Verlauf.
    */
   async request({
-    owner,
     conversationId,
     name,
     fields,
@@ -191,7 +174,7 @@ export class Vault {
       {
         type: 'object.create',
         kind: 'secret_request',
-        data: { conversationId, owner, name, fields, reason },
+        data: { conversationId, name, fields, reason },
       },
       'agent',
     ).id;
@@ -200,9 +183,9 @@ export class Vault {
   }
 
   /** Die Antwort auf eine Bitte: die Werte der Felder in ihrer Reihenfolge, `null` lehnt ab. */
-  answer(owner: string, id: string, values: string[] | null): void {
+  answer(id: string, values: string[] | null): void {
     const request = this.#store.get(id) as JarvObject<'secret_request'> | undefined;
-    if (request?.kind !== 'secret_request' || request.data.owner !== owner) {
+    if (request?.kind !== 'secret_request') {
       throw new VaultError('Diese Bitte gibt es nicht mehr.');
     }
     if (request.data.state !== 'pending') return;
@@ -211,12 +194,12 @@ export class Vault {
       return;
     }
     const { name, fields } = request.data;
-    const existing = this.#byName(owner, name);
+    const existing = this.#byName(name);
     // Was der Eintrag schon hat und worum niemand bat, bleibt erhalten.
     const others = existing
       ? publicEntry(existing).fields.filter((f) => !fields.some(({ label }) => label === f.label))
       : [];
-    this.save(owner, {
+    this.save({
       ...(existing ? { id: existing.id, note: existing.note } : {}),
       name,
       fields: [
@@ -285,15 +268,15 @@ export class Vault {
     );
   }
 
-  #own(owner: string, id: string): StoredEntry {
-    const entry = this.#entries.find((e) => e.id === id && e.owner === owner);
+  #own(id: string): StoredEntry {
+    const entry = this.#entries.find((e) => e.id === id);
     if (!entry) throw new VaultError('Diesen Eintrag gibt es nicht mehr.');
     return entry;
   }
 
-  #byName(owner: string, name: string): StoredEntry | undefined {
+  #byName(name: string): StoredEntry | undefined {
     const wanted = name.trim().toLocaleLowerCase();
-    return this.#entries.find((e) => e.owner === owner && e.name.toLocaleLowerCase() === wanted);
+    return this.#entries.find((e) => e.name.toLocaleLowerCase() === wanted);
   }
 
   #load(): StoredEntry[] {

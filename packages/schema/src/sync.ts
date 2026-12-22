@@ -1,9 +1,9 @@
 import { z } from 'zod';
 import { Action } from './actions.js';
-import type { ClientObjectMap } from './objects.js';
+import type { ObjectMap } from './objects.js';
 import { RpcMethodSchema, type Topic } from './rpc.js';
 
-/** Eine JSON-Patch-Operation (RFC 6902) auf die ClientObjectMap. */
+/** Eine JSON-Patch-Operation (RFC 6902) auf die ObjectMap. */
 export type PatchOperation =
   { op: 'add' | 'replace'; path: string; value: unknown } | { op: 'remove'; path: string };
 
@@ -21,7 +21,7 @@ export type ClientMessage = z.infer<typeof ClientMessage>;
 
 /** Nachrichten vom Core an den Client. */
 export type ServerMessage =
-  | { type: 'snapshot'; seq: number; objects: ClientObjectMap }
+  | { type: 'snapshot'; seq: number; objects: ObjectMap }
   | { type: 'patch'; seq: number; ops: PatchOperation[] }
   | { type: 'result'; requestId: string; ok: true; id: string }
   | { type: 'result'; requestId: string; ok: false; error: string }

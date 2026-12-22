@@ -5,9 +5,9 @@ import {
   applyPatch,
   type Action,
   type ClientMessage,
-  type ClientObject,
+  type JarvObject,
   type ObjectKind,
-  type ClientObjectMap,
+  type ObjectMap,
   type RpcMethod,
   type RpcParams,
   type RpcResults,
@@ -21,7 +21,7 @@ export type ConnectionStatus = 'connecting' | 'online' | 'offline' | 'unauthoriz
 export interface ClientState {
   status: ConnectionStatus;
   seq: number;
-  objects: ClientObjectMap;
+  objects: ObjectMap;
 }
 
 /** Was der Client von einer Verbindung braucht; ein WebSocket erfüllt es von selbst. */
@@ -216,11 +216,8 @@ export class JarvClient {
 }
 
 /** Alle Objekte einer Art, nach Erstellungszeit sortiert. */
-export function objectsOfKind<K extends ObjectKind>(
-  objects: ClientObjectMap,
-  kind: K,
-): ClientObject<K>[] {
+export function objectsOfKind<K extends ObjectKind>(objects: ObjectMap, kind: K): JarvObject<K>[] {
   return Object.values(objects)
-    .filter((object): object is ClientObject<K> => object.kind === kind)
+    .filter((object): object is JarvObject<K> => object.kind === kind)
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 }

@@ -25,7 +25,7 @@ function collection(tools: Record<string, { json: unknown; script?: string }>): 
   return dir;
 }
 
-const context = { person: 'anna', conversationId: 'c1' } as RunContext;
+const context = { conversationId: 'c1' } as RunContext;
 
 describe('Werkzeug-Sammlung', () => {
   it('liest die Sammlung im Repository', () => {

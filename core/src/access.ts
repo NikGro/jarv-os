@@ -3,9 +3,8 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   PASSWORD_MIN_LENGTH,
-  Profile,
   Username,
-  type Person,
+  type AccountInfo,
   type SessionInfo,
   type SessionKind,
 } from '@jarvos/schema';
@@ -28,8 +27,6 @@ export interface Device {
 
 export interface Session extends Device {
   id: string;
-  /** Das Konto, zu dem die Sitzung gehört. */
-  accountId: string;
 }
 
 interface StoredPassword {
@@ -41,20 +38,15 @@ interface StoredPassword {
 }
 
 interface StoredAccount {
-  id: string;
   username: string;
   password: StoredPassword;
-  profile: Profile;
-  /** Fehlt bei Dateien aus der Zeit, als alle Konten gleichberechtigt waren: dann Administrator. */
-  role?: 'admin' | 'user';
   createdAt: string;
-  /** Wann die Person ihr Onboarding abgeschlossen hat; fehlt bei älteren Dateien. */
+  /** Wann das Onboarding abgeschlossen wurde; fehlt bei älteren Dateien. */
   onboardedAt?: string | null;
 }
 
 interface StoredSession extends Device {
   id: string;
-  accountId: string;
   /** SHA-256 des Tokens; das Token selbst wird nie gespeichert. */
   tokenHash: string;
   createdAt: string;
@@ -62,15 +54,35 @@ interface StoredSession extends Device {
 }
 
 interface StoredAccess {
-  pendingRemoval?: string[];
-  accounts: StoredAccount[];
+  account: StoredAccount | null;
   sessions: StoredSession[];
+  /** Es gab mehrere Konten: Bis zum Werksreset bleibt alles gesperrt. */
+  resetRequired?: boolean;
+  /** Was das frühere Konto noch an das Gedächtnis abgibt, siehe {@link Access.adopt}. */
+  legacy?: LegacyPerson;
 }
 
-/** Aufbau vor den Konten: ein Passwort für alle, Sitzungen ohne Konto. */
-interface LegacyAccess {
+/** Womit frühere Versionen eine Person beschrieben haben: Kennung und Profil. */
+export interface LegacyPerson {
+  id: string;
+  profile?: {
+    firstName?: string;
+    lastName?: string;
+    birthday?: string | null;
+    home?: { label: string } | null;
+  };
+}
+
+/** Aufbau mit mehreren Konten; ohne Rolle war ein Konto Administrator. */
+interface LegacyAccounts {
+  accounts: (StoredAccount & LegacyPerson & { role?: 'admin' | 'user' })[];
+  sessions: (StoredSession & { accountId?: string })[];
+}
+
+/** Aufbau vor den Konten: nur ein Passwort. */
+interface LegacyPasswordOnly {
   password: StoredPassword | null;
-  sessions: Omit<StoredSession, 'accountId'>[];
+  sessions: StoredSession[];
 }
 
 /** Benutzername des Kontos, in das ein Zugang ohne Konten beim Update übergeht. */
@@ -116,9 +128,9 @@ function checkPassword(password: string): void {
   }
 }
 
-/** Ein Konto, mehrere Gerätesitzungen. Alte Mehrkontendateien bleiben bis zum Reset gesperrt. */
+/** Das eine Konto von Jarv-OS mit seinem Passwort und den angemeldeten Geräten. */
 export class Access {
-  /** Meldet neue, geänderte und entfernte Konten und Sitzungen. */
+  /** Meldet Änderungen am Konto und an den Sitzungen. */
   readonly changes = new Emitter();
   readonly #file: string;
   #data: StoredAccess;
@@ -137,18 +149,18 @@ export class Access {
 
   /** Ob es schon ein Konto gibt. Vorher ist nur die Einrichtung möglich. */
   get configured(): boolean {
-    return this.#data.accounts.length > 0;
+    return this.#data.account !== null;
   }
 
   get resetRequired(): boolean {
-    return this.#data.accounts.length > 1;
+    return this.#data.resetRequired === true;
   }
 
-  /** Legt beim ersten Start das erste Konto an und meldet dieses Gerät gleich an. */
+  /** Legt beim ersten Start das Konto an und meldet dieses Gerät gleich an. */
   async setup(username: string, password: string, device: Device): Promise<string> {
     if (this.configured) throw new AccessError('Jarv-OS ist schon eingerichtet.');
-    const account = await this.#create(username, password);
-    return this.#open(account.id, device);
+    await this.#create(username, password);
+    return this.#open(device);
   }
 
   /** Meldet ein Gerät mit Benutzername und Passwort an und gibt sein Token zurück. */
@@ -160,7 +172,8 @@ export class Access {
   ): Promise<string> {
     if (!this.configured) throw new AccessError('Jarv-OS ist noch nicht eingerichtet.');
     this.#throttle(address);
-    const account = this.#data.accounts.find((a) => a.username === username.trim().toLowerCase());
+    const { account: own } = this.#data;
+    const account = own?.username === username.trim().toLowerCase() ? own : null;
     this.#decoy ??= this.#hash(randomBytes(16).toString('hex'));
     const stored = account?.password ?? (await this.#decoy);
     if (!(await this.#matches(password, stored)) || !account) {
@@ -168,50 +181,32 @@ export class Access {
       throw new AccessError('Benutzername oder Passwort stimmt nicht.');
     }
     this.#failures.delete(address);
-    return this.#open(account.id, device);
+    return this.#open(device);
   }
 
-  canReset(id: string): boolean {
-    const account = this.#account(id);
-    return !!account && (!this.resetRequired || (account.role ?? 'admin') === 'admin');
+  /** Das Konto, wie es die Oberfläche braucht. */
+  current(): AccountInfo {
+    return {
+      onboarded: Boolean(this.#data.account?.onboardedAt),
+      resetRequired: this.resetRequired,
+    };
   }
 
-  // Bereits begonnene Löschungen älterer Installationen müssen vollständig abschließen.
-  finishRemovals(clean: (id: string) => void): void {
-    for (const id of this.#data.pendingRemoval ?? []) {
-      clean(id);
-      this.#data.pendingRemoval = this.#data.pendingRemoval?.filter((other) => other !== id) ?? [];
-      this.#save();
-    }
-  }
-
-  /** Alle Konten, das älteste zuerst. */
-  people(currentId: string | null = null): Person[] {
-    return this.#data.accounts.map((account) => this.#person(account, currentId));
-  }
-
-  person(id: string): Person | undefined {
-    const account = this.#account(id);
-    return account && this.#person(account, null);
-  }
-
-  /** Merkt sich, dass die Person das Onboarding abgeschlossen hat. */
-  finishOnboarding(id: string): Person {
-    const account = this.#account(id);
-    if (!account) throw new AccessError('Dieses Konto gibt es nicht mehr.');
+  /** Merkt sich, dass das Onboarding abgeschlossen ist. */
+  finishOnboarding(): void {
+    const { account } = this.#data;
+    if (!account) throw new AccessError('Jarv-OS ist noch nicht eingerichtet.');
     account.onboardedAt ??= new Date(this.now()).toISOString();
     this.#save();
     this.changes.emit();
-    return this.#person(account, id);
   }
 
-  updateProfile(id: string, profile: Profile): Person {
-    const account = this.#account(id);
-    if (!account) throw new AccessError('Dieses Konto gibt es nicht mehr.');
-    account.profile = Profile.parse(profile);
+  /** Reicht einmalig weiter, was eine frühere Version je Person abgelegt hat. */
+  adopt(take: (person: LegacyPerson) => void): void {
+    if (!this.#data.legacy || this.resetRequired) return;
+    take(this.#data.legacy);
+    delete this.#data.legacy;
     this.#save();
-    this.changes.emit();
-    return this.#person(account, id);
   }
 
   /** Findet die Sitzung zu einem Token; verfallene werden dabei entfernt. */
@@ -229,8 +224,8 @@ export class Access {
       session.lastUsedAt = new Date(now).toISOString();
       this.#save();
     }
-    const { id, kind, name, accountId } = session;
-    return { id, kind, name, accountId };
+    const { id, kind, name } = session;
+    return { id, kind, name };
   }
 
   /** Ob eine Sitzung noch gilt, z. B. für offene Verbindungen nach einer Abmeldung. */
@@ -238,10 +233,9 @@ export class Access {
     return this.#data.sessions.some((s) => s.id === id);
   }
 
-  /** Die Sitzungen eines Kontos, die zuletzt benutzte zuerst. */
-  sessions(accountId: string, currentId: string | null): SessionInfo[] {
+  /** Die Sitzungen, die zuletzt benutzte zuerst. */
+  sessions(currentId: string | null): SessionInfo[] {
     return this.#data.sessions
-      .filter((s) => s.accountId === accountId)
       .map(({ id, kind, name, createdAt, lastUsedAt }) => ({
         id,
         kind,
@@ -253,74 +247,47 @@ export class Access {
       .sort((a, b) => b.lastUsedAt.localeCompare(a.lastUsedAt));
   }
 
-  /** Meldet eine Sitzung des Kontos ab. Offene Verbindungen dieser Sitzung werden getrennt. */
-  revoke(id: string, accountId: string): void {
-    if (!this.#data.sessions.some((s) => s.id === id && s.accountId === accountId)) {
+  /** Meldet eine Sitzung ab. Offene Verbindungen dieser Sitzung werden getrennt. */
+  revoke(id: string): void {
+    if (!this.isActive(id)) {
       throw new AccessError('Diese Sitzung gibt es nicht mehr.');
     }
     this.#remove(id);
   }
 
-  /** Ändert das Passwort eines Kontos und meldet seine anderen Geräte ab. */
-  async changePassword(
-    accountId: string,
-    current: string,
-    next: string,
-    keepId: string,
-  ): Promise<void> {
-    const account = this.#account(accountId);
+  /** Ändert das Passwort und meldet die anderen Geräte ab. */
+  async changePassword(current: string, next: string, keepId: string): Promise<void> {
+    const { account } = this.#data;
     if (!account || !(await this.#matches(current, account.password))) {
       throw new AccessError('Das bisherige Passwort stimmt nicht.');
     }
     checkPassword(next);
     account.password = await this.#hash(next);
-    this.#data.sessions = this.#data.sessions.filter(
-      (s) => s.accountId !== accountId || s.id === keepId,
-    );
+    this.#data.sessions = this.#data.sessions.filter((s) => s.id === keepId);
     this.#save();
     this.changes.emit();
   }
 
-  async #create(username: string, password: string): Promise<StoredAccount> {
+  async #create(username: string, password: string): Promise<void> {
     const name = checkUsername(username);
     checkPassword(password);
-    const account: StoredAccount = {
-      id: randomBytes(9).toString('base64url'),
-      username: name,
-      password: await this.#hash(password),
-      profile: Profile.parse({}),
-      createdAt: new Date(this.now()).toISOString(),
-    };
+    const hash = await this.#hash(password);
     // Nach dem asynchronen Hash kann eine andere Einrichtung das Konto bereits angelegt haben.
     if (this.configured) throw new AccessError('Jarv-OS ist schon eingerichtet.');
-    this.#data.accounts.push(account);
+    this.#data.account = {
+      username: name,
+      password: hash,
+      createdAt: new Date(this.now()).toISOString(),
+    };
     this.#save();
     this.changes.emit();
-    return account;
   }
 
-  #account(id: string): StoredAccount | undefined {
-    return this.#data.accounts.find((a) => a.id === id);
-  }
-
-  #person(account: StoredAccount, currentId: string | null): Person {
-    const { id, username, profile, createdAt, onboardedAt } = account;
-    return {
-      id,
-      username,
-      profile,
-      createdAt,
-      onboarded: Boolean(onboardedAt),
-      current: id === currentId,
-    };
-  }
-
-  #open(accountId: string, device: Device): string {
+  #open(device: Device): string {
     const token = randomBytes(32).toString('base64url');
     const now = new Date(this.now()).toISOString();
     this.#data.sessions.push({
       id: randomBytes(9).toString('base64url'),
-      accountId,
       kind: device.kind,
       name: device.name.slice(0, 80),
       tokenHash: sha256(token),
@@ -373,37 +340,40 @@ export class Access {
     } catch (error) {
       // Nur eine fehlende Datei bedeutet „noch nicht eingerichtet“. Eine kaputte Datei
       // darf nie dazu führen, dass jemand anderes ein neues Konto anlegen kann.
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { accounts: [], sessions: [] };
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT')
+        return { account: null, sessions: [] };
       throw error;
     }
-    const data = JSON.parse(text) as StoredAccess | LegacyAccess;
-    if ('accounts' in data) {
-      // Vorhandene Einladungen verfallen. Nur bei mehreren Konten die alte Reset-Berechtigung lesen.
-      Reflect.deleteProperty(data, 'invites');
-      if (data.accounts.length === 1 && data.accounts[0]) delete data.accounts[0].role;
-      return data;
-    }
-    return this.#migrate(data);
+    const data = JSON.parse(text) as StoredAccess | LegacyAccounts | LegacyPasswordOnly;
+    if ('account' in data) return data;
+    this.#data = 'accounts' in data ? this.#fromAccounts(data) : this.#fromPassword(data);
+    this.#save();
+    return this.#data;
+  }
+
+  /**
+   * Aus mehreren Konten wird eines. Gab es wirklich mehrere, kann sich nur noch der erste
+   * Administrator anmelden, um Jarv-OS zurückzusetzen; die Daten der anderen bekommt er nicht.
+   */
+  #fromAccounts({ accounts, sessions }: LegacyAccounts): StoredAccess {
+    const first = accounts.find(({ role = 'admin' }) => role === 'admin') ?? accounts[0];
+    if (!first) return { account: null, sessions: [] };
+    const { id, username, password, createdAt, onboardedAt = null, profile } = first;
+    return {
+      account: { username, password, createdAt, onboardedAt },
+      sessions: sessions
+        .filter(({ accountId }) => accountId === id)
+        .map(({ accountId: _, ...session }) => session),
+      ...(accounts.length > 1 ? { resetRequired: true } : {}),
+      legacy: { id, ...(profile ? { profile } : {}) },
+    };
   }
 
   /** Ein Zugang mit nur einem Passwort wird zum Konto `LEGACY_USERNAME`; Geräte bleiben angemeldet. */
-  #migrate({ password, sessions }: LegacyAccess): StoredAccess {
-    if (!password) return { accounts: [], sessions: [] };
-    const id = randomBytes(9).toString('base64url');
-    this.#data = {
-      accounts: [
-        {
-          id,
-          username: LEGACY_USERNAME,
-          password,
-          profile: Profile.parse({}),
-          createdAt: new Date(this.now()).toISOString(),
-        },
-      ],
-      sessions: sessions.map((session) => ({ ...session, accountId: id })),
-    };
-    this.#save();
-    return this.#data;
+  #fromPassword({ password, sessions }: LegacyPasswordOnly): StoredAccess {
+    if (!password) return { account: null, sessions: [] };
+    const createdAt = new Date(this.now()).toISOString();
+    return { account: { username: LEGACY_USERNAME, password, createdAt }, sessions };
   }
 
   #save(): void {

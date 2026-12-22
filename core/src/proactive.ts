@@ -41,11 +41,11 @@ export interface ProactiveOptions {
    * Der Hauptchat, in dem ein Ereignis für diese Person ankommt; `null` (nichts gehört
    * jemandem) heißt die erste Person. Ohne Konto gibt es keinen und das Ereignis entfällt.
    */
-  mainConversation: (owner: string | null) => string | null;
+  mainConversation: () => string | null;
   /** Startet den Ablauf eines Auslösers im Arbeitsplatz; `null` ohne Arbeitsplatz. */
   open: OpenWatch | null;
   /** Gibt Neues aus dem Ablauf (`jarvos-event`) an den Ereignis-Wächter der Person. */
-  report: (owner: string | null, source: string, data: string) => void;
+  report: (source: string, data: string) => void;
   recordFailure?: (title: string, reason: string) => void;
   now?: () => Date;
 }
@@ -64,7 +64,7 @@ export class Proactive {
   readonly #ready: () => boolean;
   readonly #limited: () => boolean;
   readonly #deferred: DeferredTriggers;
-  readonly #mainConversation: (owner: string | null) => string | null;
+  readonly #mainConversation: () => string | null;
   readonly #open: OpenWatch | null;
   readonly #report: ProactiveOptions['report'];
   readonly #now: () => Date;
@@ -410,11 +410,11 @@ export class Proactive {
         prompt: (text, data) => {
           const current = this.#store.get(id) as Trigger | undefined;
           if (!current || !isTrigger(current) || !current.data.enabled) return;
-          const { owner, title } = current.data;
+          const { title } = current.data;
           const details = (data ?? payload)?.slice(0, PAYLOAD_LIMIT) ?? null;
           const limited = this.#limited();
           if (limited || scheduled) {
-            const conversationId = this.#mainConversation(owner);
+            const conversationId = this.#mainConversation();
             if (conversationId)
               this.#deferred.enqueue(
                 conversationId,
@@ -429,13 +429,13 @@ export class Proactive {
                   : undefined,
               );
           } else {
-            this.event(owner, current.kind, title, text, id, details);
+            this.event(current.kind, title, text, id, details);
           }
         },
         event: (data) => {
           const current = this.#store.get(id) as Trigger | undefined;
           if (!current || !isTrigger(current) || !current.data.enabled) return;
-          this.#report(current.data.owner, current.data.title, data);
+          this.#report(current.data.title, data);
         },
         exit: (code, error) => {
           if (!runs.has(cancel)) return;
@@ -478,7 +478,6 @@ export class Proactive {
    * Gespräch zurück oder `null`, wenn es keinen Hauptchat gibt.
    */
   event(
-    owner: string | null,
     source: EventSource,
     title: string,
     text: string,
@@ -486,7 +485,7 @@ export class Proactive {
     payload: string | null = null,
     deliveryId?: string,
   ): string | null {
-    const conversationId = this.#mainConversation(owner);
+    const conversationId = this.#mainConversation();
     if (!conversationId) return null;
     this.#postEvent(conversationId, source, title, text, sourceId, payload, deliveryId);
     return conversationId;

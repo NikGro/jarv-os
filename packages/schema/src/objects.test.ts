@@ -7,7 +7,6 @@ describe('parseObjectData', () => {
       title: 'Zählerstand melden',
       status: 'open',
       notes: '',
-      owner: null,
     });
   });
 

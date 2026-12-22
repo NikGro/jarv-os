@@ -38,7 +38,6 @@ it.each(['openai', 'gemini'] as const)(
         const outputs = [];
         for await (const event of api.run({
           context: {
-            person: 'test',
             signal: new AbortController().signal,
             conversationId: 'abc',
             attach: vi.fn(),
@@ -75,7 +74,6 @@ it('übernimmt alte Freigaben einmal und beachtet den Widerruf in den Entscheidu
   const store = new Store(':memory:');
   const dir = mkdtempSync(join(tmpdir(), 'approval-test-'));
   const knowledge = new Knowledge(dir);
-  const owner = 'anna';
   try {
     ensureSettings(store);
     const settings = store.byKind('settings')[0];
@@ -91,16 +89,16 @@ it('übernimmt alte Freigaben einmal und beachtet den Widerruf in den Entscheidu
     const approvals = new Approvals({
       store,
       timeZone: () => 'UTC',
-      decisions: () => ({ owner, knowledge }),
+      knowledge,
     });
     approvals.migrate();
     approvals.migrate();
-    const decision = knowledge.decisions(owner)[0];
+    const decision = knowledge.decisions()[0];
     if (!decision) throw new Error();
     expect(decision.grant).toBe('delete');
     expect(store.byKind('settings')[0]?.data.approvals.grants).toEqual([]);
     const conversationId = store.dispatch(
-      { type: 'object.create', kind: 'conversation', data: { owner, title: 'Test' } },
+      { type: 'object.create', kind: 'conversation', data: { title: 'Test' } },
       'user',
     ).id;
     const check = () =>
@@ -112,7 +110,7 @@ it('übernimmt alte Freigaben einmal und beachtet den Widerruf in den Entscheidu
         },
       });
     expect((await check()).ok).toBe(true);
-    knowledge.deleteDecision(owner, decision.id);
+    knowledge.deleteDecision(decision.id);
     expect((await check()).ok).toBe(false);
   } finally {
     store.close();

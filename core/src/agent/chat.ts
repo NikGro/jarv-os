@@ -1,5 +1,5 @@
 import { bufferedReply } from './reply.js';
-import { MAX_GESTURES, type JarvObject, type ObjectData, type Person } from '@jarvos/schema';
+import { MAX_GESTURES, type JarvObject, type ObjectData } from '@jarvos/schema';
 import type { Jobs } from '../jobs.js';
 import { excerpt } from '../journal.js';
 import type { Knowledge } from '../knowledge.js';
@@ -29,8 +29,6 @@ export interface ChatServiceOptions {
   conflicts?: import('./trigger-conflicts.js').TriggerConflicts['tool'];
   onLimit?: (message: JarvObject<'message'>) => void;
   onReply?: (conversationId: string) => void;
-  /** Alle Personen mit Konto, damit der Agent weiß, mit wem er spricht. */
-  people?: () => Person[];
   /** Hinweise des Synchronitäts-Wächters, die der nächste Lauf im Gespräch mitbekommt. */
   notes?: (conversationId: string) => string[];
 }
@@ -105,7 +103,6 @@ export class ChatService {
       conflicts: () => [],
       onLimit: () => undefined,
       onReply: () => undefined,
-      people: () => [],
       notes: () => [],
       ...options,
     };
@@ -131,12 +128,12 @@ export class ChatService {
   }
 
   /**
-   * Der Hauptchat einer Person; fehlt er, wird ihr zuletzt benutztes Gespräch dazu
+   * Der Hauptchat; fehlt er, wird das zuletzt benutzte Gespräch dazu
    * (so bleibt der Verlauf aus der Zeit vor den Hauptchats erhalten) oder ein neuer angelegt.
    */
-  ensureMain(person: string): string {
+  ensureMain(): string {
     const { store } = this.#options;
-    const own = store.byKind('conversation').filter((o) => o.data.owner === person);
+    const own = store.byKind('conversation');
     const main = own.find((c) => c.data.kind === 'main');
     if (main) return main.id;
     const latest = own
@@ -151,7 +148,7 @@ export class ChatService {
       return latest.id;
     }
     return store.dispatch(
-      { type: 'object.create', kind: 'conversation', data: { kind: 'main', owner: person } },
+      { type: 'object.create', kind: 'conversation', data: { kind: 'main' } },
       'system',
     ).id;
   }
@@ -226,18 +223,8 @@ export class ChatService {
   }
 
   async #respond(message: Message, retry: boolean): Promise<void> {
-    const {
-      store,
-      knowledge,
-      skills,
-      jobs,
-      provider,
-      tools,
-      flushIntervalMs,
-      now,
-      timeZone,
-      people,
-    } = this.#options;
+    const { store, knowledge, skills, jobs, provider, tools, flushIntervalMs, now, timeZone } =
+      this.#options;
     const { conversationId } = message.data;
     const conversation = store.get(conversationId) as Conversation | undefined;
     if (!conversation || this.#closed.signal.aborted) return;
@@ -270,11 +257,9 @@ export class ChatService {
       abort.signal,
       flushIntervalMs,
     );
-    const { owner } = conversation.data;
     const main = conversation.data.kind === 'main';
     const context: RunContext = {
       ...(message.data.role === 'user' ? { userMessage: message.data.text } : {}),
-      person: owner,
       conversationId,
       signal: abort.signal,
       attach: (id) => {
@@ -300,34 +285,27 @@ export class ChatService {
       const notes = this.#options.notes(conversationId);
       const mainConversation = main
         ? undefined
-        : store
-            .byKind('conversation')
-            .find(({ data }) => data.kind === 'main' && data.owner === owner);
+        : store.byKind('conversation').find(({ data }) => data.kind === 'main');
       const mainContext = mainChatExcerpt(store, mainConversation);
       for await (const output of provider.run({
         prompt: withNotes(promptFor(message), notes),
         systemPrompt: buildSystemPrompt({
           agentName,
           knowledge,
-          activity: store.recentActivity(owner),
+          activity: store.recentActivity(),
           skills,
           now: now(),
           timeZone: timeZone(),
-          people: people(),
-          person: owner,
           conversation: conversation.data,
-          projects: main ? projectsOf(store, owner) : [],
+          projects: main ? projectsOf(store) : [],
           mainContext,
-          connectors: store
-            .byKind('connector')
-            .filter((c) => c.data.owner === owner)
-            .map(({ data }) => data),
+          connectors: store.byKind('connector').map(({ data }) => data),
           proactivity: currentSettings(store).proactivity,
         }),
         sessionId: conversation.data.sessionId,
         tools: [
           ...tools,
-          ...this.#options.conflicts(message.data, owner, (text) => {
+          ...this.#options.conflicts(message.data, (text) => {
             reply.text += '\n\n' + text + '\n\n';
             flush();
           }),

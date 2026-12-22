@@ -41,15 +41,12 @@ describe('Store', () => {
     }
   });
 
-  it('durchsucht Nachrichten und Jobs im eigenen Gespräch und entfernt gelöschte Treffer', () => {
+  it('durchsucht Nachrichten und Jobs aller Gespräche und entfernt gelöschte Treffer', () => {
     const store = createStore();
-    const conversation = (owner: string) =>
-      store.dispatch(
-        { type: 'object.create', kind: 'conversation', data: { owner, title: owner } },
-        'user',
-      ).id;
-    const anna = conversation('anna');
-    const ben = conversation('ben');
+    const conversation = (title: string) =>
+      store.dispatch({ type: 'object.create', kind: 'conversation', data: { title } }, 'user').id;
+    const umzug = conversation('Umzug');
+    const steuer = conversation('Steuer');
     const write = (conversationId: string, text: string, status = 'done') =>
       store.dispatch(
         {
@@ -59,28 +56,27 @@ describe('Store', () => {
         },
         'agent',
       ).id;
-    const visible = write(anna, 'Die Rechnung liegt im Ordner.');
-    const streaming = write(anna, 'Eine zweite Rechnung.', 'streaming');
-    write(ben, 'Geheime Rechnung.');
+    const visible = write(umzug, 'Die Rechnung liegt im Ordner.');
+    const streaming = write(umzug, 'Eine zweite Rechnung.', 'streaming');
+    const other = write(steuer, 'Eine andere Rechnung.');
     const job = store.dispatch(
       {
         type: 'object.create',
         kind: 'job',
-        data: { conversationId: anna, type: 'process', title: 'Rechnung ablegen', detail: 'Test' },
+        data: { conversationId: umzug, type: 'process', title: 'Rechnung ablegen', detail: 'Test' },
       },
       'system',
     ).id;
     expect(
       store
-        .searchHistory('rechnung', 'anna')
+        .searchHistory('rechnung')
         .map(({ id }) => id)
         .sort(),
-    ).toEqual([job, visible].sort());
+    ).toEqual([job, visible, other].sort());
     store.dispatch({ type: 'object.update', id: streaming, changes: { status: 'done' } }, 'agent');
-    expect(store.searchHistory('zweite Rechnung', 'anna')[0]?.id).toBe(streaming);
-    store.dispatch({ type: 'object.delete', id: anna }, 'user');
-    expect(store.searchHistory('rechnung', 'anna')).toEqual([]);
-    expect(store.searchHistory('rechnung', 'ben')).toHaveLength(1);
+    expect(store.searchHistory('zweite Rechnung')[0]?.id).toBe(streaming);
+    store.dispatch({ type: 'object.delete', id: umzug }, 'user');
+    expect(store.searchHistory('rechnung').map(({ id }) => id)).toEqual([other]);
     store.close();
   });
 
@@ -99,7 +95,6 @@ describe('Store', () => {
       title: 'Alt',
       status: 'open',
       notes: '',
-      owner: null,
     });
   });
 
@@ -190,7 +185,7 @@ describe('Store', () => {
 it('behält bei laufenden Antworten nur den jüngsten Zwischenstand', () => {
   const store = new Store(':memory:');
   const conversationId = store.dispatch(
-    { type: 'object.create', kind: 'conversation', data: { owner: 'test' } },
+    { type: 'object.create', kind: 'conversation', data: {} },
     'system',
   ).id;
   const { id } = store.dispatch(

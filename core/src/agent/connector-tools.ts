@@ -1,12 +1,11 @@
 import type { ConnectorService } from '@jarvos/schema';
 import { z } from 'zod';
 import type { Connectors } from '../connectors/connectors.js';
-import { defineTool, type AgentTool, type RunContext } from './provider.js';
+import { defineTool, type AgentTool } from './provider.js';
 
 /** Wo die Person Konten verbindet; der Agent verlinkt dorthin. */
 export const CONNECTIONS_LINK = '#skills/tools';
 
-const NO_PERSON = 'Accounts belong to one person; use them only in a personal conversation.';
 const notConnected = (service: ConnectorService) =>
   `No account with ${service} is connected. The user can connect one under Skills & Tools → Tools; link them there with [Connect an account](${CONNECTIONS_LINK}).`;
 
@@ -22,15 +21,10 @@ const account = z
  * lesen und als Entwurf anlegen, aber nie senden.
  */
 export function createConnectorTools(connectors: Connectors): AgentTool[] {
-  /** Die Konten der Person mit diesem Dienst, auf eines eingeschränkt, wenn es genannt ist. */
-  const pick = <S extends ConnectorService>(
-    context: RunContext,
-    service: S,
-    only: string | undefined,
-  ) => {
-    if (!context.person) return NO_PERSON;
+  /** Die Konten mit diesem Dienst, auf eines eingeschränkt, wenn es genannt ist. */
+  const pick = <S extends ConnectorService>(service: S, only: string | undefined) => {
     const found = connectors
-      .services(context.person, service)
+      .services(service)
       .filter(({ connector }) => !only || connector.data.account === only);
     return found.length > 0 ? found : notConnected(service);
   };
@@ -52,8 +46,8 @@ export function createConnectorTools(connectors: Connectors): AgentTool[] {
         to: z.iso.datetime({ offset: true }).or(z.iso.date()),
         account,
       },
-      run: ({ from, to, account: only }, context) => {
-        const found = pick(context, 'calendar', only);
+      run: ({ from, to, account: only }) => {
+        const found = pick('calendar', only);
         if (typeof found === 'string') return found;
         return run(async () => {
           const lists = await Promise.all(
@@ -82,8 +76,8 @@ export function createConnectorTools(connectors: Connectors): AgentTool[] {
         notes: z.string().trim().max(4000).default(''),
         account,
       },
-      run: ({ account: only, ...event }, context) => {
-        const found = pick(context, 'calendar', only);
+      run: ({ account: only, ...event }) => {
+        const found = pick('calendar', only);
         if (typeof found === 'string') return found;
         const [first] = found;
         if (!first) return notConnected('calendar');
@@ -102,8 +96,8 @@ export function createConnectorTools(connectors: Connectors): AgentTool[] {
         limit: z.number().int().min(1).max(50).default(15),
         account,
       },
-      run: ({ query, limit, account: only }, context) => {
-        const found = pick(context, 'mail', only);
+      run: ({ query, limit, account: only }) => {
+        const found = pick('mail', only);
         if (typeof found === 'string') return found;
         return run(async () => {
           const lists = await Promise.all(
@@ -130,8 +124,8 @@ export function createConnectorTools(connectors: Connectors): AgentTool[] {
         id: z.string().trim().min(1).max(500),
         account: z.string().trim().min(1).max(200).describe('The account search_mail returned'),
       },
-      run: ({ id, account: only }, context) => {
-        const found = pick(context, 'mail', only);
+      run: ({ id, account: only }) => {
+        const found = pick('mail', only);
         if (typeof found === 'string') return found;
         const [first] = found;
         if (!first) return notConnected('mail');
@@ -148,8 +142,8 @@ export function createConnectorTools(connectors: Connectors): AgentTool[] {
         body: z.string().max(20_000),
         account,
       },
-      run: ({ account: only, ...draft }, context) => {
-        const found = pick(context, 'mail', only);
+      run: ({ account: only, ...draft }) => {
+        const found = pick('mail', only);
         if (typeof found === 'string') return found;
         const [first] = found;
         if (!first) return notConnected('mail');
@@ -164,8 +158,8 @@ export function createConnectorTools(connectors: Connectors): AgentTool[] {
       description:
         "List open reminders from the user's connected accounts (Microsoft To Do, Google Tasks, Apple Reminders). They are the user's own list, outside Jarv-OS: do not copy them into your tasks or work on them unasked. Consider which ones you could actually help with (research, drafts, bookings, preparation) and ask the user whether you should; your own plans are tasks.",
       input: { account },
-      run: ({ account: only }, context) => {
-        const found = pick(context, 'tasks', only);
+      run: ({ account: only }) => {
+        const found = pick('tasks', only);
         if (typeof found === 'string') return found;
         return run(async () => {
           const lists = await Promise.all(
@@ -191,8 +185,8 @@ export function createConnectorTools(connectors: Connectors): AgentTool[] {
         due: z.iso.date().nullable().default(null),
         account,
       },
-      run: ({ account: only, ...reminder }, context) => {
-        const found = pick(context, 'tasks', only);
+      run: ({ account: only, ...reminder }) => {
+        const found = pick('tasks', only);
         if (typeof found === 'string') return found;
         const [first] = found;
         if (!first) return notConnected('tasks');
@@ -209,8 +203,8 @@ export function createConnectorTools(connectors: Connectors): AgentTool[] {
         id: z.string().trim().min(1).max(500),
         account: z.string().trim().min(1).max(200).describe('The account list_reminders returned'),
       },
-      run: ({ id, account: only }, context) => {
-        const found = pick(context, 'tasks', only);
+      run: ({ id, account: only }) => {
+        const found = pick('tasks', only);
         if (typeof found === 'string') return found;
         const [first] = found;
         if (!first) return notConnected('tasks');

@@ -1,5 +1,5 @@
 import { McpLibrary } from './McpLibrary';
-import { ConnectorProvider, type ClientObject } from '@jarvos/schema';
+import { ConnectorProvider, type JarvObject } from '@jarvos/schema';
 import { objectsOfKind } from '@jarvos/sdk';
 import { ExternalLink, Plus, Zap } from 'lucide-react';
 import { useState, type SubmitEvent } from 'react';
@@ -17,7 +17,7 @@ import { useI18n } from '@/i18n';
 import { useJarvState, useRemote } from '@/jarv';
 import { useAction } from '@/useAction';
 
-type Connector = ClientObject<'connector'>;
+type Connector = JarvObject<'connector'>;
 
 function InstantBadge() {
   const { t } = useI18n();

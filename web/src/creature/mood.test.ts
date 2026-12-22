@@ -1,4 +1,4 @@
-import type { ClientObject, ObjectData, ClientObjectMap } from '@jarvos/schema';
+import type { JarvObject, ObjectData, ObjectMap } from '@jarvos/schema';
 import { describe, expect, it } from 'vitest';
 import {
   deriveMood,
@@ -10,8 +10,8 @@ import {
 
 const now = Date.parse('2026-12-16T12:00:00Z');
 
-function reply(data: Partial<ObjectData<'message'>>, updatedAt = now - 60_000): ClientObjectMap {
-  const message: ClientObject<'message'> = {
+function reply(data: Partial<ObjectData<'message'>>, updatedAt = now - 60_000): ObjectMap {
+  const message: JarvObject<'message'> = {
     id: 'm1',
     kind: 'message',
     rev: 1,

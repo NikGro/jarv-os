@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { Person, SessionInfo } from './access.js';
+import type { AccountInfo, SessionInfo } from './access.js';
 import type {
   BrowserView,
   CommandRecord,
@@ -31,11 +31,8 @@ import {
   type ToolInfo,
 } from './skills.js';
 
-/**
- * Die festen Wissensbereiche, die in jedem Gespräch mitgeladen werden: der Charakter für
- * alle, Wissen über die Person und ihre Regeln je Person.
- */
-export const Pillar = z.enum(['character', 'user', 'rules', 'memory']);
+/** Die festen Wissensbereiche, die in jedem Gespräch mitgeladen werden. */
+export const Pillar = z.enum(['character', 'user', 'memory']);
 export type Pillar = z.infer<typeof Pillar>;
 
 export interface Decision {
@@ -61,7 +58,7 @@ export interface HistoryHit {
  */
 export type JournalKind = 'conversation' | Exclude<JobType, 'watcher'> | WatcherKind;
 
-/** Ein Eintrag im Journal, der gemeinsamen Chronik des Haushalts. */
+/** Ein Eintrag im Journal, dem Archiv hinter der Suche. */
 export interface JournalEntry {
   id: number;
   at: string;
@@ -206,12 +203,6 @@ export const rpcMethods = {
     query: z.string().trim().min(1).max(500),
     language: z.enum(['de', 'en']),
   }),
-  'journal.list': z.object({
-    /** Nur Einträge vor dieser Kennung (zum Nachladen älterer Einträge). */
-    before: z.number().int().positive().optional(),
-    limit: z.number().int().min(1).max(200).default(50),
-  }),
-  'journal.search': z.object({ query: z.string().max(500) }),
   'skills.list': z.object({}),
   'skills.read': z.object({ name: SkillName }),
   /** Legt einen Skill an oder überschreibt seine `SKILL.md`; weitere Dateien bleiben. */
@@ -275,7 +266,7 @@ export const rpcMethods = {
   /** Legt einen Eintrag an oder ändert ihn. */
   'vault.save': VaultInput,
   'vault.delete': z.object({ id: z.string().min(1).max(100) }),
-  /** Zeigt ein geheimes Feld eines Eintrags; nur für die Person, der er gehört. */
+  /** Zeigt ein geheimes Feld eines Eintrags. */
   'vault.reveal': z.object({ id: z.string().min(1).max(100), label: z.string().max(60) }),
   /** Beantwortet die Bitte des Agenten um ein Passwort; `null` lehnt ab. */
   'vault.answer': z.object({
@@ -328,8 +319,6 @@ export interface RpcResults {
   'decisions.delete': null;
   'history.search': HistoryHit[];
   'history.summarize': string | null;
-  'journal.list': JournalEntry[];
-  'journal.search': JournalEntry[];
   'approvals.decide': null;
   'jobs.stop': null;
   'vault.list': VaultEntry[];
@@ -362,9 +351,9 @@ export interface RpcResults {
   'account.check': AccountStatus;
   'account.disconnect': AccountStatus;
   'account.usage': UsageWindow[] | null;
-  'access.current': { id: string; onboarded: boolean; resetRequired: boolean; canReset: boolean };
+  'access.current': AccountInfo;
   'system.reset': null;
-  'onboarding.finish': Person;
+  'onboarding.finish': null;
   'onboarding.hatch': { conversationId: string; started: boolean };
   'access.sessions': SessionInfo[];
   'access.revoke': null;
@@ -390,7 +379,6 @@ export const RpcMethodSchema = z.enum(Object.keys(rpcMethods) as [RpcMethod, ...
 /** Bereiche außerhalb der Objekte, deren Änderung der Core allen Clients meldet. */
 export const Topic = z.enum([
   'memory',
-  'journal',
   'skills',
   'account',
   'access',

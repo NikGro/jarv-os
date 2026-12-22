@@ -1,4 +1,4 @@
-import type { ClientObject } from '@jarvos/schema';
+import type { JarvObject } from '@jarvos/schema';
 import { Download } from 'lucide-react';
 import { createElement } from 'react';
 import { Button } from '@/components/ui/button';
@@ -7,7 +7,7 @@ import { fileIcon } from '@/workspace/file-kind';
 import { downloadHref, formatSize } from '@/workspace/paths';
 
 /** Eine Datei, die der Agent anbietet: Art, Name und Größe, daneben der Knopf zum Herunterladen. */
-export function FileCard({ file }: { file: ClientObject<'file'> }) {
+export function FileCard({ file }: { file: JarvObject<'file'> }) {
   const { t, locale } = useI18n();
   const { name, path, size } = file.data;
   const type = /\.(\w{1,8})$/.exec(name)?.[1]?.toUpperCase();

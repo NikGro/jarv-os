@@ -6,7 +6,7 @@ import { Store } from './store.js';
 function setup() {
   const store = new Store(':memory:');
   const main = store.dispatch(
-    { type: 'object.create', kind: 'conversation', data: { kind: 'main', owner: 'anna' } },
+    { type: 'object.create', kind: 'conversation', data: { kind: 'main' } },
     'system',
   ).id;
   const events = () =>
@@ -42,13 +42,12 @@ describe('Hatching', () => {
   it('hakt Punkte ab, bis nichts mehr offen ist', () => {
     const { store, main, events } = setup();
     startHatching(store, main, { agenda: previousAgenda(), language: 'de' });
-    expect(checkHatchingTopic(store, 'anna', 'address')).toEqual(['details', 'life', 'help']);
-    expect(checkHatchingTopic(store, 'anna', 'details')).toEqual(['life', 'help']);
-    expect(checkHatchingTopic(store, 'anna', 'life')).toEqual(['help']);
-    expect(checkHatchingTopic(store, 'anna', 'help')).toEqual([]);
+    expect(checkHatchingTopic(store, 'address')).toEqual(['details', 'life', 'help']);
+    expect(checkHatchingTopic(store, 'details')).toEqual(['life', 'help']);
+    expect(checkHatchingTopic(store, 'life')).toEqual(['help']);
+    expect(checkHatchingTopic(store, 'help')).toEqual([]);
     expect(events()[0]?.data.event?.agenda.every((i) => i.done)).toBe(true);
-    expect(() => checkHatchingTopic(store, 'anna', 'character')).toThrow();
-    expect(() => checkHatchingTopic(store, 'ben', 'life')).toThrow();
+    expect(() => checkHatchingTopic(store, 'character')).toThrow();
     store.close();
   });
 });

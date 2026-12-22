@@ -109,7 +109,6 @@ it('verknüpft Google nur mit gültigem State, PKCE und Bestätigung, erneuert v
       tools: [],
       context: {
         signal: new AbortController().signal,
-        person: 'a',
         conversationId: 'abc',
         attach: vi.fn(),
         gesture: vi.fn(),

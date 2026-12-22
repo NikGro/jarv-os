@@ -36,6 +36,7 @@ function HistoryResults({
   onNavigate?: (() => void) | undefined;
 }) {
   const { t, locale } = useI18n();
+  const { objects } = useJarvState();
   const search = useRemote('history.search', { query }, null);
   const { attempt, client, error } = useAction();
   const [summarizing, setSummarizing] = useState(false);
@@ -79,28 +80,34 @@ function HistoryResults({
         </p>
       )}
       {search.data?.map((hit) => {
-        const archive = hit.kind === 'archive';
-        const location =
-          hit.kind === 'message'
-            ? routeHref('chat', `${hit.conversationId}/${hit.id}`)
-            : archive
-              ? routeHref('memory', 'journal')
-              : routeHref('workspace', 'watchers');
+        const { id, kind, conversationId } = hit;
         const title =
-          hit.kind === 'message'
+          kind === 'message'
             ? hit.title || t('chat.main')
-            : archive
+            : kind === 'archive'
               ? [t('chat.history.archive'), hit.title].filter(Boolean).join(' · ')
               : t('workspace.tab.watchers');
-        return (
-          <a
-            key={hit.id}
-            href={location}
-            className="grid gap-0.5 rounded-xl px-2 py-2 text-sm hover:bg-accent"
-            onClick={onNavigate}
-          >
+        const text = (
+          <>
             <span className="truncate font-medium">{title}</span>
             <span className="line-clamp-2 text-muted-foreground">{hit.excerpt}</span>
+          </>
+        );
+        const row = 'grid gap-0.5 rounded-xl px-2 py-2 text-sm';
+        // Aus einem früheren System übernommene Gespräche gibt es nur im Archiv.
+        if (kind === 'archive' && !(conversationId && objects[conversationId]))
+          return (
+            <div key={id} className={row}>
+              {text}
+            </div>
+          );
+        const href =
+          kind === 'job'
+            ? routeHref('workspace', 'watchers')
+            : routeHref('chat', kind === 'message' ? `${conversationId}/${id}` : conversationId);
+        return (
+          <a key={id} href={href} className={cn(row, 'hover:bg-accent')} onClick={onNavigate}>
+            {text}
           </a>
         );
       })}

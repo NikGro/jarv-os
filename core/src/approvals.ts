@@ -74,7 +74,8 @@ export interface ApprovalRequest {
 export type ApprovalVerdict = { ok: true } | { ok: false; state: 'denied' | 'expired' };
 
 export interface ApprovalsOptions {
-  decisions?: () => { owner: string; knowledge: Knowledge } | null;
+  /** Hier liegen dauerhafte Freigaben als Entscheidungen. */
+  knowledge?: Knowledge;
   store: Store;
   timeZone: () => string;
   now?: () => Date;
@@ -93,9 +94,9 @@ export class Approvals {
   readonly #sessions = new Map<string, { risks: Set<ApprovalRisk>; lastUsed: number }>();
   readonly #waiting = new Map<string, (state: Settled) => void>();
 
-  readonly #decisions: ApprovalsOptions['decisions'];
-  constructor({ store, timeZone, decisions, now = () => new Date() }: ApprovalsOptions) {
-    this.#decisions = decisions;
+  readonly #knowledge: Knowledge | undefined;
+  constructor({ store, timeZone, knowledge, now = () => new Date() }: ApprovalsOptions) {
+    this.#knowledge = knowledge;
     this.#store = store;
     this.#timeZone = timeZone;
     this.#now = now;
@@ -106,12 +107,11 @@ export class Approvals {
   }
 
   migrate() {
-    const target = this.#decisions?.();
     const settings = this.#settings();
-    if (!target || !settings.data.approvals.grants.length) return;
+    if (!this.#knowledge || !settings.data.approvals.grants.length) return;
     for (const grant of settings.data.approvals.grants)
       if (!grant.until || Date.parse(grant.until) > this.#now().getTime())
-        target.knowledge.grant(target.owner, grant);
+        this.#knowledge.grant(grant);
     this.#store.dispatch(
       {
         type: 'object.update',
@@ -196,9 +196,7 @@ export class Approvals {
     session.lastUsed = now;
     if (!fresh) session.risks.clear();
     if (session.risks.has(risk)) return true;
-    const target = this.#decisions?.();
-    if (this.#decisions)
-      return !!target?.knowledge.decisions(target.owner, now).some((d) => d.grant === risk);
+    if (this.#knowledge) return this.#knowledge.decisions(now).some((d) => d.grant === risk);
     return grants.some((g) => g.risk === risk && (g.until === null || Date.parse(g.until) > now));
   }
 
@@ -213,9 +211,8 @@ export class Approvals {
 
   /** Legt eine Freigabe ab und räumt abgelaufene und überholte weg. */
   #grant(grant: ApprovalGrant): void {
-    if (this.#decisions) {
-      const target = this.#decisions();
-      if (target) target.knowledge.grant(target.owner, grant);
+    if (this.#knowledge) {
+      this.#knowledge.grant(grant);
       return;
     }
     const settings = this.#settings();

@@ -194,12 +194,9 @@ export function handleAuth(
         case 'POST /login':
           await signIn(access, request, response, 'login');
           return;
-        case 'POST /register':
-          send(response, 410, { error: 'Melde dieses Gerät mit dem vorhandenen Konto an.' });
-          return;
         case 'POST /logout': {
           const session = authenticate(access, request);
-          if (session) access.revoke(session.id, session.accountId);
+          if (session) access.revoke(session.id);
           send(response, 200, {}, { 'set-cookie': sessionCookie(request, '', 0) });
           return;
         }

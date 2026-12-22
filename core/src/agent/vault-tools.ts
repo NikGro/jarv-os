@@ -1,9 +1,7 @@
 import { SecretEnvName, VAULT_FIELD_LIMIT } from '@jarvos/schema';
 import { z } from 'zod';
 import type { Vault } from '../vault.js';
-import { defineTool, type AgentTool, type RunContext } from './provider.js';
-
-const NO_PERSON = 'The vault belongs to one person; use it only in a personal conversation.';
+import { defineTool, type AgentTool } from './provider.js';
 
 /**
  * Werkzeuge für den Passwort-Tresor. Der Agent sieht Namen und offene Felder;
@@ -16,10 +14,8 @@ export function createVaultTools(vault: Vault): AgentTool[] {
       description:
         'List the entries in the user\'s vault: name, note and fields. Values of secret fields are never shown. Use the entry name (its first secret) or "name/label" (one field) with the secrets of run_command or start_background_process, or with browser_type\'s secret.',
       input: {},
-      run: (_args, context) => {
-        const owner = context.person;
-        if (!owner) return NO_PERSON;
-        const entries = vault.list(owner).map(({ name, note, fields }) => ({ name, note, fields }));
+      run: () => {
+        const entries = vault.list().map(({ name, note, fields }) => ({ name, note, fields }));
         return entries.length ? JSON.stringify(entries) : 'The vault is empty.';
       },
     }),
@@ -53,10 +49,7 @@ export function createVaultTools(vault: Vault): AgentTool[] {
         reason: z.string().trim().max(500).describe('One sentence: what you need it for'),
       },
       run: async ({ name, fields, reason }, context) => {
-        const owner = context.person;
-        if (!owner) return NO_PERSON;
         const state = await vault.request({
-          owner,
           conversationId: context.conversationId,
           name,
           fields,
@@ -83,10 +76,8 @@ export function createVaultTools(vault: Vault): AgentTool[] {
         note: z.string().trim().max(1000).optional(),
       },
       run: ({ name, username, label, secret, note }, context) => {
-        const owner = context.person;
-        if (!owner) return NO_PERSON;
-        const existing = vault.list(owner).find((e) => e.name.toLowerCase() === name.toLowerCase());
-        vault.save(owner, {
+        const existing = vault.list().find((e) => e.name.toLowerCase() === name.toLowerCase());
+        vault.save({
           ...(existing ? { id: existing.id } : {}),
           name,
           note: note ?? existing?.note ?? '',
@@ -116,14 +107,11 @@ export const SecretsInput = z
 /** Holt die angeforderten Passwörter; die Nutzung wird mit dem Befehl vermerkt. */
 export function resolveSecrets(
   vault: Vault,
-  context: RunContext,
   secrets: Record<string, string> | undefined,
   purpose: string,
 ): Record<string, string> {
   if (!secrets || !Object.keys(secrets).length) return {};
-  const owner = context.person;
-  if (!owner) throw new Error(NO_PERSON);
   return Object.fromEntries(
-    Object.entries(secrets).map(([env, name]) => [env, vault.use(owner, name, purpose)]),
+    Object.entries(secrets).map(([env, name]) => [env, vault.use(name, purpose)]),
   );
 }

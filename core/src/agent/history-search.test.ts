@@ -5,44 +5,24 @@ import { searchPast, summarizeSearch } from './history-search.js';
 import type { AgentOutput, AgentProvider, AgentRunInput } from './provider.js';
 
 describe('Verlaufssuche mit Archiv', () => {
-  it('findet archivierte Gesprächsinhalte nur im eigenen oder gemeinsamen Gespräch', () => {
+  it('findet das ganze Archiv, auch Einträge ohne Gespräch', () => {
     const store = new Store(':memory:');
     const journal = new Journal(':memory:');
-    const conversation = (owner: string | null) =>
-      store.dispatch(
-        { type: 'object.create', kind: 'conversation', data: { kind: 'main', owner } },
-        'system',
-      ).id;
+    const chat = store.dispatch(
+      { type: 'object.create', kind: 'conversation', data: { kind: 'main' } },
+      'system',
+    ).id;
     try {
-      journal.add({
-        kind: 'conversation',
-        subject: '',
-        summary: 'Koffer Anna',
-        conversationId: conversation('anna'),
-      });
-      journal.add({
-        kind: 'conversation',
-        subject: '',
-        summary: 'Koffer Ben',
-        conversationId: conversation('ben'),
-      });
-      journal.add({
-        kind: 'conversation',
-        subject: '',
-        summary: 'Koffer gemeinsam',
-        conversationId: conversation(null),
-      });
-      journal.add({
-        kind: 'conversation',
-        subject: '',
-        summary: 'Koffer ohne Zuordnung',
-        conversationId: null,
-      });
-      const hits = searchPast(store, journal, 'Koffer', 'anna');
-      expect(hits.map((hit) => hit.excerpt)).toEqual(
-        expect.arrayContaining(['Koffer Anna', 'Koffer gemeinsam']),
-      );
-      expect(hits).toHaveLength(2);
+      for (const [summary, conversationId] of [
+        ['Koffer im Chat', chat],
+        ['Koffer importiert', null],
+      ] as const)
+        journal.add({ kind: 'conversation', subject: '', summary, conversationId });
+      const hits = searchPast(store, journal, 'Koffer');
+      expect(hits.map((hit) => hit.excerpt).sort()).toEqual([
+        'Koffer im Chat',
+        'Koffer importiert',
+      ]);
       expect(hits.every((hit) => hit.kind === 'archive')).toBe(true);
     } finally {
       journal.close();
@@ -59,7 +39,7 @@ describe('Verlaufssuche mit Archiv', () => {
         yield { type: 'done', sessionId: 'einmalig' };
       },
     };
-    expect(await summarizeSearch(provider, [], 'Koffer', 'anna', 'de')).toBeNull();
+    expect(await summarizeSearch(provider, [], 'Koffer', 'de')).toBeNull();
     expect(runs).toHaveLength(0);
     const text = await summarizeSearch(
       provider,
@@ -74,7 +54,6 @@ describe('Verlaufssuche mit Archiv', () => {
         },
       ],
       'Koffer',
-      'anna',
       'de',
     );
     expect(text).toBe('Der Koffer ist eingepackt.');

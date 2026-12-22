@@ -17,14 +17,10 @@ export class TriggerConflicts {
     this.#file = join(dir, 'trigger-notices.json');
     this.#seen = readJson(this.#file, []);
   }
-  tool(
-    message: ObjectData<'message'>,
-    owner: string | null,
-    notice: (text: string) => void,
-  ): AgentTool[] {
+  tool(message: ObjectData<'message'>, notice: (text: string) => void): AgentTool[] {
     const event = message.event;
-    if (!owner || !event || !['watcher', 'webhook', 'schedule'].includes(event.source)) return [];
-    const decisions = this.knowledge.decisions(owner).filter((d) => !d.grant);
+    if (!event || !['watcher', 'webhook', 'schedule'].includes(event.source)) return [];
+    const decisions = this.knowledge.decisions().filter((d) => !d.grant);
     if (!decisions.length) return [];
     return [
       defineTool({
@@ -39,7 +35,6 @@ export class TriggerConflicts {
           const key = createHash('sha256')
             .update(
               JSON.stringify([
-                owner,
                 event.source,
                 event.sourceId ?? event.title,
                 row.id,

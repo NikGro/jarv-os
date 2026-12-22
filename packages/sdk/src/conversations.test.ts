@@ -1,9 +1,4 @@
-import {
-  MessageData,
-  type AgendaItem,
-  type ObjectData,
-  type ClientObjectMap,
-} from '@jarvos/schema';
+import { MessageData, type AgendaItem, type ObjectData, type ObjectMap } from '@jarvos/schema';
 import { describe, expect, it } from 'vitest';
 import {
   agendaDone,
@@ -39,7 +34,7 @@ function conversation(
 
 describe('Gespräche', () => {
   it('zeigt den Hauptchat zuerst und Vorschläge des Agenten gar nicht', () => {
-    const objects: ClientObjectMap = {
+    const objects: ObjectMap = {
       main: conversation('main', '2026-12-01T10:00:00Z', { kind: 'main' }),
       old: conversation('old', '2026-12-10T10:00:00Z'),
       new: conversation('new', '2026-12-12T10:00:00Z'),

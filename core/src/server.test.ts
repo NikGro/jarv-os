@@ -76,7 +76,7 @@ async function startCore(multiple = false): Promise<TestCore> {
   );
   let access = new Access(join(dir, 'geheim'));
   const token = await access.setup(USERNAME, PASSWORD, { kind: 'app', name: 'Test' });
-  if (multiple) access = await legacyAccess(join(dir, 'geheim'));
+  if (multiple) access = await legacyAccess(join(dir, 'geheim'), { ben: true });
   const provider = {
     // eslint-disable-next-line require-yield -- dieser Anbieter antwortet nie
     async *run() {
@@ -88,7 +88,7 @@ async function startCore(multiple = false): Promise<TestCore> {
     store,
 
     ready: () => true,
-    mainConversation: (owner) => (owner ? chat.ensureMain(owner) : null),
+    mainConversation: () => chat.ensureMain(),
     report: () => undefined,
     // Ein Arbeitsplatz, in dem jeder Ablauf den Agenten sofort weckt.
     open: (_start, on) => {
@@ -108,7 +108,7 @@ async function startCore(multiple = false): Promise<TestCore> {
         ...context,
         tools: [],
         provider,
-        mainConversation: (person) => chat.ensureMain(person),
+        mainConversation: () => chat.ensureMain(),
       }),
       tools: [],
       chat,
@@ -409,59 +409,34 @@ describe('Anmeldung', () => {
 });
 
 describe('Ein Konto pro Installation', () => {
-  it('erlaubt weitere Geräte für dasselbe Konto und sperrt neue Personen', async () => {
+  it('zeigt jedem angemeldeten Gerät alles', async () => {
     const core = await startCore();
     const client = connect(core);
     await waitFor(client, (state) => state.status === 'online');
-    const person = await client.request('access.current', {});
-    expect(person).toMatchObject({ resetRequired: false, canReset: true });
-    expect(person).not.toHaveProperty('profile');
-    expect(person).not.toHaveProperty('role');
-    expect(
-      (await post(core, '/register', { username: 'Ben', password: 'passwort ben' })).status,
-    ).toBe(410);
+    expect(await client.request('access.current', {})).toEqual({
+      onboarded: false,
+      resetRequired: false,
+    });
     const task = await client.dispatch({
       type: 'object.create',
       kind: 'task',
       data: { title: 'Müll' },
     });
-    const state = await waitFor(client, (current) => current.objects[task] !== undefined);
-    expect(state.objects[task]?.data).not.toHaveProperty('owner');
-    const second = connect(core);
-    const snapshot = await waitFor(second, (current) => current.objects[task] !== undefined);
-    expect(snapshot.objects[task]?.data).not.toHaveProperty('owner');
-    expect(core.reset).not.toHaveBeenCalled();
+    await waitFor(connect(core), (current) => current.objects[task] !== undefined);
   });
 
-  it('sperrt den Betrieb mit mehreren Alt-Konten bis zur ausdrücklichen Admin-Bestätigung', async () => {
+  it('sperrt den Betrieb nach mehreren Alt-Konten bis zum Werksreset', async () => {
     const core = await startCore(true);
-    const admin = connect(core);
-    const ben = connect(
-      core,
-      await core.access.login('ben', 'passwort ben', { kind: 'app', name: 'Handy' }, 'x'),
-    );
-    await Promise.all(
-      [admin, ben].map((client) => waitFor(client, (state) => state.status === 'online')),
-    );
-    expect(admin.state.objects).toEqual({});
-    expect(ben.state.objects).toEqual({});
-    expect(await admin.request('access.current', {})).toMatchObject({
-      resetRequired: true,
-      canReset: true,
-    });
-    expect(await ben.request('access.current', {})).toMatchObject({
-      resetRequired: true,
-      canReset: false,
-    });
-    await expect(admin.request('account.status', {})).rejects.toThrow('Werksreset');
+    const client = connect(core);
+    await waitFor(client, (state) => state.status === 'online');
+    expect(client.state.objects).toEqual({});
+    expect(await client.request('access.current', {})).toMatchObject({ resetRequired: true });
+    await expect(client.request('account.status', {})).rejects.toThrow('Werksreset');
     await expect(
-      admin.dispatch({ type: 'object.create', kind: 'task', data: { title: 'Müll' } }),
+      client.dispatch({ type: 'object.create', kind: 'task', data: { title: 'Müll' } }),
     ).rejects.toThrow('Werksreset');
-    await expect(ben.request('system.reset', { confirmation: 'reset' })).rejects.toThrow(
-      'Administratoren',
-    );
     expect(core.reset).not.toHaveBeenCalled();
-    expect(await admin.request('system.reset', { confirmation: 'reset' })).toBeNull();
+    expect(await client.request('system.reset', { confirmation: 'reset' })).toBeNull();
     expect(core.reset).toHaveBeenCalledOnce();
   });
 });

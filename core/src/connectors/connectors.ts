@@ -33,14 +33,12 @@ export const GOOGLE_CALLBACK_PATH = '/connect/google/callback';
 
 interface Stored {
   pending?: Sealed;
-  owner: string;
   credentials: Sealed;
   /** Je Dienst, bis wohin der Core zuletzt abgeholt hat. */
   cursors: Partial<Record<ConnectorService, string>>;
 }
 
 interface PendingGoogle {
-  owner: string;
   verifier: string;
   redirectUri: string;
   expiresAt: number;
@@ -58,8 +56,8 @@ export interface ConnectorsOptions {
 }
 
 /**
- * Die Verbindungen zu Konten bei Google, Microsoft und iCloud. Jede ist ein Objekt der
- * Person, die sie einrichtet; Zugangsdaten und der Stand des Abholens liegen verschlüsselt
+ * Die Verbindungen zu Konten bei Google, Microsoft und iCloud. Jede ist ein
+ * Objekt; Zugangsdaten und der Stand des Abholens liegen verschlüsselt
  * beim Core. Jede Minute holt er ab, was neu ist (Mails, Termine), und meldet es.
  */
 export class Connectors {
@@ -69,7 +67,6 @@ export class Connectors {
   readonly #sealer: Sealer;
   readonly #state: Map<string, Stored>;
   readonly #pending = new Map<string, PendingGoogle>();
-  readonly #removed = new Set<string>();
   readonly #clients = new Map<string, ProviderClient>();
   #timer: ReturnType<typeof setInterval> | undefined;
   #polling = false;
@@ -96,14 +93,13 @@ export class Connectors {
   }
 
   /** Beginnt die Anmeldung bei Google; `origin` ist die Adresse, unter der die Person Jarv-OS öffnet. */
-  startGoogle(owner: string, origin: string): string {
+  startGoogle(origin: string): string {
     const config = this.#options.oauth.google;
     if (!config) throw new ConnectorError('Für Google fehlt die App-Registrierung.');
     const state = randomBytes(24).toString('base64url');
     const { verifier, challenge } = pkce();
     const redirectUri = new URL(GOOGLE_CALLBACK_PATH, origin).toString();
     this.#pending.set(state, {
-      owner,
       verifier,
       redirectUri,
       expiresAt: this.#now().getTime() + PENDING_MS,
@@ -126,14 +122,14 @@ export class Connectors {
       pending.verifier,
       this.#now().getTime(),
     );
-    return this.#add(pending.owner, 'google', account || 'Google', credentials);
+    return this.#add('google', account || 'Google', credentials);
   }
 
   /**
    * Beginnt die Anmeldung bei Microsoft mit Gerätecode. Die Verbindung entsteht im
    * Hintergrund, sobald die Person bei Microsoft bestätigt hat.
    */
-  async startMicrosoft(owner: string): Promise<{ userCode: string; verificationUri: string }> {
+  async startMicrosoft(): Promise<{ userCode: string; verificationUri: string }> {
     const config = this.#options.oauth.microsoft;
     if (!config) throw new ConnectorError('Für Microsoft fehlt die App-Registrierung.');
     const { userCode, verificationUri, done } = await microsoftDeviceCode(config, () =>
@@ -141,7 +137,7 @@ export class Connectors {
     );
     void done
       .then(({ account, credentials }) =>
-        this.#add(owner, 'microsoft', account || 'Microsoft', credentials),
+        this.#add('microsoft', account || 'Microsoft', credentials),
       )
       .catch((error: unknown) => {
         console.error('Anmeldung bei Microsoft fehlgeschlagen', error);
@@ -150,7 +146,7 @@ export class Connectors {
   }
 
   /** Verbindet iCloud mit Apple-ID und app-spezifischem Passwort; prüft die Anmeldung gleich. */
-  async connectICloud(owner: string, username: string, password: string): Promise<Connector> {
+  async connectICloud(username: string, password: string): Promise<Connector> {
     const client = icloudClient(username, password, this.#options.timeZone, this.#now);
     try {
       await client.verify();
@@ -160,23 +156,12 @@ export class Connectors {
       }
       throw error;
     }
-    return this.#add(owner, 'icloud', username, { kind: 'password', username, password });
+    return this.#add('icloud', username, { kind: 'password', username, password });
   }
 
-  forget(owner: string) {
-    this.#removed.add(owner);
-    for (const [key, auth] of this.#pending) if (auth.owner === owner) this.#pending.delete(key);
-    for (const [id, value] of this.#state)
-      if (value.owner === owner) {
-        this.#state.delete(id);
-        this.#clients.delete(id);
-      }
-    this.#save();
-  }
-
-  remove(owner: string, id: string): void {
+  remove(id: string): void {
     const connector = this.#store.get(id) as Connector | undefined;
-    if (connector?.kind !== 'connector' || connector.data.owner !== owner) {
+    if (connector?.kind !== 'connector') {
       throw new ConnectorError('Diese Verbindung gibt es nicht.');
     }
     this.#store.dispatch({ type: 'object.delete', id }, 'system');
@@ -185,13 +170,12 @@ export class Connectors {
     this.#save();
   }
 
-  /** Die Konten einer Person, die einen Dienst anbieten, mit ihrem Zugang dazu. */
+  /** Die Konten, die einen Dienst anbieten, mit ihrem Zugang dazu. */
   services<S extends ConnectorService>(
-    owner: string,
     service: S,
   ): { connector: Connector; client: NonNullable<ProviderClient[S]> }[] {
     return this.#connectors()
-      .filter((c) => c.data.owner === owner && c.data.services.includes(service))
+      .filter((c) => c.data.services.includes(service))
       .flatMap((connector) => {
         const client = this.#client(connector)[service];
         return client ? [{ connector, client }] : [];
@@ -273,28 +257,21 @@ export class Connectors {
     return this.#store.byKind('connector');
   }
 
-  #add(
-    owner: string,
-    provider: ConnectorProvider,
-    account: string,
-    credentials: Credentials,
-  ): Connector {
-    if (this.#removed.has(owner)) throw new ConnectorError('Konto wurde entfernt.');
+  #add(provider: ConnectorProvider, account: string, credentials: Credentials): Connector {
     // Dasselbe Konto ein zweites Mal ersetzt die alte Verbindung.
     const existing = this.#connectors().find(
-      (c) => c.data.owner === owner && c.data.provider === provider && c.data.account === account,
+      (c) => c.data.provider === provider && c.data.account === account,
     );
-    if (existing) this.remove(owner, existing.id);
+    if (existing) this.remove(existing.id);
     const { id } = this.#store.dispatch(
       {
         type: 'object.create',
         kind: 'connector',
-        data: { owner, provider, account, services: [...CONNECTOR_SERVICES[provider]] },
+        data: { provider, account, services: [...CONNECTOR_SERVICES[provider]] },
       },
       'system',
     );
     this.#state.set(id, {
-      owner,
       credentials: this.#sealer.seal(JSON.stringify(credentials)),
       cursors: {},
     });

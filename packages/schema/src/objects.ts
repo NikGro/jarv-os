@@ -23,7 +23,6 @@ export const TaskData = z.preprocess(
     title: z.string().trim().min(1).max(500),
     status: TaskStatus,
     notes: z.string().max(5000).default(''),
-    owner: z.string().nullable().default(null),
   }),
 );
 
@@ -201,8 +200,6 @@ export const ScheduleData = z.object({
   lastRunAt: z.iso.datetime({ offset: true }).nullable().default(null),
   /** Einmalige Fortsetzung einer Aufgabe. */
   taskId: ObjectId.nullable().optional(),
-  /** Die Person, in deren Hauptchat der Zeitplan weckt. */
-  owner: z.string().nullable().default(null),
 });
 
 /**
@@ -219,8 +216,6 @@ export const WebhookData = z.object({
   ...triggerRun,
   enabled: z.boolean().default(true),
   lastCalledAt: z.iso.datetime({ offset: true }).nullable().default(null),
-  /** Die Person, in deren Hauptchat der Webhook weckt. */
-  owner: z.string().nullable().default(null),
 });
 
 /** Längen für Skript-Auslöser: Befehl und eine gemeldete Zeile. */
@@ -245,8 +240,6 @@ export const WatcherData = z.object({
   state: WatcherState.default('starting'),
   error: z.string().max(1000).nullable().default(null),
   lastMatchAt: z.iso.datetime({ offset: true }).nullable().default(null),
-  /** Die Person, in deren Hauptchat der Skript-Auslöser weckt. */
-  owner: z.string().nullable().default(null),
 });
 
 /**
@@ -324,8 +317,6 @@ export const FileData = z.object({
  */
 export const SecretRequestData = z.object({
   conversationId: ObjectId,
-  /** Die Person, die gefragt wird; nur sie sieht das Feld, und nur in ihrem Tresor landet es. */
-  owner: z.string(),
   /** Unter diesem Namen landet es im Tresor, z. B. „Stadtwerke“. */
   name: z.string().trim().min(1).max(80),
   fields: z.array(VaultFieldRequest).max(VAULT_FIELD_LIMIT).default([]),
@@ -346,7 +337,7 @@ export type JobType = z.infer<typeof JobType>;
 
 /**
  * Die Wächter: `learning` legt Gelerntes ab, `sync` hält Oberfläche und Jarv-OS-Wege in
- * Einklang, `heartbeat` schaut auf die offene Arbeit und weckt den Agenten, `event` prüft
+ * Einklang, `heartbeat` bearbeitet offene Aufgaben, `event` prüft
  * die Meldungen der Konnektoren. Ältere Jobs heißen noch `ways`.
  */
 export const WatcherKind = z.preprocess(
@@ -378,15 +369,10 @@ export const JobData = z.object({
   endedAt: z.iso.datetime({ offset: true }).nullable().default(null),
 });
 
-/**
- * Wie oft Herzschlag und Synchronitäts-Wächter laufen, in Minuten: wählbar im erweiterten
- * Modus, sonst schlägt der Herzschlag alle 30 Minuten und der Synchronitäts-Wächter prüft
- * jede Stunde.
- */
+/** Wie oft Synchronitäts- und Ereignis-Wächter von selbst nachsehen, in Minuten. */
 export const WATCHER_INTERVALS = [15, 30, 60, 120] as const;
 export const WatcherInterval = z.union(WATCHER_INTERVALS.map((minutes) => z.literal(minutes)));
 export type WatcherInterval = z.infer<typeof WatcherInterval>;
-export const DEFAULT_HEARTBEAT_INTERVAL: WatcherInterval = 30;
 export const DEFAULT_SYNC_INTERVAL: WatcherInterval = 60;
 export const DEFAULT_DISCOVERY_INTERVAL: WatcherInterval = 60;
 
@@ -422,7 +408,6 @@ export const CONNECTOR_POLL_MINUTES = 1;
  * Abholens liegen verschlüsselt beim Core, nie im Objekt.
  */
 export const ConnectorData = z.object({
-  owner: z.string(),
   provider: ConnectorProvider,
   account: z.string().trim().min(1).max(200),
   services: z.array(ConnectorService),
@@ -438,7 +423,7 @@ export type ClaudeModel = z.infer<typeof ClaudeModel>;
 
 /**
  * Welches Modell welche Rolle übernimmt: `main` der Hauptagent, `worker` die Subagenten,
- * `fast` Wächter, Herzschlag und kleine Hilfsaufgaben (Titel, Zusammenfassungen, Prüfer).
+ * `fast` Wächter und kleine Hilfsaufgaben (Titel, Zusammenfassungen, Prüfer).
  */
 export const ModelChoice = z.object({
   main: ClaudeModel,
@@ -455,21 +440,12 @@ export const DEFAULT_MODELS: ModelChoice = {
 
 /**
  * Einstellungen von Jarv-OS selbst (nicht eines Geräts). Die Zeitzone übernimmt die
- * Oberfläche beim ersten Öffnen aus dem Browser; der Herzschlag merkt sich je Person,
- * was er zuletzt gemeldet hat, damit er nicht jede halbe Stunde dasselbe weckt.
+ * Oberfläche beim ersten Öffnen aus dem Browser.
  */
 export const SettingsData = z.object({
-  /** Schaltet die technischen Bedienelemente für den Haushalt frei. */
+  /** Schaltet die technischen Bedienelemente frei. */
   advanced: z.boolean().default(false),
   timezone: z.string().min(1).max(100).nullable().default(null),
-  heartbeat: z
-    .object({
-      intervalMinutes: WatcherInterval.default(DEFAULT_HEARTBEAT_INTERVAL),
-      lastRunAt: z.iso.datetime({ offset: true }).nullable().default(null),
-      /** Fingerabdruck der offenen Arbeit beim letzten Wecken, je Konto. */
-      agendas: z.record(z.string(), z.string().max(200)).default({}),
-    })
-    .default({ intervalMinutes: DEFAULT_HEARTBEAT_INTERVAL, lastRunAt: null, agendas: {} }),
   syncCheckedAt: z.iso.datetime({ offset: true }).optional(),
   sync: z
     .object({ intervalMinutes: WatcherInterval.default(DEFAULT_SYNC_INTERVAL) })
@@ -487,7 +463,7 @@ export const SettingsData = z.object({
   approvals: z
     .object({
       mode: ApprovalMode.default('ask'),
-      /** Freigaben für heute oder für immer, je Gefahr; gelten für alle Personen. */
+      /** Freigaben für heute oder für immer, je Gefahr. */
       grants: z.array(ApprovalGrant).max(50).default([]),
     })
     .default({ mode: 'ask', grants: [] }),
@@ -498,7 +474,6 @@ export type SettingsData = z.output<typeof SettingsData>;
 /** Technische Werte für das ausdrückliche Zurücksetzen auf die Empfehlungen. */
 export function recommendedSettings(data: SettingsData) {
   return {
-    heartbeat: { ...data.heartbeat, intervalMinutes: DEFAULT_HEARTBEAT_INTERVAL },
     sync: { intervalMinutes: DEFAULT_SYNC_INTERVAL },
     proactivity: DEFAULT_PROACTIVITY,
     discoveryIntervalMinutes: DEFAULT_DISCOVERY_INTERVAL,
@@ -509,7 +484,7 @@ export function recommendedSettings(data: SettingsData) {
 }
 
 /**
- * Der Chat (einer je Person, bleibt immer) oder ein Projekt zu einem Thema. Ältere Gespräche
+ * Der Chat (genau einer, bleibt immer) oder ein Projekt zu einem Thema. Ältere Gespräche
  * heißen noch `sub` (Unterchat).
  */
 export const ConversationKind = z.preprocess(
@@ -519,8 +494,8 @@ export const ConversationKind = z.preprocess(
 export type ConversationKind = z.infer<typeof ConversationKind>;
 
 /**
- * Ein Gespräch. `sessionId` verbindet es mit der Sitzung des Agenten. Jede Person hat
- * genau einen Chat; Projekte legt sie selbst an oder der Agent schlägt sie vor
+ * Ein Gespräch. `sessionId` verbindet es mit der Sitzung des Agenten. Projekte
+ * legt die Person selbst an oder der Agent schlägt sie vor
  * (`suggested`, bis die Person den Vorschlag annimmt). `brief` sagt dem Agenten, worum
  * es im Projekt geht.
  */
@@ -531,8 +506,6 @@ export const ConversationData = z.object({
   suggested: z.boolean().default(false),
   channel: Channel.default('web'),
   sessionId: z.string().nullable().default(null),
-  /** Das Konto, dem das Gespräch gehört; nur diese Person sieht es. Ohne: für alle. */
-  owner: z.string().nullable().default(null),
 });
 
 /** Warum eine Antwort des Agenten fehlgeschlagen ist. Die Oberfläche übersetzt den Code. */
@@ -677,13 +650,6 @@ export interface JarvObject<K extends ObjectKind = ObjectKind> {
   updatedAt: string;
   data: ObjectData<K>;
 }
-
-type PublicData<T> = T extends { owner: unknown } ? Omit<T, 'owner'> : T;
-/** Interne Zuordnungen alter Installationen bleiben im Core. */
-export type ClientObject<K extends ObjectKind = ObjectKind> = Omit<JarvObject<K>, 'data'> & {
-  data: PublicData<ObjectData<K>>;
-};
-export type ClientObjectMap = Record<ObjectId, ClientObject>;
 
 /** Vollständiger Zustand im Core. */
 export type ObjectMap = Record<ObjectId, JarvObject>;

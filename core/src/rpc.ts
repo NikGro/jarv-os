@@ -29,7 +29,6 @@ import type { Migration } from './agent/migration.js';
 import type { Proactive } from './proactive.js';
 import { findSettings } from './settings.js';
 import type { Store } from './store.js';
-import { isVisible, removeOwned } from './visibility.js';
 import type { Workspace } from './workspace.js';
 
 /** Fehler, die auf eine ungültige Anfrage zurückgehen und dem Client gezeigt werden dürfen. */
@@ -65,35 +64,13 @@ export interface RpcContext {
   speech?: Speech | undefined;
 }
 
-/** Wer fragt: die Sitzung der Verbindung, über die die Anfrage kam. */
-export interface Caller {
-  sessionId: string;
-  accountId: string;
-}
-
 type Handlers = {
   [M in RpcMethod]: (
     params: z.output<(typeof rpcMethods)[M]>,
-    caller: Caller,
+    /** Die Sitzung der Verbindung, über die die Anfrage kam. */
+    sessionId: string,
   ) => RpcResults[M] | Promise<RpcResults[M]>;
 };
-
-export function finishRemovals({
-  access,
-  connectors,
-  vault,
-  migration,
-  knowledge,
-  store,
-}: Pick<RpcContext, 'access' | 'connectors' | 'vault' | 'migration' | 'knowledge' | 'store'>) {
-  access.finishRemovals((id) => {
-    migration.moves.forget(id);
-    connectors.forget(id);
-    vault.forget(id);
-    knowledge.forget(id);
-    removeOwned(store, id);
-  });
-}
 
 function createHandlers({
   store,
@@ -120,62 +97,52 @@ function createHandlers({
   workspace,
   speech,
 }: RpcContext): Handlers {
-  const requireVisible = (id: string, accountId: string): void => {
-    const object = store.get(id);
-    if (!object || !isVisible(store, object, accountId)) throw new RpcError('Nicht gefunden.');
+  const requireObject = (id: string): void => {
+    if (!store.get(id)) throw new RpcError('Nicht gefunden.');
   };
   const requireWorkspace = (): Workspace => {
     if (!workspace) throw new RpcError('Es ist kein Arbeitsplatz eingerichtet.');
     return workspace;
   };
   return {
-    'history.search': ({ query }, { accountId }) => searchPast(store, journal, query, accountId),
-    'history.summarize': ({ query, language }, { accountId }) =>
-      summarizeSearch(
-        provider,
-        searchPast(store, journal, query, accountId),
-        query,
-        accountId,
-        language,
-      ),
-    'decisions.list': (_, { accountId }) => knowledge.decisions(accountId),
-    'decisions.delete': ({ id }, { accountId }) => {
-      knowledge.deleteDecision(accountId, id);
+    'history.search': ({ query }) => searchPast(store, journal, query),
+    'history.summarize': ({ query, language }) =>
+      summarizeSearch(provider, searchPast(store, journal, query), query, language),
+    'decisions.list': () => knowledge.decisions(),
+    'decisions.delete': ({ id }) => {
+      knowledge.deleteDecision(id);
       return null;
     },
-    'triggers.run': ({ id }, { accountId }) => {
-      requireVisible(id, accountId);
+    'triggers.run': ({ id }) => {
+      requireObject(id);
       if (!proactive.runNow(id)) throw new RpcError('Auslöser gerade nicht startbereit.');
       return null;
     },
-    'triggers.rotateWebhook': ({ id }, { accountId }) => {
-      requireVisible(id, accountId);
+    'triggers.rotateWebhook': ({ id }) => {
+      requireObject(id);
       if (store.get(id)?.kind !== 'webhook') throw new RpcError('Webhook nicht gefunden.');
       proactive.rotateWebhook(id);
       return null;
     },
-    // Den Charakter teilen sich alle; das Wissen über den Nutzer gehört der fragenden Person
-    'memory.read': ({ pillar }, { accountId }) => ({
-      content: knowledge.read(pillar, accountId),
+    'memory.read': ({ pillar }) => ({
+      content: knowledge.read(pillar),
       limit: pillars[pillar].limit,
     }),
-    'memory.write': ({ pillar, content, expected }, { accountId }) => {
-      if (expected !== undefined && knowledge.read(pillar, accountId) !== expected)
+    'memory.write': ({ pillar, content, expected }) => {
+      if (expected !== undefined && knowledge.read(pillar) !== expected)
         throw new RpcError('Inzwischen geändert. Entwurf sichern und aktuellen Stand vergleichen.');
-      knowledge.write(pillar, content, accountId);
+      knowledge.write(pillar, content);
       return null;
     },
-    'journal.list': ({ before, limit }) => journal.list({ before, limit }),
-    'journal.search': ({ query }) => journal.search(query, 50),
     'mcp.catalog': ({ query }) => mcpCatalog(query),
-    'mcp.list': (_, c) => mcp?.list(c.accountId) ?? [],
-    'mcp.add': async (input, c) => {
+    'mcp.list': () => mcp?.list() ?? [],
+    'mcp.add': async (input) => {
       if (!mcp) throw new RpcError('MCP nicht aktiv.');
-      return await mcp.add(c.accountId, input);
+      return await mcp.add(input);
     },
-    'mcp.change': async ({ id, action }, c) => {
+    'mcp.change': async ({ id, action }) => {
       if (!mcp) throw new RpcError('MCP nicht aktiv.');
-      await mcp.change(c.accountId, id, action);
+      await mcp.change(id, action);
       return null;
     },
     'skills.list': () => skills.list(),
@@ -194,63 +161,59 @@ function createHandlers({
       await catalog.adopt(source, name);
       return null;
     },
-    'migration.open': ({ chats }, { accountId }) => {
-      if (
-        !findSettings(store)?.data.advanced &&
-        access.people().find((p) => p.id === accountId)?.onboarded !== false
-      )
+    'migration.open': ({ chats }) => {
+      if (!findSettings(store)?.data.advanced && access.current().onboarded)
         throw new RpcError('Umzug nur beim Einrichten oder im erweiterten Modus verfügbar.');
-      return migration.moves.open(accountId, chats);
+      return migration.moves.open(chats);
     },
-    'migration.review': ({ id, accept }, { accountId }) =>
-      migration.moves.review(accountId, id, accept),
-    'migration.status': (_, { accountId }) => migration.moves.status(accountId),
-    'migration.cancel': (_, { accountId }) => migration.moves.cancel(accountId),
-    'migration.finish': (_, { accountId }) => migration.moves.finish(accountId),
+    'migration.review': ({ id, accept }) => migration.moves.review(id, accept),
+    'migration.status': () => migration.moves.status(),
+    'migration.cancel': () => migration.moves.cancel(),
+    'migration.finish': () => migration.moves.finish(),
     'tools.list': () => [...tools],
-    'approvals.decide': ({ id, decision }, { accountId }) => {
-      requireVisible(id, accountId);
+    'approvals.decide': ({ id, decision }) => {
+      requireObject(id);
       approvals.decide(id, decision);
       return null;
     },
-    'jobs.stop': ({ id }, { accountId }) => {
-      requireVisible(id, accountId);
+    'jobs.stop': ({ id }) => {
+      requireObject(id);
       jobs.stop(id);
       return null;
     },
-    'vault.list': (_params, { accountId }) => vault.list(accountId),
-    'vault.save': (input, { accountId }) => vault.save(accountId, input),
-    'vault.delete': ({ id }, { accountId }) => {
-      vault.remove(accountId, id);
+    'vault.list': () => vault.list(),
+    'vault.save': (input) => vault.save(input),
+    'vault.delete': ({ id }) => {
+      vault.remove(id);
       return null;
     },
-    'vault.reveal': ({ id, label }, { accountId }) => ({
-      secret: vault.reveal(accountId, id, label),
+    'vault.reveal': ({ id, label }) => ({
+      secret: vault.reveal(id, label),
     }),
-    'vault.answer': ({ id, values }, { accountId }) => {
-      vault.answer(accountId, id, values);
+    'vault.answer': ({ id, values }) => {
+      vault.answer(id, values);
       return null;
     },
     'connectors.available': () => connectors.available(),
-    'connectors.google': ({ origin }, { accountId }) => ({
-      url: connectors.startGoogle(accountId, origin),
+    'connectors.google': ({ origin }) => ({
+      url: connectors.startGoogle(origin),
     }),
-    'connectors.microsoft': (_params, { accountId }) => connectors.startMicrosoft(accountId),
-    'connectors.icloud': async ({ username, password }, { accountId }) => {
-      await connectors.connectICloud(accountId, username, password);
+    'connectors.microsoft': () => connectors.startMicrosoft(),
+    'connectors.icloud': async ({ username, password }) => {
+      await connectors.connectICloud(username, password);
       return null;
     },
-    'connectors.remove': ({ id }, { accountId }) => {
-      connectors.remove(accountId, id);
+    'connectors.remove': ({ id }) => {
+      connectors.remove(id);
       return null;
     },
-    'chat.stop': ({ conversationId }, { accountId }) => {
-      requireVisible(conversationId, accountId);
+    'chat.stop': ({ conversationId }) => {
+      requireObject(conversationId);
       chat.stop(conversationId);
       return null;
     },
-    'chat.retry': ({ messageId }, { accountId }) => {
-      requireVisible(messageId, accountId);
+    'chat.retry': ({ messageId }) => {
+      requireObject(messageId);
       chat.retry(messageId);
       return null;
     },
@@ -282,39 +245,32 @@ function createHandlers({
     'account.check': () => account.check(),
     'account.disconnect': () => account.disconnect(),
     'account.usage': () => usage(),
-    'access.current': (_, { accountId }) => {
-      const person = access.person(accountId);
-      if (!person) throw new RpcError('Konto nicht verfügbar.');
-      return {
-        id: person.id,
-        onboarded: person.onboarded,
-        resetRequired: access.resetRequired,
-        canReset: access.canReset(accountId),
-      };
-    },
-    'system.reset': async (_, { accountId }) => {
-      if (!access.canReset(accountId)) throw new RpcError('Das dürfen nur Administratoren.');
+    'access.current': () => access.current(),
+    'system.reset': async () => {
       await reset();
       return null;
     },
-    'onboarding.finish': (_, { accountId }) => access.finishOnboarding(accountId),
-    'onboarding.hatch': ({ language }, { accountId }) => {
+    'onboarding.finish': () => {
+      access.finishOnboarding();
+      return null;
+    },
+    'onboarding.hatch': ({ language }) => {
       const { state } = providers?.status() ?? account.status();
       if (state === 'missing' || state === 'rejected') {
         throw new RpcError('Kein KI-Anbieter verbunden.');
       }
-      return startHatching(store, chat.ensureMain(accountId), {
+      return startHatching(store, chat.ensureMain(), {
         agenda: hatchingAgenda(),
         language,
       });
     },
-    'access.sessions': (_, { sessionId, accountId }) => access.sessions(accountId, sessionId),
-    'access.revoke': ({ id }, { accountId }) => {
-      access.revoke(id, accountId);
+    'access.sessions': (_, sessionId) => access.sessions(sessionId),
+    'access.revoke': ({ id }) => {
+      access.revoke(id);
       return null;
     },
-    'access.changePassword': async ({ current, next }, { sessionId, accountId }) => {
-      await access.changePassword(accountId, current, next, sessionId);
+    'access.changePassword': async ({ current, next }, sessionId) => {
+      await access.changePassword(current, next, sessionId);
       return null;
     },
     'speech.status': () => speech?.status() ?? { recognition: 'missing', synthesis: 'missing' },
@@ -344,7 +300,7 @@ export function createRpcHandler(context: RpcContext) {
   return async <M extends RpcMethod>(
     method: M,
     params: unknown,
-    caller: Caller,
+    sessionId: string,
   ): Promise<RpcResults[M]> => {
     if (context.access.resetRequired && method !== 'access.current' && method !== 'system.reset') {
       throw new RpcError('Ein Werksreset ist erforderlich.');
@@ -353,9 +309,9 @@ export function createRpcHandler(context: RpcContext) {
     if (!parsed.success) throw new RpcError(parsed.error.issues[0]?.message ?? 'Ungültig');
     const handler = handlers[method] as (
       p: unknown,
-      c: Caller,
+      session: string,
     ) => RpcResults[M] | Promise<RpcResults[M]>;
-    return await handler(parsed.data, caller);
+    return await handler(parsed.data, sessionId);
   };
 }
 

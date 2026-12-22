@@ -1,4 +1,4 @@
-import type { ClientObject } from '@jarvos/schema';
+import type { JarvObject } from '@jarvos/schema';
 import { ChevronDown, Pause } from 'lucide-react';
 import { useId, useState } from 'react';
 import { ConfirmButton } from '@/components/confirm-button';
@@ -11,7 +11,7 @@ import { useI18n } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { useAction } from '@/useAction';
 
-type Task = ClientObject<'task'>;
+type Task = JarvObject<'task'>;
 
 type TaskChanges = Partial<Task['data']>;
 

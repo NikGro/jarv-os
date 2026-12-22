@@ -1,4 +1,4 @@
-import type { ClientObject } from '@jarvos/schema';
+import type { JarvObject } from '@jarvos/schema';
 import { objectsOfKind } from '@jarvos/sdk';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { Loader2, Pause, Play, Square, Volume2 } from 'lucide-react';
@@ -121,7 +121,7 @@ export function ReadAloudButton({ id, text }: { id: string; text: string }) {
  * Liest fertige Antworten von selbst vor, wenn das eingestellt ist. Nur Antworten, die
  * fertig werden, während das Gespräch offen ist; ältere bleiben still.
  */
-export function useAutoRead(messages: readonly ClientObject<'message'>[]): void {
+export function useAutoRead(messages: readonly JarvObject<'message'>[]): void {
   const { autoRead, engine, locale, voice } = useSpeakOptions();
   const streaming = useRef(new Set<string>());
   useEffect(() => {

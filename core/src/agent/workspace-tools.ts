@@ -52,7 +52,7 @@ export function createWorkspaceTools(
           await workspace.exec(command, {
             ...(cwd ? { cwd } : {}),
             ...(timeoutSeconds ? { timeoutMs: timeoutSeconds * 1000 } : {}),
-            secrets: resolveSecrets(vault, context, secrets, command),
+            secrets: resolveSecrets(vault, secrets, command),
           }),
         ),
     }),
@@ -72,7 +72,7 @@ export function createWorkspaceTools(
           context.conversationId,
           title,
           command,
-          resolveSecrets(vault, context, secrets, command),
+          resolveSecrets(vault, secrets, command),
         );
         return `Started background process ${job.id}.`;
       },

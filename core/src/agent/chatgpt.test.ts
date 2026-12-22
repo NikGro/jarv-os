@@ -83,7 +83,6 @@ it('schaltet erst nach ChatGPT-Bestätigung um und trennt die Modellsitzungen', 
       tools: [{ name: 'read_file', description: 'demo', input: {}, run: () => 'data' }],
       context: {
         signal: new AbortController().signal,
-        person: 'a',
         conversationId: chat,
         attach: vi.fn(),
         gesture: vi.fn(),

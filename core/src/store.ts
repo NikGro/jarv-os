@@ -236,12 +236,12 @@ export class Store {
     return rows.map(toObject) as JarvObject<'message'>[];
   }
 
-  searchHistory(query: string, accountId: string) {
-    return searchHistory(this.#db, query, accountId);
+  searchHistory(query: string) {
+    return searchHistory(this.#db, query);
   }
 
-  recentActivity(accountId: string | null): string[] {
-    return recentActivity(this.#db, accountId);
+  recentActivity(): string[] {
+    return recentActivity(this.#db);
   }
 
   /** Meldet jede erfolgreiche Änderung, egal ob von einem Client, dem Agenten oder dem System. */
@@ -404,11 +404,7 @@ export class Store {
     if (schedule.repeat.type !== 'once')
       throw new ActionError('Eine Aufgabenfortsetzung braucht einen einmaligen Auslöser.');
     const task = this.get(schedule.taskId) as JarvObject<'task'> | undefined;
-    if (
-      task?.kind !== 'task' ||
-      task.data.status === 'closed' ||
-      (task.data.owner !== null && task.data.owner !== schedule.owner)
-    )
+    if (task?.kind !== 'task' || task.data.status === 'closed')
       throw new ActionError('Aufgabe nicht gefunden oder bereits geschlossen.');
   }
 

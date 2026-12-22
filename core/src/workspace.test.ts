@@ -80,7 +80,7 @@ describe('Arbeitsplatz', () => {
     ensureSettings(store);
     const approvals = new Approvals({ store, timeZone: () => 'Europe/Berlin' });
     const vault = new Vault({ dir: mkdtempSync(join(tmpdir(), 'jarvos-')), store });
-    vault.save('anna', {
+    vault.save({
       name: 'NAS',
       fields: [{ label: 'password', secret: true, value: 'sehr-geheim' }],
     });
@@ -90,7 +90,6 @@ describe('Arbeitsplatz', () => {
     );
     const attached: string[] = [];
     const context: RunContext = {
-      person: 'anna',
       conversationId: 'c1',
       signal: new AbortController().signal,
       attach: (id) => {
@@ -121,7 +120,7 @@ describe('Arbeitsplatz', () => {
       command: 'echo "$PW"',
       result: { stdout: '[PW]\n' },
     });
-    expect(vault.list('anna')[0]?.uses).toMatchObject([{ purpose: 'echo "$PW"' }]);
+    expect(vault.list()[0]?.uses).toMatchObject([{ purpose: 'echo "$PW"' }]);
     expect(JSON.parse(await run('list_files', {}))).toMatchObject([
       { name: 'notizen', type: 'folder' },
     ]);
@@ -149,7 +148,7 @@ it('erkennt MCP-Abos im Arbeitsplatz und trennt sie beim Deaktivieren', async ()
     workspace,
     vault,
     advanced: () => true,
-    news: (_owner, _label, text) => {
+    news: (_label, text) => {
       news.push(text);
     },
   });
@@ -168,17 +167,16 @@ require('node:readline').createInterface({input:process.stdin}).on('line',line=>
 })`,
   );
   try {
-    await mcp.add('a', { name: 'Demo', endpoint: 'node demo.cjs', local: true, vault: '' });
-    expect(mcp.list('b')).toEqual([]);
-    expect(mcp.list('a')).toMatchObject([{ instant: true, state: 'connected' }]);
+    await mcp.add({ name: 'Demo', endpoint: 'node demo.cjs', local: true, vault: '' });
+    expect(mcp.list()).toMatchObject([{ instant: true, state: 'connected' }]);
     await vi.waitFor(() => {
       expect(news).toEqual(['Nachricht']);
     });
-    const id = mcp.list('a')[0]?.id ?? '';
-    await mcp.change('a', id, 'disable');
-    expect(mcp.list('a')).toMatchObject([{ instant: false, state: 'off' }]);
-    await mcp.change('a', id, 'delete');
-    expect(mcp.list('a')).toEqual([]);
+    const id = mcp.list()[0]?.id ?? '';
+    await mcp.change(id, 'disable');
+    expect(mcp.list()).toMatchObject([{ instant: false, state: 'off' }]);
+    await mcp.change(id, 'delete');
+    expect(mcp.list()).toEqual([]);
   } finally {
     mcp.close();
     vault.close();

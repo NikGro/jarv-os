@@ -3,24 +3,12 @@ import type { Journal } from '../journal.js';
 import type { Store } from '../store.js';
 import type { AgentProvider } from './provider.js';
 
-export function searchPast(
-  store: Store,
-  journal: Journal,
-  query: string,
-  owner: string,
-): HistoryHit[] {
+/** Durchsucht den Wortlaut von Gesprächen und Hintergrundarbeit samt Archiv. */
+export function searchPast(store: Store, journal: Journal, query: string): HistoryHit[] {
   if (!query.trim()) return [];
-  const conversations = store
-    .byKind('conversation')
-    .filter(({ data }) => data.owner === owner || data.owner === null);
-  const archive = journal.search(
-    query,
-    8,
-    conversations.map(({ id }) => id),
-  );
   return [
-    ...store.searchHistory(query, owner),
-    ...archive.map((entry): HistoryHit => ({
+    ...store.searchHistory(query),
+    ...journal.search(query, 8).map((entry): HistoryHit => ({
       id: `archive-${String(entry.id)}`,
       conversationId: entry.conversationId ?? '',
       kind: 'archive',
@@ -35,7 +23,6 @@ export async function summarizeSearch(
   provider: AgentProvider,
   hits: readonly HistoryHit[],
   query: string,
-  owner: string,
   language: 'de' | 'en',
 ): Promise<string | null> {
   if (!hits.length) return null;
@@ -51,7 +38,6 @@ export async function summarizeSearch(
     sessionId: null,
     tools: [],
     context: {
-      person: owner,
       conversationId: '',
       signal,
       attach: () => undefined,

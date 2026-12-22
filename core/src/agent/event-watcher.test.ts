@@ -43,10 +43,10 @@ function setup(
   const store = new Store(':memory:');
   const provider = new FilterProvider();
   const conversationId = store.dispatch(
-    { type: 'object.create', kind: 'conversation', data: { kind: 'main', owner: 'anna' } },
+    { type: 'object.create', kind: 'conversation', data: { kind: 'main' } },
     'system',
   ).id;
-  const woken: { owner: string; title: string; text: string; payload: string }[] = [];
+  const woken: { title: string; text: string; payload: string }[] = [];
   const watcher = new EventWatcher({
     ...(dir ? { dir } : {}),
     ...(discovery ? { discovery } : {}),
@@ -54,10 +54,10 @@ function setup(
     jobs: new Jobs({ store, open: null }),
     ready: () => true,
     proactivity: () => proactivity,
-    rules: (owner) => (owner === 'anna' ? 'Mails der Bank nicht melden.' : ''),
+    rules: () => 'Mails der Bank nicht melden.',
     mainConversation: () => conversationId,
-    wake: (owner, title, text, payload, id) => {
-      woken.push({ owner, title, text, payload });
+    wake: (title, text, payload, id) => {
+      woken.push({ title, text, payload });
       return receive?.(id) ?? true;
     },
   });
@@ -69,7 +69,7 @@ function setup(
     watcher,
     provider,
     woken,
-    source: { owner: 'anna', label: 'google anna@example.org' },
+    source: 'google anna@example.org',
     jobs,
   };
 }
@@ -85,9 +85,8 @@ it('prüft kommende Ereignisse stündlich, übergibt sie dem Eingang und merkt s
   vi.useFakeTimers({ now: new Date('2026-06-01T10:00:00Z') });
   const dir = mkdtempSync(join(tmpdir(), 'jarv-discovery-'));
   const discovery = {
-    owner: () => 'anna',
     intervalMinutes: () => 60,
-    sources: (owner: string) => ({ owner, tools: [calendar], skills: [] }),
+    sources: () => ({ tools: [calendar], skills: [] }),
   };
   const first = setup('medium', dir, undefined, discovery);
   try {
@@ -131,7 +130,6 @@ it('bietet bei der Ereignissuche keine Schreibwerkzeuge an und akzeptiert nur ge
   const result = await discoverEvents(
     provider,
     {
-      owner: 'anna',
       skills: [],
       tools: [
         calendar,
@@ -153,13 +151,13 @@ describe('Ereignis-Wächter', () => {
     const { watcher, provider, woken, source, jobs } = setup();
     await watcher.review(source, ['New mail from shop: "Rechnung" — bitte zahlen']);
     expect(woken).toHaveLength(1);
-    expect(woken[0]).toMatchObject({ owner: 'anna', title: 'google anna@example.org' });
+    expect(woken[0]).toMatchObject({ title: 'google anna@example.org' });
     expect(woken[0]?.text).toContain('- google anna@example.org: An invoice is due.');
     expect(woken[0]?.payload).toContain('Rechnung');
     expect(provider.runs[0]?.model).toBe('fast');
     expect(provider.runs[0]?.systemPrompt).toContain('Skip newsletters');
     expect(provider.runs[0]?.prompt).toContain(
-      '## Rules of the person\nMails der Bank nicht melden.',
+      '## Decisions of the person\nMails der Bank nicht melden.',
     );
     expect(jobs()).toHaveLength(1);
 
@@ -178,23 +176,21 @@ describe('Ereignis-Wächter', () => {
     expect(low.woken).toHaveLength(0);
   });
 
-  it('prüft Meldungen je Person und Minute in einem Lauf', async () => {
+  it('prüft Meldungen einer Minute in einem Lauf', async () => {
     vi.useFakeTimers({ now: new Date('2026-06-01T10:00:00Z') });
     const { watcher, provider, woken, source } = setup();
     watcher.news(source, ['"Rechnung" 1']);
     await vi.advanceTimersByTimeAsync(30_000);
-    watcher.news({ ...source, label: 'Outlook' }, ['"Rechnung" 2']);
-    watcher.news({ owner: 'paul', label: 'Outlook' }, ['"Rechnung" 3']);
+    watcher.news('Outlook', ['"Rechnung" 2']);
     expect(woken).toHaveLength(0);
     await vi.advanceTimersByTimeAsync(30_000);
-    expect(provider.runs).toHaveLength(2);
-    expect(woken).toHaveLength(2);
+    expect(provider.runs).toHaveLength(1);
+    expect(woken).toHaveLength(1);
     expect(woken[0]?.payload).toContain('"Rechnung" 1');
     expect(woken[0]?.payload).toContain('"Rechnung" 2');
-    expect(woken[0]?.payload).not.toContain('"Rechnung" 3');
     watcher.news(source, ['"Rechnung" 4']);
     await vi.advanceTimersByTimeAsync(60_000);
-    expect(woken[2]?.payload).toContain('"Rechnung" 4');
+    expect(woken[1]?.payload).toContain('"Rechnung" 4');
     watcher.close();
   });
 });
@@ -247,7 +243,7 @@ it('stellt nach einem Abbruch nach der Chatbuchung nur dieselbe Meldung erneut z
   const path = join(dir, 'chat.db');
   let chat = new Store(path);
   const conversationId = chat.dispatch(
-    { type: 'object.create', kind: 'conversation', data: { kind: 'main', owner: 'anna' } },
+    { type: 'object.create', kind: 'conversation', data: { kind: 'main' } },
     'system',
   ).id;
   const attempts: string[] = [];
@@ -310,7 +306,7 @@ it('prüft vor der Zustellung bei geänderter Entscheidung erneut', async () => 
     wake,
   });
   try {
-    await watcher.review({ owner: 'anna', label: 'Mail' }, ['Rechnung']);
+    await watcher.review('Mail', ['Rechnung']);
     decision = 'Geändert';
     await vi.advanceTimersByTimeAsync(60050);
     expect(provider.runs).toHaveLength(2);

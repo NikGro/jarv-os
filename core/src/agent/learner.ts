@@ -46,9 +46,8 @@ function line(message: Message): string {
   return `Agent${used}: ${body}`;
 }
 
-function systemPrompt(knowledge: Knowledge, skills: Skills, person: string | null): string {
-  const memory = person ? knowledge.read('user', person) : '';
-  const { limit } = knowledge.usage('user', person);
+function systemPrompt(knowledge: Knowledge, skills: Skills): string {
+  const { limit } = knowledge.usage('user');
   return [
     'You are the learning watcher of Jarv-OS. You review a finished exchange between the agent and a person and store what is worth keeping, so the agent knows it next time.',
     `- Facts and preferences about the person belong in User. Use edit_memory with area user to change one entry and stay under ${String(limit)} characters.`,
@@ -57,9 +56,7 @@ function systemPrompt(knowledge: Knowledge, skills: Skills, person: string | nul
     '- The main agent records explicit decisions. Do not copy decisions into User or Memory.',
     '- Small talk, one-off questions and anything already stored: leave it. Most exchanges teach nothing; then store nothing.',
     '- End the review without writing a conversation summary.',
-    person
-      ? `## User memory (current)\n${memory || '(empty)'}`
-      : 'This conversation belongs to nobody in particular: there is no per-person memory.',
+    `## User memory (current)\n${knowledge.read('user') || '(empty)'}`,
     `## Memory (current)\n${knowledge.read('memory') || '(empty)'}`,
     `## Skills\n${skillsOverview(skills)}`,
   ].join('\n\n');
@@ -67,7 +64,7 @@ function systemPrompt(knowledge: Knowledge, skills: Skills, person: string | nul
 
 /**
  * Der Lern-Wächter: Ist ein Gespräch nach einer Antwort eine Weile still, liest ein schnelles
- * Modell die neuen Nachrichten und legt ab, was bleiben soll, im Nutzer-Gedächtnis der Person
+ * Modell die neuen Nachrichten und legt ab, was bleiben soll, in „Über dich“, im Memory
  * oder als Skill. Was er abgelegt hat, steht an der letzten Antwort und erscheint dort im Chat.
  * Der Wortlaut des Gesprächs kommt mit einem Auszug der Anfrage ins Journal und steht dort
  * zur Suche dazu.
@@ -140,7 +137,6 @@ export class Learner {
       ];
     });
     const context: RunContext = {
-      person: conversation.data.owner,
       conversationId,
       signal: this.#closed.signal,
       attach: () => undefined,
@@ -152,7 +148,7 @@ export class Learner {
     try {
       for await (const output of provider.run({
         prompt: `The exchange to review:\n\n${messages.map(line).join('\n\n')}`,
-        systemPrompt: systemPrompt(knowledge, skills, conversation.data.owner),
+        systemPrompt: systemPrompt(knowledge, skills),
         sessionId: null,
         tools: watched,
         context,

@@ -36,7 +36,7 @@ import { announceReply } from './announce.js';
 import { Approvals } from './approvals.js';
 import { Proactive } from './proactive.js';
 import { currentSettings, ensureSettings } from './settings.js';
-import { finishRemovals, createRpcHandler } from './rpc.js';
+import { createRpcHandler } from './rpc.js';
 import { SelfAddresses } from './device.js';
 import { createCoreServer, ensureCreature } from './server.js';
 import { SkillCatalog } from './skill-catalog.js';
@@ -44,7 +44,6 @@ import { Speech } from './speech.js';
 import { Store } from './store.js';
 import { requestReset, completeReset } from './reset.js';
 import { TaskSweeper } from './tasks.js';
-import { claimUnowned } from './visibility.js';
 import { Vault } from './vault.js';
 import { Watchers, type OpenWatch } from './watchers.js';
 import { ensureWorkspaceKey, Workspace } from './workspace.js';
@@ -72,13 +71,13 @@ if (migrated > 0) console.log(`${String(migrated)} Auslöser ins neue Format üb
 const openWatch: OpenWatch | null = workspace ? (start, on) => workspace.watch(start, on) : null;
 const access = new Access(join(config.dataDir, 'geheim'));
 const knowledge = new Knowledge(dir('wissen'));
+access.adopt((person) => {
+  knowledge.adopt(person);
+});
 const approvals: Approvals = new Approvals({
   store,
   timeZone: (): string => proactive.timeZone(),
-  decisions: () => {
-    const owner = access.people()[0]?.id;
-    return owner && !access.resetRequired ? { owner, knowledge } : null;
-  },
+  knowledge,
 });
 const journal = new Journal(database);
 const jobs = new Jobs({
@@ -91,8 +90,8 @@ const connectors = new Connectors({
   dir: join(config.dataDir, 'geheim'),
   oauth: config.oauth,
   timeZone: () => proactive.timeZone(),
-  onNews: ({ id, data: { owner, provider, account } }, lines, batchId) => {
-    eventWatcher.news({ owner, label: `${provider} ${account}` }, lines, {
+  onNews: ({ id, data: { provider, account } }, lines, batchId) => {
+    eventWatcher.news(`${provider} ${account}`, lines, {
       connectorId: id,
       id: batchId,
     });
@@ -119,8 +118,6 @@ const account = new ClaudeAccount(join(config.dataDir, 'geheim'), (token) =>
   verifyClaudeToken(token, claude),
 );
 const login = new ClaudeLogin(account);
-/** Wem etwas gehört: der Person oder, wenn es niemandem gehört, der ersten Person. */
-const personOf = (owner: string | null): string | null => owner ?? access.people()[0]?.id ?? null;
 const proactive = new Proactive({
   dir: join(config.dataDir, 'geheim'),
   limited: () => provider.status().limit !== null,
@@ -135,14 +132,10 @@ const proactive = new Proactive({
   },
   store,
   ready: () => !access.resetRequired && ['unchecked', 'working'].includes(provider.status().state),
-  mainConversation: (owner): string | null => {
-    const person = personOf(owner);
-    return person ? chat.ensureMain(person) : null;
-  },
+  mainConversation: (): string => chat.ensureMain(),
   open: openWatch,
-  report: (owner, label, data) => {
-    const person = personOf(owner);
-    if (person) eventWatcher.news({ owner: person, label }, data.split('\n'));
+  report: (label, data) => {
+    eventWatcher.news(label, data.split('\n'));
   },
 });
 const mcp = new Mcp({
@@ -151,8 +144,8 @@ const mcp = new Mcp({
   vault: context.vault,
   approvals,
   advanced: () => currentSettings(store).advanced,
-  news: (owner, label, text) => {
-    eventWatcher.news({ owner, label }, [text]);
+  news: (label, text) => {
+    eventWatcher.news(label, [text]);
   },
 });
 const connectorTools = createConnectorTools(connectors);
@@ -160,7 +153,7 @@ const ownTools = [
   ...createTools({
     ...context,
     compact: (text, limit, context) => compact(provider, text, limit, context),
-    summarize: (hits, query, owner) => summarizeSearch(provider, hits, query, owner, 'de'),
+    summarize: (hits, query) => summarizeSearch(provider, hits, query, 'de'),
   }),
   ...createVaultTools(context.vault),
   ...connectorTools,
@@ -200,12 +193,10 @@ const migration = new Migration({
   ...context,
   provider,
   tools,
-  mainConversation: (person) => chat.ensureMain(person),
+  mainConversation: () => chat.ensureMain(),
 });
 const syncWatcher = new SyncWatcher({
-  ...createSyncInventory(store, context.skills, tools, workspace, () =>
-    mcp.list(access.people()[0]?.id ?? ''),
-  ),
+  ...createSyncInventory(store, context.skills, tools, workspace, () => mcp.list()),
   ready: () =>
     provider.status().limit === null && ['unchecked', 'working'].includes(provider.status().state),
   dir: join(config.dataDir, 'geheim'),
@@ -213,11 +204,10 @@ const syncWatcher = new SyncWatcher({
   provider,
   jobs,
   intervalMinutes: () => currentSettings(store).sync.intervalMinutes,
-  rules: (owner) => context.knowledge.read('rules', owner),
+  rules: () => knowledge.rules(),
 });
 const eventWatcher = new EventWatcher({
   dir: join(config.dataDir, 'geheim'),
-  exists: (owner) => access.people().some((person) => person.id === owner),
   connectorExists: (id) => store.get(id)?.kind === 'connector',
   provider,
   jobs,
@@ -226,40 +216,38 @@ const eventWatcher = new EventWatcher({
     provider.status().limit === null &&
     ['unchecked', 'working'].includes(provider.status().state),
   proactivity: () => currentSettings(store).proactivity,
-  rules: (owner) => context.knowledge.read('rules', owner),
+  rules: () => knowledge.rules(),
   discovery: {
-    owner: () => access.people()[0]?.id ?? null,
     intervalMinutes: () => currentSettings(store).discoveryIntervalMinutes,
-    sources: (owner) => {
+    sources: () => {
       const services = new Set(
         store
           .byKind('connector')
-          .filter(({ data }) => data.owner === owner && data.state === 'connected')
+          .filter(({ data }) => data.state === 'connected')
           .flatMap(({ data }) => data.services),
       );
-      if (!services.size && !mcp.hasSources(owner)) return null;
+      if (!services.size && !mcp.hasSources()) return null;
       const available = new Set<string>();
       if (services.has('calendar')) available.add('list_calendar_events');
       if (services.has('mail')) available.add('search_mail');
       if (services.has('tasks')) available.add('list_reminders');
       const skills = context.skills.list();
       return {
-        owner,
         skills,
         tools: [
           ...connectorTools.filter(({ name }) => available.has(name)),
           ...tools.filter(
             ({ name }) =>
               (name === 'read_skill' && skills.length > 0) ||
-              (name === 'mcp_resources' && mcp.hasSources(owner)),
+              (name === 'mcp_resources' && mcp.hasSources()),
           ),
         ],
       };
     },
   },
-  mainConversation: (owner) => chat.ensureMain(owner),
-  wake: (owner, title, text, payload, id) =>
-    proactive.event(owner, 'connector', title, text, null, payload, id) !== null,
+  mainConversation: () => chat.ensureMain(),
+  wake: (title, text, payload, id) =>
+    proactive.event('connector', title, text, null, payload, id) !== null,
 });
 
 const conflicts = new TriggerConflicts(join(config.dataDir, 'geheim'), knowledge);
@@ -279,23 +267,9 @@ const chat = new ChatService({
     if (event.source === 'hatching') return;
     announceReply(store, messageId);
   },
-  people: () => access.people(),
   provider,
   tools: syncWatcher.watch(tools),
 });
-/**
- * Hält die Konten und ihre Daten beisammen: Was aus der Zeit vor den Konten stammt, gehört
- * der ersten Person, und jede Person hat ihren Hauptchat.
- */
-const settlePeople = (): void => {
-  const people = access.people();
-  const first = people[0];
-  if (first) {
-    context.knowledge.adoptLegacy(first.id);
-    claimUnowned(store, first.id);
-  }
-  for (const person of people) chat.ensureMain(person.id);
-};
 const taskWatcher = new TaskWatcher({
   readFile: async (path) => (await workspace?.read(path))?.content ?? undefined,
   store,
@@ -303,8 +277,7 @@ const taskWatcher = new TaskWatcher({
   provider,
   tools: syncWatcher.watch(tools),
   dir: join(config.dataDir, 'geheim'),
-  owner: () => (access.resetRequired ? null : (access.people()[0]?.id ?? null)),
-  chat: (owner) => chat.ensureMain(owner),
+  chat: () => chat.ensureMain(),
   busy: () => chat.busy || !['working', 'unchecked'].includes(provider.status().state),
   reserve: async () => {
     if (provider.api)
@@ -317,7 +290,7 @@ const taskWatcher = new TaskWatcher({
     const windows = await readClaudeUsage(token, claude);
     return !windows?.some((w) => w.kind === 'seven_day' && w.utilization >= 80);
   },
-  rules: (owner) => context.knowledge.read('rules', owner),
+  rules: () => knowledge.rules(),
   notify: (id) => announceReply(store, id),
 });
 const sweeper = new TaskSweeper(store);
@@ -325,9 +298,8 @@ const watchers = new Watchers({
   dir: join(config.dataDir, 'geheim'),
   store,
   open: openWatch,
-  failed: ({ id, data: { owner, title } }) => {
+  failed: ({ id, data: { title } }) => {
     proactive.event(
-      owner,
       'watcher',
       title,
       'This script trigger stopped after repeated failures and was disabled. Tell the user briefly and offer to check the trigger.',
@@ -339,14 +311,9 @@ const watchers = new Watchers({
   },
 });
 if (!access.resetRequired) {
-  finishRemovals({ ...context, access, migration });
-  settlePeople();
+  chat.ensureMain();
   approvals.migrate();
-  access.changes.subscribe(() => {
-    eventWatcher.prune();
-    syncWatcher.prune();
-    settlePeople();
-  });
+  eventWatcher.prune();
   mcp.start();
   connectors.start();
   eventWatcher.startDiscovery();
@@ -405,7 +372,6 @@ const server = createCoreServer(store, access, {
   googleCallback: (state, code) => connectors.finishGoogle(state, code),
   topics: {
     memory: context.knowledge.changes,
-    journal: context.journal.changes,
     skills: context.skills.changes,
     account: account.changes,
     access: access.changes,

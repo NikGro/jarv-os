@@ -12,8 +12,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const context = (person: string | null): RunContext => ({
-  person,
+const context = (): RunContext => ({
   conversationId: 'c1',
   signal: new AbortController().signal,
   attach: () => undefined,
@@ -42,13 +41,12 @@ function setup() {
 describe('Werkzeuge für Konten', () => {
   it('verlinkt ohne Konto auf die Verbindungen', async () => {
     const { tool } = setup();
-    expect(await tool('search_mail').run({ query: '', limit: 5 }, context('anna'))).toContain(
+    expect(await tool('search_mail').run({ query: '', limit: 5 }, context())).toContain(
       '(#skills/tools)',
     );
-    expect(await tool('list_reminders').run({}, context(null))).toContain('personal conversation');
   });
 
-  it('liest Termine aus dem Konto der Person und meldet Fehler als Text', async () => {
+  it('liest Termine aus dem Konto und meldet Fehler als Text', async () => {
     const { connectors, tool } = setup();
     fakeFetch(({ url }) => {
       if (url.includes('oauth2'))
@@ -70,15 +68,12 @@ describe('Werkzeuge für Konten', () => {
       return undefined;
     });
     const state =
-      new URL(connectors.startGoogle('anna', 'http://jarv.local')).searchParams.get('state') ?? '';
+      new URL(connectors.startGoogle('http://jarv.local')).searchParams.get('state') ?? '';
     await connectors.finishGoogle(state, 'code');
     const args = { from: '2026-06-01', to: '2026-06-03' };
-    expect(await tool('list_calendar_events').run(args, context('anna'))).toContain('"Zahnarzt"');
-    expect(await tool('list_calendar_events').run(args, context('ben'))).toContain('No account');
+    expect(await tool('list_calendar_events').run(args, context())).toContain('"Zahnarzt"');
 
     fakeFetch(() => ({ status: 503, body: 'weg' }));
-    expect(await tool('list_calendar_events').run(args, context('anna'))).toContain(
-      'did not answer',
-    );
+    expect(await tool('list_calendar_events').run(args, context())).toContain('did not answer');
   });
 });

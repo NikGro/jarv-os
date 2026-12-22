@@ -1,6 +1,6 @@
-import type { ClientObject } from '@jarvos/schema';
+import type { JarvObject } from '@jarvos/schema';
 
-export type Task = ClientObject<'task'>;
+export type Task = JarvObject<'task'>;
 
 /** Der Plan: was offen ist und die zuletzt erledigten Aufgaben. */
 export interface PlanState {

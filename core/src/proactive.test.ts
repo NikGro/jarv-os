@@ -55,20 +55,13 @@ function setup(
     { type: 'object.update', id: settings?.id ?? '', changes: { timezone: 'Europe/Berlin' } },
     'user',
   );
-  // Der Hauptchat je Person; was niemandem gehört, landet bei Anna.
-  const mains = new Map<string, string>();
-  const main = (owner: string | null): string => {
-    const person = owner ?? 'anna';
-    const existing = mains.get(person);
-    if (existing) return existing;
-    const id = store.dispatch(
-      { type: 'object.create', kind: 'conversation', data: { kind: 'main', owner: person } },
+  let mainId: string | undefined;
+  const main = () =>
+    (mainId ??= store.dispatch(
+      { type: 'object.create', kind: 'conversation', data: { kind: 'main' } },
       'system',
-    ).id;
-    mains.set(person, id);
-    return id;
-  };
-  const reported: { owner: string | null; label: string; data: string }[] = [];
+    ).id);
+  const reported: { label: string; data: string }[] = [];
   const proactive = new Proactive({
     store,
 
@@ -76,7 +69,9 @@ function setup(
     limited,
     mainConversation: main,
     open,
-    report: (owner, label, data) => reported.push({ owner, label, data }),
+    report: (label, data) => {
+      reported.push({ label, data });
+    },
     now: () => now,
   });
   runs.push(proactive);
@@ -211,7 +206,6 @@ describe('Proaktivität', () => {
           title: 'Zählerstand',
           run: "jarvos-prompt 'Erinnere an den Zählerstand.'",
           repeat: { type: 'once', at: '2026-12-16T11:00:00+01:00' },
-          owner: 'ben',
         },
       },
       'agent',
@@ -229,7 +223,7 @@ describe('Proaktivität', () => {
     proactive.tick();
     const [event] = events();
     expect(event?.data).toMatchObject({
-      conversationId: main('ben'),
+      conversationId: main(),
       text: 'Erinnere an den Zählerstand.',
       event: { source: 'schedule', title: 'Zählerstand', sourceId: id },
     });
@@ -340,7 +334,7 @@ describe('Proaktivität', () => {
 describe('Ablauf eines Auslösers', () => {
   const webhook = (store: Store, run: string) => {
     const { id } = store.dispatch(
-      { type: 'object.create', kind: 'webhook', data: { title: 'Paket', run, owner: 'ben' } },
+      { type: 'object.create', kind: 'webhook', data: { title: 'Paket', run } },
       'agent',
     );
     return { id, key: (store.get(id) as JarvObject<'webhook'>).data.key };
@@ -365,7 +359,7 @@ describe('Ablauf eines Auslösers', () => {
     run?.on.prompt?.('Und das hier.', 'eigene Daten');
     expect(events().map((e) => e.data)).toMatchObject([
       {
-        conversationId: main('ben'),
+        conversationId: main(),
         text: 'Sag Bescheid.',
         event: {
           source: 'webhook',
@@ -379,7 +373,7 @@ describe('Ablauf eines Auslösers', () => {
 
     run?.on.event?.('Neue Mail von der Bank');
     expect(events()).toHaveLength(2);
-    expect(reported).toEqual([{ owner: 'ben', label: 'Paket', data: 'Neue Mail von der Bank' }]);
+    expect(reported).toEqual([{ label: 'Paket', data: 'Neue Mail von der Bank' }]);
   });
 
   it('zeigt Fehler am Auslöser, bis ein Lauf gelingt', () => {
@@ -436,14 +430,13 @@ describe('Skript-Auslöser', () => {
           title: 'Container',
           command: 'docker events',
           run: "jarvos-prompt 'Prüf, was los ist.'",
-          owner: 'ben',
         },
       },
       'user',
     ).id;
     proactive.watched(id, ['web die', 'db die'], 2);
     expect(events()[0]?.data).toMatchObject({
-      conversationId: main('ben'),
+      conversationId: main(),
       text: 'Prüf, was los ist.',
       event: { source: 'watcher', title: 'Container', sourceId: id },
     });

@@ -29,7 +29,6 @@ const records = z.array(
 );
 
 export interface DiscoverySources {
-  owner: string;
   tools: readonly AgentTool[];
   skills: readonly { name: string; description: string }[];
 }
@@ -109,7 +108,6 @@ export async function discoverEvents(
     ),
     signal,
     context: {
-      person: sources.owner,
       conversationId,
       signal,
       attach: () => undefined,

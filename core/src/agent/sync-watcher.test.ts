@@ -53,7 +53,7 @@ function setup(dir?: string, inventory?: SyncWatcherOptions['inventory']) {
       provider,
       jobs: new Jobs({ store, open: null }),
       intervalMinutes: () => 60,
-      rules: (owner) => (owner === 'anna' ? 'Keine Hinweise zu crontab.' : ''),
+      rules: () => 'Keine Hinweise zu crontab.',
       now: () => now,
     });
   const watcher = restart();
@@ -62,11 +62,10 @@ function setup(dir?: string, inventory?: SyncWatcherOptions['inventory']) {
     now = new Date(now.getTime() + minutes * 60_000);
   };
   const conversationId = store.dispatch(
-    { type: 'object.create', kind: 'conversation', data: { kind: 'main', owner: 'anna' } },
+    { type: 'object.create', kind: 'conversation', data: { kind: 'main' } },
     'system',
   ).id;
   const context: RunContext = {
-    person: 'anna',
     conversationId,
     signal: new AbortController().signal,
     attach: () => undefined,
@@ -94,7 +93,7 @@ describe('SyncWatcher', () => {
 
     expect(provider.runs[0]).toMatchObject({ model: 'fast', standalone: true });
     expect(provider.runs[0]?.prompt).toContain(
-      '## Rules of the person\nKeine Hinweise zu crontab.',
+      '## Decisions of the person\nKeine Hinweise zu crontab.',
     );
     expect(watcher.takeNotes(conversationId)).toEqual(['crontab instead of create_schedule.']);
     expect(watcher.takeNotes(conversationId)).toEqual([]);

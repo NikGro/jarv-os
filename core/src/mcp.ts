@@ -14,7 +14,7 @@ import { local, remote } from './mcp-transport.js';
 import { authorization, McpOAuth, type Authorization } from './mcp-oauth.js';
 import { catalog } from './mcp-catalog.js';
 
-type RecordData = McpInput & { auth?: Authorization; id: string; owner: string; enabled: boolean };
+type RecordData = McpInput & { auth?: Authorization; id: string; enabled: boolean };
 interface Live {
   client: Client;
   resources: Map<string, string>;
@@ -28,7 +28,7 @@ interface Options {
   vault: Vault;
   approvals: Approvals;
   advanced: () => boolean;
-  news: (owner: string, label: string, text: string) => void;
+  news: (label: string, text: string) => void;
 }
 const timeout = 12000;
 // Servers control cursor values. Bound requests even for empty or cyclic pages.
@@ -65,18 +65,16 @@ export class Mcp {
   #save() {
     writeJson(this.#file, this.#sealer.seal(JSON.stringify(this.#rows)));
   }
-  list(owner: string): McpInfo[] {
-    return this.#rows
-      .filter((r) => r.owner === owner)
-      .map(({ id, name, enabled }) => {
-        const live = this.#live.get(id);
-        return {
-          id,
-          name,
-          instant: !!live?.subscriptions.size,
-          state: !enabled ? 'off' : live?.ready ? 'connected' : 'failed',
-        };
-      });
+  list(): McpInfo[] {
+    return this.#rows.map(({ id, name, enabled }) => {
+      const live = this.#live.get(id);
+      return {
+        id,
+        name,
+        instant: !!live?.subscriptions.size,
+        state: !enabled ? 'off' : live?.ready ? 'connected' : 'failed',
+      };
+    });
   }
   async finish(state: string, code: string) {
     const pending = this.#pending.get(state);
@@ -96,10 +94,10 @@ export class Mcp {
       throw new Error('MCP-Anmeldung fehlgeschlagen.');
     }
   }
-  async add(owner: string, input: McpInput) {
-    return await this.#add(owner, input, false);
+  async add(input: McpInput) {
+    return await this.#add(input, false);
   }
-  async #add(owner: string, input: McpInput, approvedScript: boolean) {
+  async #add(input: McpInput, approvedScript: boolean) {
     if (!approvedScript && !this.o.advanced()) {
       if (
         input.local ||
@@ -111,12 +109,9 @@ export class Mcp {
         throw new Error('Nur Katalogeinträge im einfachen Modus.');
     }
     if (input.local && input.vault) throw new Error('Kein Token im lokalen Befehl.');
-    if (
-      this.#rows.length >= 24 ||
-      this.#rows.some((r) => r.owner === owner && r.endpoint === input.endpoint)
-    )
+    if (this.#rows.length >= 24 || this.#rows.some((r) => r.endpoint === input.endpoint))
       throw new Error('Server bereits vorhanden oder Limit erreicht.');
-    const row: RecordData = { ...input, owner, id: randomUUID(), enabled: true };
+    const row: RecordData = { ...input, id: randomUUID(), enabled: true };
     let oauth: McpOAuth | undefined;
     if (!input.local && !input.vault && input.origin) {
       row.auth = authorization(input.origin);
@@ -153,8 +148,8 @@ export class Mcp {
     this.#live.delete(id);
     if (live) void live.client.close().catch(() => undefined);
   }
-  async change(owner: string, id: string, action: string) {
-    const row = this.#rows.find((r) => r.owner === owner && r.id === id);
+  async change(id: string, action: string) {
+    const row = this.#rows.find((r) => r.id === id);
     if (!row) throw new Error('Server fehlt.');
     if (action === 'delete') this.#remove(row);
     else {
@@ -165,7 +160,7 @@ export class Mcp {
     if (row.enabled && action === 'enable') await this.#connect(row);
   }
   async #connect(row: RecordData, initial?: McpOAuth) {
-    const { id, owner, name, endpoint, vault } = row;
+    const { id, name, endpoint, vault } = row;
     if (this.#closed || this.#live.has(id) || !row.enabled) return;
     const client = new Client({ name: 'jarv-os', version: '1' });
     const live: Live = {
@@ -182,7 +177,6 @@ export class Mcp {
         this.#live.delete(id);
         if (live.ready && row.enabled && !this.#closed)
           this.o.news(
-            owner,
             name,
             'MCP connection stopped unexpectedly. Review the connection and report if repair is needed.',
           );
@@ -190,7 +184,7 @@ export class Mcp {
     };
     try {
       if (row.local && !this.o.workspace) throw new Error();
-      live.secret = vault ? this.o.vault.use(owner, vault, 'MCP · ' + name) : '';
+      live.secret = vault ? this.o.vault.use(vault, 'MCP · ' + name) : '';
       const transport =
         row.local && this.o.workspace
           ? local(this.o.workspace, endpoint)
@@ -213,7 +207,7 @@ export class Mcp {
           pending.add(uri);
           try {
             const body = await this.#read(live, uri);
-            if (current()) this.o.news(owner, name, body);
+            if (current()) this.o.news(name, body);
           } finally {
             pending.delete(uri);
           }
@@ -274,13 +268,13 @@ export class Mcp {
     clearInterval(this.#timer);
     for (const id of this.#live.keys()) this.#stop(id);
   }
-  hasSources(owner: string) {
-    return this.#rows.some((r) => r.owner === owner && this.#live.get(r.id)?.resources.size);
+  hasSources() {
+    return this.#rows.some((r) => this.#live.get(r.id)?.resources.size);
   }
-  #connections(owner: string | null) {
+  #connections() {
     return this.#rows.flatMap((row) => {
       const live = this.#live.get(row.id);
-      return row.owner === owner && live?.ready ? [{ row, live }] : [];
+      return live?.ready ? [{ row, live }] : [];
     });
   }
   tools() {
@@ -298,12 +292,12 @@ export class Mcp {
           quote: z.string().trim().min(1).max(500),
         },
         run: async ({ name, path, quote }, ctx) => {
-          if (!ctx.person || !ctx.userMessage?.includes(quote) || !this.o.workspace)
+          if (!ctx.userMessage?.includes(quote) || !this.o.workspace)
             return 'Explicit confirmation and workspace required.';
           const endpoint = (path.endsWith('.py') ? 'python3 ' : 'node ') + path;
           const refusal = await approve(this.o.approvals, endpoint, ctx, 'mcp');
           if (refusal) return refusal;
-          await this.#add(ctx.person, { name, endpoint, local: true, vault: '' }, true);
+          await this.#add({ name, endpoint, local: true, vault: '' }, true);
           return 'Server connected. Check mcp_inventory for its status.';
         },
       }),
@@ -314,7 +308,7 @@ export class Mcp {
         input: {},
         run: async (_, ctx) => {
           const items = await Promise.all(
-            this.#connections(ctx.person).map(async ({ row, live }) => {
+            this.#connections().map(async ({ row, live }) => {
               const tools = live.client.getServerCapabilities()?.tools
                 ? await collectPages(30, async (cursor) => {
                     const { tools: items, nextCursor } = await live.client.listTools(
@@ -341,7 +335,7 @@ export class Mcp {
           'Call a tool of a connected MCP server. Use the server ID and exact tool name from mcp_inventory.',
         input: { id: z.string(), name: z.string(), arguments: z.record(z.string(), z.unknown()) },
         run: async ({ id, name, arguments: args }, ctx) => {
-          const server = this.#connections(ctx.person).find((s) => s.row.id === id);
+          const server = this.#connections().find((s) => s.row.id === id);
           if (!server) return 'Server unavailable';
           const call = `${server.row.name}: ${name} ${JSON.stringify(args)}`.slice(0, 4000);
           const refusal = await approve(this.o.approvals, call, ctx, 'mcp');
@@ -360,7 +354,7 @@ export class Mcp {
         input: {},
         run: async (_, ctx) => {
           const items = [];
-          for (const { row, live } of this.#connections(ctx.person)) {
+          for (const { row, live } of this.#connections()) {
             for (const [uri, title] of live.resources) {
               if (ctx.signal.aborted || items.length >= 20) break;
               if (live.subscriptions.has(uri)) continue;

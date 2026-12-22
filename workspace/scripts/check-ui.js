@@ -40,18 +40,12 @@ try {
     p.on('pageerror', (e) => errors.push(e.message));
     await p.addInitScript(() => localStorage.setItem('jarvos.creature-place', 'composer'));
     let stored = 'Start',
-      last = 100,
-      notify,
       wire,
       limited = false,
       deviceChecks = 0,
       summaryCalls = 0;
     await p.routeWebSocket(/.*/, (ws) => {
       wire = ws;
-      notify = () => {
-        last++;
-        ws.send(JSON.stringify({ type: 'notify', topic: 'journal' }));
-      };
       ws.onMessage((m) => {
         const { type, method, requestId, params } = JSON.parse(m);
         if (type === 'action') {
@@ -73,14 +67,7 @@ try {
         }
         const result =
           {
-            'journal.list': Array.from({ length: 50 }, (_, i) => ({
-              id: (params?.before ? params.before - 1 : last) - i,
-              subject: 'Record' + ((params?.before ? params.before - 1 : last) - i) + 'Z',
-              kind: 'conversation',
-              summary: 'Test',
-              at: '2026-12-19T13:00:00Z',
-            })),
-            'access.current': { id: 'p', onboarded: true, resetRequired: false, canReset: true },
+            'access.current': { onboarded: true, resetRequired: false },
             'account.provider.start':
               params?.provider === 'chatgpt'
                 ? { id: 'test', code: 'TEST-ONLY', url: 'https://auth.openai.com/codex/device' }
@@ -169,7 +156,6 @@ try {
       'skills/tools/catalog',
       'workspace/watchers',
       'memory/user',
-      'memory/journal',
       'memory/decisions',
       'settings',
       'settings/claude',
@@ -394,17 +380,6 @@ try {
         await p.waitForTimeout(1000);
         assert.equal(await t.inputValue(), 'Weitere Eingabe');
         assert.equal(stored, 'Gesendet');
-      }
-      if (route === 'memory/journal') {
-        await p
-          .locator('button:visible')
-          .filter({ hasText: /ältere/i })
-          .first()
-          .click();
-        await p.waitForTimeout(500);
-        notify();
-        await p.waitForTimeout(600);
-        assert.equal((await p.locator('body').innerText()).match(/Record[0-9]+Z/g)?.length, 101);
       }
       if (route === 'settings') {
         await p.keyboard.press('Tab');

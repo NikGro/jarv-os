@@ -18,10 +18,7 @@ import { useI18n } from '@/i18n';
 import { useClient, useRemote } from '@/jarv';
 
 /** Schickt eine Anfrage an `/auth/*` und wirft den Fehlertext des Cores. */
-async function authPost(
-  path: 'setup' | 'login' | 'register' | 'logout',
-  body: object,
-): Promise<void> {
+async function authPost(path: 'setup' | 'login' | 'logout', body: object): Promise<void> {
   const response = await fetch(`/auth/${path}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
@@ -334,7 +331,7 @@ function FactoryReset() {
   );
 }
 
-export function LegacyInstallation({ canReset }: { canReset: boolean }) {
+export function LegacyInstallation() {
   const { t } = useI18n();
   const [error, setError] = useState<string | null>(null);
   return (
@@ -342,14 +339,8 @@ export function LegacyInstallation({ canReset }: { canReset: boolean }) {
       <section className="grid w-full max-w-lg gap-4 rounded-3xl border bg-card p-7 shadow-xl">
         <h1 className="text-xl font-semibold">{t('access.resetRequired')}</h1>
         <p>{t('access.resetRequiredHint')}</p>
-        {canReset ? (
-          <>
-            <p className="text-sm text-muted-foreground">{t('people.reset.hint')}</p>
-            <FactoryReset />
-          </>
-        ) : (
-          <p>{t('access.resetNeedsAdmin')}</p>
-        )}
+        <p className="text-sm text-muted-foreground">{t('people.reset.hint')}</p>
+        <FactoryReset />
         <Button
           variant="secondary"
           className="justify-self-start"

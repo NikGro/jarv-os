@@ -30,7 +30,7 @@ function setup(provider: AgentProvider) {
     approvals: new Approvals({ store, timeZone: () => 'Europe/Berlin' }),
   });
   const conversationId = store.dispatch(
-    { type: 'object.create', kind: 'conversation', data: { kind: 'main', owner: 'anna' } },
+    { type: 'object.create', kind: 'conversation', data: { kind: 'main' } },
     'system',
   ).id;
   const migration = new Migration({
@@ -65,11 +65,11 @@ describe('Umzug', () => {
     };
     const { migration, knowledge, journal, job } = setup(provider);
     const changes: MoveChange[] = [];
-    expect(await migration.run('anna', '# About me\nAnna mag Tee.', true, changes)).toBe(true);
-    expect(knowledge.read('user', 'anna')).toBe('');
+    expect(await migration.run('# About me\nAnna mag Tee.', true, changes)).toBe(true);
+    expect(knowledge.read('user')).toBe('');
     for (const entry of changes) {
-      migration.apply('anna', entry, 'test');
-      migration.apply('anna', entry, 'test');
+      migration.apply(entry, 'test');
+      migration.apply(entry, 'test');
     }
     expect(journal.search('Umzug geplant', 10)).toHaveLength(1);
 
@@ -81,7 +81,7 @@ describe('Umzug', () => {
       'write_skill',
       'write_user_memory',
     ]);
-    expect(knowledge.read('user', 'anna')).toBe('Anna mag Tee.');
+    expect(knowledge.read('user')).toBe('Anna mag Tee.');
     expect(journal.search('Umzug', 10).map((e) => e.subject)).toContain('Umzug geplant');
     expect(job()?.data).toMatchObject({
       type: 'agent',
@@ -100,7 +100,7 @@ describe('Umzug', () => {
       },
     };
     const { migration, job } = setup(provider);
-    await migration.run('anna', 'Notizen', false, []);
+    await migration.run('Notizen', false, []);
     expect(seen[0]?.tools.map((t) => t.name)).not.toContain('add_journal_entry');
     expect(job()?.data).toMatchObject({ state: 'failed', output: 'Kein Kontingent' });
   });
@@ -113,7 +113,7 @@ it('wertet einen leeren Antwortstrom als fehlgeschlagen', async () => {
       yield { type: 'thinking' };
     },
   });
-  expect(await migration.run('anna', 'Text', true, [])).toBe(false);
+  expect(await migration.run('Text', true, [])).toBe(false);
   expect(job()?.data.state).toBe('failed');
   migration.close();
 });

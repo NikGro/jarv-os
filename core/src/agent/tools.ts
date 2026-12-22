@@ -22,7 +22,6 @@ import type { Journal } from '../journal.js';
 import type { Knowledge } from '../knowledge.js';
 import type { Skills } from '../skills.js';
 import type { Store } from '../store.js';
-import { isVisible } from '../visibility.js';
 import { approve } from './approve.js';
 import { defineTool, type AgentTool, type RunContext } from './provider.js';
 
@@ -33,17 +32,13 @@ const RUN = z
   .min(1)
   .max(TRIGGER_RUN_LIMIT)
   .describe(
-    `What happens when the trigger fires: a bash script you design freely, run in your home with the event content (webhook body, new output lines, empty for schedules) in $JARVOS_PAYLOAD. Only \`${PROMPT_COMMAND} "task" ["data"]\` wakes you: it puts the task, written for yourself, as an event in your chat, with the data (default: $JARVOS_PAYLOAD) attached. Call it any number of times or not at all: filter first (\`[ -n "$x" ] || exit 0\`), wait (\`sleep 1200\`, lost on a restart), fetch, compare with state in a file, and only then prompt. For new items from a service you watch for the user (e.g. mail or messages through a skill), call \`${EVENT_COMMAND} ["items"]\` (default: $JARVOS_PAYLOAD) instead: the event watcher checks them against the user's rules and wakes you only for what matters, like for the connected accounts. Its other output stays in the workspace; a non-zero exit shows as the trigger's error. Simplest form: \`${PROMPT_COMMAND} "Give the morning briefing"\`. Test parts with run_command first.`,
+    `What happens when the trigger fires: a bash script you design freely, run in your home with the event content (webhook body, new output lines, empty for schedules) in $JARVOS_PAYLOAD. Only \`${PROMPT_COMMAND} "task" ["data"]\` wakes you: it puts the task, written for yourself, as an event in your chat, with the data (default: $JARVOS_PAYLOAD) attached. Call it any number of times or not at all: filter first (\`[ -n "$x" ] || exit 0\`), wait (\`sleep 1200\`, lost on a restart), fetch, compare with state in a file, and only then prompt. For new items from a service you watch for the user (e.g. mail or messages through a skill), call \`${EVENT_COMMAND} ["items"]\` (default: $JARVOS_PAYLOAD) instead: the event watcher checks them against the user's decisions and wakes you only for what matters, like for the connected accounts. Its other output stays in the workspace; a non-zero exit shows as the trigger's error. Simplest form: \`${PROMPT_COMMAND} "Give the morning briefing"\`. Test parts with run_command first.`,
   );
 
 /** Alles, worauf die Werkzeuge zugreifen. */
 export interface ToolContext {
   compact?: (content: string, limit: number, context: RunContext) => Promise<string>;
-  summarize?: (
-    hits: ReturnType<typeof searchPast>,
-    query: string,
-    owner: string,
-  ) => Promise<string | null>;
+  summarize?: (hits: ReturnType<typeof searchPast>, query: string) => Promise<string | null>;
   store: Store;
   knowledge: Knowledge;
   journal: Journal;
@@ -67,13 +62,10 @@ export function createTools({
 }: ToolContext): AgentTool[] {
   const dispatch = (action: Parameters<Store['dispatch']>[0]): string =>
     store.dispatch(action, 'agent').id;
-  /** Was die Person im Gespräch sehen darf; in Gesprächen für alle ist es alles. */
-  const visible = (object: JarvObject, { person }: RunContext): boolean =>
-    person === null || isVisible(store, object, person);
-  /** Ein Objekt dieser Arten, das die Person sieht; sonst gibt es es für den Agenten nicht. */
-  const find = (id: string, kinds: readonly ObjectKind[], context: RunContext): JarvObject => {
+  /** Ein Objekt dieser Arten; andere gibt es für den Agenten nicht. */
+  const find = (id: string, kinds: readonly ObjectKind[]): JarvObject => {
     const object = store.get(id);
-    if (!object || !kinds.includes(object.kind) || !visible(object, context)) {
+    if (!object || !kinds.includes(object.kind)) {
       throw new Error(`No ${kinds.join(' or ')} with id ${id}`);
     }
     return object;
@@ -101,11 +93,10 @@ export function createTools({
             .optional()
             .describe('Only objects of this kind'),
         },
-        run: ({ kind }, context) => {
+        run: ({ kind }) => {
           const readable = kind ? [kind] : (['task', 'schedule', 'webhook', 'watcher'] as const);
           const objects = readable
             .flatMap((readKind) => store.byKind(readKind))
-            .filter((o) => visible(o, context))
             .map(({ id, kind: k, data }) => ({ id, kind: k, data }));
           return JSON.stringify(objects);
         },
@@ -116,7 +107,7 @@ export function createTools({
           'Show tasks as live, interactive cards below your reply, e.g. when the user asks what is open. Objects you create or change are shown automatically.',
         input: { ids: z.array(z.string()).min(1).max(10) },
         run: ({ ids }, context) => {
-          for (const id of ids) context.attach(find(id, ['task', 'schedule'], context).id);
+          for (const id of ids) context.attach(find(id, ['task', 'schedule']).id);
           return 'Shown';
         },
       }),
@@ -160,7 +151,7 @@ export function createTools({
           const id = dispatch({
             type: 'object.create',
             kind: 'task',
-            data: { ...data, owner: context.person },
+            data: data,
           });
           context.attach(id);
           return `Created task ${id}`;
@@ -178,7 +169,7 @@ export function createTools({
           ),
         },
         run: ({ id, ...changes }, context) => {
-          find(id, ['task'], context);
+          find(id, ['task']);
           dispatch({ type: 'object.update', id, changes });
           context.attach(id);
           return 'Task updated';
@@ -202,13 +193,13 @@ export function createTools({
           run: RUN,
         },
         run: async (data, context) => {
-          if (data.taskId) find(data.taskId, ['task'], context);
+          if (data.taskId) find(data.taskId, ['task']);
           const refused = await approveRun(data.run, context);
           if (refused) return refused;
           const id = dispatch({
             type: 'object.create',
             kind: 'schedule',
-            data: { ...data, owner: context.person },
+            data: data,
           });
           return `Created schedule ${id}`;
         },
@@ -224,7 +215,7 @@ export function createTools({
           enabled: z.boolean().optional(),
         },
         run: async ({ id, ...changes }, context) => {
-          find(id, ['schedule'], context);
+          find(id, ['schedule']);
           const refused = await approveRun(changes.run, context);
           if (refused) return refused;
           dispatch({ type: 'object.update', id, changes });
@@ -245,9 +236,9 @@ export function createTools({
           const id = dispatch({
             type: 'object.create',
             kind: 'webhook',
-            data: { ...data, owner: context.person },
+            data: data,
           });
-          const webhook = find(id, ['webhook'], context) as JarvObject<'webhook'>;
+          const webhook = find(id, ['webhook']) as JarvObject<'webhook'>;
           return `Created webhook ${id}. The other system calls POST /hooks/${id}?key=${webhook.data.key} on the Jarv-OS address. The user can copy the full URL under Triggers; tell them where to put it.`;
         },
       }),
@@ -261,7 +252,7 @@ export function createTools({
           enabled: z.boolean().optional(),
         },
         run: async ({ id, ...changes }, context) => {
-          find(id, ['webhook'], context);
+          find(id, ['webhook']);
           const refused = await approveRun(changes.run, context);
           if (refused) return refused;
           dispatch({ type: 'object.update', id, changes });
@@ -284,7 +275,7 @@ export function createTools({
           const id = dispatch({
             type: 'object.create',
             kind: 'watcher',
-            data: { ...data, owner: context.person },
+            data: data,
           });
           return `Created script trigger ${id}. Check its state with read_objects in a moment.`;
         },
@@ -300,7 +291,7 @@ export function createTools({
           enabled: z.boolean().optional(),
         },
         run: async ({ id, ...changes }, context) => {
-          find(id, ['watcher'], context);
+          find(id, ['watcher']);
           const refused =
             (changes.command && (await approve(approvals, changes.command, context))) ||
             (await approveRun(changes.run, context));
@@ -319,8 +310,8 @@ export function createTools({
         description:
           'Delete a task or a trigger (schedule, webhook, watcher). Only when the user clearly wants it gone or a trigger is no longer needed.',
         input: { id: z.string() },
-        run: ({ id }, context) => {
-          find(id, ['task', 'schedule', 'webhook', 'watcher'], context);
+        run: ({ id }) => {
+          find(id, ['task', 'schedule', 'webhook', 'watcher']);
           dispatch({ type: 'object.delete', id });
           return 'Deleted';
         },
@@ -334,11 +325,10 @@ export function createTools({
           brief: z.string().min(1).max(2000),
         },
         run: ({ title, brief }, context) => {
-          if (!context.person) throw new Error('Projects belong to a person; nobody is talking.');
           const id = dispatch({
             type: 'object.create',
             kind: 'conversation',
-            data: { title, brief, kind: 'project', suggested: true, owner: context.person },
+            data: { title, brief, kind: 'project', suggested: true },
           });
           context.attach(id);
           return `Suggested project ${id}`;
@@ -351,9 +341,8 @@ export function createTools({
         description:
           'In your first conversation with a person (the hatching), tick off a topic of its agenda once you have covered it and saved what you learned. Returns the topics that are still open.',
         input: { topic: HatchingTopic },
-        run: ({ topic }, context) => {
-          if (!context.person) throw new Error('Nobody is talking; there is no hatching.');
-          const open = checkHatchingTopic(store, context.person, topic);
+        run: ({ topic }) => {
+          const open = checkHatchingTopic(store, topic);
           return open.length > 0
             ? `Checked. Still open: ${open.join(', ')}.`
             : 'Everything is covered: close the conversation now.';
@@ -375,39 +364,29 @@ export function createTools({
         },
         run: async ({ area, before, replacement }, context) => {
           if (compact)
-            await knowledge.editWithinLimit(
-              area,
-              replacement,
-              before,
-              context.person,
-              (text, limit) => compact(text, limit, context),
+            await knowledge.editWithinLimit(area, replacement, before, (text, limit) =>
+              compact(text, limit, context),
             );
-          else knowledge.edit(area, replacement, before, context.person);
+          else knowledge.edit(area, replacement, before);
           return 'Memory entry updated';
         },
       }),
       defineTool({
         name: 'write_user_memory',
         description:
-          'Replace the "User" memory of the person you are talking to: the most important facts, preferences, routines, people and places of this person. Every person with an account has their own. It is always in your context and limited to 3000 characters. Rewrite the whole text, keep it dense, never drop facts silently.',
+          'Replace the "User" memory: the most important facts, preferences, routines, people and places of the person. It is always in your context and limited to 3000 characters. Rewrite the whole text, keep it dense, never drop facts silently.',
         input: { content: z.string() },
-        run: ({ content }, context) => {
-          if (!context.person) {
-            throw new Error(
-              'This conversation belongs to nobody in particular; there is no user memory to write.',
-            );
-          }
-          knowledge.write('user', content, context.person);
+        run: ({ content }) => {
+          knowledge.write('user', content);
           return 'User memory saved';
         },
       }),
       defineTool({
         name: 'list_decisions',
         description:
-          'List the current decisions of the person you are talking to. Reuse an existing broad category when it fits.',
+          'List the current decisions of the person. Reuse an existing broad category when it fits.',
         input: {},
-        run: (_, context) =>
-          JSON.stringify(context.person ? knowledge.decisions(context.person) : []),
+        run: () => JSON.stringify(knowledge.decisions()),
       }),
       defineTool({
         name: 'add_decision',
@@ -420,18 +399,18 @@ export function createTools({
           until: z.iso.datetime({ offset: true }).nullable().default(null),
         },
         run: ({ text, category, quote, until }, context) => {
-          if (!context.person || !context.userMessage?.includes(quote))
+          if (!context.userMessage?.includes(quote))
             throw new Error(
               'A decision must be explicitly stated or confirmed in this user message.',
             );
-          knowledge.addDecision(context.person, { text, category, until });
+          knowledge.addDecision({ text, category, until });
           return 'Decision saved';
         },
       }),
       defineTool({
         name: 'write_character',
         description:
-          'Replace your "Character" memory: your personality, tone and how you address people (e.g. formal or informal). It is shared: it applies to everyone in the household, not only the person you are talking to. It is always in your context and limited to 2000 characters. Rewrite the whole text and keep what still applies.',
+          'Replace your "Character" memory: your personality, tone and how you address people (e.g. formal or informal). It is always in your context and limited to 2000 characters. Rewrite the whole text and keep what still applies.',
         input: { content: z.string() },
         run: ({ content }) => {
           knowledge.write('character', content);
@@ -441,21 +420,13 @@ export function createTools({
       defineTool({
         name: 'search_history',
         description:
-          'Search the full text of this person’s conversations, background work and linked journal archive. Returns matching excerpts, times and IDs. Search when the person asks about previous work.',
+          'Full-text search over all past conversations and everything helpers, processes and watchers did, including the archive. Returns matching excerpts with time and IDs. Use it whenever the person refers to something earlier that is not in this conversation.',
         input: { query: z.string().trim().min(1).max(500) },
-        run: async ({ query }, context) => {
-          if (!context.person) return '[]';
-          const hits = searchPast(store, journal, query, context.person);
-          const summary = await summarize?.(hits, query, context.person).catch(() => null);
+        run: async ({ query }) => {
+          const hits = searchPast(store, journal, query);
+          const summary = await summarize?.(hits, query).catch(() => null);
           return JSON.stringify(summary ? { summary, hits } : hits);
         },
-      }),
-      defineTool({
-        name: 'search_journal',
-        description:
-          'Full-text search over the journal: the summaries and full wording of past conversations of everyone in the household, plus what helpers, processes and watchers did. Returns the best matches with their summary, an excerpt around the hit, date and conversation id. Use it whenever the user refers to something earlier that is not in your context, before you say you do not know.',
-        input: { query: z.string().min(1).describe('Words that must all appear') },
-        run: ({ query }) => JSON.stringify(journal.search(query)),
       }),
       defineTool({
         name: 'read_skill',
@@ -478,7 +449,7 @@ export function createTools({
       defineTool({
         name: 'write_skill',
         description:
-          'Create or improve a skill: reusable instructions for a recurring task, in the open Agent Skills format. Write one when you worked out how to do something that will come up again, or when the user teaches you a procedure; improve it when you learn a pitfall. The description says when to use it (it is all you see until you read the skill); the instructions say how, step by step, with pitfalls. Replaces the instructions of an existing skill, so rewrite them completely. Skills are shared by everyone in the household; nothing personal goes into them.',
+          'Create or improve a skill: reusable instructions for a recurring task, in the open Agent Skills format. Write one when you worked out how to do something that will come up again, or when the user teaches you a procedure; improve it when you learn a pitfall. The description says when to use it (it is all you see until you read the skill); the instructions say how, step by step, with pitfalls. Replaces the instructions of an existing skill, so rewrite them completely. Nothing personal goes into them.',
         input: {
           name: SkillName.describe('lowercase-with-hyphens, e.g. "report-meter-reading"'),
           description: SkillDescription.describe(

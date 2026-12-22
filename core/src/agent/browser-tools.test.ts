@@ -42,11 +42,11 @@ describe.skipIf(!existsSync(chromium))('Browser-Werkzeuge', () => {
     );
     const store = new Store(':memory:');
     const vault = new Vault({ dir: join(root, 'geheim'), store });
-    vault.save('anna', {
+    vault.save({
       name: 'Konto',
       fields: [{ label: 'password', secret: true, value: 'sehr-geheim' }],
     });
-    const context = { person: 'anna', conversationId: 'c1' } as RunContext;
+    const context = { conversationId: 'c1' } as RunContext;
     const tool = (name: string) => {
       const found = createBrowserTools(workspace, vault).find((t) => t.name === name);
       if (!found) throw new Error(name);

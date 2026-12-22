@@ -6,7 +6,6 @@ import {
   type JournalEntry,
   type JournalKind,
 } from '@jarvos/schema';
-import { Emitter } from './emitter.js';
 
 export interface NewJournalEntry {
   kind: JournalKind;
@@ -91,16 +90,14 @@ function toFtsQuery(query: string): string {
 }
 
 /**
- * Die gemeinsame Chronik des Haushalts: kurze Zusammenfassungen der Gespräche aller Personen
- * und was Helfer, Prozesse und Wächter getan haben. Nur das System schreibt hinein. Die
- * jüngsten Einträge bilden das Lagebild im Prompt; die Volltextsuche geht auch über den
- * vollen Text hinter jeder Zusammenfassung.
+ * Das Archiv hinter der Suche: kurze Zusammenfassungen der Gespräche und was Helfer,
+ * Prozesse und Wächter getan haben, auch wenn das Gespräch oder der Auftrag längst weg ist.
+ * Nur das System schreibt hinein. Die Volltextsuche geht auch über den vollen Text hinter
+ * jeder Zusammenfassung.
  */
 export class Journal {
   readonly #db: DatabaseSync;
   readonly #now: () => Date;
-  /** Meldet jeden neuen Eintrag. */
-  readonly changes = new Emitter();
 
   constructor(path: string, now: () => Date = () => new Date()) {
     this.#db = new DatabaseSync(path);
@@ -148,7 +145,6 @@ export class Journal {
         row.summary,
         (entry.detail ?? '').trim().slice(0, JOURNAL_TEXT_LIMIT),
       );
-    this.changes.emit();
     return toEntry({ rowid: Number(lastInsertRowid), ...row });
   }
 

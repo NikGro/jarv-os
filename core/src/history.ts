@@ -56,7 +56,7 @@ export function initializeHistory(db: DatabaseSync): void {
   }
 }
 
-export function searchHistory(db: DatabaseSync, query: string, accountId: string): HistoryHit[] {
+export function searchHistory(db: DatabaseSync, query: string): HistoryHit[] {
   const terms = query.trim().split(/\s+/).filter(Boolean).slice(0, 20);
   if (!terms.length) return [];
   const phrases = terms.map((term) => '"' + term.replaceAll('"', '""') + '"').join(' ');
@@ -70,19 +70,17 @@ export function searchHistory(db: DatabaseSync, query: string, accountId: string
        JOIN objects item ON item.id=k.object_id
        JOIN objects thread ON thread.id=json_extract(item.data,'$.conversationId')
        WHERE history_search MATCH ? AND thread.kind='conversation'
-         AND (json_extract(thread.data,'$.owner') IS NULL OR json_extract(thread.data,'$.owner')=?)
        ORDER BY rank, item.created_at DESC LIMIT 40`,
     )
-    .all(phrases, accountId) as unknown as HistoryHit[];
+    .all(phrases) as unknown as HistoryHit[];
 }
 
-export function recentActivity(db: DatabaseSync, accountId: string | null): string[] {
+export function recentActivity(db: DatabaseSync): string[] {
   const rows = db
     .prepare(
       `WITH conversations AS (
          SELECT id, created_at, json_extract(data,'$.title') AS title
          FROM objects WHERE kind='conversation'
-           AND (json_extract(data,'$.owner') IS NULL OR json_extract(data,'$.owner')=?)
        )
        SELECT title, 'conversation' AS kind, COALESCE((
          SELECT created_at FROM objects WHERE kind='message'
@@ -95,7 +93,7 @@ export function recentActivity(db: DatabaseSync, accountId: string | null): stri
        WHERE job.kind='job'
        ORDER BY at DESC LIMIT 10`,
     )
-    .all(accountId) as { title: string | null; kind: string; at: string }[];
+    .all() as { title: string | null; kind: string; at: string }[];
   return rows.map(
     ({ title, kind, at }) => `- ${at.slice(0, 16).replace('T', ' ')} ${kind}: ${title || 'Chat'}`,
   );

@@ -1,9 +1,9 @@
-import type { Gesture, ClientObject, ObjectData, ClientObjectMap } from '@jarvos/schema';
+import type { Gesture, JarvObject, ObjectData, ObjectMap } from '@jarvos/schema';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GESTURE_MS, GestureQueue } from '@/creature/gesture';
 
-function replies(...gestures: Gesture[][]): ClientObjectMap {
-  const map: ClientObjectMap = {};
+function replies(...gestures: Gesture[][]): ObjectMap {
+  const map: ObjectMap = {};
   gestures.forEach((list, i) => {
     const id = `m${String(i)}`;
     map[id] = {
@@ -19,7 +19,7 @@ function replies(...gestures: Gesture[][]): ClientObjectMap {
         status: 'streaming',
         gestures: list,
       } as ObjectData<'message'>,
-    } satisfies ClientObject<'message'>;
+    } satisfies JarvObject<'message'>;
   });
   return map;
 }

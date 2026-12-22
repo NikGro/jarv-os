@@ -65,7 +65,7 @@ describe('Verbindungen', () => {
     const { connectors, list, news, dir } = setup();
     const mails = [{ id: 'm1', at: 1000 }];
     googleApi(mails);
-    const url = new URL(connectors.startGoogle('anna', 'https://jarv.example.org'));
+    const url = new URL(connectors.startGoogle('https://jarv.example.org'));
     expect(url.searchParams.get('redirect_uri')).toBe(
       'https://jarv.example.org/connect/google/callback',
     );
@@ -73,7 +73,6 @@ describe('Verbindungen', () => {
 
     const connector = await connectors.finishGoogle(state, 'code');
     expect(connector.data).toMatchObject({
-      owner: 'anna',
       provider: 'google',
       account: 'anna@example.org',
       services: ['mail', 'calendar', 'tasks'],
@@ -94,9 +93,7 @@ describe('Verbindungen', () => {
   it('nimmt eine Rückleitung nur einmal und nicht nach Ablauf an', async () => {
     const { connectors, later } = setup();
     googleApi([]);
-    const state = new URL(connectors.startGoogle('anna', 'http://jarv.local')).searchParams.get(
-      'state',
-    );
+    const state = new URL(connectors.startGoogle('http://jarv.local')).searchParams.get('state');
     await expect(connectors.finishGoogle('falsch', 'code')).rejects.toThrow('abgelaufen');
     later(11 * 60_000);
     await expect(connectors.finishGoogle(state ?? '', 'code')).rejects.toThrow('abgelaufen');
@@ -106,7 +103,7 @@ describe('Verbindungen', () => {
     const { connectors, list, later } = setup();
     googleApi([]);
     const state =
-      new URL(connectors.startGoogle('anna', 'http://jarv.local')).searchParams.get('state') ?? '';
+      new URL(connectors.startGoogle('http://jarv.local')).searchParams.get('state') ?? '';
     await connectors.finishGoogle(state, 'code');
     await connectors.poll();
 
@@ -122,18 +119,14 @@ describe('Verbindungen', () => {
     expect(seen[0]?.body).toContain('grant_type=refresh_token');
   });
 
-  it('gibt Konten nur ihrer Person und entfernt sie mit den Zugangsdaten', async () => {
+  it('entfernt Konten mit den Zugangsdaten', async () => {
     const { connectors, list, dir } = setup();
     googleApi([]);
     const state =
-      new URL(connectors.startGoogle('anna', 'http://jarv.local')).searchParams.get('state') ?? '';
+      new URL(connectors.startGoogle('http://jarv.local')).searchParams.get('state') ?? '';
     const connector = await connectors.finishGoogle(state, 'code');
-    expect(connectors.services('anna', 'mail')).toHaveLength(1);
-    expect(connectors.services('ben', 'mail')).toHaveLength(0);
-    expect(() => {
-      connectors.remove('ben', connector.id);
-    }).toThrow();
-    connectors.remove('anna', connector.id);
+    expect(connectors.services('mail')).toHaveLength(1);
+    connectors.remove(connector.id);
     expect(list()).toHaveLength(0);
     expect(readFileSync(join(dir, 'konnektoren.json'), 'utf8')).toBe('{}');
   });
@@ -153,8 +146,7 @@ it('verliert bei Kalenderfehlern keine bereits abgeholten Mails', async () => {
   let outage = false;
   googleApi(mails, () => outage);
   const state =
-    new URL(connectors.startGoogle('anna', 'https://jarv.example.org')).searchParams.get('state') ??
-    '';
+    new URL(connectors.startGoogle('https://jarv.example.org')).searchParams.get('state') ?? '';
   await connectors.finishGoogle(state, 'code');
   await vi.waitFor(() => {
     expect(list()[0]?.data.lastSyncAt).not.toBeNull();

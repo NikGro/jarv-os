@@ -10,28 +10,27 @@ function setup() {
 }
 
 describe('Projekte', () => {
-  it('listet nur angenommene Projekte der Person', () => {
+  it('listet nur angenommene Projekte', () => {
     const { store, create } = setup();
-    create('conversation', { kind: 'main', owner: 'anna' });
-    const umzug = create('conversation', { kind: 'project', title: 'Umzug', owner: 'anna' });
-    create('conversation', { kind: 'project', title: 'Vorschlag', owner: 'anna', suggested: true });
-    create('conversation', { kind: 'project', title: 'Fremd', owner: 'ben' });
-    expect(projectsOf(store, 'anna').map((p) => p.id)).toEqual([umzug]);
+    create('conversation', { kind: 'main' });
+    const umzug = create('conversation', { kind: 'project', title: 'Umzug' });
+    create('conversation', { kind: 'project', title: 'Vorschlag', suggested: true });
+    expect(projectsOf(store).map((p) => p.id)).toEqual([umzug]);
   });
 
   it('erkennt Projekte, in denen eine Woche niemand geschrieben hat', () => {
     const { store, create } = setup();
-    const umzug = create('conversation', { kind: 'project', title: 'Umzug', owner: 'anna' });
+    const umzug = create('conversation', { kind: 'project', title: 'Umzug' });
     create('message', { conversationId: umzug, role: 'user', text: 'Kartons zählen' });
     const soon = new Date(Date.now() + 24 * 60 * 60 * 1000);
     const later = new Date(Date.now() + 8 * 24 * 60 * 60 * 1000);
-    expect(idleProjects(store, 'anna', soon)).toEqual([]);
-    expect(idleProjects(store, 'anna', later).map((p) => p.id)).toEqual([umzug]);
+    expect(idleProjects(store, soon)).toEqual([]);
+    expect(idleProjects(store, later).map((p) => p.id)).toEqual([umzug]);
   });
 
   it('zeigt Projekten die letzten Nachrichten aus dem Chat', () => {
     const { store, create } = setup();
-    const main = create('conversation', { kind: 'main', owner: 'anna' });
+    const main = create('conversation', { kind: 'main' });
     create('message', { conversationId: main, role: 'user', text: 'Der Umzug ist im April.' });
     create('message', { conversationId: main, role: 'agent', text: 'Notiert.' });
     const mainConversation = store.byKind('conversation').find((c) => c.id === main);

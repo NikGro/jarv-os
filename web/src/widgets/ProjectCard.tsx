@@ -1,4 +1,4 @@
-import type { ClientObject } from '@jarvos/schema';
+import type { JarvObject } from '@jarvos/schema';
 import { ArrowRight, MessagesSquare } from 'lucide-react';
 import { ErrorNote } from '@/components/error-note';
 import { Button } from '@/components/ui/button';
@@ -10,7 +10,7 @@ import { useAction } from '@/useAction';
  * Ein Projekt unter einer Antwort. Schlägt der Agent es vor, entscheidet die Person:
  * öffnen (es erscheint in der Liste) oder ablehnen (es verschwindet).
  */
-export function ProjectCard({ conversation }: { conversation: ClientObject<'conversation'> }) {
+export function ProjectCard({ conversation }: { conversation: JarvObject<'conversation'> }) {
   const { t } = useI18n();
   const { run, error } = useAction();
   const { id, data } = conversation;

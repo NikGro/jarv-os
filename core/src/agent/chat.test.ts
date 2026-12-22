@@ -87,7 +87,7 @@ function setup(
     tools: createTools(context),
     flushIntervalMs,
   });
-  const conversationId = chat.ensureMain('anna');
+  const conversationId = chat.ensureMain();
   const send = async (text: string) => {
     store.dispatch(
       { type: 'object.create', kind: 'message', data: { conversationId, role: 'user', text } },
@@ -270,29 +270,19 @@ describe('ChatService', () => {
     });
     await send('Erinner mich an den Zählerstand');
     const task = Object.values(store.objects).find((o) => o.kind === 'task');
-    // Aufgabe und Gedächtnis gehören der Person, der das Gespräch gehört
-    expect(task?.data).toMatchObject({
-      title: 'Zählerstand melden',
-      owner: 'anna',
-    });
-    expect(knowledge.read('user', 'anna')).toBe('Wohnt zur Miete.');
+    expect(task?.data).toMatchObject({ title: 'Zählerstand melden' });
+    expect(knowledge.read('user')).toBe('Wohnt zur Miete.');
     expect(knowledge.read('character')).toBe('Siezt alle.');
   });
 
-  it('zeigt Titel aus der eigenen jüngsten Aktivität im Prompt', async () => {
+  it('zeigt Titel aus der jüngsten Aktivität im Prompt', async () => {
     const { send, store, provider } = setup(() => [{ type: 'done', sessionId: 's' }]);
-    for (const [owner, title] of [
-      ['anna', 'Steuer'],
-      ['ben', 'Privates Projekt'],
-    ] as const) {
-      store.dispatch(
-        { type: 'object.create', kind: 'conversation', data: { owner, title } },
-        'user',
-      );
-    }
+    store.dispatch(
+      { type: 'object.create', kind: 'conversation', data: { title: 'Steuer' } },
+      'user',
+    );
     await send('Danke');
     expect(provider.runs[0]?.systemPrompt).toContain('conversation: Steuer');
-    expect(provider.runs[0]?.systemPrompt).not.toContain('Privates Projekt');
   });
 
   it('meldet fehlenden Zugang als eigenen Fehler', async () => {
@@ -326,7 +316,7 @@ describe('ChatService', () => {
   it('benennt ein neues Projekt nach der ersten Nachricht, den Chat nie', async () => {
     const { store, conversationId, chat } = setup(() => [{ type: 'done', sessionId: 's' }]);
     const project = store.dispatch(
-      { type: 'object.create', kind: 'conversation', data: { owner: 'anna' } },
+      { type: 'object.create', kind: 'conversation', data: {} },
       'user',
     ).id;
     const text =
@@ -363,21 +353,18 @@ describe('ChatService', () => {
       title: 'Umzug',
       brief: 'Umzug nach Hamburg im März.',
       suggested: true,
-      owner: 'anna',
     });
     expect(messages().find((m) => m.role === 'agent')?.attachments).toEqual([
       { id: project?.id, at: 0 },
     ]);
   });
 
-  it('macht das zuletzt benutzte Gespräch einer Person zu ihrem Hauptchat', async () => {
-    const { store, chat } = setup(() => [{ type: 'done', sessionId: 's' }]);
+  it('macht das zuletzt benutzte Gespräch zum Hauptchat, wenn er fehlt', async () => {
+    const { store, chat, conversationId } = setup(() => [{ type: 'done', sessionId: 's' }]);
+    store.dispatch({ type: 'object.delete', id: conversationId }, 'system');
     const [older, newer] = ['Alt', 'Neu'].map(
       (title) =>
-        store.dispatch(
-          { type: 'object.create', kind: 'conversation', data: { title, owner: 'ben' } },
-          'user',
-        ).id,
+        store.dispatch({ type: 'object.create', kind: 'conversation', data: { title } }, 'user').id,
     );
     store.dispatch(
       {
@@ -388,9 +375,9 @@ describe('ChatService', () => {
       'user',
     );
     await chat.idle();
-    expect(chat.ensureMain('ben')).toBe(older);
+    expect(chat.ensureMain()).toBe(older);
     expect(store.get(newer ?? '')?.data).toMatchObject({ kind: 'project' });
-    expect(chat.ensureMain('ben')).toBe(older);
+    expect(chat.ensureMain()).toBe(older);
   });
 
   it('trennt eine frühe Begrüßung vom Ergebnis, nicht die Textfragmente', async () => {
@@ -557,7 +544,7 @@ describe('ChatService', () => {
 it('meldet den Widerspruch einer Auslöserentscheidung auch nach Neustart nur einmal', async () => {
   const { TriggerConflicts } = await import('./trigger-conflicts.js');
   const { knowledge, emit, messages, provider } = setup(() => [{ type: 'done', sessionId: 'a' }]);
-  knowledge.addDecision('anna', { category: 'Post', text: 'Keine Post', until: null });
+  knowledge.addDecision({ category: 'Post', text: 'Keine Post', until: null });
   await emit('Post prüfen');
   const event = messages()[0];
   const context = provider.runs[0]?.context;
@@ -565,7 +552,7 @@ it('meldet den Widerspruch einer Auslöserentscheidung auch nach Neustart nur ei
   const dir = mkdtempSync(join(tmpdir(), 'conflict-test-'));
   const notes: string[] = [];
   for (let i = 0; i < 2; i++) {
-    const tool = new TriggerConflicts(dir, knowledge).tool(event, 'anna', (text) => {
+    const tool = new TriggerConflicts(dir, knowledge).tool(event, (text) => {
       notes.push(text);
     })[0];
     if (!tool) throw new Error();
