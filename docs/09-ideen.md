@@ -6,6 +6,7 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. **Jet
 
 - **Stimmen anhören:** Es gibt nur noch „Warm“ und „Klar“, beide aus den natürlichsten Piper-Modellen. Ob sie freundlich genug klingen, muss ein Mensch entscheiden; sonst eine andere Sprachausgabe suchen.
 - **ChatGPT und Gemini mit echten Konten erproben:** Die Anmeldung und die Läufe sind bisher nur mit nachgestellten Antworten getestet.
+- **Fortschritt bei Updates:** Beim Installieren zeigt Einstellungen → Updates einen Fortschrittsbalken und die geschätzte Restzeit, vom Laden bis zum Neustart.
 - **iPhone-App auf einem echten iPhone erproben:** Installieren über SideStore, zuhause und unterwegs. Der Tunnel ist bisher nur auf einem Mac gegen Core und Projekt-Server geprüft.
 
 ## Zukunft
