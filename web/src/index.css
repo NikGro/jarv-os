@@ -71,17 +71,12 @@
     @apply h-(--app-height);
   }
 
-  /*
-   * Haftet oben, deckt, ist nicht höher als dieser Bereich und hat ganz oben keinen eigenen
-   * Weichzeichner (dafür liegt ::after davor): Sonst legt iOS über den oberen Rand seinen eigenen,
-   * auch über Symbole und Wesen. Die Ansichten darin sind so hoch wie die App.
-   */
   #root {
-    @apply sticky top-0 isolate h-dvh bg-background;
+    @apply relative isolate h-(--app-height) bg-background;
   }
   #root::before {
     content: '';
-    @apply pointer-events-none absolute inset-x-0 top-0 -z-10 h-(--app-height);
+    @apply pointer-events-none absolute inset-0 -z-10;
     background-image: radial-gradient(
       70rem 40rem at 70% -20%,
       var(--background-glow),
@@ -89,16 +84,24 @@
     );
   }
 
-  #root::after,
-  [data-slot='sheet-header']::after {
-    content: '';
-    @apply pointer-events-none absolute inset-x-0 top-0 z-60 h-[max(0.75rem,calc(var(--status-bar)*1.15))];
+  /*
+   * Unsichtbarer Streifen über der Statusleiste. Ohne ihn legt iOS über den oberen Rand der
+   * installierten App einen Weichzeichner, auch über Symbole und Wesen. iOS erkennt nur ein
+   * eigenes, fest verankertes Element mit deckender Hintergrundfarbe an, höher als 10 px und
+   * kleiner als der Bildschirm. Auf Text beschnitten, wird die Farbe nie gezeichnet.
+   */
+  #top-edge {
+    @apply pointer-events-none fixed inset-x-0 top-0 z-60 h-[max(0.75rem,calc(var(--status-bar)*1.15))];
+    background-color: var(--background);
+    background-clip: text;
   }
 
   /* iOS schreibt die Uhrzeit über der App immer weiß; im hellen Modus hält ein Schatten sie lesbar. */
-  html:where([data-mode='light']) :is(#root, [data-slot='sheet-header'])::after {
-    background: linear-gradient(rgb(0 0 0 / 45%), transparent) no-repeat;
+  html:where([data-mode='light']) #top-edge {
+    background-image: linear-gradient(rgb(0 0 0 / 45%), transparent), none;
+    background-clip: border-box, text;
     background-size: 100% calc(var(--status-bar) * 1.15);
+    background-repeat: no-repeat;
   }
 
   /* Die Seite selbst lässt sich weder zoomen noch verschieben, nur ihre Bereiche scrollen. */

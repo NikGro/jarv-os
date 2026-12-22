@@ -1,2 +1,1 @@
-- Eine zu große Anfrage blockiert die Verbindung nicht mehr; vorher blieb danach manches ohne Antwort.
-- Am Bildschirm des Geräts steht nur noch die Adresse, ohne Meldungen des Systems.
+- In der installierten App auf dem iPhone sind Symbole und Wesen am oberen Rand wieder scharf.
