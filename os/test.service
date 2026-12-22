@@ -24,7 +24,7 @@ ExecStart=sh -exc 'for name in jarvos workspace whisper piper; do podman ps --fo
 ExecStart=curl -fsS http://127.0.0.1/auth/status
 ExecStart=podman exec jarvos node -e "fetch('http://workspace:7070/health').then((r) => process.exit(r.ok ? 0 : 1))"
 # Jeder Dienst läuft mit dem Image dieser Version, ältere sind aufgeräumt.
-ExecStart=sh -exc '. /etc/os-release; jq -r ".images[].ref" "/var/lib/jarvos/system/active/$$IMAGE_VERSION.json" | while read -r ref; do podman ps -q --filter "ancestor=$$ref" | grep -q .; done; podman images'
+ExecStart=sh -exc '. /etc/os-release; jq -r ".images[].ref" "/var/lib/jarvos/system/active/$$IMAGE_VERSION.json" | while read -r ref; do id=$$(podman image inspect -f "{{.Id}}" "$$ref"); podman ps --no-trunc --format "{{.ImageID}}" | grep -q "$$id"; done; podman images'
 # Der Core liest den Zustand des Systems und kann Aufträge ablegen, mehr nicht.
 ExecStart=podman exec jarvos sh -exc 'cat /run/jarvos-system/status/status.json; touch /run/jarvos-system/requests/check; ! touch /run/jarvos-system/status/x'
 # Zweiter Systemplatz und Datenpartition sind angelegt.
