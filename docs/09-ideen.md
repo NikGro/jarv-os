@@ -42,6 +42,8 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. **Jet
 - **Zeitangaben bei Auslösern einheitlich:** Für denselben Takt steht einmal „Alle 60 Minuten“ (Art „Im Abstand“) und einmal „Jede Stunde“ (Cron, beschrieben von `cronstrue`; `describeRepeat` in `web/src/views/Triggers.tsx`). Gleiches heißt überall gleich: volle Stunden als „Jede Stunde“ oder „Alle 2 Stunden“, volle Tage entsprechend, sonst Minuten. Der Takt gehört nur in die zweite Zeile: Der Agent schreibt ihn nicht mehr in den Namen („… (stündlich)“, „… (alle 30 min)“), auch nicht beim Import, und kürzt vorhandene Namen.
 - **Terminal bedienen wie ein Terminal:** Die Ansicht folgt neuer Ausgabe von selbst. Scrollt man nach oben, bleibt sie stehen, und ein Knopf führt zurück ans Ende. **Leeren** blendet alles Bisherige aus; das betrifft nur die Ansicht der Person auf diesem Gerät, der Verlauf des Agenten bleibt, und „Alles wieder zeigen“ holt ihn zurück. Dazu Kopieren von Befehl und Ausgabe, Suche im Verlauf und Umbrechen langer Zeilen an oder aus. Die Bedienung sitzt in einer schmalen, ruhigen Leiste. Eingeben kann man weiterhin nichts, alles läuft über den Agenten.
 - **Übersicht der Gespräche ruhiger:** Suche, Chat und Projekte wirken heute wie drei verschiedene Bausteine: ein Feld mit Rand, eine kräftig umrandete Fläche in der Farbe des Wesens und loser Text. Künftig sind es schlichte Zeilen in einer Flucht, mit gleichen Abständen und ohne Rahmen. Das aktive Gespräch bekommt nur eine zarte Fläche, Farbe trägt höchstens sein Icon. Die Suche ist flacher und zurückhaltender. Ohne Projekte steht statt des Hinweistexts eine einzelne Zeile „Neues Projekt“. Das gilt auch für die Seitenleiste am großen Bildschirm. Die genaue Gestaltung ist offen.
+- **iPhone-App, Oberfläche liegt auf dem iPhone:** Die App lädt die Oberfläche nicht mehr bei jedem Öffnen über die Verbindung, sondern startet sofort aus einer lokalen Kopie und holt nur die Inhalte. Die Kopie stammt vom Gerät und wird nach jedem System-Update im Hintergrund erneuert. So bleibt es bei einer Oberfläche für alles, und App und System passen weiter zusammen. Ohne Verbindung zeigt sie den zuletzt geladenen Chat, lesbar und klar als „nicht verbunden“ gekennzeichnet; diese Inhalte liegen geschützt auf dem iPhone und verschwinden beim Entkoppeln. Anmeldung und Einstellungen überstehen den Umstieg. Gehört zusammen mit „Verbindungsaufbau zeigen“ umgesetzt.
+- **iPhone-App, Liquid Glass an sinnvollen Stellen:** Die Menüleiste unten wird die native von iOS, ab iOS 26 von selbst mit Liquid Glass und gleitender Auswahl. Damit bleibt sie auch bei offener Tastatur unten. Dazu Glas nur für das, was über dem Inhalt schwebt: die beiden Knöpfe im Chatkopf und der Knopf „ans Ende“. Chat, Karten, Formulare und das Wesen bleiben die Web-Oberfläche. Ältere iOS-Versionen bekommen die normale Leiste des Systems. Im Browser gilt weiter die eigene Menüleiste mit gleitender Auswahl.
 
 ## Zukunft
 
@@ -66,7 +68,7 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. **Jet
 
 ### Apps
 
-- **Mehr Natives in der iPhone-App:** Widgets, Live Activities, Teilen-Menü und Navigation mit Liquid-Glass-Elementen.
+- **Mehr Natives in der iPhone-App:** Widgets, Live Activities und Teilen-Menü.
 - **Android-App** als dieselbe Hülle um die Web-GUI.
 
 ### Verbindungen
