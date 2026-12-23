@@ -52,7 +52,7 @@ struct TunnelTest {
 
         NSLog("Die ganze Oberfläche, so wie die Web-Ansicht sie lädt")
         let page = try await String(decoding: URLSession.shared.data(from: Tunnel.origin).0, as: UTF8.self)
-        let files = page.matches(of: /"(\/assets\/[^"]+)"/).map { String($0.1) }
+        let files = page.matches(of: #/"(/assets/[^"]+)"/#).map { String($0.1) }
         precondition(files.count > 3, page)
         try await withThrowingTaskGroup(of: Void.self) { group in
             for file in files {
