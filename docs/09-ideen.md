@@ -24,6 +24,7 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. **Jet
 - **Nachrichten während der Arbeit:** Schickt man eine Nachricht, während Jarv arbeitet, geht sie in Wartestellung: Sie steht sichtbar als „wartet“ über dem Eingabefeld und folgt von selbst, sobald er fertig ist. Bis dahin lässt sie sich ändern oder zurücknehmen. Ein Knopf **Sofort einschieben** gibt sie ihm gleich mit in die laufende Arbeit, ohne sie abzubrechen. Bei Anbietern, die das nicht können, hält er an und macht mit der Nachricht weiter. Mehrere wartende Nachrichten gehen in ihrer Reihenfolge zusammen auf den Weg; sie überstehen einen Neustart und sind auf allen Geräten gleich.
 - **Laufendes steht im Chat immer unten:** Die laufende Antwort mit ihren Werkzeugen, offenen Formularen (Tresor), Freigaben und Rückfragen bleibt das Letzte im Verlauf, auch wenn die Person inzwischen etwas schreibt. Erst wenn sie abgeschlossen ist, bekommt sie ihren festen Platz. Das gehört zu den Nachrichten in Wartestellung.
 - **Fehler: Rückfrage bei offenem Tresor-Formular hängt Jarv auf.** Fragt jemand vor dem Ausfüllen „Wo finde ich den Token?“, blockieren sich beide: Der Lauf wartet auf das Formular (`Vault.request`, bis zu 15 Minuten), die Nachricht wartet in der Schlange auf das Ende des Laufs (`#enqueue` in `core/src/agent/chat.ts`). Die Nachricht soll sofort bei Jarv ankommen, er antwortet, und das Formular bleibt offen und ausfüllbar. Am saubersten wartet der Lauf gar nicht erst: Jarv zeigt das Formular und beendet seine Antwort, das Ausfüllen weckt ihn als Ereignis und er macht weiter. Damit entfällt auch die Frist von 15 Minuten. Dasselbe gilt für Freigaben, soweit der angehaltene Befehl das zulässt. Ein Test stellt genau diesen Ablauf nach, samt späterem Ausfüllen.
+- **iPhone-App, Mitteilung bei neuer Nachricht:** Hat Jarv etwas geschrieben, während die App nicht offen ist, meldet sie es mit seinem Namen und einem kurzen Text; ein Tipp öffnet die Stelle im Chat. Das gilt für fertige Antworten und für alles, womit er sich von selbst meldet. **Ohne Apple-Entwicklerkonto** geht das nur mit lokalen Mitteilungen: kurz nach dem Verlassen der App, solange iOS sie noch laufen lässt, danach nur, wenn iOS den Hintergrundabruf zulässt, also verzögert und ohne Zusage. **Sofort und zuverlässig** geht es nur über Apple-Pushes; dafür braucht es ein bezahltes Entwicklerkonto und den Projekt-Server als Absender, der nur „neue Nachricht“ ohne Inhalt schickt. Vorher entscheiden, ob die einfache Fassung reicht.
 
 ## Zukunft
 
@@ -48,7 +49,7 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. **Jet
 
 ### Apps
 
-- **Mehr Natives in der iPhone-App:** Mitteilungen (ohne Apple-Pushes nur über den Hintergrundabruf), Widgets, Live Activities, Teilen-Menü und Navigation mit Liquid-Glass-Elementen.
+- **Mehr Natives in der iPhone-App:** Widgets, Live Activities, Teilen-Menü und Navigation mit Liquid-Glass-Elementen.
 - **Android-App** als dieselbe Hülle um die Web-GUI.
 
 ### Verbindungen
