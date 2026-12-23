@@ -1,8 +1,9 @@
 #!/bin/sh
 # Startet die App im Simulator so, wie sie nach dem Installieren startet: einmal ohne Gerät, mit
 # Bildern hell und dunkel in ios/build/start, und einmal gekoppelt mit einem echten Core, bis dessen
-# Oberfläche steht, und noch einmal mit Berührungen (Tests/StartTest.swift). Läuft nach ios/build.sh, das das Xcode-Projekt erzeugt. SIMULATOR_XCODE nennt das
-# Xcode, dessen Simulator das neueste iOS mitbringt; gebaut wird mit dem der Veröffentlichung.
+# Oberfläche steht. Danach wird die gekoppelte App auch berührt (Tests/StartTest.swift). Läuft nach
+# ios/build.sh, das das Xcode-Projekt erzeugt. SIMULATOR_XCODE nennt das Xcode, dessen Simulator das
+# neueste iOS mitbringt; gebaut wird mit dem der Veröffentlichung.
 set -eu
 cd "$(dirname "$0")"
 JARVOS_DATA_DIR=$(mktemp -d)
