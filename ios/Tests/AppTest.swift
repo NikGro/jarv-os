@@ -1,7 +1,7 @@
 import XCTest
 
 /// Bedient die App im Simulator wie eine Person: koppeln, anmelden, schreiben, weggehen und über
-/// eine Mitteilung zurückkommen. ios/start.sh stellt das Gerät dafür bereit.
+/// eine Mitteilung zurückkommen. ios/use.sh stellt das Gerät dafür bereit.
 final class AppTest: XCTestCase {
     private let app = XCUIApplication()
     private let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")

@@ -1,5 +1,5 @@
 /**
- * Ein eingerichtetes Jarv-OS für den Test der App (ios/start.sh): `setup` legt Konto und Gespräch
+ * Ein eingerichtetes Jarv-OS für den Test der App (ios/start.sh, ios/use.sh): `setup` legt Konto und Gespräch
  * an, `link` nennt den Kopplungs-Link, `run` startet den Core und schreibt alle paar Sekunden als Jarv.
  */
 import { join } from 'node:path';
