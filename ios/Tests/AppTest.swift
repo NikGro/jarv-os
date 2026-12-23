@@ -33,6 +33,7 @@ final class AppTest: XCTestCase {
         XCTAssert(user.waitForExistence(timeout: Self.patience))
         user.tap()
         user.typeText("anna")
+        XCTAssertEqual(user.value as? String, "anna")
         let password = app.webViews.secureTextFields["Passwort"]
         password.tap()
         password.typeText("richtig-geheim\n")

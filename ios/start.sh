@@ -15,6 +15,8 @@ xcodebuild -quiet -project JarvOS.xcodeproj -scheme JarvOS -configuration Releas
 # Sonst bliebe die Tastatur auf dem Bildschirm aus.
 defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
 xcrun simctl bootstatus "$phone" -b
+# Ohne Grafikkarte rechnet der Prozessor das Wesen; in Bewegung legt es die CI lahm.
+xcrun simctl spawn "$phone" defaults write com.apple.Accessibility ReduceMotionEnabled -bool true
 trap 'xcrun simctl shutdown "$phone"; kill $core 2>/dev/null || true' EXIT
 core=''
 xcrun simctl install "$phone" build/simulator/Build/Products/Release-iphonesimulator/JarvOS.app

@@ -9,7 +9,7 @@ type AppMessage =
 
 declare global {
   interface Window {
-    /** Setzt die iPhone-App (`ios/Sources/WebView.swift`), bevor die Seite lädt. */
+    /** Setzt die iPhone-App (`ios/Sources/Page.swift`), bevor die Seite lädt. */
     jarvApp?: { version: string };
     /** Nimmt in der App Bitten der Oberfläche entgegen. */
     webkit?: {
