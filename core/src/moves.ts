@@ -2,18 +2,40 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { WebSocket } from 'ws';
 import { z } from 'zod';
-import { MOVE_FILE_LIMIT, type MoveChange, type MoveStatus } from '@jarvos/schema';
+import {
+  MOVE_FILE_LIMIT,
+  MOVE_TOTAL_LIMIT,
+  type MoveChange,
+  type MoveFact,
+  type MoveStatus,
+} from '@jarvos/schema';
+import {
+  decode,
+  estimateMinutes,
+  progressOf,
+  shareOut,
+  unread,
+  withGaps,
+  type MoveFile,
+} from './move-files.js';
 
 const secret = () => randomBytes(32).toString('base64url');
 const digest = (key: string) => createHash('sha256').update(key).digest('hex');
 const valid = (key: string, hash: string) =>
   hash.length === 64 && timingSafeEqual(Buffer.from(digest(key)), Buffer.from(hash));
-const envelope = z.object({
-  id: z.string(),
-  action: z.enum(['login', 'upload', 'finish']),
-  auth: z.string(),
-  body: z.unknown(),
-});
+/**
+ * Was der Projekt-Server über die Leitung schickt: Eine Anfrage beginnt mit Aktion und
+ * Zugang, ihr Inhalt folgt in Binärstücken mit der Nummer vorweg, dann kommt das Ende.
+ */
+const envelope = z.union([
+  z.object({
+    id: z.number().int(),
+    action: z.enum(['login', 'upload', 'finish']),
+    auth: z.string(),
+  }),
+  z.object({ id: z.number().int(), end: z.literal(true), complete: z.boolean() }),
+]);
+type Action = 'login' | 'upload' | 'finish';
 const upload = z
   .object({
     name: z
@@ -25,7 +47,12 @@ const upload = z
         name.split('/').every((part) => part.trim() !== '' && part !== '.' && part !== '..'),
       ),
     text: z.string().min(1).optional(),
-    base64: z.base64().min(1).optional(),
+    // Ein Ausdruck für das ganze Muster liefe bei großen Dateien über.
+    base64: z
+      .string()
+      .min(1)
+      .refine((value) => value.length % 4 === 0 && !/[^A-Za-z0-9+/=]/.test(value))
+      .optional(),
   })
   .strict()
   .refine((v) => (v.text === undefined) !== (v.base64 === undefined));
@@ -38,41 +65,48 @@ interface Session {
   state: 'waiting' | 'receiving' | 'sorting' | 'review' | 'failed' | 'done';
   /** Bis zu welchem Zeichen jeder Text gesichtet ist. */
   positions: Record<string, number>;
-  /** Die gesammelten Vorschläge aller bisherigen Durchgänge. */
+  /** Die gesammelten Vorschläge aller Helfer. */
   changes: MoveChange[];
+  /** Was fürs Gedächtnis infrage kommt; der letzte Durchgang führt es zusammen. */
+  facts: MoveFact[];
+  /** Offene Punkte der einzelnen Durchgänge. */
+  points: string[];
   open: string;
   progress: number;
+  minutes: number;
   left: string[];
+  gaps: string[];
   review: { id: string; changed: boolean };
   applied: number;
 }
 
-/** Eine übertragene Datei; `text` fehlt bei Dateien, die kein Text sind. */
-export interface MoveFile {
-  name: string;
-  size: number;
-  text: string | null;
-}
-
 /**
- * Ein Durchgang des Helfers. Er ergänzt `changes` und `positions`; gelingt der Durchgang
- * nicht, zählt beides nicht und er lässt sich wiederholen.
+ * Ein Durchgang eines Helfers durch die Dateien in `share`. Vorschläge landen direkt in
+ * `changes`; `positions` und `facts` zählen nur, wenn er gelingt.
  */
 export interface MoveRound {
   files: readonly MoveFile[];
+  /** Die Dateien, für die dieser Helfer zuständig ist. */
+  share: readonly MoveFile[];
   chats: boolean;
   positions: Record<string, number>;
   changes: MoveChange[];
+  facts: MoveFact[];
   /** Offene Punkte aus früheren Durchgängen. */
-  open: string;
+  points: readonly string[];
   signal: AbortSignal;
   /** Meldet den Fortschritt, schon während der Durchgang läuft. */
   moved: () => void;
 }
 
+/** Der letzte Durchgang: Er macht aus den gesammelten Fakten das Gedächtnis. */
+export type MoveMerge = Pick<MoveRound, 'facts' | 'points' | 'changes' | 'signal'>;
+
 export interface MoveHandlers {
-  /** Sichtet einen Teil der Dateien; gibt offene Punkte zurück oder `null` bei Fehlern. */
+  /** Sichtet einen Teil der Dateien; gibt neue offene Punkte zurück oder `null` bei Fehlern. */
   sort: (round: MoveRound) => Promise<string | null>;
+  /** Führt die Ergebnisse zusammen; gibt alle offenen Punkte zurück oder `null` bei Fehlern. */
+  merge: (merge: MoveMerge) => Promise<string | null>;
   /** Legt die Originale ab, sobald etwas übernommen wird. */
   keep: (files: ReadonlyMap<string, Uint8Array>) => Promise<void>;
   /**
@@ -82,32 +116,37 @@ export interface MoveHandlers {
   apply: (change: MoveChange, files: ReadonlyMap<string, Uint8Array>) => Promise<MoveChange | null>;
 }
 
-/** Nach so vielen Durchgängen geht es zur Prüfung, auch wenn noch Text übrig ist. */
+/** Nach so vielen Durchgängen endet ein Anteil, auch wenn noch Text übrig ist. */
 const MAX_ROUNDS = 30;
+const MAX_FILES = 512;
+/** So viele Helfer sichten gleichzeitig. */
+const HELPERS = 2;
+/**
+ * So viel Speicher muss für den zweiten Helfer frei sein. Gemessen braucht einer rund
+ * 150 MiB; der Rest ist Luft für den Chat nebenher und die übertragenen Texte.
+ */
+const HELPER_MEMORY = 1024 * 1024 * 1024;
 
-function decode(data: Uint8Array): string | null {
-  try {
-    const text = new TextDecoder('utf-8', { fatal: true }).decode(data);
-    return text.includes('\0') ? null : text;
-  } catch {
-    return null;
-  }
-}
-
-/** Anteil der gesichteten Zeichen, 0 bis 1. */
-function progressOf(files: readonly MoveFile[], positions: Record<string, number>): number {
-  let total = 0;
-  let seen = 0;
-  for (const { name, text } of files) {
-    total += text?.length ?? 0;
-    seen += Math.min(positions[name] ?? 0, text?.length ?? 0);
-  }
-  return total ? seen / total : 1;
-}
-
-/** Die Texte, die noch nicht bis zum Ende gesichtet sind. */
-export function unread(files: readonly MoveFile[], positions: Record<string, number>): MoveFile[] {
-  return files.filter(({ name, text }) => text && (positions[name] ?? 0) < text.length);
+function blank(): Session {
+  return {
+    key: secret(),
+    password: secret(),
+    token: '',
+    expires: Date.now() + 86400000,
+    state: 'waiting',
+    chats: true,
+    positions: {},
+    changes: [],
+    facts: [],
+    points: [],
+    open: '',
+    progress: 0,
+    minutes: 0,
+    left: [],
+    gaps: [],
+    review: { id: '', changed: false },
+    applied: 0,
+  };
 }
 
 function active(s: Session) {
@@ -136,7 +175,7 @@ export class Moves {
     if (server) {
       const url = new URL(server);
       if (url.protocol !== 'https:' && !(url.protocol === 'http:' && url.hostname === '127.0.0.1'))
-        throw new Error('Der Projektserver braucht HTTPS');
+        throw new Error('Der Projekt-Server braucht HTTPS');
       this.origin = url.origin;
     }
     this.db = new DatabaseSync(file);
@@ -145,14 +184,15 @@ export class Moves {
     );
     const row = this.db.prepare('SELECT payload FROM move').get();
     if (row) {
-      this.session = JSON.parse(String(row.payload)) as Session;
+      this.session = { ...blank(), ...(JSON.parse(String(row.payload)) as Partial<Session>) };
       if (this.session.state === 'sorting') {
         this.session.state = 'failed';
         this.save(this.session);
       }
     }
     // Ohne laufenden Import bleibt nichts Übertragenes liegen.
-    this.db.prepare('DELETE FROM items WHERE move<>?').run(this.session?.key ?? '');
+    const stale = this.db.prepare('DELETE FROM items WHERE move<>?');
+    if (stale.run(this.session?.key ?? '').changes) this.db.exec('VACUUM');
     this.timer = setInterval(() => {
       this.tick();
     }, 5000);
@@ -174,7 +214,7 @@ export class Moves {
     const ws = new WebSocket(this.origin.replace(/^http/, 'ws') + '/moves/connect', {
       headers: { authorization: 'Bearer ' + s.key },
       handshakeTimeout: 10000,
-      maxPayload: 4 * 1024 * 1024,
+      maxPayload: 1024 * 1024,
       perMessageDeflate: false,
     });
     this.socket = ws;
@@ -184,30 +224,48 @@ export class Moves {
     ws.on('close', () => {
       if (this.socket === ws) this.socket = undefined;
     });
-    ws.on('message', (raw) => {
+    const requests = new Map<number, { action: Action; parts: Buffer[] }>();
+    ws.on('message', (raw, isBinary) => {
+      const data = Array.isArray(raw) ? Buffer.concat(raw) : Buffer.from(raw as Buffer);
+      if (isBinary) {
+        requests.get(data.readUInt32BE(0))?.parts.push(data.subarray(4));
+        return;
+      }
       try {
-        const msg = envelope.parse(
-          JSON.parse(
-            (Array.isArray(raw)
-              ? Buffer.concat(raw)
-              : Buffer.isBuffer(raw)
-                ? raw
-                : Buffer.from(raw)
-            ).toString(),
-          ),
-        );
-        const response = this.handle(s, msg);
-        ws.send(JSON.stringify({ id: msg.id, ...response }));
+        const msg = envelope.parse(JSON.parse(data.toString()));
+        const answer = (response: { status: number; token?: string }) => {
+          ws.send(JSON.stringify({ id: msg.id, ...response }));
+        };
+        if ('action' in msg) {
+          // Ohne gültigen Zugang wird der Inhalt gar nicht erst gesammelt.
+          const refused = this.refuse(s, msg.action, msg.auth);
+          if (refused) answer({ status: refused });
+          else requests.set(msg.id, { action: msg.action, parts: [] });
+          return;
+        }
+        const request = requests.get(msg.id);
+        if (!request) return;
+        requests.delete(msg.id);
+        if (!msg.complete) return;
+        answer(this.handle(s, request.action, Buffer.concat(request.parts)));
         if (!active(s)) ws.close();
       } catch {
         ws.terminate();
       }
     });
   }
-  private handle(s: Session, msg: z.infer<typeof envelope>) {
-    if (this.session !== s || !active(s) || s.expires <= Date.now()) return { status: 410 };
-    if (msg.action === 'login') {
-      if (!s.password || !valid(msg.auth, digest(s.password))) return { status: 401 };
+  /** Der Status, mit dem eine Anfrage abgelehnt wird, oder `null`. */
+  private refuse(s: Session, action: Action, auth: string): number | null {
+    if (this.session !== s || !active(s) || s.expires <= Date.now()) return 410;
+    const allowed =
+      action === 'login' ? s.password && valid(auth, digest(s.password)) : valid(auth, s.token);
+    return allowed ? null : 401;
+  }
+  private handle(s: Session, action: Action, body: Buffer): { status: number; token?: string } {
+    // Seit dem Beginn der Anfrage kann der Zugang geschlossen oder das Passwort verbraucht sein.
+    if (this.session !== s || !active(s)) return { status: 410 };
+    if (action === 'login') {
+      if (!s.password) return { status: 401 };
       const token = secret();
       s.password = '';
       s.token = digest(token);
@@ -215,23 +273,28 @@ export class Moves {
       this.save(s);
       return { status: 200, token };
     }
-    if (!valid(msg.auth, s.token)) return { status: 401 };
-    if (msg.action === 'finish') {
-      if (!this.status().files.length) return { status: 409 };
+    const info = this.status();
+    if (action === 'finish') {
+      if (!info.files.length) return { status: 409 };
       this.begin(s);
       return { status: 202 };
     }
-    const parsed = upload.safeParse(msg.body);
+    let json: unknown;
+    try {
+      json = JSON.parse(body.toString());
+    } catch {
+      return { status: 400 };
+    }
+    const parsed = upload.safeParse(json);
     if (!parsed.success) return { status: 400 };
     const { name, text, base64 } = parsed.data;
     const bytes = text !== undefined ? Buffer.from(text) : Buffer.from(base64 ?? '', 'base64');
     const old = this.db.prepare('SELECT data FROM items WHERE move=? AND name=?').get(s.key, name);
     if (old) return { status: Buffer.from(old.data as Uint8Array).equals(bytes) ? 200 : 409 };
-    const info = this.status();
     if (
       bytes.length > MOVE_FILE_LIMIT ||
-      info.bytes + bytes.length > 32 * 1024 * 1024 ||
-      info.files.length >= 512
+      info.bytes + bytes.length > MOVE_TOTAL_LIMIT ||
+      info.files.length >= MAX_FILES
     )
       return { status: 413 };
     this.db.prepare('INSERT INTO items(move,name,data) VALUES(?,?,?)').run(s.key, name, bytes);
@@ -248,10 +311,12 @@ export class Moves {
     return {
       state: s.state,
       chats: s.chats,
-      ...(s.state === 'sorting' ? { progress: s.progress } : {}),
+      ...(s.state === 'sorting' || s.state === 'failed'
+        ? { progress: s.progress, minutes: s.minutes }
+        : {}),
       ...(s.state === 'review' ? { review: { ...s.review, changes: s.changes } } : {}),
       ...(s.state === 'review' || s.state === 'done'
-        ? { left: s.left, open: s.open, applied: s.applied }
+        ? { left: s.left, gaps: s.gaps, open: s.open, applied: s.applied }
         : {}),
       online,
       files: items.map((x) => String(x.name)),
@@ -265,21 +330,7 @@ export class Moves {
   open(chats = true) {
     const old = this.session;
     if (!this.origin || (old && old.state !== 'done')) return this.status();
-    this.save({
-      key: secret(),
-      password: secret(),
-      token: '',
-      expires: Date.now() + 86400000,
-      state: 'waiting',
-      chats,
-      positions: {},
-      changes: [],
-      open: '',
-      progress: 0,
-      left: [],
-      review: { id: '', changed: false },
-      applied: 0,
-    });
+    this.save({ ...blank(), chats });
     this.tick();
     return this.status();
   }
@@ -290,7 +341,7 @@ export class Moves {
       this.sorting?.abort();
       this.socket?.terminate();
       this.socket = undefined;
-      this.db.exec('DELETE FROM move; DELETE FROM items');
+      this.db.exec('DELETE FROM move; DELETE FROM items; VACUUM');
     }
     return this.status();
   }
@@ -330,7 +381,7 @@ export class Moves {
       s.review = { id: secret(), changed: changed.length > 0 };
       if (!s.changes.length) {
         s.state = 'done';
-        this.db.exec('DELETE FROM items');
+        this.db.exec('DELETE FROM items; VACUUM');
       }
       this.save(s);
     }
@@ -339,6 +390,13 @@ export class Moves {
   private originals(s: Session): Map<string, Uint8Array> {
     const rows = this.db.prepare('SELECT name,data FROM items WHERE move=? ORDER BY rowid');
     return new Map(rows.all(s.key).map((row) => [String(row.name), row.data as Uint8Array]));
+  }
+  private texts(s: Session): MoveFile[] {
+    const rows = this.db.prepare('SELECT name,data FROM items WHERE move=? ORDER BY rowid');
+    return Array.from(rows.iterate(s.key), (row) => {
+      const data = row.data as Uint8Array;
+      return { name: String(row.name), size: data.length, text: decode(data) };
+    });
   }
   private begin(s: Session) {
     s.password = '';
@@ -355,42 +413,88 @@ export class Moves {
     });
   }
   private async process(s: Session, signal: AbortSignal) {
-    const files: MoveFile[] = [...this.originals(s)].map(([name, data]) => ({
-      name,
-      size: data.length,
-      text: decode(data),
-    }));
-    s.progress = progressOf(files, s.positions);
-    for (let count = 0; count < MAX_ROUNDS; count++) {
-      const positions = { ...s.positions };
-      const changes = structuredClone(s.changes);
-      const open = await this.handlers.sort({
-        files,
-        chats: s.chats,
-        positions,
-        changes,
-        open: s.open,
-        signal,
-        moved: () => {
-          s.progress = progressOf(files, positions);
-        },
-      });
-      if (this.session !== s) return;
-      if (open === null) {
-        s.state = 'failed';
-        this.save(s);
-        return;
+    const files = this.texts(s);
+    const free = process.availableMemory() > HELPER_MEMORY;
+    const shares = shareOut(unread(files, s.positions), free ? HELPERS : 1);
+    /** Der Stand samt laufender Durchgänge; jede Datei gehört nur zu einem Anteil. */
+    const live = { ...s.positions };
+    const moved = () => {
+      s.progress = progressOf(files, live);
+    };
+    moved();
+    s.minutes = estimateMinutes(shares);
+    const started = Date.now();
+
+    const work = async (): Promise<boolean> => {
+      for (let share = shares.shift(); share; share = shares.shift()) {
+        if (await this.sift(s, { files, share, live, moved, signal })) continue;
+        shares.push(share);
+        return false;
       }
-      const before = progressOf(files, s.positions);
-      Object.assign(s, { positions, changes, open, progress: progressOf(files, positions) });
-      this.save(s);
-      // Kommt der Helfer nicht weiter, entscheidet die Person mit dem, was da ist.
-      if (s.progress <= before || !unread(files, positions).length) break;
+      return true;
+    };
+    const done = await Promise.all(Array.from({ length: shares.length }, work));
+    // Kommt nur einer durch, etwa weil der Anbieter bremst, macht er allein zu Ende.
+    let ok = done.every(Boolean) || (done.some(Boolean) && (await work()));
+    if (this.session !== s) return;
+    if (ok) {
+      const { facts, points, changes } = s;
+      const open =
+        facts.length || points.length > 1
+          ? await this.handlers.merge({ facts, points, changes, signal })
+          : (points[0] ?? '');
+      if (this.session !== s) return;
+      ok = open !== null;
+      s.open = open ?? '';
     }
+    if (!ok) {
+      s.state = 'failed';
+      this.save(s);
+      return;
+    }
+    const minutes = Math.round((Date.now() - started) / 60_000);
+    console.log(`Import gesichtet in ${String(minutes)} Min., geschätzt ${String(s.minutes)} Min.`);
     s.left = unread(files, s.positions).map(({ name }) => name);
+    s.gaps = withGaps(files);
     s.state = 'review';
     s.review = { id: secret(), changed: false };
     this.save(s);
+  }
+  /** Sichtet einen Anteil in Durchgängen, bis nichts mehr übrig ist; `false`, wenn einer scheitert. */
+  private async sift(
+    s: Session,
+    {
+      live,
+      ...round
+    }: Pick<MoveRound, 'files' | 'share' | 'signal' | 'moved'> & { live: Record<string, number> },
+  ): Promise<boolean> {
+    const { share, moved } = round;
+    for (let count = 0; count < MAX_ROUNDS && unread(share, s.positions).length; count++) {
+      const facts: MoveFact[] = [];
+      const { chats, changes, points } = s;
+      const open = await this.handlers.sort({
+        ...round,
+        chats,
+        changes,
+        facts,
+        points,
+        positions: live,
+      });
+      if (this.session !== s) return false;
+      const before = progressOf(share, s.positions);
+      for (const { name } of share) {
+        if (open === null) live[name] = s.positions[name] ?? 0;
+        else s.positions[name] = live[name] ?? 0;
+      }
+      moved();
+      if (open === null) return false;
+      s.facts.push(...facts);
+      if (open) s.points.push(open);
+      this.save(s);
+      // Kommt der Helfer nicht weiter, entscheidet die Person mit dem, was da ist.
+      if (progressOf(share, s.positions) <= before) break;
+    }
+    return true;
   }
   close() {
     clearInterval(this.timer);

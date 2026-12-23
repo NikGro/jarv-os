@@ -105,6 +105,42 @@ const workingChat = () => {
     ),
   ]);
 };
+const review = {
+  state: 'review',
+  online: false,
+  files: ['a.md'],
+  bytes: 4,
+  open: '- Kalender neu verbinden',
+  left: ['lang.md'],
+  gaps: ['skills/tee/run.sh'],
+  applied: 0,
+  review: {
+    id: 'r',
+    changed: false,
+    changes: [
+      { kind: 'user', content: 'Mag Tee.', previous: 'Mag Kaffee.' },
+      {
+        kind: 'skill',
+        name: 'tee-kochen',
+        description: 'Wenn Tee gewünscht ist',
+        instructions: 'Ziehen lassen',
+        files: [{ from: 'a.md', path: 'scripts/run.sh' }],
+        previous: '',
+      },
+      {
+        kind: 'trigger',
+        trigger: {
+          type: 'schedule',
+          title: 'Morgenbriefing',
+          repeat: { type: 'daily', time: '07:00', days: [1, 2] },
+          run: 'jarvos-prompt "Briefing"',
+        },
+      },
+      { kind: 'note', path: 'projekte/garten.md', content: 'Beete' },
+      { kind: 'journal', topic: 'Teesorten', summary: 'Im Mai', details: '' },
+    ],
+  },
+};
 const b = await chromium.launch({
   executablePath: process.env.JARVOS_CHROMIUM || '/usr/bin/chromium',
   args: ['--disable-webgl', '--host-resolver-rules=MAP jarv.test 127.0.0.1'],
@@ -130,6 +166,7 @@ try {
       accepted,
       summaryCalls = 0,
       onboarded = true,
+      migration = review,
       provider = 'missing',
       busy = false,
       inserted = false,
@@ -273,41 +310,7 @@ try {
               { name: 'ffmpeg', summary: 'Tools for transcoding', installed: true },
               { name: 'ffmpegthumbs', summary: 'Video thumbnails', installed: false },
             ],
-            'migration.status': {
-              state: 'review',
-              online: false,
-              files: ['a.md'],
-              bytes: 4,
-              open: '- Kalender neu verbinden',
-              left: ['lang.md'],
-              applied: 0,
-              review: {
-                id: 'r',
-                changed: false,
-                changes: [
-                  { kind: 'user', content: 'Mag Tee.', previous: 'Mag Kaffee.' },
-                  {
-                    kind: 'skill',
-                    name: 'tee-kochen',
-                    description: 'Wenn Tee gewünscht ist',
-                    instructions: 'Ziehen lassen',
-                    files: [{ from: 'a.md', path: 'scripts/run.sh' }],
-                    previous: '',
-                  },
-                  {
-                    kind: 'trigger',
-                    trigger: {
-                      type: 'schedule',
-                      title: 'Morgenbriefing',
-                      repeat: { type: 'daily', time: '07:00', days: [1, 2] },
-                      run: 'jarvos-prompt "Briefing"',
-                    },
-                  },
-                  { kind: 'note', path: 'projekte/garten.md', content: 'Beete' },
-                  { kind: 'journal', topic: 'Teesorten', summary: 'Im Mai', details: '' },
-                ],
-              },
-            },
+            'migration.status': migration,
           }[method] ?? [];
         ws.send(JSON.stringify({ type: 'response', requestId, ok: true, result }));
       });
@@ -422,6 +425,8 @@ try {
         await p.getByText('Auch unterwegs erreichbar').waitFor();
       }
       if (route === 'settings/migration' && width === 390) {
+        await p.getByText('Vom bisherigen Assistenten geschwärzt').click();
+        await p.getByText('skills/tee/run.sh').waitFor();
         await p.getByText('Noch offen').click();
         await p.getByText('Kalender neu verbinden').waitFor();
         await p.getByText('Automationen, erst einmal pausiert').click();
@@ -432,6 +437,20 @@ try {
         await p.getByRole('button', { name: '4 übernehmen' }).click();
         await p.waitForTimeout(100);
         assert.deepEqual(accepted, { id: 'r', accept: [0, 2, 3, 4] });
+        // Jede Phase wechselt von selbst; nach der Anmeldung verschwindet der Auftrag.
+        const handover = { online: true, files: [], bytes: 0, chats: true };
+        migration = { ...handover, state: 'waiting', url: 'https://x/moves/a', password: 'geheim' };
+        await p.reload();
+        await p.getByRole('button', { name: 'Auftrag kopieren' }).click();
+        await p.getByText('Warte auf deinen bisherigen Assistenten').waitFor();
+        migration = { ...handover, state: 'receiving', files: ['a.md', 'b.md'], bytes: 2_400_000 };
+        await p.getByText(/2 Dateien/).waitFor();
+        assert.equal(await p.getByText('Auftrag ansehen').count(), 0);
+        await p.getByRole('button', { name: 'Import abbrechen' }).waitFor();
+        migration = { ...handover, state: 'sorting', progress: 0.4, minutes: 15 };
+        await p.getByText('Das kann bis zu 15 Minuten dauern.').waitFor();
+        migration = review;
+        await p.getByText('Noch offen').waitFor();
       }
       if (route === 'settings/updates') {
         await p.getByText('Neuigkeiten der Testversion').waitFor();

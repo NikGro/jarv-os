@@ -88,7 +88,8 @@ export function createRelayServer({
   const recent = new Map<string, number>();
 
   const server = createServer(
-    { requestTimeout: 30_000, headersTimeout: 10_000 },
+    // Große Dateien eines Imports brauchen über eine langsame Leitung ihre Zeit.
+    { requestTimeout: 10 * 60_000, headersTimeout: 10_000 },
     (request, response) => {
       if (request.url?.startsWith(MOVES_PATH)) {
         moves.request(request, response);

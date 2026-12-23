@@ -6,7 +6,8 @@ import { describe, expect, it } from 'vitest';
 import { Jobs } from '../jobs.js';
 import { Journal } from '../journal.js';
 import { Knowledge } from '../knowledge.js';
-import type { MoveFile, MoveRound } from '../moves.js';
+import type { MoveFile } from '../move-files.js';
+import type { MoveRound } from '../moves.js';
 import { ensureSettings } from '../settings.js';
 import { Skills } from '../skills.js';
 import { Store } from '../store.js';
@@ -71,10 +72,12 @@ function round(texts: Record<string, string | null>, chats = true): MoveRound {
   }));
   return {
     files,
+    share: files,
     chats,
     positions: {},
     changes: [],
-    open: '',
+    facts: [],
+    points: [],
     signal: new AbortController().signal,
     moved: () => undefined,
   };
@@ -89,10 +92,7 @@ describe('Import', () => {
         yield { type: 'text', delta: 'Ich sehe mir das an.' };
         yield { type: 'tool', name: 'read_import' };
         expect(await call('read_import', { name: 'memory.md', offset: 0 })).toBe('Anna mag Tee.');
-        expect(await call('propose_memory', { area: 'user', content: 'x'.repeat(4000) })).toContain(
-          'Too long',
-        );
-        await call('propose_memory', { area: 'user', content: 'Anna mag Tee.' });
+        await call('collect_facts', { area: 'user', facts: ['Anna mag Tee.'] });
         await call('propose_note', { path: 'projekte/garten.md', content: 'Beete' });
         await call('propose_skill', {
           name: 'tee-kochen',
@@ -116,12 +116,12 @@ describe('Import', () => {
     expect(work.positions).toEqual({ 'memory.md': 13 });
     expect(job()).toMatchObject({ state: 'done', output: 'Kalender neu verbinden' });
     expect(knowledge.read('user')).toBe('');
-    expect(work.changes).toHaveLength(5);
+    expect(work.changes).toHaveLength(4);
+    expect(work.facts).toEqual([{ area: 'user', text: 'Anna mag Tee.' }]);
 
     const files = new Map([['skills/tee/run.sh', Buffer.from('echo Tee')]]);
     await migration.keep(files);
     for (const change of work.changes) expect(await migration.apply(change, files)).toBeNull();
-    expect(knowledge.read('user')).toBe('Anna mag Tee.');
     expect(skills.readFile('tee-kochen', 'scripts/run.sh')).toBe('echo Tee');
     expect(journal.search('Teesorten', 10)).toHaveLength(1);
     expect(Object.fromEntries(home)).toEqual({
@@ -138,8 +138,8 @@ describe('Import', () => {
     });
     expect(await migration.sort(round({ 'a.md': 'x' }, false))).toBe('');
     expect(runs[0]?.tools.map(({ name }) => name).sort()).toEqual([
+      'collect_facts',
       'finish_files',
-      'propose_memory',
       'propose_note',
       'propose_skill',
       'propose_trigger',
@@ -147,6 +147,37 @@ describe('Import', () => {
       'read_skill',
       'search_import',
     ]);
+    migration.close();
+  });
+
+  it('führt gesammelte Fakten zum Gedächtnis zusammen', async () => {
+    const { migration, runs } = setup(async function* (call) {
+      expect(await call('propose_memory', { area: 'user', content: 'x'.repeat(4000) })).toContain(
+        'Too long',
+      );
+      await call('propose_memory', { area: 'user', content: 'Mag Tee.' });
+      yield { type: 'text', delta: 'Kalender' };
+      yield done;
+    });
+    const { changes, signal } = round({});
+    const facts = [{ area: 'user' as const, text: 'Trinkt gern Tee.' }];
+    expect(await migration.merge({ facts, points: ['A', 'B'], changes, signal })).toBe('Kalender');
+    expect(runs[0]?.prompt).toContain('- Trinkt gern Tee.');
+    expect(changes).toEqual([{ kind: 'user', content: 'Mag Tee.', previous: '' }]);
+    migration.close();
+  });
+
+  it('zeigt eine Notiz des anderen Helfers, bevor sie ersetzt wird', async () => {
+    const { migration } = setup(async function* (call) {
+      const note = { path: 'garten.md', content: 'Beete und Zaun' };
+      expect(await call('propose_note', note)).toContain('Not saved yet');
+      expect(await call('propose_note', note)).toBe('Added to the proposals');
+      yield done;
+    });
+    const work = round({ 'a.md': 'x' });
+    work.changes.push({ kind: 'note', path: 'garten.md', content: 'Beete' });
+    await migration.sort(work);
+    expect(work.changes).toEqual([{ kind: 'note', path: 'garten.md', content: 'Beete und Zaun' }]);
     migration.close();
   });
 

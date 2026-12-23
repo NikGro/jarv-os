@@ -180,8 +180,15 @@ export type MoveTrigger = { title: string; run: string } & (
   { type: 'schedule'; repeat: Repeat } | { type: 'webhook' } | { type: 'watcher'; command: string }
 );
 
-/** Größte Datei, die ein Import annimmt. */
-export const MOVE_FILE_LIMIT = 2 * 1024 * 1024;
+/** Etwas fürs Gedächtnis, das ein Helfer beim Import gefunden hat. */
+export interface MoveFact {
+  area: Pillar;
+  text: string;
+}
+
+/** Größte Datei, die ein Import annimmt, und wie viel insgesamt. */
+export const MOVE_FILE_LIMIT = 25 * 1024 * 1024;
+export const MOVE_TOTAL_LIMIT = 250 * 1024 * 1024;
 
 export interface MoveStatus {
   state:
@@ -195,10 +202,14 @@ export interface MoveStatus {
   expires?: string;
   /** Anteil der gesichteten Texte beim Einsortieren, 0 bis 1. */
   progress?: number;
+  /** So viele Minuten dürfte das Einsortieren höchstens dauern. */
+  minutes?: number;
   /** Die Vorschläge zur Prüfung. `changed`: Der heutige Stand wich beim Übernehmen ab. */
   review?: { id: string; changes: MoveChange[]; changed: boolean };
   /** Dateien, die der Helfer nicht vollständig gesichtet hat. */
   left?: string[];
+  /** Dateien, in denen der bisherige Assistent etwas geschwärzt hat. */
+  gaps?: string[];
   /** Was nur die Person klären kann, in den Worten des Helfers. */
   open?: string;
   /** Wie viele Vorschläge übernommen wurden. */

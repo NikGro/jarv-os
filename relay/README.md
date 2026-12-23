@@ -2,7 +2,7 @@
 
 Der zentrale Server neben den Jarv-OS-Geräten. Geräte halten eine ausgehende Verbindung zu ihm, deshalb braucht zuhause niemand eine Portfreigabe. Er speichert nichts.
 
-- **Import** (`/moves/`): nimmt die Daten eines früheren Assistenten entgegen und reicht sie an das eigene Jarv-OS weiter, siehe [Kapitel 3](../docs/03-agent-und-wissen.md). Diese Daten kann der Server beim Durchreichen lesen.
+- **Import** (`/moves/`): nimmt die Daten eines früheren Assistenten entgegen und reicht sie in Stücken an das eigene Jarv-OS weiter, siehe [Kapitel 3](../docs/03-agent-und-wissen.md). Diese Daten kann der Server beim Durchreichen lesen.
 - **Apps** (`/device`, `/connect/`): reicht Ende-zu-Ende-verschlüsselte Nachrichten zwischen App und Gerät weiter und sieht nur Bytes, siehe [Kapitel 5](../docs/05-oberflaeche-und-sync.md#verbindung-zwischen-jarv-os-und-dem-handy).
 
 ## Betreiben
@@ -12,7 +12,7 @@ cd relay
 docker compose up -d --build     # lauscht auf 127.0.0.1:8041
 ```
 
-Davor gehört ein Reverse-Proxy mit TLS und eigener Domain. Er reicht WebSockets durch, trägt die Adresse der Gegenstelle in `X-Forwarded-For` ein, lässt Anfragen bis 3 MiB zu und protokolliert keine Pfade, Zugangsdaten oder Inhalte. Ein Wartelimit von mindestens einer Minute genügt, der Server hält die Verbindungen mit Pings offen. Ohne eigenen Proxy übernimmt Caddy das samt Zertifikat:
+Davor gehört ein Reverse-Proxy mit TLS und eigener Domain. Er reicht WebSockets durch, trägt die Adresse der Gegenstelle in `X-Forwarded-For` ein, lässt Anfragen bis 40 MiB zu und protokolliert keine Pfade, Zugangsdaten oder Inhalte. Ein Wartelimit von mindestens einer Minute genügt, der Server hält die Verbindungen mit Pings offen. Ohne eigenen Proxy übernimmt Caddy das samt Zertifikat:
 
 ```sh
 JARVOS_RELAY_DOMAIN=jarv.example.org docker compose --profile caddy up -d --build

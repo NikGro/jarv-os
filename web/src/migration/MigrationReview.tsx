@@ -145,7 +145,7 @@ export function MigrationReview({
           </Button>
         )}
         <Button
-          variant={accepted.length > 0 ? 'ghost' : 'default'}
+          variant={accepted.length > 0 ? 'outline' : 'default'}
           disabled={pending}
           onClick={() => {
             if (items.length === 0 || window.confirm(t('migration.confirm'))) onAccept([]);

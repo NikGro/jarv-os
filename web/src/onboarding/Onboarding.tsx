@@ -13,8 +13,11 @@ import {
 import { useRef, useState, type ReactNode } from 'react';
 import { Providers } from '@/account/Providers';
 import { needsConnection, useAccount } from '@/account/useAccount';
+import { InstallButton, PairButtons, usePairing } from '@/app/AppLinks';
+import { iphoneBrowser } from '@/app/native';
 import { ErrorNote } from '@/components/error-note';
 import { IconButton } from '@/components/icon-button';
+import { Section } from '@/components/section';
 import { Button } from '@/components/ui/button';
 import { Creature } from '@/creature/Creature';
 import { CreatureLookEditor, CreatureNameRow } from '@/creature/CreatureBuilder';
@@ -90,6 +93,19 @@ function Heading({ title, text }: { title: string; text: string }) {
       <h1 className="text-3xl font-semibold tracking-tight text-balance">{title}</h1>
       <p className="mx-auto max-w-lg text-pretty text-muted-foreground">{text}</p>
     </div>
+  );
+}
+
+/** Im Browser des iPhones: die App installieren und mit dem kopierten Link koppeln. */
+function PhoneApp() {
+  const { t } = useI18n();
+  const { data } = usePairing();
+  if (!data?.link) return null;
+  return (
+    <Section title={t('app.install.title')} description={t('onboarding.done.app')}>
+      <InstallButton />
+      <PairButtons link={data.link} />
+    </Section>
   );
 }
 
@@ -224,6 +240,7 @@ function Flow({ initiallyConnected }: { initiallyConnected: boolean }) {
               </li>
             ))}
           </ul>
+          {iphoneBrowser() && <PhoneApp />}
           <Button
             size="lg"
             className="justify-self-center rounded-full px-8"

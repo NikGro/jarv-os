@@ -4,9 +4,10 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createRelayServer } from '@jarvos/relay/server';
-import type { MoveChange, MoveStatus } from '@jarvos/schema';
+import { MOVE_FILE_LIMIT, type MoveChange, type MoveStatus } from '@jarvos/schema';
 import { describe, expect, it, vi } from 'vitest';
-import { Moves, type MoveFile, type MoveHandlers } from './moves.js';
+import type { MoveFile } from './move-files.js';
+import { Moves, type MoveHandlers } from './moves.js';
 
 const post = (url: string, path: string, key: string, body: unknown = {}) =>
   fetch(`${url}/${path}`, {
@@ -15,7 +16,7 @@ const post = (url: string, path: string, key: string, body: unknown = {}) =>
     body: JSON.stringify(body),
   });
 
-/** Ein Projektserver und ein Import, der sich wie nach einem Neustart neu öffnen lässt. */
+/** Ein Projekt-Server und ein Import, der sich wie nach einem Neustart neu öffnen lässt. */
 async function setup(handlers: Partial<MoveHandlers> = {}) {
   const server = createRelayServer().listen(0, '127.0.0.1');
   await once(server, 'listening');
@@ -28,6 +29,7 @@ async function setup(handlers: Partial<MoveHandlers> = {}) {
   const start = () =>
     new Moves(join(dir, 'move.db'), origin, {
       sort: readAll,
+      merge: ({ points }) => Promise.resolve(points.join('\n')),
       keep: () => Promise.resolve(),
       apply: () => Promise.resolve(null),
       ...handlers,
@@ -102,9 +104,32 @@ describe('Übergabe', () => {
     });
   });
 
+  it('reicht große Dateien in Stücken durch und lehnt zu große und fremde ab', async () => {
+    using test = await setup();
+    const { url, token } = await test.login();
+    const large = (size: number) => Buffer.alloc(size, 7).toString('base64');
+    const statuses = [
+      await post(url, 'upload', token, { name: 'a.bin', base64: large(MOVE_FILE_LIMIT) }),
+      await post(url, 'upload', token, { name: 'b.bin', base64: large(MOVE_FILE_LIMIT + 1) }),
+      await post(url, 'upload', 'x'.repeat(43), { name: 'c.bin', base64: large(1024 * 1024) }),
+      await post(url, 'upload', token, { name: 'd.bin', base64: 'kein Base64' }),
+      await post(url, 'upload', token, { name: 'e.md', text: 'Tee' }),
+    ].map(({ status }) => status);
+    expect(statuses).toEqual([201, 413, 401, 400, 201]);
+    expect(test.moves.status()).toMatchObject({
+      files: ['a.bin', 'e.md'],
+      bytes: MOVE_FILE_LIMIT + 3,
+    });
+  });
+
   it('erzeugt ohne Server keine Zugangsdaten', () => {
     const none = () => Promise.resolve(null);
-    const moves = new Moves(':memory:', '', { sort: none, keep: async () => {}, apply: none });
+    const moves = new Moves(':memory:', '', {
+      sort: none,
+      merge: none,
+      keep: async () => {},
+      apply: none,
+    });
     expect(moves.open()).toEqual({ state: 'unavailable', files: [], bytes: 0, online: false });
     moves.close();
   });
@@ -114,10 +139,14 @@ describe('Einsortieren', () => {
   it('arbeitet in Durchgängen, verwirft einen gescheiterten und macht dort weiter', async () => {
     let round = 0;
     using test = await setup({
-      sort: ({ positions, changes }) => {
+      merge: ({ facts, points, changes }) => {
+        changes.push({ kind: 'note', path: 'x.md', content: facts.map((f) => f.text).join() });
+        return Promise.resolve(points.join());
+      },
+      sort: ({ positions, facts }) => {
         round += 1;
         const at = positions['a.md'] ?? 0;
-        changes.push({ kind: 'note', path: `${String(at)}.md`, content: 'x' });
+        facts.push({ area: 'user', text: `ab ${String(at)}` });
         positions['a.md'] = at + 50;
         return Promise.resolve(round === 2 ? null : `Stand ${String(at)}`);
       },
@@ -130,8 +159,41 @@ describe('Einsortieren', () => {
     test.moves.finish();
     await test.state('review');
     const { review, open, left } = test.moves.status();
-    expect(review?.changes.map((c) => 'path' in c && c.path)).toEqual(['0.md', '50.md']);
-    expect({ open, left }).toEqual({ open: 'Stand 50', left: [] });
+    expect(review?.changes).toEqual([{ kind: 'note', path: 'x.md', content: 'ab 0,ab 50' }]);
+    expect({ open, left }).toEqual({ open: 'Stand 0,Stand 50', left: [] });
+  });
+
+  it('teilt große Importe auf zwei Helfer auf; scheitert einer, macht der andere allein weiter', async () => {
+    const runs: string[][] = [];
+    let running = 0;
+    let most = 0;
+    using test = await setup({
+      sort: async ({ share, positions }) => {
+        runs.push(share.map(({ name }) => name).sort());
+        const first = runs.length === 1;
+        most = Math.max(most, ++running);
+        await new Promise((resolve) => setTimeout(resolve, first ? 5 : 40));
+        running -= 1;
+        if (first) return null;
+        for (const { name, text } of share) positions[name] = text?.length ?? 0;
+        return '';
+      },
+    });
+    const { url, token } = await test.login();
+    const text = 'a'.repeat(59_000);
+    for (const name of ['skills/tee/SKILL.md', 'skills/tee/run.sh', 'x/1.md', 'x/2.md [REDACTED]'])
+      await post(url, 'upload', token, {
+        name,
+        text: name.includes('RED') ? `[REDACTED]${text}` : text,
+      });
+    test.moves.finish();
+    await test.state('review');
+    const tea = ['skills/tee/SKILL.md', 'skills/tee/run.sh'];
+    expect(most).toBe(2);
+    expect(runs).toHaveLength(3);
+    expect(runs).toContainEqual(tea);
+    expect(runs[2]).toEqual(runs[0]);
+    expect(test.moves.status()).toMatchObject({ left: [], gaps: ['x/2.md [REDACTED]'] });
   });
 
   it('geht zur Prüfung und nennt den Rest, wenn der Helfer nicht weiterkommt', async () => {

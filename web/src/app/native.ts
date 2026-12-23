@@ -18,6 +18,11 @@ export function nativeApp(): { version: string; outdated: boolean } | null {
   return jarvApp ? { version: jarvApp.version, outdated: jarvApp.version !== ios.version } : null;
 }
 
+/** Ob hier der Browser eines iPhones läuft: Dort lässt sich die App gleich installieren. */
+export function iphoneBrowser(): boolean {
+  return nativeApp() === null && navigator.userAgent.includes('iPhone');
+}
+
 /** Ein leichter Tick in der App, etwa wenn die Navigation einrastet; im Browser nichts. */
 export function haptic(): void {
   window.webkit?.messageHandlers?.jarv?.postMessage({ type: 'haptic' });

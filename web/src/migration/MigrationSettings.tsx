@@ -1,6 +1,18 @@
 import type { MoveStatus } from '@jarvos/schema';
-import { ArrowRight, Check, CircleHelp, Copy, FileQuestion, Files } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import {
+  ArrowRight,
+  Check,
+  Circle,
+  CircleCheck,
+  CircleHelp,
+  Copy,
+  EyeOff,
+  FileQuestion,
+  KeyRound,
+  LoaderCircle,
+} from 'lucide-react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Disclosure } from '@/components/disclosure';
 import { ErrorNote } from '@/components/error-note';
 import { Meter } from '@/components/meter';
 import { Section } from '@/components/section';
@@ -10,7 +22,7 @@ import { formatDateTime } from '@/format';
 import { useI18n } from '@/i18n';
 import { useRemote } from '@/jarv';
 import { copyText } from '@/lib/clipboard';
-import { Disclosure } from '@/components/disclosure';
+import { cn } from '@/lib/utils';
 import { MigrationReview } from '@/migration/MigrationReview';
 import { useAction } from '@/useAction';
 import { formatSize } from '@/workspace/paths';
@@ -21,7 +33,9 @@ function usePrompt(info: MoveStatus | undefined): string {
   if (!info?.url || !info.password) return '';
   return [
     t('migration.prompt'),
-    ...(info.chats === false ? [t('migration.withoutChats')] : []),
+    t(info.chats === false ? 'migration.withoutChats' : 'migration.withChats'),
+    t('migration.promptSecrets'),
+    t('migration.promptSafety'),
     `${t('migration.address')} ${info.url}\n${t('migration.password')} ${info.password}`,
     t('migration.protocol'),
     [
@@ -33,14 +47,28 @@ function usePrompt(info: MoveStatus | undefined): string {
   ].join('\n\n');
 }
 
-/** Der Auftrag zum Kopieren; nachlesen lässt er sich auf Wunsch. */
+/** Eine Zeile mit Ladekreis, solange der nächste Schritt woanders passiert. */
+function Waiting({ children }: { children: ReactNode }) {
+  return (
+    <p role="status" className="flex items-center gap-2.5 text-muted-foreground">
+      <LoaderCircle
+        className="size-4.5 shrink-0 text-primary motion-safe:animate-spin"
+        aria-hidden="true"
+      />
+      {children}
+    </p>
+  );
+}
+
+/** Der Auftrag zum Kopieren; danach wartet die Seite auf das erste Zeichen. */
 function Prompt({ text }: { text: string }) {
   const { t } = useI18n();
   const [copied, setCopied] = useState(false);
   return (
-    <div className="grid min-w-0 gap-2">
+    <>
       <Button
         className="justify-self-start"
+        variant={copied ? 'secondary' : 'default'}
         onClick={() => {
           void copyText(text).then(() => {
             setCopied(true);
@@ -50,16 +78,71 @@ function Prompt({ text }: { text: string }) {
         {copied ? <Check /> : <Copy />}
         {t(copied ? 'common.copied' : 'migration.copy')}
       </Button>
+      {copied && <Waiting>{t('migration.awaiting')}</Waiting>}
       <Disclosure label={t('migration.show')}>
         <p className="whitespace-pre-wrap wrap-anywhere text-muted-foreground">{text}</p>
       </Disclosure>
-    </div>
+    </>
+  );
+}
+
+/** Dass Geheimnisse nicht mitkommen, steht vor der Übergabe und bei der Prüfung. */
+function SecretsNote() {
+  const { t } = useI18n();
+  return (
+    <p className="flex gap-2.5 rounded-2xl bg-muted/60 p-3">
+      <KeyRound className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+      {t('migration.secrets')}
+    </p>
+  );
+}
+
+/** Verbunden, Übergabe, Einsortieren: Erledigtes mit Haken, darunter der laufende Schritt. */
+function Steps({
+  sorting,
+  failed,
+  children,
+}: {
+  sorting: boolean;
+  failed: boolean;
+  children: ReactNode;
+}) {
+  const { t } = useI18n();
+  const current = sorting ? 2 : 1;
+  return (
+    <ol className="grid gap-4" aria-label={t('migration.steps')}>
+      {(['connected', 'transfer', 'sort'] as const).map((step, index) => {
+        const running = index === current && !failed;
+        const Icon = index < current ? CircleCheck : running ? LoaderCircle : Circle;
+        return (
+          <li
+            key={step}
+            aria-current={index === current ? 'step' : undefined}
+            className="grid grid-cols-[1.25rem_minmax(0,1fr)] gap-x-3 gap-y-2"
+          >
+            <Icon
+              className={cn(
+                'size-5',
+                index <= current ? 'text-primary' : 'text-muted-foreground/40',
+                running && 'motion-safe:animate-spin',
+              )}
+              aria-hidden="true"
+            />
+            <span className={index > current ? 'text-muted-foreground' : 'font-medium'}>
+              {t(`migration.step.${step}`)}
+            </span>
+            {index === current && <div className="col-start-2 grid gap-3">{children}</div>}
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 
 /**
- * Der Import von einem früheren Assistenten: erst die Übergabe, dann das Einsortieren im
- * Hintergrund und zuletzt die Prüfung. Mit `onNext` ist er ein Schritt der Einrichtung.
+ * Der Import von einem früheren Assistenten, je Phase ein eigener Stand, der von selbst
+ * wechselt: Auftrag, Übergabe, Einsortieren und Prüfung. Mit `onNext` ist er ein Schritt der
+ * Einrichtung.
  */
 export function MigrationSettings({
   creatureName,
@@ -75,8 +158,8 @@ export function MigrationSettings({
   const [pending, setPending] = useState(false);
   const prompt = usePrompt(data);
   const state = data?.state;
-  const open = state === 'waiting' || state === 'receiving';
-  const running = open || state === 'sorting';
+  const running = state === 'waiting' || state === 'receiving' || state === 'sorting';
+  const received = data?.files.length ?? 0;
   // Bei der Einrichtung geht es nach dem Import weiter; sonst lässt er sich wiederholen.
   const startable = state === 'idle' || (state === 'done' && !onNext);
 
@@ -108,13 +191,18 @@ export function MigrationSettings({
           },
         )
       : t(`migration.state.${state}`, { name: creatureName, count: applied });
-  const step = open
-    ? t('migration.step.transfer')
-    : state === 'sorting' || state === 'review' || state === 'failed'
-      ? t('migration.step.sort')
-      : undefined;
   const notes = (
     <>
+      {data?.gaps && data.gaps.length > 0 && (
+        <li>
+          <Disclosure icon={EyeOff} label={t('migration.gaps')} aside={data.gaps.length}>
+            <div className="grid gap-2 text-muted-foreground">
+              <p>{t('migration.gapsHint')}</p>
+              <p className="wrap-anywhere">{data.gaps.join(', ')}</p>
+            </div>
+          </Disclosure>
+        </li>
+      )}
       {data?.open && (
         <li>
           <Disclosure icon={CircleHelp} label={t('migration.openPoints')}>
@@ -133,9 +221,9 @@ export function MigrationSettings({
   );
 
   return (
-    <Section title={step}>
+    <Section>
       <div className="grid min-w-0 grid-cols-1 gap-4 text-sm">
-        {text && <p role="status">{text}</p>}
+        {text && state !== 'receiving' && state !== 'sorting' && <p role="status">{text}</p>}
 
         {startable && (
           <>
@@ -152,31 +240,39 @@ export function MigrationSettings({
           </>
         )}
 
-        {open && !data?.online && (
-          <p className="text-muted-foreground">{t('migration.connecting')}</p>
-        )}
-        {prompt && <Prompt text={prompt} />}
-        {open && data && data.files.length > 0 && (
-          <Disclosure
-            icon={Files}
-            label={t('migration.files', { count: data.files.length })}
-            aside={formatSize(data.bytes, locale)}
-          >
-            <ul className="max-h-48 overflow-auto wrap-anywhere text-muted-foreground">
-              {data.files.map((name) => (
-                <li key={name}>{name}</li>
-              ))}
-            </ul>
-          </Disclosure>
+        {(state === 'waiting' || state === 'review') && <SecretsNote />}
+
+        {state === 'waiting' &&
+          (prompt ? <Prompt text={prompt} /> : <Waiting>{t('migration.connecting')}</Waiting>)}
+
+        {(state === 'receiving' || state === 'sorting' || state === 'failed') && (
+          <Steps sorting={state !== 'receiving'} failed={state === 'failed'}>
+            {state !== 'failed' && <p className="text-muted-foreground">{text}</p>}
+            {state === 'receiving' && received > 0 && (
+              <p className="text-muted-foreground tabular-nums">
+                {t('migration.files', {
+                  count: received,
+                  size: formatSize(data?.bytes ?? 0, locale),
+                })}
+              </p>
+            )}
+            {state !== 'receiving' && (
+              <Meter
+                label={t('migration.progress')}
+                value={(data?.progress ?? 0) * 100}
+                hint={
+                  state === 'sorting' && data?.minutes
+                    ? t('migration.minutes', { count: data.minutes })
+                    : null
+                }
+              />
+            )}
+          </Steps>
         )}
         {data?.expires && (
           <p className="text-xs text-muted-foreground">
             {t('migration.expires', { time: formatDateTime(data.expires, locale) })}
           </p>
-        )}
-
-        {state === 'sorting' && (
-          <Meter label={t('migration.progress')} value={(data?.progress ?? 0) * 100} />
         )}
 
         {state === 'review' && data?.review ? (
@@ -216,8 +312,9 @@ export function MigrationSettings({
               <ArrowRight />
             </Button>
           )}
-          {((open && data && data.files.length > 0) || state === 'failed') && (
+          {((state === 'receiving' && received > 0) || state === 'failed') && (
             <Button
+              variant={state === 'failed' ? 'default' : 'secondary'}
               disabled={pending}
               onClick={() => void act(() => client.request('migration.finish', {}))}
             >
@@ -227,9 +324,9 @@ export function MigrationSettings({
           {(running || state === 'failed') && (
             <Button
               disabled={pending}
-              variant="ghost"
+              variant="outline"
               onClick={() => {
-                if (!data?.files.length || window.confirm(t('migration.confirm')))
+                if (!received || window.confirm(t('migration.confirm')))
                   void act(() => client.request('migration.cancel', {}));
               }}
             >

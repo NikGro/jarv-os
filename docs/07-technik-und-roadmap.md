@@ -107,7 +107,7 @@ Stand: ✅ erledigt · ⏸ auf Halde · ⬜ offen
 - ✅ iPhone-App über SideStore, die die Web-GUI des Geräts zeigt
 - ✅ Web-App fürs Handy: installierbar, auf Android mit Knopf, auf dem iPhone mit Anleitung
 - ✅ Skill-Katalog: Skills von Anthropic und OpenAI lesen und bewusst übernehmen (mit Quelle, aktualisierbar), Suche für den Agenten
-- ✅ Import eines früheren Assistenten: Übergabe mit Einmalpasswort, Einsortieren durch die KI, gesammelte Prüfung. Öffentlicher Betrieb erst mit konfiguriertem Projektserver.
+- ✅ Import eines früheren Assistenten: Übergabe mit Einmalpasswort, Einsortieren durch die KI, gesammelte Prüfung. Öffentlicher Betrieb erst mit konfiguriertem Projekt-Server.
 - ⬜ Weitere Widgets im Chat (Tabelle, Kacheln, Freigabe, Callout) als eigener Katalog in `@jarvos/widgets`
 
 ### Phase 1 · Der Agent wird nützlich (MVP)
