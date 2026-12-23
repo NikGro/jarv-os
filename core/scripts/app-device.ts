@@ -1,6 +1,6 @@
 /**
  * Ein eingerichtetes Jarv-OS für den Test der App (ios/start.sh): `setup` legt Konto und Gespräch
- * an, `link` nennt den Kopplungs-Link, `write` schreibt alle paar Sekunden als Jarv.
+ * an, `link` nennt den Kopplungs-Link, `run` startet den Core und schreibt alle paar Sekunden als Jarv.
  */
 import { join } from 'node:path';
 import { Access } from '../src/access.js';
@@ -40,7 +40,8 @@ switch (process.argv[2]) {
     console.log(encodeInvite({ publicKey, local: 'http://127.0.0.1:8940', relay: null }));
     break;
   }
-  case 'write': {
+  case 'run': {
+    await import('../src/main.js');
     const store = new Store(join(dir, 'jarvos.db'));
     setInterval(() => {
       const main = store.byKind('conversation').find(({ data }) => data.kind === 'main');

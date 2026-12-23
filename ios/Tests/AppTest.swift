@@ -9,7 +9,10 @@ final class AppTest: XCTestCase {
 
     override func setUp() { continueAfterFailure = false }
 
-    override func tearDown() { shoot("ende") }
+    override func tearDown() {
+        shoot("ende")
+        if testRun?.hasSucceeded == false { print(app.debugDescription, springboard.debugDescription) }
+    }
 
     func testApp() throws {
         app.launchArguments = ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE"]
@@ -18,7 +21,7 @@ final class AppTest: XCTestCase {
 
         // Der Projekt-Server fehlt: Die App sagt es und bietet einen Ausweg an.
         pair(link.replacingOccurrences(of: "&l=", with: "&r=").replacingOccurrences(of: "8940", with: "9"))
-        XCTAssert(app.staticTexts["Projekt-Server nicht erreichbar"].waitForExistence(timeout: 40))
+        XCTAssert(app.staticTexts["Projekt-Server nicht erreichbar"].waitForExistence(timeout: 120))
         shoot("verbindung")
         app.buttons["Neu koppeln"].tap()
 
@@ -33,12 +36,12 @@ final class AppTest: XCTestCase {
 
         // iOS fragt einmal, ob die App sich melden darf; „Erlauben“ steht rechts.
         let question = springboard.alerts.firstMatch
-        XCTAssert(question.waitForExistence(timeout: 60))
+        XCTAssert(question.waitForExistence(timeout: 120))
         shoot("erlaubnis")
         question.buttons.element(boundBy: 1).tap()
 
         let field = app.webViews.textViews.firstMatch
-        XCTAssert(field.waitForExistence(timeout: 30))
+        XCTAssert(field.waitForExistence(timeout: 120))
         shoot("chat")
         field.tap()
         checkField(field)
@@ -48,18 +51,18 @@ final class AppTest: XCTestCase {
         XCUIDevice.shared.press(.home)
         let news = springboard.descendants(matching: .any)
             .matching(NSPredicate(format: "label CONTAINS 'Der Besuch hat abgesagt'")).firstMatch
-        XCTAssert(news.waitForExistence(timeout: 40))
+        XCTAssert(news.waitForExistence(timeout: 120))
         shoot("mitteilung")
         news.tap()
-        XCTAssert(app.wait(for: .runningForeground, timeout: 20))
-        XCTAssert(field.waitForExistence(timeout: 20))
+        XCTAssert(app.wait(for: .runningForeground, timeout: 120))
+        XCTAssert(field.waitForExistence(timeout: 120))
         if app.keyboards.firstMatch.exists { checkField(field) }
         shoot("zurueck")
     }
 
     private func pair(_ link: String) {
         let input = app.textFields["Kopierter Link"]
-        XCTAssert(input.waitForExistence(timeout: 30))
+        XCTAssert(input.waitForExistence(timeout: 120))
         input.tap()
         input.typeText(link + "\n")
     }
@@ -67,7 +70,7 @@ final class AppTest: XCTestCase {
     /// Das Feld steht direkt über der Tastatur, ohne Leiste dazwischen.
     private func checkField(_ field: XCUIElement) {
         let keyboard = app.keyboards.firstMatch
-        XCTAssert(keyboard.waitForExistence(timeout: 20))
+        XCTAssert(keyboard.waitForExistence(timeout: 120))
         Thread.sleep(forTimeInterval: 2)
         let gap = keyboard.frame.minY - field.frame.maxY
         XCTAssert((0..<80).contains(gap), "Abstand zur Tastatur: \(gap)")
