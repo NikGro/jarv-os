@@ -114,7 +114,7 @@ Der Core speichert seine Daten in `core/data/` (änderbar mit `JARVOS_DATA_DIR`)
 
 ## iPhone-App
 
-`ios/build.sh` baut die App auf einem Mac, `ios/test.sh` prüft ihren Tunnel gegen Core und Projekt-Server, `ios/start.sh` startet und berührt sie im Simulator, ohne Gerät und gekoppelt, und `ios/use.sh` bedient sie dort wie eine Person; alles macht auch die CI. Neu veröffentlicht wird sie nur, wenn sich `ios/version.json` ändert und Tunnel, Bau und Start bestehen; das Bedienen läuft danach und hält sie nicht auf. Die Oberfläche kommt vom Gerät, deshalb braucht die App selten ein Update.
+`ios/build.sh` baut die App auf einem Mac, `ios/test.sh` prüft ihren Tunnel gegen Core und Projekt-Server, `ios/start.sh` startet und berührt sie im Simulator, ohne Gerät und gekoppelt, und `ios/use.sh` bedient sie dort wie eine Person; alles macht auch die CI. Neu veröffentlicht wird sie nur, wenn sich `ios/version.json` ändert und Tunnel, Bau und Start bestehen; das Bedienen läuft danach und hält sie nicht auf. Bestand derselbe Commit schon auf seinem Zweig, veröffentlicht `main` genau diese App, ohne sie neu zu bauen. Die Oberfläche kommt vom Gerät, deshalb braucht die App selten ein Update.
 
 ## Tests und Betrieb
 

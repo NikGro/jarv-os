@@ -1,10 +1,10 @@
 name: iPhone-App
 
 # Prüft den Tunnel der App gegen Core und Projekt-Server, baut sie unsigniert und startet sie im
-# Simulator, ohne Gerät und gekoppelt. Nennt ios/version.json auf main eine neue Version, ersetzt
-# sie dann die im Release „ios“, aus dem SideStore sie lädt. Danach wird sie bedient wie von einer
-# Person: Dafür ist der Simulator hier langsam und unzuverlässig, deshalb hält das keine
-# Veröffentlichung auf, ein Fehler darin macht den Lauf aber rot.
+# Simulator, ohne Gerät und gekoppelt. Auf main wird sie danach veröffentlicht (ios/publish.sh).
+# Bestand derselbe Commit schon auf seinem Zweig, veröffentlicht main genau die dort geprüfte App.
+# Zuletzt wird sie bedient wie von einer Person: Dafür ist der Simulator hier langsam und
+# unzuverlässig, deshalb hält das keine Veröffentlichung auf, ein Fehler macht den Lauf aber rot.
 on:
   push:
     paths:
@@ -24,7 +24,45 @@ permissions:
   contents: read
 
 jobs:
+  vorher:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    outputs:
+      run: ${{ steps.suche.outputs.run }}
+    steps:
+      - name: Lauf suchen, in dem dieser Commit schon bestand
+        id: suche
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ios.yml/runs?head_sha=$GITHUB_SHA&event=push&status=success" \
+            -q '[.workflow_runs[] | select(.head_branch != "main")][0].id // empty')
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+
+  veroeffentlichen:
+    needs: vorher
+    if: needs.vorher.outputs.run != ''
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Geprüfte App und ihre Bilder holen
+        env:
+          RUN: ${{ needs.vorher.outputs.run }}
+        run: |
+          gh run download "$RUN" -n Jarv-OS-ipa -D ios/build
+          gh run download "$RUN" -n Bilder -D ios/build
+      - run: ios/publish.sh
+
   app:
+    needs: vorher
+    if: needs.vorher.outputs.run == ''
     # Intel: Auf die Macs mit Apple-Chip wartet man bei GitHub oft vergeblich.
     runs-on: macos-15-intel
     env:
@@ -58,19 +96,7 @@ jobs:
         if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          version=$(jq -r .version ios/version.json)
-          gh release view ios >/dev/null 2>&1 ||
-            gh release create ios --target "$GITHUB_SHA" --latest=false --title "iPhone-App" \
-              --notes "Die iPhone-App für SideStore. Einrichten unter Einstellungen → App."
-          current=$(gh release download ios -p sidestore-source.json -O - 2>/dev/null |
-            jq -r '.apps[0].versions[0].version' || true)
-          if [ "$current" = "$version" ]; then
-            echo "Version $version ist schon veröffentlicht."
-            exit 0
-          fi
-          python3 ios/sidestore_source.py ios/build/Jarv-OS.ipa "$GITHUB_REPOSITORY" > sidestore-source.json
-          gh release upload ios ios/build/Jarv-OS.ipa ios/build/start/start-*.png sidestore-source.json --clobber
+        run: ios/publish.sh
       - name: App im Simulator bedienen
         run: ios/use.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
