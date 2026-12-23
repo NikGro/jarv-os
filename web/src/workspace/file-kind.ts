@@ -24,3 +24,19 @@ const icons: readonly [LucideIcon, RegExp][] = [
 export function fileIcon(name: string): LucideIcon {
   return icons.find(([, pattern]) => pattern.test(name))?.[0] ?? File;
 }
+
+const imageTypes: Record<string, string> = {
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  gif: 'image/gif',
+  webp: 'image/webp',
+  avif: 'image/avif',
+  bmp: 'image/bmp',
+  svg: 'image/svg+xml',
+};
+
+/** Der Bildtyp einer Datei, die jeder Browser anzeigt; sonst `null`. */
+export function imageType(name: string): string | null {
+  return imageTypes[name.split('.').at(-1)?.toLowerCase() ?? ''] ?? null;
+}

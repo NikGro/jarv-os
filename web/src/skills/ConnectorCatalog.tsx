@@ -1,6 +1,6 @@
 import { ConnectorProvider, type McpInput, type RpcResults } from '@jarvos/schema';
 import { Check, ExternalLink, LoaderCircle, Plug, Plus, Zap } from 'lucide-react';
-import { useEffect, useState, type ReactNode, type SubmitEvent } from 'react';
+import { useState, type ReactNode, type SubmitEvent } from 'react';
 import { PasswordField } from '@/auth';
 import { CopyButton } from '@/components/copy-button';
 import { ErrorNote } from '@/components/error-note';
@@ -14,12 +14,10 @@ import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { useI18n } from '@/i18n';
 import { useRemote } from '@/jarv';
-import { navigate } from '@/router';
 import { useAdvancedMode } from '@/settings';
+import { openSkills } from '@/skills/links';
 import { useAction } from '@/useAction';
-
-/** So lange wartet die Suche nach dem letzten Zeichen, bevor sie die MCP-Registry fragt. */
-const SEARCH_DELAY = 300;
+import { useDelayed } from '@/useDelayed';
 
 type McpAdded = RpcResults['mcp.add'];
 
@@ -327,21 +325,13 @@ function McpCatalogCard({ entry }: { entry: RpcResults['mcp.catalog'][number] })
 }
 
 /** Alles, was sich verbinden lässt: eingebaute Anbieter und MCP-Server in einer Liste mit einer Suche. */
-export function ToolCatalog() {
+export function ConnectorCatalog() {
   const { t } = useI18n();
   const advanced = useAdvancedMode();
   const available = useRemote('connectors.available', {}, null);
   const [query, setQuery] = useState('');
-  const [remoteQuery, setRemoteQuery] = useState('');
   const needle = query.trim();
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setRemoteQuery(needle);
-    }, SEARCH_DELAY);
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [needle]);
+  const remoteQuery = useDelayed(needle);
   const servers = useRemote('mcp.catalog', { query: remoteQuery }, null);
   const loading = !servers.error && (!servers.data || remoteQuery !== needle);
   const providers = ConnectorProvider.options.filter((provider) =>
@@ -370,7 +360,7 @@ export function ToolCatalog() {
             className="text-primary-foreground hover:text-primary-foreground"
             label={t('mcp.custom')}
             onClick={() => {
-              navigate('skills', 'tools/custom');
+              openSkills('connectors/custom');
             }}
           />
         )}
@@ -437,7 +427,7 @@ export function CustomMcp() {
       vault: value('vault'),
       local,
     });
-    if (result === null) navigate('skills', 'tools');
+    if (result === null) openSkills('connectors');
     else if (result) setUrl(result.url);
   };
 

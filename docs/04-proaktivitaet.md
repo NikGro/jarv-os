@@ -90,7 +90,7 @@ jarvos-prompt "Der Paketstatus hat sich geändert. Sag Bescheid, wenn es zugeste
 
 ## Verbindungen und Herzschlag
 
-Unter „Skills & Tools → Werkzeuge“ verbindet man seine Konten (**umgesetzt**). Verbindungen, Knöpfe zum Verbinden und die Werkzeuge der Konten tragen die offiziellen Logos der Anbieter, wie in den Konnektorenlisten anderer KI-Anbieter: das „G“ von Google, die vier Felder von Microsoft und die Wolke von iCloud.
+Unter „Skills & Tools → Konnektoren“ verbindet man seine Konten (**umgesetzt**). Verbindungen, Knöpfe zum Verbinden und die Werkzeuge der Konten tragen die offiziellen Logos der Anbieter, wie in den Konnektorenlisten anderer KI-Anbieter: das „G“ von Google, die vier Felder von Microsoft und die Wolke von iCloud.
 
 | Anbieter | Dienste | Anmeldung |
 |----------|---------|-----------|

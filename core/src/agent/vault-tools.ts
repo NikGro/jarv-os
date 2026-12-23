@@ -12,7 +12,7 @@ export function createVaultTools(vault: Vault): AgentTool[] {
     defineTool({
       name: 'list_vault',
       description:
-        'List the entries in the user\'s vault: name, note and fields. Values of secret fields are never shown. Use the entry name (its first secret) or "name/label" (one field) with the secrets of run_command or start_background_process, or with browser_type\'s secret.',
+        "List the entries in the user's vault: name, note and fields. Values of secret fields are never shown. Use the entry name (its first secret) or \"name/label\" (one field) with the secrets of run_command or start_background_process, with browser_type's secret or ssh's credential.",
       input: {},
       run: () => {
         const entries = vault.list().map(({ name, note, fields }) => ({ name, note, fields }));

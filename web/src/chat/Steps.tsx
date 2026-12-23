@@ -34,6 +34,8 @@ const toolKeys: Record<string, MessageKey | null> = {
   write_skill: 'chat.tool.write_skill',
   delete_skill: 'chat.tool.write_skill',
   run_command: 'chat.tool.run_command',
+  install_program: 'chat.tool.install_program',
+  ssh: 'chat.tool.ssh',
   start_background_process: 'chat.tool.background',
   stop_background_process: 'chat.tool.run_command',
   Agent: 'chat.tool.subagent',

@@ -40,7 +40,8 @@ RUN echo "Pakete: $PACKAGES" \
   && apt-get upgrade -y --no-install-recommends \
   && apt-get install -y --no-install-recommends \
     bash ca-certificates chromium curl fonts-liberation fonts-noto-color-emoji git jq less nano \
-    poppler-utils procps python3 python3-pip ripgrep tesseract-ocr tesseract-ocr-deu tesseract-ocr-eng unzip \
+    openssh-client poppler-utils procps python3 python3-pip ripgrep sudo tesseract-ocr \
+    tesseract-ocr-deu tesseract-ocr-eng unzip \
   && rm -rf /var/lib/apt/lists/* \
   && npm install --global npm@12.2.3 --ignore-scripts --no-audit --no-fund \
   && npm pack tar@7.5.24 --ignore-scripts --silent --pack-destination /tmp \
@@ -50,14 +51,18 @@ RUN echo "Pakete: $PACKAGES" \
   && rm -rf /root/.npm /root/.cache/node /opt/yarn-* /usr/local/lib/node_modules/corepack \
   && rm -f /usr/local/bin/corepack /usr/local/bin/pnpm /usr/local/bin/pnpx /usr/local/bin/yarn /usr/local/bin/yarnpkg \
   && groupmod -n jarv node && usermod -l jarv -d /home/jarv -m node \
-  && mkdir -p /run/jarvos && chown jarv:jarv /run/jarvos
+  && mkdir -p /run/jarvos && chown jarv:jarv /run/jarvos \
+  && mkdir -p /usr/local/share/jarvos \
+  && apt-mark showmanual > /usr/local/share/jarvos/base-packages
+COPY workspace/system /
 
 FROM base AS workspace-modules
 RUN --mount=type=cache,id=pnpm,target=/pnpm-store \
     pnpm install --frozen-lockfile --store-dir /pnpm-store --prod --filter "@jarvos/workspace..."
 
-# Arbeitsplatz: ein eigener Linux-Rechner für den Agenten. Er läuft als Nutzer jarv ohne
-# Root-Rechte; Programme installiert der Agent mit pip oder npm in sein Zuhause.
+# Arbeitsplatz: ein eigener Linux-Rechner für den Agenten. Er läuft als Nutzer jarv und wird mit
+# sudo zu Root, aber nur in diesem Container. Was der Agent mit apt installiert, spielt
+# workspace/src/programs.ts nach jedem Start wieder ein; pip und npm installieren ins Zuhause.
 FROM workspace-system AS workspace
 COPY --from=workspace-modules /app /app
 WORKDIR /app

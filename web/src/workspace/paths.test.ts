@@ -3,19 +3,42 @@ import { formatSize, joinPath, parentOf, parseWorkspaceParam } from '@/workspace
 
 describe('Arbeitsplatz in der Oberfläche', () => {
   it('liest Reiter, Ordner und Datei aus dem Unterpfad', () => {
-    expect(parseWorkspaceParam(null)).toEqual({ tab: 'files', folder: '', file: null });
-    expect(parseWorkspaceParam('terminal')).toEqual({ tab: 'terminal', folder: '', file: null });
-    expect(parseWorkspaceParam('desktop')).toEqual({ tab: 'desktop', folder: '', file: null });
+    expect(parseWorkspaceParam(null)).toEqual({ tab: 'files', folder: '', file: null, skills: '' });
+    expect(parseWorkspaceParam('terminal')).toEqual({
+      tab: 'terminal',
+      folder: '',
+      file: null,
+      skills: '',
+    });
+    expect(parseWorkspaceParam('desktop')).toEqual({
+      tab: 'desktop',
+      folder: '',
+      file: null,
+      skills: '',
+    });
     expect(parseWorkspaceParam('watchers')).toEqual({
       tab: 'watchers',
       folder: '',
       file: null,
+      skills: '',
     });
-    expect(parseWorkspaceParam('files/a/b')).toEqual({ tab: 'files', folder: 'a/b', file: null });
+    expect(parseWorkspaceParam('skills/tools/catalog')).toEqual({
+      tab: 'skills',
+      folder: '',
+      file: null,
+      skills: 'tools/catalog',
+    });
+    expect(parseWorkspaceParam('files/a/b')).toEqual({
+      tab: 'files',
+      folder: 'a/b',
+      file: null,
+      skills: '',
+    });
     expect(parseWorkspaceParam('file/a/b.txt')).toEqual({
       tab: 'files',
       folder: '',
       file: 'a/b.txt',
+      skills: '',
     });
   });
 

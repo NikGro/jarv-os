@@ -34,6 +34,7 @@ import { useJarvState } from '@/jarv';
 import { cn } from '@/lib/utils';
 import { Markdown } from '@/markdown';
 import { routeHref } from '@/router';
+import { skillsHref } from '@/skills/links';
 import { ReadAloudButton, useSpeaking } from '@/speech/ReadAloud';
 import { ApprovalCard } from '@/widgets/ApprovalCard';
 import { ProjectCard } from '@/widgets/ProjectCard';
@@ -168,9 +169,7 @@ function LearnedNote({ learned }: { learned: readonly Learned[] }) {
       {learned.map(({ kind, name }) => (
         <a
           key={`${kind}:${name}`}
-          href={
-            kind === 'user' ? routeHref('memory', 'user') : routeHref('skills', `library/${name}`)
-          }
+          href={kind === 'user' ? routeHref('memory', 'user') : skillsHref(`library/${name}`)}
           className="rounded-full bg-muted px-2 py-0.5 transition-colors hover:text-foreground"
         >
           {kind === 'skill' ? t('chat.learned.skill', { name }) : t(`chat.learned.${kind}`)}

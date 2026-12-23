@@ -30,15 +30,14 @@ services:
     stop_grace_period: 20s
 
   # Der Arbeitsplatz des Agenten. Er ist nur im internen Netz erreichbar und kennt
-  # weder die Daten noch die Zugangsdaten des Cores, nur den gemeinsamen Schlüssel.
+  # weder die Daten noch die Zugangsdaten des Cores, nur den gemeinsamen Schlüssel. Mit sudo
+  # installiert der Agent darin Programme; Root ist er nur im Container.
   workspace:
     build:
       context: .
       target: workspace
     image: jarv-os-workspace:latest
-    cap_drop: [ALL]
-    security_opt: ['no-new-privileges:true']
-    read_only: true
+    cap_drop: [MKNOD, NET_RAW]
     mem_limit: 4g
     tmpfs:
       - /tmp:size=1g,mode=1777

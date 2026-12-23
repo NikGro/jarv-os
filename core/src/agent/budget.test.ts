@@ -23,13 +23,14 @@ import { buildSystemPrompt } from './prompt.js';
 import { createSystemTools } from './system-tools.js';
 import { createTools } from './tools.js';
 import { createVaultTools } from './vault-tools.js';
+import { createSshTools } from './ssh-tools.js';
 import { createWorkspaceTools } from './workspace-tools.js';
 
 /**
  * Was bei jedem Lauf des Agenten mitgeht, in Zeichen (rund vier je Token). Reißt eine Änderung
  * ein Budget, zuerst kürzen; angehoben wird es nur bewusst, wenn der Text seinen Preis wert ist.
  */
-const BUDGET = { systemPrompt: 14_500, tools: 43_000, singleTool: 3_000 };
+const BUDGET = { systemPrompt: 14_500, tools: 44_500, singleTool: 3_000 };
 
 const dir = mkdtempSync(join(tmpdir(), 'budget-'));
 const store = new Store(':memory:');
@@ -70,6 +71,7 @@ const tools = [
     localUrl: null,
   }),
   ...createWorkspaceTools(store, workspace, approvals, jobs, vault),
+  ...createSshTools(workspace, approvals, vault),
   ...createBrowserTools(workspace, vault),
 ];
 

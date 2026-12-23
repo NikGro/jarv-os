@@ -42,7 +42,7 @@ describe('Werkzeuge für Konten', () => {
   it('verlinkt ohne Konto auf die Verbindungen', async () => {
     const { tool } = setup();
     expect(await tool('search_mail').run({ query: '', limit: 5 }, context())).toContain(
-      '(#skills/tools)',
+      '(#workspace/skills/connectors)',
     );
   });
 

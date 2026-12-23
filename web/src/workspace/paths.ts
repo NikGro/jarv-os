@@ -3,23 +3,26 @@ import { FILE_DOWNLOAD_PATH } from '@jarvos/schema';
 /** Pfade und Anzeige für den Arbeitsplatz, ohne Abhängigkeit von der Oberfläche. */
 
 /** Die Reiter des Arbeitsplatzes, in dieser Reihenfolge. */
-export const WORKSPACE_TABS = ['files', 'terminal', 'desktop', 'watchers'] as const;
+export const WORKSPACE_TABS = ['files', 'terminal', 'desktop', 'watchers', 'skills'] as const;
 export type WorkspaceTab = (typeof WORKSPACE_TABS)[number];
 
 const isTab = (value: string): value is WorkspaceTab =>
   (WORKSPACE_TABS as readonly string[]).includes(value);
 
-/** Unterpfade: ein Reiter wie `terminal`, dazu `files/<ordner>` oder `file/<datei>`. */
+/** Unterpfade: ein Reiter wie `terminal`, dazu `files/<ordner>`, `file/<datei>`, `skills/<…>`. */
 export function parseWorkspaceParam(param: string | null): {
   tab: WorkspaceTab;
   folder: string;
   file: string | null;
+  /** Was hinter `skills/` steht. */
+  skills: string;
 } {
   const [first = '', ...rest] = (param ?? '').split('/');
   const path = rest.join('/');
-  if (first === 'file' && path) return { tab: 'files', folder: '', file: path };
-  if (first !== 'files' && isTab(first)) return { tab: first, folder: '', file: null };
-  return { tab: 'files', folder: first === 'files' ? path : '', file: null };
+  if (first === 'file' && path) return { tab: 'files', folder: '', file: path, skills: '' };
+  if (first !== 'files' && isTab(first))
+    return { tab: first, folder: '', file: null, skills: first === 'skills' ? path : '' };
+  return { tab: 'files', folder: first === 'files' ? path : '', file: null, skills: '' };
 }
 
 /** Der Ordner, in dem eine Datei liegt; `''` ist das Zuhause. */

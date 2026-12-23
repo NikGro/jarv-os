@@ -16,11 +16,11 @@ import { useI18n } from '@/i18n';
 import { useRemote } from '@/jarv';
 import { cn } from '@/lib/utils';
 import { Markdown } from '@/markdown';
-import { navigate, routeHref } from '@/router';
 import { useAdvancedMode } from '@/settings';
+import { openSkills, skillsHref } from '@/skills/links';
 import { useAction } from '@/useAction';
 
-const skillHref = (name: string) => routeHref('skills', `library/${name}`);
+const skillHref = (name: string) => skillsHref(`library/${name}`);
 
 interface Draft {
   name: string;
@@ -152,7 +152,7 @@ function SkillDetail({ name, creatureName }: { name: string; creatureName: strin
           label={t('common.back')}
           className="md:hidden"
           onClick={() => {
-            navigate('skills');
+            openSkills();
           }}
         />
         <h2 className="min-w-0 flex-1 truncate px-1 font-mono text-sm">{name}</h2>
@@ -170,7 +170,7 @@ function SkillDetail({ name, creatureName }: { name: string; creatureName: strin
               label={t('skills.delete')}
               onConfirm={() =>
                 void attempt(() => client.request('skills.delete', { name })).then(() => {
-                  navigate('skills');
+                  openSkills();
                 })
               }
             />
@@ -306,7 +306,7 @@ export function SkillsView({
                 creatureName={creatureName}
                 onDone={(name) => {
                   setCreating(false);
-                  if (name) navigate('skills', `library/${name}`);
+                  if (name) openSkills(`library/${name}`);
                 }}
               />
             </Card>

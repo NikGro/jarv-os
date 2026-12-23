@@ -1,0 +1,3 @@
+#!/bin/sh
+# Reicht ssh das Passwort aus dem Tresor weiter (siehe src/ssh.ts).
+printf "%s\n" "$JARVOS_SSH_PASSWORD"

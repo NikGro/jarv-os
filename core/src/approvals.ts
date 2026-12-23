@@ -1,4 +1,5 @@
 import {
+  SINGLE_RISKS,
   type ApprovalGrant,
   type ApprovalRisk,
   type ApprovalScope,
@@ -11,7 +12,10 @@ import { findSettings, type Settings } from './settings.js';
 import type { Store } from './store.js';
 import { fromWallClock, wallClock } from './time.js';
 
-type DangerousRisk = Exclude<ApprovalRisk, 'command' | 'mcp' | 'system'>;
+type DangerousRisk = Exclude<
+  ApprovalRisk,
+  'command' | 'mcp' | 'system' | 'ssh_host' | 'ssh_host_changed'
+>;
 type Settled = Exclude<ApprovalState, 'pending'>;
 
 /** Erkennungsmuster für gefährliche Befehle, je Gefahr. */
@@ -52,9 +56,18 @@ const patterns: { risk: DangerousRisk; pattern: RegExp }[] = [
   { risk: 'scheduler', pattern: /\bcrontab\s+-r\b/ },
 ];
 
+/**
+ * Reine Paketinstallation im eigenen Arbeitsplatz: nur Namen aus den Paketquellen, keine
+ * Dateien und keine eigenen Optionen.
+ */
+const PACKAGE_INSTALL =
+  /(^|[;&|\n])\s*sudo\s+(?:DEBIAN_FRONTEND=noninteractive\s+)?apt(?:-get)?(?:\s+(?:-y|-q|-qq|--yes|--no-install-recommends))*\s+(?:update|install)(?:\s+(?:-y|-q|-qq|--yes|--no-install-recommends|[a-z0-9][a-z0-9+.:=~-]*))*[ \t]*(?=$|[;&|\n])/g;
+
 /** Wobei ein Befehl gefährlich ist; `null` für einen gewöhnlichen Befehl. */
 export function riskOf(command: string): DangerousRisk | null {
-  return patterns.find(({ pattern }) => pattern.test(command))?.risk ?? null;
+  // Auf einem anderen Rechner ist auch eine Installation ein Eingriff als Administrator.
+  const checked = /\bssh\b/.test(command) ? command : command.replace(PACKAGE_INSTALL, '$1');
+  return patterns.find(({ pattern }) => pattern.test(checked))?.risk ?? null;
 }
 
 /**
@@ -138,11 +151,12 @@ export class Approvals {
   }: ApprovalRequest): Promise<ApprovalVerdict> {
     const { mode, grants } = this.#settings().data.approvals;
     if (signal?.aborted) return { ok: false, state: 'expired' };
-    if (mode === 'open') return { ok: true };
+    const single = known !== undefined && SINGLE_RISKS.includes(known);
+    if (mode === 'open' && !single) return { ok: true };
     const risk = known ?? riskOf(command) ?? (mode === 'strict' ? 'command' : null);
     if (!risk) return { ok: true };
     if (this.#released.delete(releaseKey({ risk, conversationId, command }))) return { ok: true };
-    if (this.#granted(risk, conversationId, grants)) return { ok: true };
+    if (!single && this.#granted(risk, conversationId, grants)) return { ok: true };
 
     const id = this.#store.dispatch(
       {
@@ -173,11 +187,12 @@ export class Approvals {
   }
 
   /** Die Entscheidung der Person: eine Reichweite der Freigabe oder `deny`. */
-  decide(id: string, decision: ApprovalScope | 'deny'): void {
+  decide(id: string, answer: ApprovalScope | 'deny'): void {
     const approval = this.#store.get(id) as JarvObject<'approval'> | undefined;
     if (approval?.kind !== 'approval' || approval.data.state !== 'pending') return;
     const { risk, conversationId } = approval.data;
     const abandoned = !this.#waiting.has(id);
+    const decision = answer !== 'deny' && SINGLE_RISKS.includes(risk) ? 'once' : answer;
     if (decision === 'deny') {
       this.#settle(id, 'denied', null);
       if (abandoned) this.#wake(approval, 'declined this. Do not retry it.');

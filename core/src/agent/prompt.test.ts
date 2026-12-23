@@ -110,6 +110,6 @@ describe('buildSystemPrompt', () => {
   });
 
   it('verlinkt ohne Konten auf die Verbindungen', () => {
-    expect(prompt()).toContain('(#skills/tools)');
+    expect(prompt()).toContain('(#workspace/skills/connectors)');
   });
 });

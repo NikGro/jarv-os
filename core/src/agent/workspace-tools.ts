@@ -1,10 +1,10 @@
-import type { CommandResult } from '@jarvos/schema';
+import { ProgramName, ProgramPurpose, ProgramSource, type CommandResult } from '@jarvos/schema';
 import { z } from 'zod';
 import type { Approvals } from '../approvals.js';
 import type { Jobs } from '../jobs.js';
 import type { Store } from '../store.js';
 import type { Vault } from '../vault.js';
-import type { Workspace } from '../workspace.js';
+import { installCommand, type Workspace } from '../workspace.js';
 import { approve } from './approve.js';
 import { defineTool, type AgentTool } from './provider.js';
 import { resolveSecrets, SecretsInput } from './vault-tools.js';
@@ -39,7 +39,7 @@ export function createWorkspaceTools(
     defineTool({
       name: 'run_command',
       description:
-        'Run a shell command (bash) in your workspace, your own Debian Linux computer with your home folder. Use it for scripts, downloads, data processing, git and anything a terminal is good for. Commands run non-interactively; install what you need with pip or npm into your home. Output is limited to 64 KB per stream.',
+        'Run a shell command (bash) in your workspace, your own Debian Linux computer with your home folder. Use it for scripts, downloads, data processing, git and anything a terminal is good for. Commands run non-interactively as user jarv; sudo works. Output is limited to 64 KB per stream.',
       input: {
         command: z.string().min(1),
         cwd: z.string().optional().describe('Folder relative to your home'),
@@ -55,6 +55,29 @@ export function createWorkspaceTools(
             secrets: resolveSecrets(vault, secrets, command),
           }),
         ),
+    }),
+    defineTool({
+      name: 'install_program',
+      description:
+        'Install a program into your workspace from Debian (apt), PyPI (pip) or npm, and note what it is for. It survives restarts and updates; the user sees it with its purpose under Skills & Tools → Tools. Prefer apt. If it is already there, only the purpose changes.',
+      input: {
+        source: ProgramSource,
+        name: ProgramName,
+        purpose: ProgramPurpose.describe("One short sentence in the user's language"),
+      },
+      run: async ({ source, name, purpose }, context) => {
+        const present = (await workspace.programs()).installed.some(
+          (program) => program.source === source && program.name === name && program.version,
+        );
+        if (!present) {
+          const refusal = await approve(approvals, installCommand(source, name), context);
+          if (refusal) return refusal;
+          const result = await workspace.installProgram(source, name);
+          if (result.exitCode !== 0) return formatCommandResult(result);
+        }
+        await workspace.describeProgram(source, name, purpose);
+        return present ? `Updated the purpose of ${name}.` : `Installed ${name}.`;
+      },
     }),
     defineTool({
       name: 'start_background_process',

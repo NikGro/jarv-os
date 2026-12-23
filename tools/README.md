@@ -1,6 +1,6 @@
 # Werkzeug-Sammlung
 
-Werkzeuge, die jedes Jarv-OS mitbringt. Jedes liegt in einem eigenen Ordner und läuft im Arbeitsplatz des Agenten. Unter „Skills & Tools → Werkzeuge“ stehen sie in der Gruppe „Sammlung“.
+Werkzeuge, die jedes Jarv-OS mitbringt. Jedes liegt in einem eigenen Ordner und läuft im Arbeitsplatz des Agenten. Im Arbeitsplatz unter „Skills & Tools → Tools“ gehören sie zu den Systemwerkzeugen.
 
 Ein Werkzeug besteht aus zwei Dateien:
 

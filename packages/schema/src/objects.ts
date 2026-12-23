@@ -266,8 +266,16 @@ export const ApprovalRisk = z.enum([
   'containers',
   'database',
   'scheduler',
+  'ssh_host',
+  'ssh_host_changed',
 ]);
 export type ApprovalRisk = z.infer<typeof ApprovalRisk>;
+
+/**
+ * Diese Rückfragen gelten genau einem Rechner: Sie kommen in jedem Modus und lassen sich nur
+ * einzeln erlauben.
+ */
+export const SINGLE_RISKS: readonly ApprovalRisk[] = ['ssh_host', 'ssh_host_changed'];
 
 /** Wie weit eine Freigabe reicht: dieser Befehl, diese Sitzung, heute oder für immer. */
 export const ApprovalScope = z.enum(['once', 'session', 'day', 'always']);

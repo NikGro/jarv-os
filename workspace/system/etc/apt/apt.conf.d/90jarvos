@@ -1,0 +1,8 @@
+// Paketlisten und geladene Pakete liegen im Zuhause: Es bleibt, das System daneben entsteht bei
+// jedem Start neu. Das Zuhause ist nur für den Agenten lesbar, daher lädt apt als Root.
+Dir::State::Lists "/home/jarv/.jarvos/apt/lists";
+Dir::Cache::Archives "/home/jarv/.jarvos/apt/archives";
+APT::Keep-Downloaded-Packages "true";
+APT::Install-Recommends "false";
+APT::Sandbox::User "root";
+DPkg::Lock::Timeout "300";

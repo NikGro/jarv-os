@@ -4,6 +4,11 @@ import { pipeline } from 'node:stream/promises';
 import {
   BrowserAction,
   FILE_DOWNLOAD_PATH,
+  ProgramName,
+  ProgramPurpose,
+  ProgramSource,
+  SshHost,
+  SshRequest,
   WATCH_PATH,
   WatchStart,
   MOVE_FILE_LIMIT,
@@ -11,11 +16,15 @@ import {
   type WatchOutput,
 } from '@jarvos/schema';
 import { WebSocketServer, type WebSocket } from 'ws';
+import { z } from 'zod';
 import { Browser, BrowserError } from './browser.js';
 import { execute } from './exec.js';
 import { FilesError, HomeFiles } from './files.js';
 import { createInventoryReader } from './inventory.js';
 import { openMcp } from './mcp.js';
+import { pdfPage } from './pdf.js';
+import { ProgramStore } from './programs.js';
+import { scanHost, ssh, trustHost } from './ssh.js';
 import { watch } from './watch.js';
 
 /** Platz für den größten Text und für die größte Importdatei in Base64. */
@@ -28,6 +37,7 @@ export interface WorkspaceServerOptions {
   key: () => string | undefined;
   /** Pfad zu Chromium; ohne Angabe `JARVOS_CHROMIUM` oder `/usr/bin/chromium`. */
   chromium?: string;
+  programs?: ProgramStore;
 }
 
 class RequestError extends Error {
@@ -65,6 +75,15 @@ async function readJson(request: IncomingMessage): Promise<Record<string, unknow
   }
 }
 
+const Port = z.number().int().min(1).max(65535);
+
+/** Prüft einen Wert aus der Anfrage. */
+function parse<T>(schema: z.ZodType<T>, value: unknown, name: string): T {
+  const result = schema.safeParse(value);
+  if (!result.success) throw new RequestError(400, `${name} ist ungültig.`);
+  return result.data;
+}
+
 const text = (value: unknown, name: string): string => {
   if (typeof value !== 'string') throw new RequestError(400, `${name} fehlt.`);
   return value;
@@ -85,7 +104,12 @@ const stringRecord = (value: unknown): Record<string, string> =>
  * Er läuft als der Nutzer, dem der Arbeitsplatz gehört, und kann daher nicht mehr als
  * dessen Befehle.
  */
-export function createWorkspaceServer({ home, key, chromium }: WorkspaceServerOptions): Server {
+export function createWorkspaceServer({
+  home,
+  key,
+  chromium,
+  programs = new ProgramStore(home),
+}: WorkspaceServerOptions): Server {
   const files = new HomeFiles(home);
   const browser = new Browser(home, chromium);
   const inventory = createInventoryReader(home);
@@ -129,14 +153,43 @@ export function createWorkspaceServer({ home, key, chromium }: WorkspaceServerOp
       await files.remove(text(body.path, 'path'));
       return null;
     },
+    '/files/pdf': (body) =>
+      pdfPage(
+        files.resolve(text(body.path, 'path')),
+        parse(z.number().int().positive(), body.page, 'page'),
+      ),
     '/browser': (body) => {
       const action = BrowserAction.safeParse(body);
       if (!action.success) throw new RequestError(400, 'Ungültige Browser-Aktion.');
       return browser.run(action.data);
     },
+    '/programs': () => programs.list(),
+    '/programs/search': (body) => programs.search(text(body.query, 'query')),
+    '/programs/describe': async (body) => {
+      await programs.describe(
+        parse(ProgramSource, body.source, 'source'),
+        parse(ProgramName, body.name, 'name'),
+        parse(ProgramPurpose, body.purpose, 'purpose'),
+      );
+      return null;
+    },
+    '/ssh': (body) => ssh(parse(SshRequest, body, 'SSH-Anfrage'), home),
+    '/ssh/scan': (body) =>
+      scanHost(parse(SshHost, body.host, 'host'), parse(Port, body.port, 'port')),
+    '/ssh/trust': async (body) => {
+      await trustHost(
+        home,
+        parse(SshHost, body.host, 'host'),
+        parse(Port, body.port, 'port'),
+        text(body.lines, 'lines'),
+      );
+      return null;
+    },
     '/clear': async () => {
       await browser.close();
+      await programs.clear();
       await files.clear();
+      await programs.reopen();
       return null;
     },
   };

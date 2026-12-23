@@ -5,6 +5,27 @@ import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import { gzipSync } from 'node:zlib';
 import { MessageData, SettingsData } from '@jarvos/schema';
+
+/** Ein Bildpunkt als Bildschirmfoto. */
+const PIXEL = 'R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+
+/** Verlauf des Terminals: genug, um zu scrollen, dazu eine lange Ausgabe. */
+const commands = Array.from({ length: 8 }, (_, index) => ({
+  id: `k${index}`,
+  command: index === 7 ? 'python3 auswerten.py' : `ls projekte/teil-${index}`,
+  cwd: null,
+  startedAt: `2026-01-01T10:0${index}:00Z`,
+  result: {
+    exitCode: 0,
+    stdout: Array.from({ length: index === 7 ? 40 : 6 }, (_, line) => `Zeile ${line + 1}`).join(
+      '\n',
+    ),
+    stderr: '',
+    timedOut: false,
+    truncated: false,
+    durationMs: 10,
+  },
+}));
 // Budget: Was der Browser vor der ersten Ansicht lädt, ohne das 3D-Wesen, komprimiert.
 const FIRST_LOAD_KB = 370;
 const index = fs.readFileSync('../web/dist/index.html', 'utf8');
@@ -207,6 +228,51 @@ try {
             'connectors.available': { google: true, microsoft: true, icloud: true },
             'memory.read': { content: stored, limit: 5000 },
             'workspace.status': { state: 'online' },
+            'workspace.list': [
+              ['projekte', 'folder', 0],
+              ['notiz.md', 'file', 320],
+              ['strand.jpg', 'file', 2_400_000],
+            ].map(([name, type, size]) => ({
+              name,
+              path: name,
+              type,
+              size,
+              modifiedAt: '2026-01-01T10:00:00Z',
+            })),
+            'workspace.read': {
+              path: 'notiz.md',
+              size: 320,
+              content: '# Garten\n\n- Beete **umgraben**\n- Tomaten vorziehen',
+              binary: false,
+              tooLarge: false,
+            },
+            'workspace.history': commands,
+            'workspace.browser': {
+              url: 'https://beispiel.example/garten',
+              title: 'Garten im Frühjahr',
+              screenshot: PIXEL,
+              at: '2026-01-01T10:00:00Z',
+            },
+            'tools.list': ['browser_open', 'run_command', 'ssh', 'read_image_text'].map((name) => ({
+              name,
+              source: 'jarvos',
+            })),
+            'programs.list': {
+              system: ['chromium', 'git', 'python3'].map((name) => ({ name, version: '1' })),
+              installed: [
+                {
+                  source: 'apt',
+                  name: 'ffmpeg',
+                  version: '7.1',
+                  summary: 'Tools for transcoding multimedia files',
+                  purpose: 'Wandelt Videos und Musik um',
+                },
+              ],
+            },
+            'programs.search': [
+              { name: 'ffmpeg', summary: 'Tools for transcoding', installed: true },
+              { name: 'ffmpegthumbs', summary: 'Video thumbnails', installed: false },
+            ],
             'migration.status': {
               state: 'review',
               online: false,
@@ -293,10 +359,16 @@ try {
     for (const route of [
       'chat',
       'triggers',
-      'skills',
-      'skills/tools/catalog',
-      'skills/tools/custom',
+      'workspace/files',
+      'workspace/file%2Fnotiz.md',
+      'workspace/terminal',
+      'workspace/desktop',
       'workspace/watchers',
+      'workspace/skills',
+      'workspace/skills%2Fconnectors%2Fcatalog',
+      'workspace/skills%2Fconnectors%2Fcustom',
+      'workspace/skills%2Ftools',
+      'workspace/skills%2Ftools%2Fcatalog',
       'memory/user',
       'memory/decisions',
       'settings',
@@ -405,11 +477,6 @@ try {
         const nav = p.getByRole('navigation', { name: 'Hauptnavigation' });
         const more = nav.getByRole('link', { name: 'Mehr' });
         const overview = p.getByRole('navigation', { name: 'Mehr', exact: true });
-        await overview.getByRole('link', { name: 'Skills & Tools' }).click();
-        await p.waitForURL('**/#skills');
-        await more.press('Enter');
-        await p.waitForURL('**/#settings');
-        assert.equal(await p.getByRole('dialog').count(), 0);
         await overview.getByRole('link', { name: 'Gedächtnis' }).click();
         await p.waitForURL('**/#memory');
         await more.click();
@@ -550,7 +617,53 @@ try {
           true,
         );
       }
-      if (route === 'skills/tools/catalog') {
+      if (route === 'workspace/file%2Fnotiz.md') {
+        await p.getByRole('heading', { name: 'Garten' }).waitFor();
+      }
+      if (route === 'workspace/terminal') {
+        const main = p.getByRole('main');
+        const end = p.getByRole('button', { name: 'Zum Ende' });
+        await main.getByText('Zeile 40', { exact: false }).first().waitFor();
+        assert.equal(await main.getByText('Zeile 28').count(), 0);
+        assert.equal(await end.count(), 0);
+        await p.locator('div[aria-live=polite]:visible').evaluate((element) => {
+          element.scrollTop = 0;
+        });
+        await end.click();
+        await end.waitFor({ state: 'hidden' });
+        await p.getByRole('button', { name: /^Leeren/ }).click();
+        await p.getByText('Alles ausgeblendet').waitFor();
+        await p.getByRole('button', { name: 'Alles wieder zeigen' }).click();
+        await main.getByText('Zeile 40', { exact: false }).first().waitFor();
+      }
+      if (route === 'workspace/desktop') {
+        await p.getByRole('button', { name: 'Bild vergrößern' }).click();
+        await p.getByRole('dialog', { name: 'Garten im Frühjahr' }).waitFor();
+        await p.keyboard.press('Escape');
+      }
+      if (route === 'workspace/skills') {
+        // Der fünfte Reiter ist auch auf dem Handy zu sehen, und alte Links führen hierher.
+        const tab = p.getByRole('navigation', { name: 'Arbeitsplatz' }).getByText('Skills & Tools');
+        const box = await tab.boundingBox();
+        assert.ok(box && box.x >= 0 && box.x + box.width <= width);
+        await p.goto('http://127.0.0.1:8080/#skills/tools');
+        await p
+          .getByRole('link', { name: 'Konnektoren' })
+          .and(p.locator('[aria-current]'))
+          .waitFor();
+      }
+      if (route === 'workspace/skills%2Ftools') {
+        await p.getByRole('button', { name: /^Systemwerkzeuge/ }).click();
+        await p.getByText('Arbeitet auf anderen Rechnern').waitFor();
+        await p.getByRole('button', { name: /^Selbst installiert/ }).click();
+        await p.getByText('Wandelt Videos und Musik um').waitFor();
+      }
+      if (route === 'workspace/skills%2Ftools%2Fcatalog') {
+        await p.getByRole('searchbox', { name: 'Pakete suchen' }).fill('ffmpeg');
+        await p.getByRole('button', { name: 'ffmpegthumbs installieren' }).waitFor();
+        assert.equal(await p.getByRole('button', { name: 'ffmpeg installieren' }).count(), 0);
+      }
+      if (route === 'workspace/skills%2Fconnectors%2Fcatalog') {
         await p.getByRole('heading', { name: 'Demo MCP' }).waitFor();
         assert.equal(
           await p.getByRole('button', { name: 'Eigener MCP-Server' }).count(),
@@ -561,7 +674,7 @@ try {
         await p.getByRole('heading', { name: /Microsoft/ }).waitFor();
         await p.getByRole('heading', { name: 'Google' }).waitFor({ state: 'hidden' });
       }
-      if (route === 'skills/tools/custom') {
+      if (route === 'workspace/skills%2Fconnectors%2Fcustom') {
         await p.getByRole('textbox', { name: 'Name', exact: true }).fill('Eigener');
         await p.getByRole('switch', { name: 'Befehl im Arbeitsplatz' }).click();
         await p.getByRole('textbox', { name: 'Befehl', exact: true }).fill('npx eigener-server');

@@ -4,7 +4,6 @@ import { recommendedSettings, type JarvObject, type SystemStatus } from '@jarvos
 import type { ThemePreference } from '@jarvos/theme';
 import {
   LoaderCircle,
-  Blocks,
   Brain,
   Bell,
   ChevronRight,
@@ -287,7 +286,6 @@ function MoreSections() {
     <nav aria-label={t('nav.more')} className="md:hidden">
       <Card className="gap-0.5 p-1.5">
         <MenuLink href={routeHref('memory')} icon={Brain} label="nav.memory" />
-        <MenuLink href={routeHref('skills')} icon={Blocks} label="nav.skills" />
         <MenuLink
           href={routeHref('settings', 'vault')}
           icon={LockKeyhole}

@@ -21,7 +21,7 @@ const FilledTerminal = createLucideIcon('square-terminal-filled', [
   ['path', { d: 'M11 13h4', stroke: 'var(--background)', key: 'l' }],
 ]);
 
-/** Auf dem Handy: vier Orte. Hinter „Mehr“ liegen Gedächtnis, Skills & Tools und Einstellungen. */
+/** Auf dem Handy: vier Orte. Hinter „Mehr“ liegen Gedächtnis, Tresor und Einstellungen. */
 const places: {
   views: readonly [View, ...View[]];
   key: MessageKey;
@@ -37,7 +37,7 @@ const places: {
     icon: SquareTerminal,
     filled: FilledTerminal,
   },
-  { views: ['settings', 'memory', 'skills'], key: 'nav.more', icon: Ellipsis },
+  { views: ['settings', 'memory'], key: 'nav.more', icon: Ellipsis },
 ];
 
 const placeOf = (view: View) => places.findIndex(({ views }) => views.includes(view));

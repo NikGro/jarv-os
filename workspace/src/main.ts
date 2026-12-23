@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { resolve } from 'node:path';
+import { ProgramStore } from './programs.js';
 import { createWorkspaceServer } from './server.js';
 
 const home = resolve(process.env.JARVOS_HOME ?? homedir());
@@ -17,12 +18,17 @@ function key(): string | undefined {
   }
 }
 
-const server = createWorkspaceServer({ home, key });
+const programs = new ProgramStore(home);
+const server = createWorkspaceServer({ home, key, programs });
 server.listen(port, process.env.JARVOS_WORKSPACE_HOST ?? '0.0.0.0', () => {
   console.log(`Arbeitsplatz bereit: Zuhause ${home}, Port ${String(port)}`);
 });
+programs.start().catch((error: unknown) => {
+  console.error('Programme lassen sich nicht wieder einrichten', error);
+});
 
 const shutdown = (): void => {
+  programs.stop();
   server.close(() => process.exit(0));
   setTimeout(() => process.exit(0), 2000).unref();
 };

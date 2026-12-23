@@ -80,7 +80,7 @@ Stand: ✅ erledigt · ⏸ auf Halde · ⬜ offen
 - ✅ Chat in der Web-GUI als Vollbild mit mehreren Gesprächen: Live-Streaming, Markdown, Stoppen und Wiederholen
 - ✅ Widgets im Chat: angelegte und geänderte Objekte erscheinen als bedienbare Karten, Antwortmöglichkeiten als Knöpfe, benutzte Werkzeuge als Hinweise
 - ✅ Seite „Gedächtnis“ in der Web-GUI: Charakter, Über dich, Memory und Entscheidungen
-- ✅ Skills & Tools: Skills im offenen Agent-Skills-Format, die der Agent selbst schreibt, verbessert und vor passenden Aufgaben liest; Seite mit Suche, Vorschau und Editor (erweiterter Modus) sowie Verbindungen und MCP-Servern
+- ✅ Skills & Tools: Skills im offenen Agent-Skills-Format, die der Agent selbst schreibt, verbessert und vor passenden Aufgaben liest; Seite mit Suche, Vorschau und Editor (erweiterter Modus) sowie Konnektoren (Konten und MCP-Server) und Tools (Systemwerkzeuge, installierte Programme, Paketsuche)
 - ✅ KI-Anbieter in der Web-GUI verbinden und wechseln: Claude per Knopf oder Token, ChatGPT über den Codex-Client, Gemini über Google, beide auch per API-Schlüssel (ChatGPT und Gemini noch nicht mit echten Konten erprobt)
 - ✅ Proaktivität: Aufgaben-Wächter mit getrennter Fortschrittsprüfung, Auslöser mit genau einem Anlass (Zeit: einmal, täglich, im Abstand; Webhook; Skript: lang laufender Befehl im Arbeitsplatz) und einem frei gestalteten Ablauf, der den Agenten mit `jarvos-prompt` weckt, auch vom Agenten angelegt, Antworten im Chat mit Ereigniskarte, stilles „Nichts zu melden“, Zeitzone; Ansicht „Auslöser“, der Aufgaben-Wächter bei den Wächtern im Arbeitsplatz
 - ✅ Ein Konto mit Benutzername und Passwort: Sitzungen pro Gerät (Cookie im Browser, Token für Apps), Geräte abmelden, Passwort ändern, Werkseinstellungen
@@ -90,7 +90,7 @@ Stand: ✅ erledigt · ⏸ auf Halde · ⬜ offen
 - ✅ Läuft per `docker compose up` auf jedem Linux: Core mit Web-GUI und Arbeitsplatz als zwei Container, Daten und Zuhause in Volumes
 - ✅ Charakter, Über dich und Memory als Dateien mit Zeichenlimits, in Einträgen bearbeitet; Entscheidungen als Liste mit Kategorien und Ablauf, gelesen von allen Wächtern
 - ✅ Volltextsuche im Wortlaut aller Gespräche und der Hintergrundarbeit, in der Übersicht und als Werkzeug für den Agenten; Lagebild im Prompt
-- ✅ Ein Arbeitsplatz mit Shell und Dateien: eigener Debian-Container ohne Root-Rechte, Werkzeuge `run_command`, `list_files`, `read_file`, `write_file`, dazu Hintergrundprozesse; Ansicht „Arbeitsplatz“ mit Dateibrowser und Terminal, das live zeigt, was der Agent ausführt; Editor im erweiterten Modus, bewusst ohne eigene Shell. Im OS-Image tritt Incus an die Stelle des Containers.
+- ✅ Ein Arbeitsplatz mit Shell und Dateien: eigener Debian-Container, in dem der Agent mit `sudo` Programme installiert, Werkzeuge `run_command`, `install_program`, `ssh`, `list_files`, `read_file`, `write_file`, dazu Hintergrundprozesse; Ansicht „Arbeitsplatz“ mit Dateibrowser und Terminal, das live zeigt, was der Agent ausführt; Editor im erweiterten Modus, bewusst ohne eigene Shell. Im OS-Image tritt Incus an die Stelle des Containers.
 - ✅ Jarv meldet sich im Chat: proaktive Antworten mit Inhalt erscheinen als Mitteilung, die den Chat öffnet (Browser pro Gerät); stille Zeiten regelt das Gerät
 - ✅ Projekt-Server als Container: vermittelt den Import früherer Assistenten und reicht Ende-zu-Ende-verschlüsselte Nachrichten zwischen App und Gerät weiter
 - ✅ Verschlüsselter Tunnel zwischen App und Core, zuhause direkt und unterwegs über den Projekt-Server; Kopplung per QR-Code

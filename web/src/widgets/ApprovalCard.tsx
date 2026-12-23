@@ -1,4 +1,4 @@
-import type { ApprovalScope, JarvObject } from '@jarvos/schema';
+import { SINGLE_RISKS, type ApprovalScope, type JarvObject } from '@jarvos/schema';
 import { ShieldAlert, ShieldCheck, ShieldX } from 'lucide-react';
 import { ErrorNote } from '@/components/error-note';
 import { Button } from '@/components/ui/button';
@@ -24,6 +24,7 @@ export function ApprovalCard({
   const { attempt, client, error } = useAction();
   const { command, risk, state, scope } = approval.data;
   const pending = state === 'pending';
+  const single = SINGLE_RISKS.includes(risk);
   const decide = (decision: ApprovalScope | 'deny') =>
     void attempt(() => client.request('approvals.decide', { id: approval.id, decision }));
 
@@ -53,7 +54,7 @@ export function ApprovalCard({
       </code>
       {pending ? (
         <div className="grid gap-2">
-          <p className="text-xs text-muted-foreground">{t('approval.shared')}</p>
+          {!single && <p className="text-xs text-muted-foreground">{t('approval.shared')}</p>}
           <div className="flex flex-wrap gap-2">
             <Button
               onClick={() => {
@@ -72,20 +73,22 @@ export function ApprovalCard({
               {t('approval.deny')}
             </Button>
           </div>
-          <div className="flex flex-wrap gap-2">
-            {wider.map((option) => (
-              <Button
-                key={option}
-                size="sm"
-                variant="outline"
-                onClick={() => {
-                  decide(option);
-                }}
-              >
-                {t(`approval.${option}`)}
-              </Button>
-            ))}
-          </div>
+          {!single && (
+            <div className="flex flex-wrap gap-2">
+              {wider.map((option) => (
+                <Button
+                  key={option}
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    decide(option);
+                  }}
+                >
+                  {t(`approval.${option}`)}
+                </Button>
+              ))}
+            </div>
+          )}
         </div>
       ) : (
         <p className="text-sm text-muted-foreground">

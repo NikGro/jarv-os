@@ -4,10 +4,10 @@ import type { Connectors } from '../connectors/connectors.js';
 import { defineTool, type AgentTool } from './provider.js';
 
 /** Wo die Person Konten verbindet; der Agent verlinkt dorthin. */
-export const CONNECTIONS_LINK = '#skills/tools';
+export const CONNECTIONS_LINK = '#workspace/skills/connectors';
 
 const notConnected = (service: ConnectorService) =>
-  `No account with ${service} is connected. The user can connect one under Skills & Tools → Tools; link them there with [Connect an account](${CONNECTIONS_LINK}).`;
+  `No account with ${service} is connected. The user can connect one under Skills & Tools → Connectors; link them there with [Connect an account](${CONNECTIONS_LINK}).`;
 
 const account = z
   .string()

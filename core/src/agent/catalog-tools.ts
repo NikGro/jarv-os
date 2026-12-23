@@ -3,7 +3,7 @@ import type { SkillCatalog } from '../skill-catalog.js';
 import { defineTool, type AgentTool } from './provider.js';
 
 /** Wo die Person Skills aus dem Katalog übernimmt. */
-export const CATALOG_LINK = '#skills/catalog';
+export const CATALOG_LINK = '#workspace/skills/catalog';
 /** So viele Treffer bekommt das Modell höchstens. */
 const RESULT_LIMIT = 20;
 

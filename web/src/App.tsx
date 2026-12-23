@@ -2,7 +2,6 @@ import { Activity, useLayoutEffect, useRef, useState, type CSSProperties } from 
 import type { MessageKey } from '@jarvos/i18n';
 import { objectsOfKind } from '@jarvos/sdk';
 import {
-  Blocks,
   Brain,
   MessageCircle,
   Moon,
@@ -32,14 +31,12 @@ import { useAdoptTimeZone } from '@/time';
 import { Triggers } from '@/views/Triggers';
 import { activeConversation, Chat } from '@/views/Chat';
 import { Memory } from '@/views/Memory';
-import { Skills } from '@/views/Skills';
 import { Settings } from '@/views/Settings';
 import { Workspace } from '@/views/Workspace';
 
 const nav: Record<View, { key: MessageKey; icon: LucideIcon }> = {
   chat: { key: 'nav.chat', icon: MessageCircle },
   triggers: { key: 'nav.triggers', icon: Zap },
-  skills: { key: 'nav.skills', icon: Blocks },
   workspace: { key: 'nav.workspace', icon: SquareTerminal },
   memory: { key: 'nav.memory', icon: Brain },
   settings: { key: 'nav.settings', icon: SettingsIcon },
@@ -159,14 +156,6 @@ export function App() {
                 <div className="view">
                   {' '}
                   <Workspace param={visited.workspace} creatureName={name} />
-                </div>
-              </Activity>
-            )}
-            {visited.skills !== undefined && (
-              <Activity mode={route.view === 'skills' ? 'visible' : 'hidden'}>
-                <div className="view">
-                  {' '}
-                  <Skills param={visited.skills} creatureName={name} />
                 </div>
               </Activity>
             )}

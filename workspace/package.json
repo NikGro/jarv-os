@@ -15,7 +15,8 @@
     "@jarvos/schema": "workspace:*",
     "playwright-core": "1.63.0",
     "tsx": "4.23.16",
-    "ws": "8.23.2"
+    "ws": "8.23.2",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@types/ws": "8.18.2"

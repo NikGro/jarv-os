@@ -22,6 +22,12 @@ export interface WorkspaceFile {
   tooLarge: boolean;
 }
 
+/** Eine Seite eines PDFs als JPEG in Base64. */
+export interface PdfPage {
+  pages: number;
+  image: string;
+}
+
 /** Ergebnis eines Befehls im Arbeitsplatz. */
 export interface CommandResult {
   exitCode: number | null;

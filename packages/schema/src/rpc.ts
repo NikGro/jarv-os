@@ -3,11 +3,13 @@ import type { AccountInfo, SessionInfo } from './access.js';
 import type {
   BrowserView,
   CommandRecord,
+  PdfPage,
   WorkspaceEntry,
   WorkspaceFile,
   WorkspaceStatus,
 } from './workspace.js';
 import { WORKSPACE_TEXT_LIMIT } from './workspace.js';
+import { ProgramName, type PackageHit, type Programs } from './programs.js';
 import type { Consumption } from './consumption.js';
 import type { SpeechStatus } from './speech.js';
 import type { RemoteStatus } from './remote.js';
@@ -360,6 +362,17 @@ export const rpcMethods = {
   'workspace.history': z.object({}),
   'workspace.list': z.object({ path: z.string().max(1000).default('') }),
   'workspace.read': z.object({ path: z.string().min(1).max(1000) }),
+  /** Eine Seite eines PDFs als Bild. */
+  'workspace.pdf': z.object({
+    path: z.string().min(1).max(1000),
+    page: z.number().int().min(1).max(10_000),
+  }),
+  /** Was im Arbeitsplatz installiert ist. */
+  'programs.list': z.object({}),
+  /** Sucht in den Debian-Paketquellen. */
+  'programs.search': z.object({ query: z.string().trim().min(2).max(100) }),
+  /** Installiert ein Debian-Paket; der Fortschritt steht im Terminal. */
+  'programs.install': z.object({ name: ProgramName }),
   'workspace.write': z.object({
     expected: z.string().max(WORKSPACE_TEXT_LIMIT).optional(),
     path: z.string().min(1).max(1000),
@@ -443,6 +456,10 @@ export interface RpcResults {
   'workspace.history': CommandRecord[];
   'workspace.list': WorkspaceEntry[];
   'workspace.read': WorkspaceFile;
+  'workspace.pdf': PdfPage;
+  'programs.list': Programs;
+  'programs.search': PackageHit[];
+  'programs.install': null;
   'workspace.write': null;
   'workspace.mkdir': null;
   'workspace.delete': null;

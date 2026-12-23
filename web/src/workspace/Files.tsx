@@ -9,14 +9,13 @@ import {
   Pencil,
   RotateCw,
 } from 'lucide-react';
-import { createElement, useState, type ReactNode, type SubmitEvent } from 'react';
+import { createElement, useState, type SubmitEvent } from 'react';
 import { useAdvancedMode } from '@/settings';
 import { ConfirmButton } from '@/components/confirm-button';
 import { EmptyState } from '@/components/page';
 import { ErrorNote } from '@/components/error-note';
 import { IconButton } from '@/components/icon-button';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { formatDateTime } from '@/format';
 import { useI18n } from '@/i18n';
@@ -25,18 +24,14 @@ import { useRemote } from '@/jarv';
 import { cn } from '@/lib/utils';
 import { navigate, routeHref } from '@/router';
 import { useAction } from '@/useAction';
-import { fileIcon } from '@/workspace/file-kind';
+import { Markdown } from '@/markdown';
+import { fileIcon, imageType } from '@/workspace/file-kind';
+import { Frame, FrameHeader, Resting } from '@/workspace/Frame';
 import { downloadHref, formatSize, joinPath, parentOf } from '@/workspace/paths';
+import { ImagePreview, PdfPreview } from '@/workspace/Preview';
 
 const folderHref = (path: string) => routeHref('workspace', path ? `files/${path}` : 'files');
 const fileHref = (path: string) => routeHref('workspace', `file/${path}`);
-
-/** Kopfzeile über Ordner und Datei: Ort links, Knöpfe rechts. */
-function FileHeader({ children }: { children: ReactNode }) {
-  return (
-    <header className="flex min-h-12 items-center gap-1 border-b px-3 py-1.5">{children}</header>
-  );
-}
 
 function Breadcrumbs({ path }: { path: string }) {
   const { t } = useI18n();
@@ -168,8 +163,8 @@ export function FolderView({ path }: { path: string }) {
   };
 
   return (
-    <Card className="gap-0 overflow-hidden p-0">
-      <FileHeader>
+    <Frame>
+      <FrameHeader>
         <Breadcrumbs path={path} />
         {editable && (
           <>
@@ -192,7 +187,7 @@ export function FolderView({ path }: { path: string }) {
           </>
         )}
         <IconButton icon={RotateCw} label={t('workspace.files.reload')} onClick={entries.reload} />
-      </FileHeader>
+      </FrameHeader>
       {editable && creating && (
         <NewEntryForm
           key={creating}
@@ -209,7 +204,7 @@ export function FolderView({ path }: { path: string }) {
         ) : entries.data === undefined ? (
           <p className="p-2 text-muted-foreground">{t('common.loading')}</p>
         ) : entries.data.length === 0 ? (
-          <EmptyState>{t('workspace.files.empty')}</EmptyState>
+          <Resting>{t(path ? 'workspace.files.empty' : 'workspace.files.empty_home')}</Resting>
         ) : (
           <ul className="grid">
             {path && (
@@ -226,11 +221,14 @@ export function FolderView({ path }: { path: string }) {
           </ul>
         )}
       </div>
-    </Card>
+    </Frame>
   );
 }
 
-/** Eine Datei: Textdateien lassen sich ansehen, im erweiterten Modus auch bearbeiten. */
+/**
+ * Eine Datei: Text, Markdown, Bilder und PDFs lassen sich ansehen, Text im erweiterten Modus
+ * auch bearbeiten.
+ */
 export function FileView({ path }: { path: string }) {
   const { t, locale } = useI18n();
   const editable = useAdvancedMode();
@@ -242,11 +240,12 @@ export function FileView({ path }: { path: string }) {
     attempt(() => client.request('workspace.write', { path, content: value, expected })),
   );
   const editing = draft !== null;
+  const image = imageType(path);
   const dirty = editing && draft !== content;
 
   return (
-    <Card className="gap-0 overflow-hidden p-0">
-      <FileHeader>
+    <Frame>
+      <FrameHeader>
         <IconButton
           icon={ArrowLeft}
           label={t('common.back')}
@@ -311,7 +310,7 @@ export function FileView({ path }: { path: string }) {
             )}
           </>
         )}
-      </FileHeader>
+      </FrameHeader>
       {file.error ? (
         <EmptyState>{file.error}</EmptyState>
       ) : file.data === undefined ? (
@@ -332,18 +331,26 @@ export function FileView({ path }: { path: string }) {
             }
           }}
         />
+      ) : image ? (
+        <ImagePreview path={path} type={image} />
+      ) : /\.pdf$/i.test(path) ? (
+        <PdfPreview path={path} />
       ) : content === null ? (
         <EmptyState>
           {t(file.data.binary ? 'workspace.files.binary' : 'workspace.files.too_large', {
             size: formatSize(file.data.size, locale),
           })}
         </EmptyState>
+      ) : /\.(md|markdown)$/i.test(path) ? (
+        <div className="p-4">
+          <Markdown text={content} />
+        </div>
       ) : (
         <pre className="max-h-[70dvh] overflow-auto p-4 font-mono text-sm leading-relaxed whitespace-pre-wrap">
           {content}
         </pre>
       )}
       <ErrorNote error={error} className="px-4 pb-3" />
-    </Card>
+    </Frame>
   );
 }

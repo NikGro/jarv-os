@@ -13,3 +13,5 @@ export * from './vault.js';
 export * from './system.js';
 export * from './remote.js';
 export * from './consumption.js';
+export * from './programs.js';
+export * from './ssh.js';

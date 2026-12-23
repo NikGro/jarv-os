@@ -313,6 +313,18 @@ function createHandlers({
     'workspace.history': () => workspace?.history() ?? [],
     'workspace.list': ({ path }) => requireWorkspace().list(path),
     'workspace.read': ({ path }) => requireWorkspace().read(path),
+    'workspace.pdf': ({ path, page }) => requireWorkspace().pdf(path, page),
+    'programs.list': () => workspace?.programs() ?? { system: [], installed: [] },
+    'programs.search': ({ query }) => requireWorkspace().searchPackages(query),
+    // Die Antwort kommt sofort; ob es klappt, zeigt das Terminal, und die Liste lädt danach neu.
+    'programs.install': ({ name }) => {
+      requireWorkspace()
+        .installProgram('apt', name)
+        .catch((error: unknown) => {
+          console.warn(`Installation von ${name} fehlgeschlagen`, error);
+        });
+      return null;
+    },
     'workspace.write': async ({ path, content, expected }) => {
       await requireWorkspace().write(path, content, expected);
       return null;

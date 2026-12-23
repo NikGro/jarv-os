@@ -23,6 +23,9 @@ ExecStart=sh -euc 'is() { jq -e "$$1" "$$STATUS" > /dev/null; }; \
 ExecStart=sh -exc 'for name in jarvos workspace whisper piper; do podman ps --format "{{.Names}}" | grep -qx "$$name"; done'
 ExecStart=curl -fsS http://127.0.0.1/auth/status
 ExecStart=podman exec jarvos node -e "fetch('http://workspace:7070/health').then((r) => process.exit(r.ok ? 0 : 1))"
+# Der Agent ist im Arbeitsplatz Root, außen aber ein Nutzer ohne Rechte.
+ExecStart=podman exec workspace sh -exc 'test "$$(id -un)" = jarv; test "$$(sudo id -u)" = 0; test -w ~; test -r /run/jarvos/arbeitsplatz-schluessel'
+ExecStart=sh -exc 'test "$$(podman top workspace huser | tail -n 1)" -gt 100000'
 # Jeder Dienst läuft mit dem Image dieser Version, ältere sind aufgeräumt.
 ExecStart=sh -exc '. /etc/os-release; jq -r ".images[].ref" "/var/lib/jarvos/system/active/$$IMAGE_VERSION.json" | while read -r ref; do id=$$(podman image inspect -f "{{.Id}}" "$$ref"); podman ps --no-trunc --format "{{.ImageID}}" | grep -q "$$id"; done; podman images'
 # Der Core liest den Zustand des Systems und kann Aufträge ablegen, mehr nicht.

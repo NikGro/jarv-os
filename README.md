@@ -37,8 +37,8 @@ Als KI-Anbieter stehen Claude, ChatGPT über Codex und Google Gemini zur Wahl. D
 ```
 jarv-os/
 ├── core/                   # Core (TypeScript): Event-Log in SQLite, Live-Sync, Wissen, Agent
-├── web/                    # Web-GUI (React + Vite): Chat mit Plan, Auslöser, Skills & Tools, Arbeitsplatz, Gedächtnis, Einstellungen
-├── workspace/              # Arbeitsplatz-Dienst: Befehle, Dateien, Browser und Abläufe der Auslöser im Zuhause des Agenten
+├── web/                    # Web-GUI (React + Vite): Chat mit Plan, Auslöser, Arbeitsplatz mit Skills & Tools, Gedächtnis, Einstellungen
+├── workspace/              # Arbeitsplatz-Dienst: Befehle, Dateien, Programme, SSH, Browser und Abläufe der Auslöser im Zuhause des Agenten
 ├── relay/                  # Projekt-Server: Import früherer Assistenten, Verbindung zwischen App und Gerät
 ├── tools/                  # Werkzeug-Sammlung: Werkzeuge für den Agenten, Beiträge per Pull-Request
 ├── packages/
@@ -85,7 +85,7 @@ Aufs Handy kommt Jarv-OS als Web-App: Auf Android bietet Jarv-OS selbst an, es a
 
 Hängt ein Bildschirm am Gerät, zeigt dessen Browser unter `http://localhost:8040/#/geraet` den Startbildschirm mit QR-Codes. Die Adresse im Heimnetz, die er anbietet, nennt man über `JARVOS_PUBLIC_URL`, z. B. `JARVOS_PUBLIC_URL=http://jarv-os.local:8040` (mehrere mit Komma getrennt); ohne nimmt Jarv-OS die Adressen seiner Netzwerkkarten. Angezeigt wird nur, was Jarv-OS unter der Adresse selbst erreicht.
 
-**Verbindungen zu Google, Microsoft und iCloud:** Unter „Skills & Tools → Werkzeuge“ öffnet das Katalog-Symbol rechts neben den Reitern die Bibliothek, ebenso bei den Skills. Jede Kachel für Google, Microsoft Outlook und iCloud beschreibt die Funktionen und bietet einen eigenen Knopf zum Hinzufügen. Jedes verbundene Konto zeigt seine Dienste, etwa Kalender, Mail und Erinnerungen. Anbieter ohne App-Registrierung zeigen „Einrichtung erforderlich“. iCloud braucht nur ein app-spezifisches Passwort. Für Google und Microsoft trägt die Verwaltung einmal eine eigene App-Registrierung ein:
+**Verbindungen zu Google, Microsoft und iCloud:** Im Arbeitsplatz unter „Skills & Tools → Konnektoren“ öffnet das Katalog-Symbol rechts neben den Reitern die Bibliothek, ebenso bei Skills und Tools. Jede Kachel für Google, Microsoft Outlook und iCloud beschreibt die Funktionen und bietet einen eigenen Knopf zum Hinzufügen. Jedes verbundene Konto zeigt seine Dienste, etwa Kalender, Mail und Erinnerungen. Anbieter ohne App-Registrierung zeigen „Einrichtung erforderlich“. iCloud braucht nur ein app-spezifisches Passwort. Für Google und Microsoft trägt die Verwaltung einmal eine eigene App-Registrierung ein:
 
 - **Google:** In der Google Cloud Console ein Projekt anlegen, Gmail API, Google Calendar API und Google Tasks API aktivieren und eine OAuth-Client-ID vom Typ „Webanwendung“ erstellen. Als Weiterleitungs-URI `<adresse>/connect/google/callback` eintragen, also die Adresse, unter der man Jarv-OS im Browser öffnet (Google erlaubt `http` nur für `localhost`, sonst braucht es HTTPS). Dann `JARVOS_GOOGLE_CLIENT_ID` und `JARVOS_GOOGLE_CLIENT_SECRET` setzen.
 - **Microsoft:** Im Microsoft Entra Admin Center eine App registrieren („Konten in einem beliebigen Organisationsverzeichnis und persönliche Microsoft-Konten“), unter „Authentifizierung“ öffentliche Clientflows erlauben und die Berechtigungen `Mail.ReadWrite`, `Calendars.ReadWrite`, `Tasks.ReadWrite` und `User.Read` hinzufügen. Dann `JARVOS_MICROSOFT_CLIENT_ID` setzen.
@@ -135,9 +135,9 @@ Phase 0 (Fundament) läuft. Das geht heute:
 - **Wesen:** eine 3D-Figur mit Fell, die mitdenkt, arbeitet und schläft, gestaltet im Baukasten; die Akzentfarbe der Oberfläche folgt ihr.
 - **Gedächtnis:** Charakter, Über dich, Memory und eine Liste der Entscheidungen, an die sich alle Wächter halten. Nach einer Gesprächspause legt der Lern-Wächter ab, was er gelernt hat.
 - **Proaktivität:** Der Aufgaben-Wächter bringt offene Aufgaben Schritt für Schritt voran, der Herzschlag prüft jede Minute, was neu ist, und Auslöser (Zeit, Webhook, Skript) wecken Jarv über einen frei gestalteten Ablauf.
-- **Skills & Tools:** Skills, die Jarv selbst schreibt oder die man aus Katalogen übernimmt, Verbindungen zu Google, Microsoft und iCloud, MCP-Server aus der Registry oder von Hand, dazu die [Werkzeug-Sammlung](tools/README.md) für Beiträge.
+- **Skills & Tools:** Skills, die Jarv selbst schreibt oder die man aus Katalogen übernimmt, Verbindungen zu Google, Microsoft und iCloud, MCP-Server aus der Registry oder von Hand, installierte Programme mit ihrem Zweck und eine Suche nach Linux-Paketen, dazu die [Werkzeug-Sammlung](tools/README.md) für Beiträge.
 - **Bedienen auf Zuruf:** Jarv ändert Einstellungen und sein Aussehen, sieht Ressourcen, Updates und Verbindungen und zeigt etwa den QR-Code der iPhone-App im Chat. Vor Folgenreichem fragt er.
-- **Arbeitsplatz:** ein Debian-Container mit Shell, Dateien und Chromium. Man sieht live, was Jarv dort tut; eine eigene Shell gibt es bewusst nicht. Gefährliche Befehle brauchen eine Freigabe, Passwörter kommen aus dem Tresor, ohne dass Jarv sie sieht.
+- **Arbeitsplatz:** ein Debian-Container mit Shell, Dateien und Chromium, in dem Jarv auch Programme installiert und andere Rechner per SSH erreicht. Man sieht live, was Jarv dort tut, und kann Bilder, PDFs und Markdown ansehen; eine eigene Shell gibt es bewusst nicht. Gefährliche Befehle brauchen eine Freigabe, Passwörter kommen aus dem Tresor, ohne dass Jarv sie sieht.
 - **KI-Anbieter:** Claude, ChatGPT oder Gemini.
 - **Sprache:** Diktieren und Vorlesen, auf dem Gerät mit Whisper und Piper oder über den Browser. Oberfläche in Deutsch und Englisch.
 - **Handy:** als installierbare Web-App oder als iPhone-App über SideStore, einzurichten unter **Einstellungen → App**.

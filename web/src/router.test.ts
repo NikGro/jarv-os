@@ -9,9 +9,18 @@ describe('Router', () => {
     expect(parseHash('#unbekannt/x')).toEqual({ view: 'chat', param: null });
   });
 
+  it('führt Links von früher zu „Skills & Tools“ im Arbeitsplatz', () => {
+    expect(parseHash('#skills')).toEqual({ view: 'workspace', param: 'skills' });
+    expect(parseHash('#skills/tools%2Fcatalog').param).toBe('skills/connectors/catalog');
+    expect(parseHash('#skills/library%2Ftee').param).toBe('skills/library/tee');
+  });
+
   it('erzeugt Links, die wieder genauso gelesen werden', () => {
-    const href = routeHref('skills', 'zaehlerstand-melden');
-    expect(parseHash(href)).toEqual({ view: 'skills', param: 'zaehlerstand-melden' });
+    const href = routeHref('workspace', 'skills/library/zaehlerstand-melden');
+    expect(parseHash(href)).toEqual({
+      view: 'workspace',
+      param: 'skills/library/zaehlerstand-melden',
+    });
     expect(parseHash(routeHref('chat', 'a/b c'))).toEqual({ view: 'chat', param: 'a/b c' });
   });
 });

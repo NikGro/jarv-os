@@ -130,10 +130,10 @@ export function createRig(look: RigLook = defaultLook): Rig {
   };
   const workScreen = {
     group: new Group(),
-    frame: screenPart(screenTexture(), [2.1, 0.76], 1),
-    code: screenPart(codeTexture(), [1.6, 0.42], 2),
+    frame: screenPart(screenTexture(), [2.1, 0.64], 1),
+    code: screenPart(codeTexture(), [1.6, 0.36], 2),
   };
-  workScreen.group.position.set(0, face.y - 0.6, 1.2);
+  workScreen.group.position.set(0, face.y - 0.54, 1.2);
   workScreen.group.add(workScreen.frame, workScreen.code);
   body.add(workScreen.group);
   const pair = (points: (x: number, y: number, side: number) => [number, number][]) => {

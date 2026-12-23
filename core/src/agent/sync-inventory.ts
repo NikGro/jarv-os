@@ -98,6 +98,16 @@ export function createSyncInventory(
           fingerprint: file.fingerprint,
           summary: JSON.stringify({ workspaceFile: file.path }),
         });
+      const programs = await workspace?.programs().catch((error: unknown) => {
+        console.warn('Programme im Arbeitsplatz konnten nicht gelesen werden', error);
+        return undefined;
+      });
+      for (const { source, name, summary, purpose } of programs?.installed ?? [])
+        entries.push({
+          key: `program/${source}/${name}`,
+          fingerprint: hash([summary, purpose]),
+          summary: JSON.stringify({ installedProgram: name, source, summary, purpose }),
+        });
       if (home?.cron)
         entries.push({
           key: 'crontab',
@@ -107,7 +117,7 @@ export function createSyncInventory(
       return {
         conversationId: conversation.id,
         capability: hash([version, capabilities()]),
-        partial: Boolean(workspace && (!home || home.truncated)),
+        partial: Boolean(workspace && (!home || home.truncated || !programs)),
         entries,
       };
     },

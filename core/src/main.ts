@@ -25,6 +25,7 @@ import { createTools } from './agent/tools.js';
 import { createVaultTools } from './agent/vault-tools.js';
 import { createBrowserTools } from './agent/browser-tools.js';
 import { createCatalogTools } from './agent/catalog-tools.js';
+import { createSshTools } from './agent/ssh-tools.js';
 import { createWorkspaceTools } from './agent/workspace-tools.js';
 import { loadConfig } from './config.js';
 import { Jobs } from './jobs.js';
@@ -182,6 +183,7 @@ const ownTools = [
   ...(workspace
     ? [
         ...createWorkspaceTools(store, workspace, approvals, jobs, context.vault),
+        ...createSshTools(workspace, approvals, context.vault),
         ...createBrowserTools(workspace, context.vault),
       ]
     : []),

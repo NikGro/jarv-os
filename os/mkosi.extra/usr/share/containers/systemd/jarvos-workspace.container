@@ -1,4 +1,5 @@
-# Der Arbeitsplatz des Agenten: kennt weder die Daten des Cores noch das System darunter.
+# Der Arbeitsplatz des Agenten: kennt weder die Daten des Cores noch das System darunter. Root ist
+# der Agent nur darin; durch den eigenen Benutzer-Namensraum hat dieser Nutzer außen keine Rechte.
 [Unit]
 Description=Jarv-OS Arbeitsplatz
 Requires=jarvos-start.service
@@ -9,14 +10,12 @@ ContainerName=workspace
 Image=localhost/jarv-os-workspace
 Pull=never
 Network=jarvos.network
-DropCapability=all
-NoNewPrivileges=true
-ReadOnly=true
+UserNS=auto:size=65536
 Tmpfs=/tmp:size=1g,mode=1777
 PodmanArgs=--memory=4g
 StopTimeout=5
-Volume=/var/lib/jarvos/home:/home/jarv
-Volume=/run/jarvos/key:/run/jarvos:ro
+Volume=/var/lib/jarvos/home:/home/jarv:idmap
+Volume=/run/jarvos/key:/run/jarvos:ro,idmap
 
 [Service]
 Restart=always

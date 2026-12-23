@@ -9,6 +9,12 @@ import {
   FILE_DOWNLOAD_PATH,
   WATCH_PATH,
   WatchOutput,
+  type PackageHit,
+  type PdfPage,
+  type Programs,
+  type ProgramSource,
+  type SshHostKey,
+  type SshRequest,
   type CommandRecord,
   type CommandResult,
   type WatchStart,
@@ -27,6 +33,12 @@ export function redact(text: string, secrets: Record<string, string>): string {
     if (value) result = result.split(value).join(`[${name}]`);
   }
   return result;
+}
+
+/** Der Befehl, der ein Programm installiert. Namen sind geprüft (`ProgramName`). */
+export function installCommand(source: ProgramSource, name: string): string {
+  if (source === 'apt') return `sudo apt-get update && sudo apt-get install -y ${name}`;
+  return source === 'pip' ? `pip install --upgrade ${name}` : `npm install --global ${name}`;
 }
 
 /** Fehler des Arbeitsplatzes, deren Text der Nutzer sehen darf. */
@@ -127,10 +139,42 @@ export class Workspace {
       secrets?: Record<string, string>;
     } = {},
   ): Promise<CommandResult> {
+    return this.#record(command, options.cwd ?? null, secrets, () =>
+      this.#call<CommandResult>(
+        '/exec',
+        { command, ...options, env: { ...env, ...secrets } },
+        (options.timeoutMs ?? 120_000) + 10_000,
+      ),
+    );
+  }
+
+  /** Verbindet sich per SSH mit einem anderen Rechner; `command` steht dafür im Verlauf. */
+  ssh(request: SshRequest, command: string): Promise<CommandResult> {
+    return this.#record(command, null, request.secret ? { SECRET: request.secret } : {}, () =>
+      this.#call<CommandResult>('/ssh', request, request.timeoutMs + 10_000),
+    );
+  }
+
+  /** Die Schlüssel eines Rechners; `null`, wenn dort kein SSH antwortet. */
+  scanHost(host: string, port: number): Promise<SshHostKey | null> {
+    return this.#call('/ssh/scan', { host, port });
+  }
+
+  async trustHost(host: string, port: number, lines: string): Promise<void> {
+    await this.#call('/ssh/trust', { host, port, lines });
+  }
+
+  /** Führt etwas aus und zeigt es dabei im Verlauf. */
+  async #record(
+    command: string,
+    cwd: string | null,
+    secrets: Record<string, string>,
+    run: () => Promise<CommandResult>,
+  ): Promise<CommandResult> {
     const record: CommandRecord = {
       id: randomUUID(),
       command,
-      cwd: options.cwd ?? null,
+      cwd,
       startedAt: new Date().toISOString(),
       result: null,
     };
@@ -138,11 +182,7 @@ export class Workspace {
     this.#history.splice(0, this.#history.length - COMMAND_HISTORY_LIMIT);
     this.commands.emit();
     try {
-      const raw = await this.#call<CommandResult>(
-        '/exec',
-        { command, ...options, env: { ...env, ...secrets } },
-        (options.timeoutMs ?? 120_000) + 10_000,
-      );
+      const raw = await run();
       const result = {
         ...raw,
         stdout: redact(raw.stdout, secrets),
@@ -205,6 +245,31 @@ export class Workspace {
     return this.#call('/files/read', { path });
   }
 
+  pdf(path: string, page: number): Promise<PdfPage> {
+    return this.#call('/files/pdf', { path, page });
+  }
+
+  /** Was installiert ist. */
+  programs(): Promise<Programs> {
+    return this.#call('/programs', {});
+  }
+
+  /** Sucht in den Debian-Paketquellen; beim ersten Mal lädt er dafür die Paketlisten. */
+  searchPackages(query: string): Promise<PackageHit[]> {
+    return this.#call('/programs/search', { query }, 110_000);
+  }
+
+  /** Trägt ein, wofür ein Programm da ist. */
+  async describeProgram(source: ProgramSource, name: string, purpose: string): Promise<void> {
+    await this.#call('/programs/describe', { source, name, purpose });
+    this.changes.emit();
+  }
+
+  /** Installiert ein Programm oder bringt es auf den neuesten Stand. */
+  installProgram(source: ProgramSource, name: string): Promise<CommandResult> {
+    return this.exec(installCommand(source, name), { timeoutMs: 15 * 60_000 });
+  }
+
   /** Der Inhalt einer Datei beliebiger Größe, Stück für Stück. */
   async download(
     path: string,
@@ -257,7 +322,7 @@ export class Workspace {
 
   /** Leert das Zuhause des Arbeitsplatzes. */
   async clear(): Promise<void> {
-    await this.#call('/clear', {});
+    await this.#call('/clear', {}, 10 * 60_000);
     this.changes.emit();
   }
 

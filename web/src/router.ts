@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-export const views = ['chat', 'triggers', 'skills', 'workspace', 'memory', 'settings'] as const;
+export const views = ['chat', 'triggers', 'workspace', 'memory', 'settings'] as const;
 export type View = (typeof views)[number];
 
 /** Wo die Oberfläche gerade ist: Ansicht und optional ein Unterpfad, z. B. `#chat/<id>`. */
@@ -9,8 +9,14 @@ export interface Route {
   param: string | null;
 }
 
+/** Links von früher, als „Skills & Tools“ eine eigene Ansicht war; sie stehen noch in Gesprächen. */
+function current(path: string): string {
+  if (!/^skills(\/|$)/.test(path)) return path;
+  return `workspace/${path.replace(/^skills(\/|%2F)tools/i, 'skills/connectors')}`;
+}
+
 export function parseHash(hash: string): Route {
-  const [view = '', ...rest] = hash.replace(/^#\/?/, '').split('/');
+  const [view = '', ...rest] = current(hash.replace(/^#\/?/, '')).split('/');
   let param: string | null = null;
   try {
     if (rest.length) param = decodeURIComponent(rest.join('/'));
@@ -53,7 +59,7 @@ export function useRoute(): Route {
       const hash = link?.getAttribute('href');
       if (!link || link.target || link.hasAttribute('download') || !hash?.startsWith('#')) return;
       const route = parseHash(hash);
-      if (routeHref(route.view, route.param) !== hash) return;
+      if (route.view === 'chat' && !hash.startsWith('#chat')) return;
       event.preventDefault();
       navigate(route.view, route.param);
     };
