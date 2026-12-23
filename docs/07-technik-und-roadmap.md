@@ -12,7 +12,7 @@
 | **Datenhaltung** | SQLite (WAL, eingebautes `node:sqlite`) + `sqlite-vec` für Embeddings + Volltextsuche (FTS5); Dateien für Wissen und Skills | Appliance-tauglich, ein File, einfaches Backup |
 | **Sync-Protokoll** | WebSocket, JSON-Patch, Revisions; später optional CRDT (Yjs) für Text | Einfach anzufangen, erweiterbar |
 | **Web-GUI** | React + Vite, Bausteine aus **shadcn/ui** (Radix + Tailwind CSS), Symbole von Lucide, Schrift Figtree, Karten mit Leaflet und OpenStreetMap; Farben aus `@jarvos/theme` als CSS-Variablen | Zugängliche, geprüfte Bausteine statt eigener; einheitliche Abstände und Höhen auf allen Seiten. Wiederverwendbar in PWA und Telegram Mini App |
-| **Apps** | Kleine native Hülle (iPhone: Swift, SwiftUI, WKWebView) um die Web-GUI des Geräts; Mitteilungen, Widgets und Live Activities kommen als native Teile dazu | Eine Oberfläche für alles, App und System passen immer zusammen |
+| **Apps** | Kleine native Hülle (iPhone: Swift, SwiftUI, WKWebView) um die Web-GUI des Geräts; Mitteilungen sind nativ, Widgets und Live Activities kommen dazu | Eine Oberfläche für alles, App und System passen immer zusammen |
 | **Avatar** | Prozedurales 3D-Wesen in **three.js** (WebGL), Fell per Shell-Texturing; in den Apps über `expo-gl`; 2D-Figur (SVG) ohne WebGL | Keine Modelldateien und keine 3D-Artists nötig, Farbe und Stimmungen direkt im Code; gleiches Aussehen überall; vorgerenderte Clips für Widgets & Co. |
 | **Browser im Arbeitsplatz** | Chromium mit `playwright-core`; Steuerung über eigene Tools (ARIA-Snapshot + Bildschirmfoto); später Stream via WebRTC (z. B. Neko/KasmVNC-artig) oder noVNC | Nativ, beobachtbar, übernehmbar |
 | **Mehrsprachigkeit** | Übersetzungsschlüssel im ICU-MessageFormat, gemeinsames Paket `packages/i18n`; Web/Apps mit i18next bzw. FormatJS, Supervisor (Rust) liest dieselben Dateien; Formatierung über `Intl` | Eine Quelle für alle Oberflächen; neue Sprache = neue Datei |
@@ -104,7 +104,7 @@ Stand: ✅ erledigt · ⏸ auf Halde · ⬜ offen
 - ✅ MCP-Server: Bibliothek aus der MCP Registry, eigene Server per Adresse oder Befehl, Abonnements mit Blitz-Symbol, von Jarv gebaute Server
 - ✅ Tresor im Core: Einträge mit mehreren Feldern verschlüsselt, Formular mit den nötigen Feldern im Chat, Übergabe an Befehle und Hintergrundprozesse als Umgebungsvariablen mit geschwärzter Ausgabe, Eintippen im Browser, Ansicht in den Einstellungen
 - ✅ Standard-Werkzeuge: Websuche und Seiten lesen (Claude Code), Chromium im Arbeitsplatz mit Werkzeugen zum Öffnen, Klicken und Tippen, Reiter „Desktop“ mit dem letzten Bildschirmfoto; Werkzeug-Sammlung `tools/` für Beiträge per Pull-Request, mitgeliefert Texterkennung (Tesseract)
-- ✅ iPhone-App über SideStore, die die Web-GUI des Geräts zeigt
+- ✅ iPhone-App über SideStore, die die Web-GUI des Geräts zeigt und neue Antworten als Mitteilung meldet
 - ✅ Web-App fürs Handy: installierbar, auf Android mit Knopf, auf dem iPhone mit Anleitung
 - ✅ Skill-Katalog: Skills von Anthropic und OpenAI lesen und bewusst übernehmen (mit Quelle, aktualisierbar), Suche für den Agenten
 - ✅ Import eines früheren Assistenten: Übergabe mit Einmalpasswort, Einsortieren durch die KI, gesammelte Prüfung. Öffentlicher Betrieb erst mit konfiguriertem Projekt-Server.

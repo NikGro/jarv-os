@@ -7,26 +7,33 @@ final class Link {
     /// Der Handschlag ist fertig.
     var onReady: (() -> Void)?
     var onMessage: ((Data) -> Void)?
-    /// Kommt genau einmal, auch wenn der Handschlag scheitert.
-    var onClose: (() -> Void)?
+    /// Kommt genau einmal, auch wenn der Handschlag scheitert, und nennt den Grund.
+    var onClose: ((Tunnel.Reason) -> Void)?
 
     private let queue: DispatchQueue
     private let deviceKey: Data
+    private let isRelay: Bool
     private let socket: URLSessionWebSocketTask
     private let ephemeral = Session.Ephemeral()
     private var session: Session?
     private var closed = false
+    /// Ob die Gegenstelle schon einmal etwas angenommen hat.
+    private var accepted = false
 
-    init(url: URL, deviceKey: Data, queue: DispatchQueue) {
+    init(url: URL, isRelay: Bool, deviceKey: Data, queue: DispatchQueue) {
         self.queue = queue
         self.deviceKey = deviceKey
+        self.isRelay = isRelay
         socket = URLSession.shared.webSocketTask(with: url)
         socket.maximumMessageSize = 1024 * 1024
     }
 
     func start() {
         socket.resume()
-        socket.send(.data(ephemeral.publicKey.rawRepresentation)) { [weak self] error in self?.check(error) }
+        socket.send(.data(ephemeral.publicKey.rawRepresentation)) { [weak self] error in
+            if error == nil { self?.queue.async { self?.accepted = true } }
+            self?.check(error)
+        }
         receive()
         queue.asyncAfter(deadline: .now() + 10) { [weak self] in
             if let self, self.session == nil { self.close() }
@@ -51,11 +58,19 @@ final class Link {
         }
     }
 
+    /// Woran es liegt, wenn die Verbindung nicht zustande kommt. Hat der Projekt-Server die
+    /// Leitung angenommen, fehlt nur das Gerät dahinter.
+    var suspicion: Tunnel.Reason { isRelay && !accepted ? .server : .device }
+
     func close() {
+        close(as: suspicion)
+    }
+
+    private func close(as reason: Tunnel.Reason) {
         guard !closed else { return }
         closed = true
         socket.cancel(with: .goingAway, reason: nil)
-        onClose?()
+        onClose?(reason)
     }
 
     private func close(because error: Error) {
@@ -84,7 +99,11 @@ final class Link {
         if let message = try session?.open(data) {
             onMessage?(message)
         } else {
-            session = try Session(ephemeral: ephemeral, deviceKey: deviceKey, reply: data)
+            guard let session = try? Session(ephemeral: ephemeral, deviceKey: deviceKey, reply: data) else {
+                // Es antwortet jemand, aber nicht mit dem Schlüssel aus dem QR-Code.
+                return close(as: .pairing)
+            }
+            self.session = session
             onReady?()
         }
     }

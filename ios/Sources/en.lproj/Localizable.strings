@@ -9,5 +9,14 @@
 "pair.question" = "Connect to this Jarv-OS?";
 "pair.confirm" = "Connect";
 "cancel" = "Cancel";
-"unreachable" = "Jarv-OS cannot be reached right now. The app keeps trying.";
 "unpair" = "Pair again";
+"connecting" = "Connecting to your Jarv-OS …";
+"retry" = "Try again";
+"reason.offline" = "No internet";
+"reason.offline.hint" = "Your iPhone is not connected to any network right now. Once it is back, this continues by itself.";
+"reason.server" = "Project server not reachable";
+"reason.server.hint" = "The server that helps the app find your device on the go is not responding. At home on Wi-Fi it works without it.";
+"reason.device" = "Your Jarv-OS is not connected";
+"reason.device.hint" = "The device may be off or restarting. The app keeps trying.";
+"reason.pairing" = "Pairing no longer valid";
+"reason.pairing.hint" = "The device has a new key, for example after a reinstall. Pair the app with the code from Settings → App.";

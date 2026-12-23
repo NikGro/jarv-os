@@ -28,7 +28,7 @@ export function Page({
   return (
     <div
       className={cn(
-        'mx-auto grid w-full grid-cols-[minmax(0,1fr)] content-start gap-4 px-4 pt-(--page-top) pb-[calc(var(--nav-height)+1.5rem)] md:px-6 md:pt-7 md:pb-12',
+        'mx-auto grid w-full grid-cols-[minmax(0,1fr)] content-start gap-4 px-4 pt-(--page-top) pb-[calc(var(--covered)+1.5rem)] md:px-6 md:pt-7 md:pb-[calc(var(--keyboard)+3rem)]',
         wide ? 'max-w-6xl' : 'max-w-3xl',
         className,
       )}

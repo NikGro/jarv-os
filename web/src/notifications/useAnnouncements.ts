@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { appNotifications } from '@/app/native';
 import { useJarvState } from '@/jarv';
 import { navigate } from '@/router';
 import { browserNotificationsActive } from '@/notifications/browser';
@@ -7,10 +8,17 @@ import { announcementsOf, isFresh, previewText } from '@jarvos/sdk';
 /**
  * Meldet sich Jarv von selbst, während der Tab im Hintergrund liegt, zeigt der Browser die
  * Antwort als Mitteilung, sofern dieses Gerät es erlaubt. Ein Klick öffnet das Gespräch.
+ * Die App meldet sich selbst; hier fragt iOS nur einmal, ob sie es darf.
  */
 export function useAnnouncements(creatureName: string): void {
   const { objects } = useJarvState();
   const shown = useRef(new Set<string>());
+
+  useEffect(() => {
+    void appNotifications('state').then((state) =>
+      state === 'ask' ? appNotifications('request') : null,
+    );
+  }, []);
 
   useEffect(() => {
     if (document.visibilityState === 'visible' || !browserNotificationsActive()) return;

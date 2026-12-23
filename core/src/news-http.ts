@@ -1,0 +1,58 @@
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { NEWS_PATH, type News } from '@jarvos/schema';
+import { previewText } from '@jarvos/sdk';
+import type { Access } from './access.js';
+import { authenticate } from './auth.js';
+import type { Store } from './store.js';
+
+/** So viele Antworten nennt eine Anfrage höchstens, die neuesten. */
+const MAX_NEWS = 5;
+
+/**
+ * Was Jarv seit dem letzten Nachsehen geschrieben hat; `cursor` merkt sich den Zeitpunkt und
+ * welche Antworten da noch entstanden. Ohne ihn gibt es nur den Stand für das nächste Mal.
+ */
+export function newsSince(store: Store, cursor: string | null, now: Date): News {
+  const replies = store.byKind('message').filter(({ data }) => data.role === 'agent');
+  const open = replies.filter(({ data }) => data.status === 'streaming').map(({ id }) => id);
+  const [time = '', pending = ''] = cursor?.split('~') ?? [];
+  const known = new Set(pending.split(','));
+  const messages = cursor
+    ? replies
+        .filter(({ id, createdAt, data }) => {
+          return data.status === 'done' && (createdAt > time || known.has(id));
+        })
+        .map(({ id, data }) => ({
+          id,
+          conversationId: data.conversationId,
+          text: previewText(data.text),
+        }))
+        .filter(({ text }) => text)
+        .slice(-MAX_NEWS)
+    : [];
+  return {
+    name: store.byKind('creature')[0]?.data.name ?? 'Jarv',
+    messages,
+    cursor: `${now.toISOString()}~${open.join(',')}`,
+  };
+}
+
+/** Darüber fragt die App im Hintergrund, ob es etwas zu melden gibt. */
+export function handleNews(
+  store: Store,
+  access: Access,
+  request: IncomingMessage,
+  response: ServerResponse,
+): boolean {
+  const url = new URL(request.url ?? '/', 'http://jarvos');
+  if (url.pathname !== NEWS_PATH || request.method !== 'GET') return false;
+  const allowed = authenticate(access, request);
+  response.writeHead(allowed ? 200 : 401, {
+    'content-type': 'application/json; charset=utf-8',
+    'cache-control': 'no-store',
+  });
+  response.end(
+    allowed ? JSON.stringify(newsSince(store, url.searchParams.get('cursor'), new Date())) : '{}',
+  );
+  return true;
+}

@@ -124,7 +124,7 @@ export function AuthScreen() {
   };
 
   return (
-    <main className="grid h-(--app-height) place-items-center overflow-y-auto p-4">
+    <main className="grid h-(--free-height) place-items-center overflow-y-auto p-4">
       <form
         className="grid w-full max-w-sm justify-items-center gap-4 rounded-3xl border bg-card p-7 shadow-xl backdrop-blur-xl"
         onSubmit={submit}
@@ -360,7 +360,7 @@ export function LegacyInstallation() {
   const { t } = useI18n();
   const [error, setError] = useState<string | null>(null);
   return (
-    <main className="grid h-(--app-height) place-items-center overflow-y-auto p-4">
+    <main className="grid h-(--free-height) place-items-center overflow-y-auto p-4">
       <section className="grid w-full max-w-lg gap-4 rounded-3xl border bg-card p-7 shadow-xl">
         <h1 className="text-xl font-semibold">{t('access.resetRequired')}</h1>
         <p>{t('access.resetRequiredHint')}</p>

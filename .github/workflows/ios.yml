@@ -1,6 +1,6 @@
 name: iPhone-App
 
-# Prüft den Tunnel der App gegen Core und Projekt-Server, baut sie unsigniert und startet sie im
+# Prüft den Tunnel der App gegen Core und Projekt-Server, baut sie unsigniert und bedient sie im
 # Simulator. Nennt ios/version.json auf main eine neue Version, ersetzt sie die im Release „ios“,
 # aus dem SideStore sie lädt.
 on:
@@ -8,10 +8,13 @@ on:
     paths:
       - 'ios/**'
       - 'packages/tunnel/**'
+      - 'core/scripts/app-device.ts'
       - 'core/src/body.ts'
+      - 'core/src/news-http.ts'
       - 'core/src/remote.ts'
       - 'core/src/server.ts'
       - 'core/src/tunnel.ts'
+      - 'web/src/app/native.ts'
       - '.github/workflows/ios.yml'
   workflow_dispatch:
 
@@ -43,12 +46,17 @@ jobs:
         with:
           name: Jarv-OS-ipa
           path: ios/build/Jarv-OS.ipa
-      - name: App im Simulator starten
-        run: ios/start.sh
+      - name: App im Simulator bedienen
+        run: |
+          pnpm --filter ./web build
+          ios/start.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: ${{ !cancelled() }}
         with:
-          name: Startbildschirm
-          path: ios/build/start
+          name: Bilder
+          path: |
+            ios/build/start
+            ios/build/test
       - name: Version veröffentlichen
         if: github.ref == 'refs/heads/main'
         env:

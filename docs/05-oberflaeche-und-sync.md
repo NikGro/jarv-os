@@ -170,6 +170,7 @@ Hat Jarv-OS von sich aus etwas zu sagen, schreibt es in den Chat. Der Chat ist d
 - **Mitteilungen:** Gekennzeichnete Antworten zeigen die Geräte als Mitteilung mit dem Namen des Wesens und einem kurzen Text ohne Markdown; ein Tipp öffnet den Chat. Gemeldet wird nur, was frisch ist.
 - **Stille Zeiten:** regelt das Gerät mit Fokus oder Schlafmodus; Jarv-OS hat keine eigenen Ruhezeiten.
 - **Web:** Mitteilungen im Browser schaltet man pro Gerät in den Einstellungen ein. Sie kommen, solange Jarv-OS in einem Tab offen ist, der gerade nicht zu sehen ist. Wie das Mikrofon gibt der Browser sie nur über HTTPS oder auf `localhost` frei.
+- **iPhone-App:** meldet jede fertige Antwort, auch eine auf deine Frage, solange die App nicht offen ist; ein Tipp öffnet die Stelle im Chat. Pushes von Apple gibt es ohne Entwicklerkonto nicht, deshalb fragt die App selbst nach (`/news` am Core, durch den Tunnel und mit der Sitzung der Oberfläche): nach dem Verlassen etwa eine halbe Minute lang alle paar Sekunden, danach nur, wenn iOS sie im Hintergrund weckt, also verzögert und ohne Zusage. iOS fragt einmal um Erlaubnis; ändern lässt sie sich in den Einstellungen.
 
 ## Gestaltung der Oberfläche
 
@@ -354,7 +355,11 @@ Siehe [Kanäle](#kanäle-getrennte-gespräche-gemeinsames-gedächtnis). Jeder Ka
 
 ### Verbindung zwischen Jarv-OS und dem Handy
 
-Die iPhone-App zeigt die **Web-GUI des Geräts**, bildschirmfüllend. Nativ sind Kopplung, Tunnel, Mikrofon und das Teilen heruntergeladener Dateien. Im Browser erreicht man Jarv-OS nur im Heimnetz oder über einen eigenen Weg dorthin, etwa ein VPN.
+Die iPhone-App zeigt die **Web-GUI des Geräts**, bildschirmfüllend. Nativ sind Kopplung, Tunnel, Ladeansicht, Mitteilungen, Mikrofon, das leichte Klopfen beim Umschalten und das Teilen heruntergeladener Dateien. Im Browser erreicht man Jarv-OS nur im Heimnetz oder über einen eigenen Weg dorthin, etwa ein VPN.
+
+**Beim Öffnen** steht vor der Oberfläche eine ruhige Ladeansicht, bis die Seite wirklich da ist; sie kehrt zurück, wenn iOS die Seite im Hintergrund verworfen hat. Klappt die Verbindung nicht, nennt sie nach wenigen Sekunden den Grund mit dem nächsten Schritt: kein Internet, Projekt-Server nicht erreichbar, Gerät nicht verbunden oder Kopplung nicht mehr gültig. Im Hintergrund versucht sie es weiter.
+
+**Beim Schreiben** bleibt die Seite stehen, und die Tastatur legt sich darüber. Die App meldet der Oberfläche, wie viel davon verdeckt ist (`--keyboard`): Der Kopf mit dem Wesen bleibt oben, der Verlauf wird kürzer, das Eingabefeld steht direkt über der Tastatur, und die Navigation verschwindet dahinter. Ein Tipp in den Verlauf schließt die Tastatur.
 
 **Zuhause im WLAN** spricht die App direkt mit dem Gerät (`/tunnel` am Core). Das hat kurz Vorsprung; antwortet das Gerät dort nicht, nimmt sie den Weg über den Server.
 
@@ -372,7 +377,7 @@ Die iPhone-App zeigt die **Web-GUI des Geräts**, bildschirmfüllend. Nativ sind
 - **Im Tunnel** laufen beliebig viele Verbindungen nebeneinander. Die App öffnet auf dem iPhone einen Port nur für sich selbst und lädt die Oberfläche von dort; jede Verbindung dorthin landet am Webserver des Cores. Für ihn ist die App ein Browser wie jeder andere, mit denselben Sitzungen, aber ohne die Rechte des Geräts selbst. Damit ein langsames Netz nichts verstopft, bestätigt jede Seite, was sie verarbeitet hat.
 - **Derselbe Server** soll später auch den [Katalog](03-agent-und-wissen.md#skills-teilen-der-eigene-katalog) beherbergen.
 
-Der Projekt-Server ist das Paket `relay/` (ein Container); Schlüssel, Handschlag und Protokoll liegen in `packages/tunnel/` und werden von Core und Server gemeinsam genutzt. Die App hat ihre Seite in Swift (`ios/Sources/`); die CI prüft sie gegen den echten Core und Server.
+Der Projekt-Server ist das Paket `relay/` (ein Container); Schlüssel, Handschlag und Protokoll liegen in `packages/tunnel/` und werden von Core und Server gemeinsam genutzt. Die App hat ihre Seite in Swift (`ios/Sources/`); die CI prüft sie gegen den echten Core und Server und bedient die App im Simulator.
 
 **Warum ein Server statt einer direkten Verbindung?** Eine direkte Verbindung (Hole Punching, z. B. iroh) spart nur Bandbreite. Die ist bei Chat-Nachrichten, Objekt-Änderungen und Sprache gering, und ein einfacher Weiterleitungs-Server ist deutlich leichter zu bauen und zu betreiben.
 

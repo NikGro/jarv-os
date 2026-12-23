@@ -3,11 +3,7 @@ import { useEffect, useState } from 'react';
 import { Section } from '@/components/section';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/i18n';
-import {
-  browserBlocker,
-  browserNotificationsActive,
-  setBrowserNotifications,
-} from '@/notifications/browser';
+import { useNotifications } from '@/notifications/useNotifications';
 
 type State = 'ask' | 'granted' | 'blocked';
 
@@ -78,13 +74,11 @@ function Permission({
 
 /**
  * Erlaubnisse dieses Geräts gleich im Onboarding: Mitteilungen, damit sich Jarv von selbst
- * melden kann, und das Mikrofon fürs Diktat. Beides fragt der Browser selbst ab.
+ * melden kann, und das Mikrofon fürs Diktat. Beides fragt der Browser oder iOS selbst ab.
  */
 export function Permissions({ creatureName }: { creatureName: string }) {
   const { t } = useI18n();
-  const [notifications, setNotifications] = useState<State>(() =>
-    browserNotificationsActive() ? 'granted' : browserBlocker() ? 'blocked' : 'ask',
-  );
+  const { state: notifications, change } = useNotifications();
   const [microphone, setMicrophone] = useState<State>('ask');
 
   useEffect(() => {
@@ -105,12 +99,20 @@ export function Permissions({ creatureName }: { creatureName: string }) {
           icon={Bell}
           title={t('onboarding.permissions.notifications')}
           text={t('onboarding.permissions.notifications.text', { name: creatureName })}
-          state={notifications}
-          blockedText={t(`settings.notifications.blocked.${browserBlocker() ?? 'denied'}`)}
+          state={
+            notifications === 'on'
+              ? 'granted'
+              : notifications === 'off' || !notifications
+                ? 'ask'
+                : 'blocked'
+          }
+          blockedText={
+            notifications && notifications !== 'on' && notifications !== 'off'
+              ? t(`settings.notifications.blocked.${notifications}`)
+              : ''
+          }
           onAllow={() => {
-            void setBrowserNotifications(true).then((on) => {
-              setNotifications(on ? 'granted' : 'blocked');
-            });
+            change(true);
           }}
         />
         <Permission

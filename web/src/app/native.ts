@@ -1,14 +1,20 @@
 import ios from '../../../ios/version.json';
 
+/** Ob die App Mitteilungen zeigen darf; `ask`, solange iOS noch nicht gefragt hat. */
+type NotificationPermission = 'ask' | 'granted' | 'denied';
+
 /** Worum die Oberfläche die App bittet. */
-type AppMessage = { type: 'haptic' };
+type AppMessage =
+  { type: 'haptic' } | { type: 'notifications'; action: 'state' | 'request' | 'settings' };
 
 declare global {
   interface Window {
     /** Setzt die iPhone-App (`ios/Sources/WebView.swift`), bevor die Seite lädt. */
     jarvApp?: { version: string };
     /** Nimmt in der App Bitten der Oberfläche entgegen. */
-    webkit?: { messageHandlers?: { jarv?: { postMessage: (message: AppMessage) => void } } };
+    webkit?: {
+      messageHandlers?: { jarv?: { postMessage: (message: AppMessage) => Promise<unknown> } };
+    };
   }
 }
 
@@ -25,7 +31,31 @@ export function iphoneBrowser(): boolean {
 
 /** Ein leichter Tick in der App, etwa wenn die Navigation einrastet; im Browser nichts. */
 export function haptic(): void {
-  window.webkit?.messageHandlers?.jarv?.postMessage({ type: 'haptic' });
+  void window.webkit?.messageHandlers?.jarv?.postMessage({ type: 'haptic' });
+}
+
+/**
+ * Mitteilungen der App: nachsehen, iOS fragen lassen oder die Einstellungen von iOS öffnen.
+ * `null` im Browser und in einer App, die das noch nicht kann.
+ */
+export async function appNotifications(
+  action: 'state' | 'request' | 'settings',
+): Promise<NotificationPermission | null> {
+  const app = window.webkit?.messageHandlers?.jarv;
+  if (!app) return null;
+  return (await app.postMessage({ type: 'notifications', action })) as NotificationPermission;
+}
+
+/**
+ * Die App meldet die Höhe der Tastatur, die über der Seite liegt. Danach richten sich die
+ * Ansichten (`--keyboard` in index.css), und das Feld, in das man schreibt, bleibt zu sehen.
+ */
+export function followKeyboard(): void {
+  window.addEventListener('jarv:keyboard', (event) => {
+    const height = (event as CustomEvent<number>).detail;
+    document.documentElement.style.setProperty('--keyboard', `${String(height)}px`);
+    if (height) document.activeElement?.scrollIntoView({ block: 'nearest' });
+  });
 }
 
 const SOURCE = 'https://github.com/NikGro/jarv-os/releases/download/ios/sidestore-source.json';

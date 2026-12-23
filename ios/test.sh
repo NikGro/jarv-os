@@ -13,7 +13,7 @@ swiftc -swift-version 5 -parse-as-library -o "$work/test" \
 
 (cd relay && exec node --import tsx src/main.ts) & relay=$!
 (cd core && exec node --import tsx src/main.ts) & core=$!
-trap 'kill $relay $core' EXIT
+trap 'kill $relay $core 2>/dev/null || true' EXIT
 for _ in $(seq 30); do
   curl -fsS http://127.0.0.1:8940/health && break
   sleep 1
@@ -31,3 +31,16 @@ link() {
 "$work/test" "$(link null "'$JARVOS_RELAY_URL'")"
 # Zuhause nicht erreichbar: Der Projekt-Server springt ein.
 "$work/test" "$(link "'http://127.0.0.1:9'" "'$JARVOS_RELAY_URL'")"
+
+# Woran es liegt, sagt die App richtig: Der Projekt-Server fehlt, das Gerät hat einen neuen
+# Schlüssel, oder das Gerät ist aus.
+"$work/test" "$(link null "'http://127.0.0.1:9'")" server
+stranger=$(cd core && node --import tsx --input-type=module -e "
+  import { createDeviceKey, encodeInvite } from '@jarvos/tunnel';
+  const { publicKey } = createDeviceKey();
+  console.log(encodeInvite({ publicKey, local: 'http://127.0.0.1:8940', relay: null }));")
+"$work/test" "$stranger" pairing
+away=$(link null "'$JARVOS_RELAY_URL'")
+kill $core
+sleep 2
+"$work/test" "$away" device

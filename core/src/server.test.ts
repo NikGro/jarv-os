@@ -6,7 +6,13 @@ import { join } from 'node:path';
 import type { Server } from 'node:http';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import WebSocket from 'ws';
-import { HISTORY_PAGE, SESSION_COOKIE, SYNC_PATH, UNAUTHORIZED_CLOSE_CODE } from '@jarvos/schema';
+import {
+  HISTORY_PAGE,
+  type News,
+  SESSION_COOKIE,
+  SYNC_PATH,
+  UNAUTHORIZED_CLOSE_CODE,
+} from '@jarvos/schema';
 import { JarvClient, messagesOf, objectsOfKind, type ClientState } from '@jarvos/sdk';
 import { Access } from './access.js';
 import { ClaudeAccount } from './account.js';
@@ -493,6 +499,49 @@ describe('Ein Konto pro Installation', () => {
     expect(core.reset).not.toHaveBeenCalled();
     expect(await client.request('system.reset', { confirmation: 'reset' })).toBeNull();
     expect(core.reset).toHaveBeenCalledOnce();
+  });
+});
+
+describe('Neuigkeiten für die App', () => {
+  it('nennt jede fertige Antwort seit dem letzten Nachsehen genau einmal', async () => {
+    const core = await startCore();
+    const news = async (cursor = '') => {
+      const query = cursor && `?cursor=${encodeURIComponent(cursor)}`;
+      const response = await fetch(`${core.origin}/news${query}`, {
+        headers: { cookie: `${SESSION_COOKIE}=${core.token}` },
+      });
+      return (await response.json()) as News;
+    };
+    expect((await fetch(`${core.origin}/news`)).status).toBe(401);
+    const { id: conversationId } = core.store.dispatch(
+      { type: 'object.create', kind: 'conversation', data: { kind: 'main' } },
+      'system',
+    );
+    const reply = (text: string, status: 'done' | 'streaming') =>
+      core.store.dispatch(
+        {
+          type: 'object.create',
+          kind: 'message',
+          data: { conversationId, role: 'agent', text, status },
+        },
+        'agent',
+      ).id;
+    reply('Alt', 'done');
+    const running = reply('Läuft', 'streaming');
+    const first = await news();
+    expect(first).toMatchObject({ name: 'Jarv', messages: [] });
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    const fresh = reply('**Neu**', 'done');
+    core.store.dispatch(
+      { type: 'object.update', id: running, changes: { status: 'done' } },
+      'agent',
+    );
+    const second = await news(first.cursor);
+    expect(second.messages).toEqual([
+      { id: running, conversationId, text: 'Läuft' },
+      { id: fresh, conversationId, text: 'Neu' },
+    ]);
+    expect((await news(second.cursor)).messages).toEqual([]);
   });
 });
 

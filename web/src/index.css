@@ -53,6 +53,11 @@
   --status-bar: env(safe-area-inset-top, 0px);
   /* Läuft die App unter der Statusleiste durch, fehlt deren Höhe bei iOS in dvh. */
   --app-height: min(100vh, calc(100dvh + var(--status-bar)));
+  /* Höhe der Tastatur, die in der iPhone-App über der Seite liegt; im Browser 0. */
+  --keyboard: 0px;
+  /* Was darüber frei bleibt, und was unten Navigation oder Tastatur verdecken. */
+  --free-height: calc(var(--app-height) - var(--keyboard));
+  --covered: max(var(--nav-height), var(--keyboard));
   /* Abstand, mit dem eine Ansicht auf dem Handy oben beginnt. */
   --page-top: max(2rem, calc(var(--status-bar) + 0.75rem));
 }

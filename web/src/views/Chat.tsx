@@ -211,6 +211,10 @@ export function Chat({ creatureName, param }: { creatureName: string; param: str
           ref={scroller}
           className="edge-content min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]"
           onScroll={onScroll}
+          // Wer den Verlauf berührt, will lesen: Die Tastatur geht zu.
+          onPointerDown={({ pointerType }) => {
+            if (pointerType === 'touch') (document.activeElement as HTMLElement | null)?.blur();
+          }}
         >
           <div ref={content} className="mx-auto w-full max-w-3xl px-4 pt-3 pb-4 md:px-6 md:py-6">
             {messages.length === 0 ? (
@@ -332,8 +336,11 @@ export function Chat({ creatureName, param }: { creatureName: string; param: str
             {t('chat.hint')}
           </p>
         </div>
-        {/* Platz für die Navigation, die darunter liegt. */}
-        <div className="h-(--nav-height) md:hidden" aria-hidden="true" />
+        {/* Platz für die Navigation, die darunter liegt, oder die Tastatur, die sie verdeckt. */}
+        <div
+          className="h-(--covered) transition-[height] duration-250 ease-out md:h-(--keyboard)"
+          aria-hidden="true"
+        />
       </div>
     </div>
   );

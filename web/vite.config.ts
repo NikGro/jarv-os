@@ -32,6 +32,7 @@ export default defineConfig({
       '/auth': { target: core },
       '/speech': { target: core },
       '/files': { target: core },
+      '/news': { target: core },
       '/device': { target: core },
     },
   },

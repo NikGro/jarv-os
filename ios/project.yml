@@ -19,6 +19,8 @@ targets:
       TARGETED_DEVICE_FAMILY: '1,2'
       ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
       ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+    scheme:
+      testTargets: [JarvOSTests]
     info:
       path: Info.plist
       properties:
@@ -35,9 +37,21 @@ targets:
           - UIInterfaceOrientationPortraitUpsideDown
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
+        # Damit iOS die App im Hintergrund nach neuen Nachrichten sehen lässt.
+        UIBackgroundModes: [fetch]
+        BGTaskSchedulerPermittedIdentifiers: [org.jarvos.app.news]
         ITSAppUsesNonExemptEncryption: false
         # Der Tunnel verschlüsselt selbst; im Heimnetz gibt es dafür kein Zertifikat.
         NSAppTransportSecurity: { NSAllowsLocalNetworking: true }
         NSLocalNetworkUsageDescription: Jarv-OS verbindet sich zuhause direkt mit deinem Gerät.
         NSMicrophoneUsageDescription: Damit du Jarv etwas diktieren kannst.
         NSCameraUsageDescription: Damit du den QR-Code deines Jarv-OS scannen und Jarv Fotos schicken kannst.
+  # Bedient die App im Simulator gegen einen echten Core (ios/start.sh).
+  JarvOSTests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [Tests/AppTest.swift]
+    dependencies: [{ target: JarvOS }]
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: org.jarvos.app.tests
+      GENERATE_INFOPLIST_FILE: YES

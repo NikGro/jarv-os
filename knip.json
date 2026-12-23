@@ -6,7 +6,7 @@
   "workspaces": {
     ".": {},
     "core": {
-      "entry": ["src/**/*.test.ts"],
+      "entry": ["scripts/*.ts", "src/**/*.test.ts"],
       "ignoreDependencies": ["@openai/codex"]
     },
     "workspace": { "entry": ["scripts/*.js", "src/**/*.test.ts"] },

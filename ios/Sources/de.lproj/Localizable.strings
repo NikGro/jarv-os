@@ -9,5 +9,14 @@
 "pair.question" = "Mit diesem Jarv-OS verbinden?";
 "pair.confirm" = "Verbinden";
 "cancel" = "Abbrechen";
-"unreachable" = "Jarv-OS ist gerade nicht erreichbar. Die App versucht es weiter.";
 "unpair" = "Neu koppeln";
+"connecting" = "Verbinde mit deinem Jarv-OS …";
+"retry" = "Erneut versuchen";
+"reason.offline" = "Kein Internet";
+"reason.offline.hint" = "Dein iPhone ist gerade mit keinem Netz verbunden. Sobald es wieder da ist, geht es von selbst weiter.";
+"reason.server" = "Projekt-Server nicht erreichbar";
+"reason.server.hint" = "Der Server, über den die App unterwegs dein Gerät findet, antwortet nicht. Zuhause im WLAN geht es auch ohne ihn.";
+"reason.device" = "Dein Jarv-OS ist nicht verbunden";
+"reason.device.hint" = "Vielleicht ist das Gerät aus oder startet gerade neu. Die App versucht es weiter.";
+"reason.pairing" = "Kopplung nicht mehr gültig";
+"reason.pairing.hint" = "Das Gerät hat einen neuen Schlüssel, etwa nach einer Neuinstallation. Koppel die App mit dem Code aus Einstellungen → App.";

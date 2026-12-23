@@ -492,3 +492,14 @@ export const Topic = z.enum([
   'remote',
 ]);
 export type Topic = z.infer<typeof Topic>;
+
+/** Darüber fragt die iPhone-App im Hintergrund, was Jarv geschrieben hat. */
+export const NEWS_PATH = '/news';
+
+export interface News {
+  /** Der Name des Wesens, Titel der Mitteilung. */
+  name: string;
+  messages: { id: string; conversationId: string; text: string }[];
+  /** Für die nächste Anfrage, damit nichts fehlt und nichts doppelt kommt. */
+  cursor: string;
+}

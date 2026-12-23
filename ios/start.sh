@@ -1,16 +1,22 @@
 #!/bin/sh
-# Startet die App im Simulator, prüft, dass sie weiterläuft, und nimmt den ersten Bildschirm hell
-# und dunkel nach ios/build/start auf. Läuft nach ios/build.sh, das das Xcode-Projekt erzeugt.
+# Startet die App im Simulator, nimmt den ersten Bildschirm hell und dunkel nach ios/build/start
+# auf und bedient sie dann gegen einen echten Core (Tests/AppTest.swift); die Bilder davon liegen
+# in ios/build/test. Läuft nach ios/build.sh, das das Xcode-Projekt erzeugt.
 set -eu
 cd "$(dirname "$0")"
-xcodebuild -quiet -project JarvOS.xcodeproj -scheme JarvOS -configuration Release \
-  -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build/simulator \
-  CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=NO build
+work=$(mktemp -d)
+export JARVOS_DATA_DIR="$work" JARVOS_HOST=127.0.0.1 JARVOS_PORT=8940
 
 phone=$(xcrun simctl list devices available -j |
   jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))][-1].udid')
+xcodebuild -quiet -project JarvOS.xcodeproj -scheme JarvOS -configuration Release \
+  -destination "id=$phone" -derivedDataPath build/simulator build-for-testing
+
+# Sonst bliebe die Tastatur auf dem Bildschirm aus.
+defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
 xcrun simctl bootstatus "$phone" -b
-trap 'xcrun simctl shutdown "$phone"' EXIT
+trap 'xcrun simctl shutdown "$phone"; kill $core $writer 2>/dev/null || true' EXIT
+core='' writer=''
 xcrun simctl install "$phone" build/simulator/Build/Products/Release-iphonesimulator/JarvOS.app
 xcrun simctl privacy "$phone" grant camera org.jarvos.app
 mkdir -p build/start
@@ -22,3 +28,16 @@ for mode in light dark; do
   xcrun simctl io "$phone" screenshot "build/start/start-$mode.png"
 done
 xcrun simctl spawn "$phone" launchctl list | grep org.jarvos.app
+xcrun simctl terminate "$phone" org.jarvos.app
+xcrun simctl ui "$phone" appearance dark
+
+# Ein eingerichtetes Gerät mit einem Gespräch, in das Jarv laufend schreibt.
+(cd ../core && node --import tsx scripts/app-device.ts setup)
+(cd ../core && exec node --import tsx src/main.ts) & core=$!
+(cd ../core && exec node --import tsx scripts/app-device.ts write) & writer=$!
+mkdir -p build/test
+TEST_RUNNER_JARVOS_LINK=$(cd ../core && node --import tsx scripts/app-device.ts link)
+TEST_RUNNER_JARVOS_SHOTS=$PWD/build/test
+export TEST_RUNNER_JARVOS_LINK TEST_RUNNER_JARVOS_SHOTS
+xcodebuild -quiet -project JarvOS.xcodeproj -scheme JarvOS -configuration Release \
+  -destination "id=$phone" -derivedDataPath build/simulator test-without-building

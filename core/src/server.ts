@@ -11,6 +11,7 @@ import { createGateway, type GatewayOptions } from './gateway.js';
 import { handleFiles } from './files-http.js';
 import { handleHooks, type WebhookHandler } from './hooks.js';
 import { serveStatic } from './static.js';
+import { handleNews } from './news-http.js';
 import { handleSpeech } from './speech-http.js';
 import type { Speech } from './speech.js';
 import type { RemoteLink } from './remote.js';
@@ -105,6 +106,7 @@ export function createCoreServer(
           )
         )
           return;
+        if (handleNews(store, access, request, response)) return;
         if (options.workspace && handleFiles(options.workspace, access, request, response)) return;
         if (options.speech && handleSpeech(options.speech, access, request, response)) return;
       }

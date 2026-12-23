@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from '@/App';
+import { followKeyboard } from '@/app/native';
 import { AuthScreen, LegacyInstallation } from '@/auth';
 import { DeviceScreen, isDeviceScreen } from '@/device/DeviceScreen';
 import { I18nProvider } from '@/i18n';
@@ -32,6 +33,8 @@ const stopZoom = (event: Event) => {
 for (const gesture of ['gesturestart', 'gesturechange']) {
   document.addEventListener(gesture, stopZoom, { passive: false });
 }
+
+followKeyboard();
 
 const root = document.getElementById('root');
 if (!root) throw new Error('#root fehlt');

@@ -5,7 +5,10 @@ import Network
 /// und jede Verbindung dorthin läuft verschlüsselt durch den Tunnel zum Webserver von Jarv-OS.
 /// Das Gegenstück ist `core/src/tunnel.ts`.
 final class Tunnel {
-    enum Status { case connecting, ready, unreachable }
+    enum Status: Equatable { case connecting, ready, failed(Reason) }
+
+    /// Woran die Verbindung scheitert. Passt mehreres, zählt das Letzte in dieser Reihenfolge.
+    enum Reason: Comparable { case device, server, pairing, offline }
 
     /// Fest, damit Anmeldung und Einstellungen der Oberfläche an derselben Adresse hängen.
     static let origin = URL(string: "http://127.0.0.1:48040")!
@@ -17,6 +20,8 @@ final class Tunnel {
     private static let chunk = 32 * 1024
     /// So lange hat der direkte Weg im Heimnetz Vorsprung vor dem Projekt-Server.
     private static let headStart = 0.7
+    /// So lange heißt es nur „Verbinde“, auch wenn alle Versuche hängen.
+    private static let patience = 6.0
 
     private final class Stream {
         let connection: NWConnection
@@ -35,6 +40,10 @@ final class Tunnel {
     /// Wege zum Gerät, die in dieser Runde noch nicht versucht wurden.
     private var untried: [URL] = []
     private var failures = 0
+    /// Der bisher deutlichste Grund in dieser Runde.
+    private var reason = Reason.device
+    /// Der Grund, der gerade zu lesen ist; er bleibt stehen, bis es klappt.
+    private var shown: Reason?
     /// Unterscheidet Versuche, damit ein überholter keinen neuen auslöst.
     private var round = 0
     private var streams: [UInt32: Stream] = [:]
@@ -51,6 +60,15 @@ final class Tunnel {
     /// Nach dem Start, nach einer Pause im Hintergrund und bei neuem Netz: Steht alles noch?
     func wake() {
         queue.async { self.verify() }
+    }
+
+    /// Die Person will nicht bis zum nächsten Versuch warten.
+    func retry() {
+        queue.async {
+            self.failures = 0
+            self.shown = nil
+            if self.link == nil { self.verify() }
+        }
     }
 
     func stop() {
@@ -76,11 +94,15 @@ final class Tunnel {
         let previous = attempts
         attempts = []
         previous.forEach { $0.close() }
-        onStatus(failures < 2 ? .connecting : .unreachable)
+        onStatus(shown.map(Status.failed) ?? .connecting)
+        reason = .device
         untried = [pairing.local, pairing.relay].compactMap { $0 }
         attemptNext()
         queue.asyncAfter(deadline: .now() + Self.headStart) {
             if self.round == current && self.link == nil { self.attemptNext() }
+        }
+        queue.asyncAfter(deadline: .now() + Self.patience) {
+            if self.round == current && self.link == nil { self.complain() }
         }
         // Auch wenn alle Versuche hängen, geht es weiter.
         queue.asyncAfter(deadline: .now() + 12) { self.retry(after: current) }
@@ -89,21 +111,23 @@ final class Tunnel {
     private func attemptNext() {
         guard !untried.isEmpty, !stopped else { return }
         let url = untried.removeFirst()
-        let candidate = Link(url: url, deviceKey: pairing.deviceKey, queue: queue)
+        let candidate = Link(url: url, isRelay: url == pairing.relay, deviceKey: pairing.deviceKey, queue: queue)
         let current = round
         attempts.append(candidate)
         candidate.onReady = { [weak self, weak candidate] in
             guard let self, let candidate, self.round == current, self.link == nil else { return }
             self.link = candidate
             self.failures = 0
+            self.shown = nil
             let others = self.attempts.filter { $0 !== candidate }
             self.attempts = []
             others.forEach { $0.close() }
             self.onStatus(.ready)
         }
         candidate.onMessage = { [weak self] in self?.receive($0) }
-        candidate.onClose = { [weak self, weak candidate] in
+        candidate.onClose = { [weak self, weak candidate] cause in
             guard let self, self.round == current else { return }
+            self.reason = max(self.reason, cause)
             if let link = self.link {
                 if link === candidate { self.lost() }
                 return
@@ -122,7 +146,16 @@ final class Tunnel {
     private func retry(after previous: Int) {
         guard round == previous, link == nil, !stopped else { return }
         failures += 1
+        if failures >= 2 { complain() }
         connect()
+    }
+
+    private func complain() {
+        // Wer noch wartet, nennt, was er vermutet.
+        let reason = attempts.map(\.suspicion).reduce(reason, max)
+        let current = paths.currentPath.status == .satisfied ? reason : .offline
+        shown = current
+        onStatus(.failed(current))
     }
 
     private func lost() {

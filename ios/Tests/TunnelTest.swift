@@ -1,6 +1,7 @@
 import Foundation
 
-/// Öffnet den Tunnel mit einem Kopplungs-Link und lädt die Oberfläche hindurch.
+/// Öffnet den Tunnel mit einem Kopplungs-Link und lädt die Oberfläche hindurch. Mit einem
+/// zweiten Argument soll das scheitern, und zwar aus diesem Grund.
 @main
 struct TunnelTest {
     static func main() async throws {
@@ -15,7 +16,14 @@ struct TunnelTest {
             try await Task.sleep(for: .seconds(20))
             fatalError("Der Schritt ist nach 20 Sekunden nicht fertig")
         }
-        for await status in statuses where status == .ready { break }
+        for await status in statuses {
+            if case .failed(let reason) = status {
+                precondition(CommandLine.arguments.dropFirst(2).first == String(describing: reason), "\(reason)")
+                tunnel.stop()
+                return print("Grund erkannt: \(reason)")
+            }
+            if status == .ready { break }
+        }
 
         NSLog("Viele Verbindungen gleichzeitig")
         // Mehrere Verbindungen gleichzeitig, dazu Antworten mit und ohne Inhalt.
