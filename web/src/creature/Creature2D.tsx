@@ -184,8 +184,14 @@ export function Creature2D({
               ))}
             {mood === 'working' && detailed && (
               <g className="working-screen">
-                <rect x="34" y={eyeY - 5} width="32" height="23" rx="4" />
-                <path d={path`M40 ${eyeY + 1}h9m3 0h8M40 ${eyeY + 6}h18m-18 5h7m3 0h5`} />
+                <path
+                  className="frame"
+                  d={path`M20 ${eyeY + 6}Q50 ${eyeY + 12} 80 ${eyeY + 6}L78 ${eyeY + 29}Q50 ${eyeY + 34} 22 ${eyeY + 29}Z`}
+                />
+                <path
+                  className="code"
+                  d={path`M29 ${eyeY + 15}h12m3 0h14m3 0h6M29 ${eyeY + 20}h22m3 0h12M31 ${eyeY + 25}h9m3 0h16`}
+                />
               </g>
             )}
             <g className="eyes-happy">

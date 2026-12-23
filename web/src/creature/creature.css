@@ -349,14 +349,15 @@
   animation: creature-loader 900ms linear infinite;
 }
 
-.working-screen rect {
+.working-screen .frame {
   fill: #072a3c;
   fill-opacity: 0.54;
   stroke: #8ee6f2;
-  stroke-width: 0.7;
+  stroke-width: 0.9;
+  stroke-linejoin: round;
 }
 
-.working-screen path {
+.working-screen .code {
   fill: none;
   stroke: #b7f4ff;
   stroke-width: 0.8;
@@ -371,7 +372,6 @@
 
 @keyframes creature-work-lines {
   50% {
-    transform: translateY(3px);
     opacity: 0.55;
   }
 }

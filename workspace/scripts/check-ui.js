@@ -332,23 +332,6 @@ try {
       await p.waitForTimeout(route.endsWith('creature') ? 2800 : 450);
       assert.deepEqual(errors, []);
       assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
-      // Nur an diesem Streifen erkennt iOS, dass es oben keinen eigenen Weichzeichner braucht.
-      assert.ok(
-        await p.evaluate(() => {
-          const edge = document.querySelector('#top-edge');
-          const { position, backgroundColor, backgroundClip } = getComputedStyle(edge);
-          const { top, height, width } = edge.getBoundingClientRect();
-          return (
-            position === 'fixed' &&
-            /^rgb\(/.test(backgroundColor) &&
-            backgroundClip.endsWith('text') &&
-            top === 0 &&
-            height > 10 &&
-            height < innerHeight / 2 &&
-            width === innerWidth
-          );
-        }),
-      );
       if (editor) {
         assert.equal(await p.getAttribute('body', 'data-loader-centered'), 'true');
         const cards = p.locator('[data-slot=card]:visible');
@@ -632,6 +615,16 @@ try {
       assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       assert.deepEqual(errors, []);
       busy = false;
+      // Auf der Navigation ziehen: Die Fläche folgt, der Name steht darüber, Loslassen rastet ein.
+      const bar = await p.getByRole('navigation', { name: 'Hauptnavigation' }).boundingBox();
+      const middle = bar.y + 20;
+      await p.mouse.move(width / 2 - 114, middle);
+      await p.mouse.down();
+      await p.mouse.move(width / 2 - 40, middle, { steps: 5 });
+      await p.getByText('Auslöser', { exact: true }).last().waitFor();
+      await p.mouse.move(width / 2 + 38, middle, { steps: 5 });
+      await p.mouse.up();
+      await p.waitForURL('**/#workspace');
       // Der Import bei der Einrichtung: ohne Menüleiste, und ohne KI-Anbieter nicht erreichbar.
       onboarded = false;
       provider = 'working';

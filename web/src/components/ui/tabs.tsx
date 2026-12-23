@@ -42,7 +42,7 @@ function TabsContent({ className, ...props }: ComponentProps<typeof TabsPrimitiv
   return (
     <TabsPrimitive.Content
       data-slot="tabs-content"
-      className={cn('outline-none', className)}
+      className={cn('animate-in outline-none fade-in-0', className)}
       {...props}
     />
   );

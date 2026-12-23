@@ -1,12 +1,16 @@
 import { objectsOfKind } from '@jarvos/sdk';
 import { ListChecks } from 'lucide-react';
 import { useState } from 'react';
-import { Button } from '@/components/ui/button';
+import { IconButton } from '@/components/icon-button';
 import { Sheet, SheetContent } from '@/components/ui/sheet';
 import { useI18n } from '@/i18n';
 import { useJarvState } from '@/jarv';
 import { TaskItem } from '@/widgets/TaskItem';
 import { planOf, type Task } from './plan';
+
+/** Die Knöpfe neben dem Wesen: groß, kräftig und auch über durchlaufendem Text lesbar. */
+export const headerButton =
+  "relative size-11 bg-background/60 text-foreground backdrop-blur-md [&_svg:not([class*='size-'])]:size-6 [&_svg]:stroke-[2.25]";
 
 function Section({ title, tasks }: { title: string; tasks: readonly Task[] }) {
   if (tasks.length === 0) return null;
@@ -35,18 +39,23 @@ export function Plan({ creatureName }: { creatureName: string }) {
 
   return (
     <>
-      <Button
-        variant="ghost"
-        size="sm"
-        className="rounded-full text-muted-foreground"
-        aria-label={t('plan.open', { count })}
+      <IconButton
+        icon={ListChecks}
+        label={t('plan.open', { count })}
+        className={headerButton}
         onClick={() => {
           setOpen(true);
         }}
       >
-        <ListChecks className={count > 0 ? 'text-primary' : undefined} />
-        {count > 0 && <span className="tabular-nums">{count}</span>}
-      </Button>
+        {count > 0 && (
+          <span
+            aria-hidden="true"
+            className="absolute -top-0.5 -right-0.5 grid h-4.5 min-w-4.5 place-items-center rounded-full bg-primary px-1 text-[11px] font-semibold text-primary-foreground tabular-nums"
+          >
+            {count}
+          </span>
+        )}
+      </IconButton>
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent title={t('plan.title')} closeLabel={t('common.close')}>
           {count + plan.done.length === 0 ? (

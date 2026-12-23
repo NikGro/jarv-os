@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { ExternalLink } from 'lucide-react';
+import { ChevronRight, ExternalLink } from 'lucide-react';
 import type { ApiConfig, LoginChallenge } from '@jarvos/schema';
 import { Button } from '@/components/ui/button';
 import { CopyButton } from '@/components/copy-button';
 import { Input } from '@/components/ui/input';
 import { Field } from '@/components/field';
 import { ErrorNote } from '@/components/error-note';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { useI18n } from '@/i18n';
 import { useJarvState } from '@/jarv';
 import { useAction } from '@/useAction';
@@ -195,19 +196,29 @@ export function ProviderForm({ provider }: { provider: ApiConfig['provider'] }) 
           </>
         )}
         {(keyMode || google) && (
-          <details className="rounded-xl bg-muted/60 px-3 py-2">
-            <summary className="cursor-pointer text-sm text-muted-foreground">
+          <Collapsible className="rounded-xl bg-muted/60 px-3 py-2">
+            <CollapsibleTrigger className="group/models flex w-full cursor-pointer items-center gap-1.5 rounded-lg text-sm text-muted-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+              <ChevronRight
+                className="size-3.5 transition-transform group-data-[state=open]/models:rotate-90"
+                aria-hidden="true"
+              />
               {t('settings.models.title')}
-            </summary>
-            <div className="grid gap-3 py-2">
-              <Field label={t('api.model')}>
-                <Input name="model" defaultValue={chat ? 'gpt-4.1' : 'gemini-3.8-flash'} />
-              </Field>
-              <Field label={t('api.fast')}>
-                <Input name="fast" defaultValue={chat ? 'gpt-4.1-mini' : 'gemini-3.5-flash-lite'} />
-              </Field>
-            </div>
-          </details>
+            </CollapsibleTrigger>
+            {/* Auch zugeklappt gehören die Felder zum Formular. */}
+            <CollapsibleContent forceMount className="data-[state=closed]:hidden">
+              <div className="grid gap-3 py-2">
+                <Field label={t('api.model')}>
+                  <Input name="model" defaultValue={chat ? 'gpt-4.1' : 'gemini-3.8-flash'} />
+                </Field>
+                <Field label={t('api.fast')}>
+                  <Input
+                    name="fast"
+                    defaultValue={chat ? 'gpt-4.1-mini' : 'gemini-3.5-flash-lite'}
+                  />
+                </Field>
+              </div>
+            </CollapsibleContent>
+          </Collapsible>
         )}
         <label className="flex items-start gap-2 text-sm text-muted-foreground">
           <input type="checkbox" required className="mt-1 shrink-0 accent-primary" />

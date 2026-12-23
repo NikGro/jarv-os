@@ -13,7 +13,7 @@ import {
   RotateCw,
   SquareTerminal,
 } from 'lucide-react';
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import { ConfirmButton } from '@/components/confirm-button';
 import { CopyButton } from '@/components/copy-button';
 import { IconButton } from '@/components/icon-button';
@@ -24,7 +24,10 @@ import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { formatDateTime } from '@/format';
+import { Details } from '@/components/disclosure';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { useI18n } from '@/i18n';
+import { describeInterval } from '@/interval';
 import { useJarvState } from '@/jarv';
 import { cn } from '@/lib/utils';
 import { useAdvancedMode } from '@/settings';
@@ -65,16 +68,9 @@ function TriggerScript({ trigger, advanced }: { trigger: Trigger; advanced: bool
   const order = advanced ? null : plainOrder(current);
   if (order) return <p className="text-sm whitespace-pre-wrap">{order}</p>;
   return (
-    <details className="group/script">
-      <summary className="flex cursor-pointer list-none items-center gap-1.5 text-sm text-muted-foreground [&::-webkit-details-marker]:hidden">
-        {t('triggers.field.run')}
-        <ChevronRight
-          className="size-3.5 transition-transform group-open/script:rotate-90"
-          aria-hidden="true"
-        />
-      </summary>
+    <Details label={t('triggers.field.run')}>
       {advanced ? (
-        <div className="mt-2 grid gap-2">
+        <div className="grid gap-2">
           <Textarea
             aria-label={t('triggers.field.run')}
             value={draft ?? current}
@@ -95,11 +91,11 @@ function TriggerScript({ trigger, advanced }: { trigger: Trigger; advanced: bool
           <ErrorNote error={error} />
         </div>
       ) : (
-        <code className="mt-2 block max-h-52 overflow-auto rounded-xl bg-muted px-3 py-2 font-mono text-xs text-muted-foreground whitespace-pre-wrap">
+        <code className="block max-h-52 overflow-auto rounded-xl bg-muted px-3 py-2 font-mono text-xs text-muted-foreground whitespace-pre-wrap">
           {current}
         </code>
       )}
-    </details>
+    </Details>
   );
 }
 
@@ -113,7 +109,7 @@ export function describeRepeat(
     case 'once':
       return t('triggers.describe.once', { date: formatDateTime(repeat.at, locale) });
     case 'interval':
-      return t('triggers.describe.interval', { minutes: repeat.minutes });
+      return describeInterval(repeat.minutes, t);
     case 'cron':
       try {
         return cronstrue.toString(repeat.expression, {
@@ -163,73 +159,65 @@ function Row({
 }) {
   const { t } = useI18n();
   const { run, attempt, client, error } = useAction();
-  const [open, setOpen] = useState(false);
   const advanced = useAdvancedMode();
-  const details = useId();
   const { id } = trigger;
   const { title, enabled, runError } = trigger.data;
   const problem = failure ?? (enabled ? runError : null);
   return (
-    <li
-      className={cn(
-        'grid min-w-0 grid-cols-1 [overflow-wrap:anywhere] gap-2 border-t pt-3 first:border-t-0 first:pt-0',
-        !enabled && 'opacity-60',
-      )}
-    >
-      <div className="flex items-center gap-3">
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-controls={details}
-          className="group/row -m-1 flex min-w-0 flex-1 items-center gap-2 rounded-lg p-1 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-          onClick={() => {
-            setOpen(!open);
-          }}
-        >
-          <ChevronRight
-            className="size-4.5 shrink-0 text-muted-foreground transition-transform group-aria-expanded/row:rotate-90"
-            aria-hidden="true"
-          />
-          <span className="grid min-w-0 grid-cols-1 gap-0.5">
-            <strong className="font-medium [overflow-wrap:anywhere]">{title}</strong>
-            {summary && <span className="text-sm text-muted-foreground">{summary}</span>}
-          </span>
-        </button>
-        <Switch
-          checked={enabled}
-          aria-label={t('triggers.enabled')}
-          onCheckedChange={(checked) => {
-            void run({ type: 'object.update', id, changes: { enabled: checked } });
-          }}
-        />
-      </div>
-      {problem && trigger.kind !== 'watcher' && <Failure text={problem} />}
-      {open && (
-        <div id={details} className="grid min-w-0 grid-cols-1 gap-3 pt-1 pl-6.5">
-          {problem && trigger.kind === 'watcher' && <Failure text={problem} />}
-          {children}
-          <TriggerScript trigger={trigger} advanced={advanced} />
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <Button
-              variant="secondary"
-              size="sm"
-              disabled={!enabled}
-              onClick={() => void attempt(() => client.request('triggers.run', { id }))}
-            >
-              <Play />
-              {t('triggers.runNow')}
-            </Button>
-            <ConfirmButton
-              label={t('triggers.delete')}
-              onConfirm={() => {
-                void run({ type: 'object.delete', id });
-              }}
+    <Collapsible asChild>
+      <li
+        className={cn(
+          'grid min-w-0 grid-cols-1 [overflow-wrap:anywhere] gap-2 border-t pt-3 first:border-t-0 first:pt-0',
+          !enabled && 'opacity-60',
+        )}
+      >
+        <div className="flex items-center gap-3">
+          <CollapsibleTrigger className="group/row -m-1 flex min-w-0 flex-1 items-center gap-2 rounded-lg p-1 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+            <ChevronRight
+              className="size-4.5 shrink-0 text-muted-foreground transition-transform group-data-[state=open]/row:rotate-90"
+              aria-hidden="true"
             />
-          </div>
+            <span className="grid min-w-0 grid-cols-1 gap-0.5">
+              <strong className="font-medium [overflow-wrap:anywhere]">{title}</strong>
+              {summary && <span className="text-sm text-muted-foreground">{summary}</span>}
+            </span>
+          </CollapsibleTrigger>
+          <Switch
+            checked={enabled}
+            aria-label={t('triggers.enabled')}
+            onCheckedChange={(checked) => {
+              void run({ type: 'object.update', id, changes: { enabled: checked } });
+            }}
+          />
         </div>
-      )}
-      <ErrorNote error={error} />
-    </li>
+        {problem && trigger.kind !== 'watcher' && <Failure text={problem} />}
+        <CollapsibleContent>
+          <div className="grid min-w-0 grid-cols-1 gap-3 pt-1 pl-6.5">
+            {problem && trigger.kind === 'watcher' && <Failure text={problem} />}
+            {children}
+            <TriggerScript trigger={trigger} advanced={advanced} />
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={!enabled}
+                onClick={() => void attempt(() => client.request('triggers.run', { id }))}
+              >
+                <Play />
+                {t('triggers.runNow')}
+              </Button>
+              <ConfirmButton
+                label={t('triggers.delete')}
+                onConfirm={() => {
+                  void run({ type: 'object.delete', id });
+                }}
+              />
+            </div>
+          </div>
+        </CollapsibleContent>
+        <ErrorNote error={error} />
+      </li>
+    </Collapsible>
   );
 }
 

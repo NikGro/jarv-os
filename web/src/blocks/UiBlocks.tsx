@@ -7,7 +7,6 @@ import {
   Car,
   ChartColumn,
   Check,
-  ChevronRight,
   CircleAlert,
   CircleCheck,
   Clock,
@@ -54,6 +53,7 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { QrCode } from '@/components/qr-code';
+import { Disclosure } from '@/components/disclosure';
 import { cn } from '@/lib/utils';
 import { DataBlock } from './DataBlock';
 
@@ -317,18 +317,9 @@ function Leaf({ block }: { block: UiLeaf }) {
       return (
         <div className={cn(panel, 'divide-y')}>
           {block.items.map((item, index) => (
-            <details key={index} className="group/item">
-              <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-2.5 font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
-                <span className="min-w-0 flex-1">{item.title}</span>
-                <ChevronRight
-                  className="size-4 shrink-0 text-muted-foreground transition-transform group-open/item:rotate-90"
-                  aria-hidden="true"
-                />
-              </summary>
-              <p className="px-4 pb-3 text-sm whitespace-pre-line text-muted-foreground">
-                {item.text}
-              </p>
-            </details>
+            <Disclosure key={index} label={item.title} className="px-4 font-medium">
+              <p className="px-4 text-sm whitespace-pre-line text-muted-foreground">{item.text}</p>
+            </Disclosure>
           ))}
         </div>
       );

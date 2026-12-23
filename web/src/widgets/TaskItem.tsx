@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { useI18n } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { useAction } from '@/useAction';
@@ -95,63 +96,58 @@ export function TaskItem({ task }: { task: Task }) {
   const update = (changes: TaskChanges) => void run({ type: 'object.update', id, changes });
 
   return (
-    <li className={cn('rounded-2xl border bg-card transition-colors', open && 'bg-secondary')}>
-      <div className="flex items-start gap-3 px-4 py-1">
-        <Checkbox
-          className="mt-2.5"
-          checked={closed}
-          aria-label={data.title}
-          onCheckedChange={() => {
-            update({ status: closed ? 'open' : 'closed' });
-          }}
-        />
-        <button
-          type="button"
-          className="flex min-w-0 flex-1 items-start gap-3 rounded-lg py-2 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-          aria-expanded={open}
-          onClick={() => {
-            setOpen(!open);
-          }}
-        >
-          <span className="grid min-w-0 flex-1 gap-0.5">
-            <span
-              className={cn(
-                'line-clamp-2 break-words',
-                closed && 'text-muted-foreground line-through',
-              )}
-            >
-              {data.title}
-            </span>
-            {data.notes && !open && (
-              <span className="line-clamp-2 text-sm break-words whitespace-pre-line text-muted-foreground">
-                {data.notes}
-              </span>
-            )}
-          </span>
-          {data.status === 'paused' && (
-            <Pause
-              className="mt-1 size-4 shrink-0 text-muted-foreground"
-              role="img"
-              aria-label={t('tasks.paused')}
-            />
-          )}
-          <ChevronDown
-            className={cn(
-              'mt-1 size-4 shrink-0 text-muted-foreground transition-transform',
-              open && 'rotate-180',
-            )}
-            aria-hidden="true"
+    <Collapsible asChild open={open} onOpenChange={setOpen}>
+      <li className={cn('rounded-2xl border bg-card transition-colors', open && 'bg-secondary')}>
+        <div className="flex items-start gap-3 px-4 py-1">
+          <Checkbox
+            className="mt-2.5"
+            checked={closed}
+            aria-label={data.title}
+            onCheckedChange={() => {
+              update({ status: closed ? 'open' : 'closed' });
+            }}
           />
-        </button>
-      </div>
-      {open && (
-        <TaskDetails
-          task={task}
-          update={update}
-          remove={() => void run({ type: 'object.delete', id })}
-        />
-      )}
-      <ErrorNote error={error} className="px-4 pb-2" />
-    </li>
+          <CollapsibleTrigger className="flex min-w-0 flex-1 cursor-pointer items-start gap-3 rounded-lg py-2 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+            <span className="grid min-w-0 flex-1 gap-0.5">
+              <span
+                className={cn(
+                  'line-clamp-2 break-words',
+                  closed && 'text-muted-foreground line-through',
+                )}
+              >
+                {data.title}
+              </span>
+              {data.notes && !open && (
+                <span className="line-clamp-2 text-sm break-words whitespace-pre-line text-muted-foreground">
+                  {data.notes}
+                </span>
+              )}
+            </span>
+            {data.status === 'paused' && (
+              <Pause
+                className="mt-1 size-4 shrink-0 text-muted-foreground"
+                role="img"
+                aria-label={t('tasks.paused')}
+              />
+            )}
+            <ChevronDown
+              className={cn(
+                'mt-1 size-4 shrink-0 text-muted-foreground transition-transform',
+                open && 'rotate-180',
+              )}
+              aria-hidden="true"
+            />
+          </CollapsibleTrigger>
+        </div>
+        <CollapsibleContent>
+          <TaskDetails
+            task={task}
+            update={update}
+            remove={() => void run({ type: 'object.delete', id })}
+          />
+        </CollapsibleContent>
+        <ErrorNote error={error} className="px-4 pb-2" />
+      </li>
+    </Collapsible>
   );
 }

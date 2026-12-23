@@ -4,7 +4,7 @@ import type { ObjectMap } from '@jarvos/schema';
 import type { Conversation } from '@jarvos/sdk';
 import { mainConversation, messagesOf, newConversationAction, sendAction } from '@jarvos/sdk';
 import { ArrowDown, Menu } from 'lucide-react';
-import { type ReactNode, Fragment, useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { Providers } from '@/account/Providers';
 import { needsConnection, useAccount } from '@/account/useAccount';
 import { LimitBanner } from '@/chat/LimitBanner';
@@ -26,7 +26,7 @@ import { formatDay } from '@/format';
 import { useI18n } from '@/i18n';
 import { InstallHint } from '@/install/InstallHint';
 import { useJarvState } from '@/jarv';
-import { Plan } from '@/plan/Plan';
+import { headerButton, Plan } from '@/plan/Plan';
 import { cn } from '@/lib/utils';
 import { navigate } from '@/router';
 import { useAutoRead } from '@/speech/ReadAloud';
@@ -95,21 +95,14 @@ export function activeConversation(objects: ObjectMap, param: string | null): Co
   return mainConversation(objects) ?? null;
 }
 
-export function Chat({
-  creatureName,
-  param,
-  navigation,
-}: {
-  creatureName: string;
-  param: string | null;
-  navigation: ReactNode;
-}) {
+export function Chat({ creatureName, param }: { creatureName: string; param: string | null }) {
   const { t, locale } = useI18n();
   const { objects, older, status } = useJarvState();
   const account = useAccount();
   const { run, attempt, error, client } = useAction();
   const [listOpen, setListOpen] = useState(false);
   const place = useCreaturePlace();
+  const sides = place === 'top' ? 'h-16 md:h-24' : 'h-12';
   const conversation = activeConversation(objects, param);
   const messages = conversation ? messagesOf(objects, conversation.id) : [];
   // Im Chat steht der Name des Wesens im Kopf, in einem Projekt dessen Titel.
@@ -167,11 +160,12 @@ export function Chat({
     <div className="isolate flex h-full min-h-0 flex-col bg-background">
       <div ref={header} className="relative z-10 shrink-0">
         <header className="grid grid-cols-[1fr_auto_1fr] items-start px-3 pt-[calc(var(--status-bar)+0.25rem)] md:px-6 md:pt-3">
-          <div className="flex min-w-0 items-center gap-1 pt-1.5">
+          {/* Beide Seiten sind so hoch wie das Wesen; so liegen ihre Symbole auf seiner Mitte. */}
+          <div className={cn('flex min-w-0 items-center gap-1', sides)}>
             <IconButton
               icon={Menu}
               label={t('chat.conversations')}
-              className="md:hidden"
+              className={cn('md:hidden', headerButton)}
               onClick={() => {
                 setListOpen(true);
               }}
@@ -189,7 +183,7 @@ export function Chat({
               {project ? project.data.title || t('chat.untitled') : creatureName}
             </h1>
           </div>
-          <div className="justify-self-end pt-1.5">
+          <div className={cn('flex items-center justify-self-end', sides)}>
             <Plan creatureName={creatureName} />
           </div>
         </header>
@@ -199,7 +193,6 @@ export function Chat({
         <SheetContent title={t('chat.conversations')} closeLabel={t('common.close')}>
           <ConversationList
             activeId={conversation?.id ?? null}
-            creatureName={creatureName}
             onNavigate={() => {
               setListOpen(false);
             }}
@@ -339,7 +332,8 @@ export function Chat({
             {t('chat.hint')}
           </p>
         </div>
-        {navigation}
+        {/* Platz für die Navigation, die darunter liegt. */}
+        <div className="h-(--nav-height) md:hidden" aria-hidden="true" />
       </div>
     </div>
   );

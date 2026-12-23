@@ -10,7 +10,7 @@ import { formatDateTime } from '@/format';
 import { useI18n } from '@/i18n';
 import { useRemote } from '@/jarv';
 import { copyText } from '@/lib/clipboard';
-import { Disclosure } from '@/migration/Disclosure';
+import { Disclosure } from '@/components/disclosure';
 import { MigrationReview } from '@/migration/MigrationReview';
 import { useAction } from '@/useAction';
 import { formatSize } from '@/workspace/paths';

@@ -187,7 +187,11 @@ export function createTools({
         description:
           'Time trigger: at the given time its run script starts. Use it for reminders, briefings, recurring checks and every follow-up you promise. Times are in the user\'s time zone; "once" takes an ISO date-time with offset.',
         input: {
-          title: z.string().describe('Short name shown under Triggers, e.g. "Morning briefing"'),
+          title: z
+            .string()
+            .describe(
+              'Short name shown under Triggers without the interval, e.g. "Morning briefing"',
+            ),
           repeat: Repeat.describe(
             '{type:"once",at} | {type:"daily",time:"HH:MM",days:[0-6, 0=Sunday]} | {type:"interval",minutes}',
           ),

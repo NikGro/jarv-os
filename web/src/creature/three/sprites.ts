@@ -25,7 +25,7 @@ export function letterTexture(letter: string) {
   });
 }
 
-/** Rahmen und Glas des Bildschirms, durch den die Augen sichtbar bleiben. */
+/** Rahmen und Glas des Bildschirms, der unter den Augen schwebt. */
 export function screenTexture() {
   return spriteTexture((ctx) => {
     ctx.shadowColor = '#5fe0f5';
@@ -34,7 +34,13 @@ export function screenTexture() {
     ctx.strokeStyle = '#8ee6f2';
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.roundRect(8, 8, 112, 112, 12);
+    // Oben und unten gewölbt wie ein Curved-Monitor; die Fläche wird doppelt so breit gezeigt.
+    ctx.lineJoin = 'round';
+    ctx.moveTo(6, 10);
+    ctx.quadraticCurveTo(64, 34, 122, 10);
+    ctx.lineTo(118, 102);
+    ctx.quadraticCurveTo(64, 124, 10, 102);
+    ctx.closePath();
     ctx.fill();
     ctx.stroke();
   }, 256);

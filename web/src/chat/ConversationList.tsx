@@ -1,6 +1,6 @@
 import { newConversationAction, summarizeConversations } from '@jarvos/sdk';
 import type { ConversationSummary } from '@jarvos/sdk';
-import { House, LoaderCircle, Plus } from 'lucide-react';
+import { Folder, House, LoaderCircle, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { ConfirmButton } from '@/components/confirm-button';
 import { ErrorNote } from '@/components/error-note';
@@ -93,11 +93,11 @@ function HistoryResults({
             <span className="line-clamp-2 text-muted-foreground">{hit.excerpt}</span>
           </>
         );
-        const row = 'grid gap-0.5 rounded-xl px-2 py-2 text-sm';
+        const hitRow = 'grid gap-0.5 rounded-xl px-3 py-2 text-sm';
         // Aus einem früheren System übernommene Gespräche gibt es nur im Archiv.
         if (kind === 'archive' && !(conversationId && objects[conversationId]))
           return (
-            <div key={id} className={row}>
+            <div key={id} className={hitRow}>
               {text}
             </div>
           );
@@ -106,7 +106,7 @@ function HistoryResults({
             ? routeHref('workspace', 'watchers')
             : routeHref('chat', kind === 'message' ? `${conversationId}/${id}` : conversationId);
         return (
-          <a key={id} href={href} className={cn(row, 'hover:bg-accent')} onClick={onNavigate}>
+          <a key={id} href={href} className={cn(hitRow, 'hover:bg-accent/60')} onClick={onNavigate}>
             {text}
           </a>
         );
@@ -115,17 +115,20 @@ function HistoryResults({
   );
 }
 
+/** Alle Zeilen der Übersicht gleich: Symbol, Name, Zeit; die aktive trägt nur eine zarte Fläche. */
+const row =
+  'flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm outline-none hover:bg-accent/60 focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-[current=page]:bg-accent md:min-h-10';
+const rowIcon = 'size-4.5 shrink-0 text-muted-foreground in-aria-[current=page]:text-primary';
+
 /**
  * Die Gespräche: oben fest der Chat, darunter die Projekte mit „Neues Projekt“,
  * Umbenennen und Löschen.
  */
 export function ConversationList({
   activeId,
-  creatureName,
   onNavigate,
 }: {
   activeId: string | null;
-  creatureName: string;
   onNavigate?: () => void;
 }) {
   const { t } = useI18n();
@@ -145,14 +148,16 @@ export function ConversationList({
   };
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-2.5">
+    <div className="flex min-h-0 flex-1 flex-col">
       <form
+        className="mb-2"
         onSubmit={(event) => {
           event.preventDefault();
           setSubmitted(query.trim());
         }}
       >
         <SearchInput
+          flat
           value={query}
           maxLength={500}
           aria-label={t('chat.history.search')}
@@ -170,36 +175,18 @@ export function ConversationList({
             <a
               href={routeHref('chat', main.conversation.id)}
               aria-current={main.conversation.id === activeId ? 'page' : undefined}
-              className="flex items-center gap-2.5 rounded-2xl border bg-card px-3.5 py-3 text-sm font-semibold transition-colors hover:bg-accent aria-[current=page]:border-primary/60 aria-[current=page]:bg-primary/15"
+              className={row}
               onClick={onNavigate}
             >
-              <House className="size-4 shrink-0 text-primary" />
+              <House className={rowIcon} aria-hidden="true" />
               <span className="min-w-0 flex-1 truncate">{t('chat.main')}</span>
               <Activity summary={main} />
             </a>
           )}
-          <div className="flex items-center justify-between gap-2 px-2.5">
-            <h2 className="text-xs font-medium text-muted-foreground">{t('chat.projects')}</h2>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label={t('chat.new_project')}
-              title={t('chat.new_project')}
-              disabled={status !== 'online'}
-              onClick={() => void startNew()}
-            >
-              <Plus />
-            </Button>
-          </div>
           <ErrorNote error={error} />
-          {projects.length === 0 && (
-            <p className="px-2.5 text-xs text-muted-foreground">
-              {t('chat.no_projects', { name: creatureName })}
-            </p>
-          )}
           <ul
             aria-label={t('chat.projects')}
-            className="grid min-h-0 grid-cols-[minmax(0,1fr)] gap-0.5 overflow-y-auto"
+            className="grid min-h-0 grid-cols-[minmax(0,1fr)] overflow-y-auto empty:hidden"
           >
             {projects.map((summary) => {
               const { conversation } = summary;
@@ -208,11 +195,9 @@ export function ConversationList({
                 <li
                   key={conversation.id}
                   aria-current={active ? 'page' : undefined}
-                  className={cn(
-                    'group flex items-center gap-1.5 rounded-xl py-1 pr-1 pl-2.5 text-sm hover:bg-accent',
-                    active && 'bg-accent font-semibold',
-                  )}
+                  className={cn('group pr-1.5', row)}
                 >
+                  <Folder className={rowIcon} aria-hidden="true" />
                   {active ? (
                     <InlineEdit
                       value={conversation.data.title}
@@ -248,6 +233,18 @@ export function ConversationList({
               );
             })}
           </ul>
+          <button
+            type="button"
+            className={cn(
+              row,
+              'cursor-pointer text-left text-muted-foreground disabled:opacity-50',
+            )}
+            disabled={status !== 'online'}
+            onClick={() => void startNew()}
+          >
+            <Plus className="size-4.5 shrink-0" aria-hidden="true" />
+            {t('chat.new_project')}
+          </button>
         </>
       )}
     </div>

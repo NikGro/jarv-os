@@ -1,9 +1,14 @@
 import ios from '../../../ios/version.json';
 
+/** Worum die Oberfläche die App bittet. */
+type AppMessage = { type: 'haptic' };
+
 declare global {
   interface Window {
     /** Setzt die iPhone-App (`ios/Sources/WebView.swift`), bevor die Seite lädt. */
     jarvApp?: { version: string };
+    /** Nimmt in der App Bitten der Oberfläche entgegen. */
+    webkit?: { messageHandlers?: { jarv?: { postMessage: (message: AppMessage) => void } } };
   }
 }
 
@@ -11,6 +16,11 @@ declare global {
 export function nativeApp(): { version: string; outdated: boolean } | null {
   const { jarvApp } = window;
   return jarvApp ? { version: jarvApp.version, outdated: jarvApp.version !== ios.version } : null;
+}
+
+/** Ein leichter Tick in der App, etwa wenn die Navigation einrastet; im Browser nichts. */
+export function haptic(): void {
+  window.webkit?.messageHandlers?.jarv?.postMessage({ type: 'haptic' });
 }
 
 const SOURCE = 'https://github.com/NikGro/jarv-os/releases/download/ios/sidestore-source.json';

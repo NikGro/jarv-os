@@ -4,7 +4,7 @@ import { useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { useI18n } from '@/i18n';
-import { Disclosure } from '@/migration/Disclosure';
+import { Disclosure } from '@/components/disclosure';
 import { describeRepeat } from '@/views/Triggers';
 
 type Group = 'memory' | 'skill' | 'trigger' | 'note' | 'journal';

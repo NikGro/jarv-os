@@ -6,13 +6,15 @@ import {
   type WatcherKind,
 } from '@jarvos/schema';
 import { objectsOfKind } from '@jarvos/sdk';
-import { Bot, ChevronRight, LoaderCircle, ShieldCheck } from 'lucide-react';
+import { Bot, LoaderCircle, ShieldCheck } from 'lucide-react';
 import { ErrorNote } from '@/components/error-note';
 import { Section } from '@/components/section';
 import { Segmented } from '@/components/segmented';
 import { Badge } from '@/components/ui/badge';
 import { formatDateTime } from '@/format';
+import { Details } from '@/components/disclosure';
 import { useI18n } from '@/i18n';
+import { describeInterval } from '@/interval';
 import { useJarvState } from '@/jarv';
 import { JobIcon, JobItem } from '@/jobs/Jobs';
 import { allJobs, type Job } from '@/jobs/jobs';
@@ -29,14 +31,7 @@ const SYSTEM_WATCHERS: WatcherKind[] = ['learning', 'sync', 'tasks', 'event'];
 function useIntervalText() {
   const { t } = useI18n();
   return {
-    every: (minutes: number) =>
-      minutes < 60
-        ? minutes === 1
-          ? t('watchers.every.minute')
-          : t('watchers.every.minutes', { minutes })
-        : minutes === 60
-          ? t('watchers.every.hour')
-          : t('watchers.every.hours', { hours: minutes / 60 }),
+    every: (minutes: number) => describeInterval(minutes, t),
     short: (minutes: number) =>
       minutes < 60
         ? t('watchers.interval.minutes', { minutes })
@@ -161,18 +156,11 @@ function SystemWatcher({
       </p>
       {checked && <span className="text-xs text-muted-foreground">{stamp}</span>}
       {last?.data.output ? (
-        <details className="group/last">
-          <summary className="flex cursor-pointer list-none items-center gap-1 text-xs text-muted-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
-            <ChevronRight
-              className="size-3.5 transition-transform group-open/last:rotate-90"
-              aria-hidden="true"
-            />
-            {t('watchers.last', { time: formatDateTime(last.createdAt, locale) })}
-          </summary>
-          <pre className="mt-2 max-h-60 overflow-auto rounded-lg bg-muted px-3 py-2 font-mono text-xs break-all whitespace-pre-wrap">
+        <Details label={t('watchers.last', { time: formatDateTime(last.createdAt, locale) })}>
+          <pre className="max-h-60 overflow-auto rounded-lg bg-muted px-3 py-2 font-mono text-xs break-all whitespace-pre-wrap">
             {last.data.output}
           </pre>
-        </details>
+        </Details>
       ) : (
         !checked && <span className="text-xs text-muted-foreground">{stamp}</span>
       )}

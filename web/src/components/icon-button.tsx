@@ -4,18 +4,22 @@ import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 
-/** Runder Knopf nur mit Symbol; die Beschriftung steht im Tooltip und für Screenreader. */
+/**
+ * Runder Knopf nur mit Symbol; die Beschriftung steht im Tooltip und für Screenreader.
+ * `children` legt sich darüber, etwa eine Zahl.
+ */
 export function IconButton({
   icon: Icon,
   label,
   className,
   size = 'icon',
   variant = 'ghost',
+  children,
   ...props
 }: {
   icon: LucideIcon;
   label: string;
-} & Omit<ComponentProps<typeof Button>, 'children'>) {
+} & ComponentProps<typeof Button>) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -28,6 +32,7 @@ export function IconButton({
           {...props}
         >
           <Icon />
+          {children}
         </Button>
       </TooltipTrigger>
       <TooltipContent>{label}</TooltipContent>

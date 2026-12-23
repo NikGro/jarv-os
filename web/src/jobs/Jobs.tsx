@@ -4,6 +4,7 @@ import { ErrorNote } from '@/components/error-note';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { formatTime } from '@/format';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { useI18n } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { useAction } from '@/useAction';
@@ -36,8 +37,8 @@ export function JobItem({ job, context }: { job: Job; context?: ReactNode }) {
   const title = watcher ? t(`jobs.watcher.${watcher}`) : job.data.title;
   return (
     <li className="rounded-2xl border bg-card">
-      <details className="group/job" open={running}>
-        <summary className="flex cursor-pointer list-none items-center gap-3 p-3 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
+      <Collapsible defaultOpen={running}>
+        <CollapsibleTrigger className="group/job flex w-full cursor-pointer items-center gap-3 rounded-2xl p-3 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
           <JobIcon kind={watcher ?? type} running={running} />
           <span className="grid min-w-0 flex-1">
             <span className="truncate text-sm font-medium">{title}</span>
@@ -54,37 +55,39 @@ export function JobItem({ job, context }: { job: Job; context?: ReactNode }) {
             {t(`jobs.state.${state}`)}
           </Badge>
           <ChevronRight
-            className="size-4 shrink-0 text-muted-foreground transition-transform group-open/job:rotate-90"
+            className="size-4 shrink-0 text-muted-foreground transition-transform group-data-[state=open]/job:rotate-90"
             aria-hidden="true"
           />
-        </summary>
-        <div className="grid gap-2 px-3 pb-3">
-          {detail && (
-            <div className="grid gap-1">
-              <span className="text-xs text-muted-foreground">{t(`jobs.detail.${type}`)}</span>
-              <code className="max-h-32 overflow-auto rounded-lg bg-muted px-3 py-2 font-mono text-xs break-all whitespace-pre-wrap">
-                {detail}
-              </code>
-            </div>
-          )}
-          {output && (
-            <pre className="max-h-60 overflow-auto rounded-lg bg-muted px-3 py-2 font-mono text-xs break-all whitespace-pre-wrap">
-              {output}
-            </pre>
-          )}
-          {running && type === 'process' && (
-            <Button
-              variant="outline"
-              size="sm"
-              className="w-fit"
-              onClick={() => void attempt(() => client.request('jobs.stop', { id: job.id }))}
-            >
-              {t('jobs.stop')}
-            </Button>
-          )}
-          <ErrorNote error={error} />
-        </div>
-      </details>
+        </CollapsibleTrigger>
+        <CollapsibleContent>
+          <div className="grid gap-2 px-3 pb-3">
+            {detail && (
+              <div className="grid gap-1">
+                <span className="text-xs text-muted-foreground">{t(`jobs.detail.${type}`)}</span>
+                <code className="max-h-32 overflow-auto rounded-lg bg-muted px-3 py-2 font-mono text-xs break-all whitespace-pre-wrap">
+                  {detail}
+                </code>
+              </div>
+            )}
+            {output && (
+              <pre className="max-h-60 overflow-auto rounded-lg bg-muted px-3 py-2 font-mono text-xs break-all whitespace-pre-wrap">
+                {output}
+              </pre>
+            )}
+            {running && type === 'process' && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="w-fit"
+                onClick={() => void attempt(() => client.request('jobs.stop', { id: job.id }))}
+              >
+                {t('jobs.stop')}
+              </Button>
+            )}
+            <ErrorNote error={error} />
+          </div>
+        </CollapsibleContent>
+      </Collapsible>
     </li>
   );
 }

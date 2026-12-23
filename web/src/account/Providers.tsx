@@ -7,6 +7,7 @@ import { ProviderLogo } from '@/components/provider-logo';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { formatDateTime } from '@/format';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { useI18n } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { useAction } from '@/useAction';
@@ -119,52 +120,53 @@ export function Providers() {
         const isActive = provider === active;
         const isOpen = provider === open;
         return (
-          <li
+          <Collapsible
+            asChild
             key={provider}
-            className={cn(
-              'min-w-0 rounded-2xl border bg-card transition-colors',
-              isActive && 'border-primary/60',
-            )}
+            open={isOpen}
+            onOpenChange={(next) => {
+              setChosen({ provider: next ? provider : null, active });
+            }}
           >
-            <button
-              type="button"
-              aria-expanded={isOpen}
-              className="flex w-full items-center gap-3 rounded-2xl p-4 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-              onClick={() => {
-                setChosen({ provider: isOpen ? null : provider, active });
-              }}
+            <li
+              className={cn(
+                'min-w-0 rounded-2xl border bg-card transition-colors',
+                isActive && 'border-primary/60',
+              )}
             >
-              <ProviderLogo provider={provider} className="size-7" />
-              <span className="grid min-w-0 flex-1">
-                <span className="font-medium">{names[provider]}</span>
-                <span className="text-sm text-muted-foreground">{t(`api.via.${provider}`)}</span>
-              </span>
-              {isActive && <AccountBadge state={account.state} />}
-              <ChevronDown
-                aria-hidden="true"
-                className={cn(
-                  'size-4 shrink-0 text-muted-foreground transition-transform',
-                  isOpen && 'rotate-180',
-                )}
-              />
-            </button>
-            {isOpen && (
-              <div className="grid min-w-0 gap-3 px-4 pb-4">
-                {isActive && account.state === 'rejected' && (
-                  <p className="text-sm text-destructive">{t('api.rejected')}</p>
-                )}
-                {isActive && connected ? (
-                  <ActiveProvider account={account} />
-                ) : !isActive && account.connected.includes(provider) ? (
-                  <SwitchProvider provider={provider} />
-                ) : provider === 'claude' ? (
-                  <ClaudeForm />
-                ) : (
-                  <ProviderForm provider={provider} />
-                )}
-              </div>
-            )}
-          </li>
+              <CollapsibleTrigger className="flex w-full cursor-pointer items-center gap-3 rounded-2xl p-4 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+                <ProviderLogo provider={provider} className="size-7" />
+                <span className="grid min-w-0 flex-1">
+                  <span className="font-medium">{names[provider]}</span>
+                  <span className="text-sm text-muted-foreground">{t(`api.via.${provider}`)}</span>
+                </span>
+                {isActive && <AccountBadge state={account.state} />}
+                <ChevronDown
+                  aria-hidden="true"
+                  className={cn(
+                    'size-4 shrink-0 text-muted-foreground transition-transform',
+                    isOpen && 'rotate-180',
+                  )}
+                />
+              </CollapsibleTrigger>
+              <CollapsibleContent>
+                <div className="grid min-w-0 gap-3 px-4 pb-4">
+                  {isActive && account.state === 'rejected' && (
+                    <p className="text-sm text-destructive">{t('api.rejected')}</p>
+                  )}
+                  {isActive && connected ? (
+                    <ActiveProvider account={account} />
+                  ) : !isActive && account.connected.includes(provider) ? (
+                    <SwitchProvider provider={provider} />
+                  ) : provider === 'claude' ? (
+                    <ClaudeForm />
+                  ) : (
+                    <ProviderForm provider={provider} />
+                  )}
+                </div>
+              </CollapsibleContent>
+            </li>
+          </Collapsible>
         );
       })}
     </ul>

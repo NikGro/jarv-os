@@ -26,6 +26,7 @@ import {
 import { CopyButton } from '@/components/copy-button';
 import { IconButton } from '@/components/icon-button';
 import { Button } from '@/components/ui/button';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { formatTime } from '@/format';
 import { SecretRequestCard } from '@/vault/SecretRequestCard';
 import { useI18n } from '@/i18n';
@@ -68,10 +69,10 @@ function EventCard({ message, repeats }: { message: Message; repeats: readonly M
   const Icon = eventIcons[event.source];
   return (
     <li id={`message-${message.id}`} className="flex justify-center">
-      <details className="group w-full max-w-md rounded-2xl border bg-card text-sm open:bg-secondary">
-        <summary
+      <Collapsible className="w-full max-w-md rounded-2xl border bg-card text-sm data-[state=open]:bg-secondary">
+        <CollapsibleTrigger
           title={t('chat.event.details')}
-          className="flex cursor-pointer list-none items-center gap-2 px-3.5 py-2 text-muted-foreground [&::-webkit-details-marker]:hidden"
+          className="group/event flex w-full cursor-pointer items-center gap-2 rounded-2xl px-3.5 py-2 text-left text-muted-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
         >
           <Icon className="size-3.5 text-primary" />
           <span className="min-w-0 flex-1 truncate">
@@ -85,24 +86,26 @@ function EventCard({ message, repeats }: { message: Message; repeats: readonly M
           <time dateTime={message.createdAt} className="text-xs">
             {formatTime(message.createdAt, locale)}
           </time>
-          <ChevronRight className="size-3.5 transition-transform group-open:rotate-90" />
-        </summary>
-        <div className="grid gap-2 border-t px-3.5 py-3">
-          <Markdown text={text} />
-          {event.payload && (
-            <pre className="max-h-48 overflow-auto rounded-lg bg-muted p-2 font-mono text-xs whitespace-pre-wrap">
-              {event.payload}
-            </pre>
-          )}
-          {repeats.length > 0 && (
-            <p className="text-xs text-muted-foreground">
-              {t('chat.event.repeats', {
-                times: repeats.map((m) => formatTime(m.createdAt, locale)).join(', '),
-              })}
-            </p>
-          )}
-        </div>
-      </details>
+          <ChevronRight className="size-3.5 transition-transform group-data-[state=open]/event:rotate-90" />
+        </CollapsibleTrigger>
+        <CollapsibleContent>
+          <div className="grid gap-2 border-t px-3.5 py-3">
+            <Markdown text={text} />
+            {event.payload && (
+              <pre className="max-h-48 overflow-auto rounded-lg bg-muted p-2 font-mono text-xs whitespace-pre-wrap">
+                {event.payload}
+              </pre>
+            )}
+            {repeats.length > 0 && (
+              <p className="text-xs text-muted-foreground">
+                {t('chat.event.repeats', {
+                  times: repeats.map((m) => formatTime(m.createdAt, locale)).join(', '),
+                })}
+              </p>
+            )}
+          </div>
+        </CollapsibleContent>
+      </Collapsible>
     </li>
   );
 }

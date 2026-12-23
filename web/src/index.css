@@ -84,24 +84,10 @@
     );
   }
 
-  /*
-   * Unsichtbarer Streifen über der Statusleiste. Ohne ihn legt iOS über den oberen Rand der
-   * installierten App einen Weichzeichner, auch über Symbole und Wesen. iOS erkennt nur ein
-   * eigenes, fest verankertes Element mit deckender Hintergrundfarbe an, höher als 10 px und
-   * kleiner als der Bildschirm. Auf Text beschnitten, wird die Farbe nie gezeichnet.
-   */
-  #top-edge {
-    @apply pointer-events-none fixed inset-x-0 top-0 z-60 h-[max(0.75rem,calc(var(--status-bar)*1.15))];
-    background-color: var(--background);
-    background-clip: text;
-  }
-
   /* iOS schreibt die Uhrzeit über der App immer weiß; im hellen Modus hält ein Schatten sie lesbar. */
-  html:where([data-mode='light']) #top-edge {
-    background-image: linear-gradient(rgb(0 0 0 / 45%), transparent), none;
-    background-clip: border-box, text;
-    background-size: 100% calc(var(--status-bar) * 1.15);
-    background-repeat: no-repeat;
+  html:where([data-mode='light']) #root::after {
+    content: '';
+    @apply pointer-events-none fixed inset-x-0 top-0 z-60 h-[calc(var(--status-bar)*1.15)] bg-linear-to-b from-black/45 to-transparent;
   }
 
   /* Die Seite selbst lässt sich weder zoomen noch verschieben, nur ihre Bereiche scrollen. */
@@ -166,6 +152,41 @@
       transition-duration: 0.01ms !important;
     }
   }
+}
+
+/*
+ * Alles Bedienbare gibt beim Drücken sofort nach und federt zurück. Die Regel steht außerhalb
+ * der Ebenen, damit sie auch neben den Übergangsklassen einzelner Bausteine gilt.
+ */
+:where(button, a, summary):not(:disabled, [aria-disabled='true']) {
+  transition:
+    color 150ms,
+    background-color 150ms,
+    border-color 150ms,
+    opacity 150ms,
+    filter 150ms,
+    scale 260ms cubic-bezier(0.3, 1.5, 0.6, 1);
+  -webkit-tap-highlight-color: transparent;
+
+  &:active {
+    scale: 0.97;
+    filter: brightness(0.92);
+    transition-duration: 60ms;
+  }
+  &:where([data-mode='dark'] *):active {
+    filter: brightness(1.2);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &:active {
+      scale: none;
+    }
+  }
+}
+
+/* Eine Ansicht blendet beim Wechsel ein, mit kleinem Versatz aus ihrer Richtung. */
+@utility view {
+  @apply h-full animate-in duration-200 fade-in-0;
+  --tw-enter-translate-x: var(--view-from);
 }
 
 /* Waagerecht scrollende Leisten wie Reiter zeigen keine Scrollleiste. */

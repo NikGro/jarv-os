@@ -1,10 +1,9 @@
-import { Activity, useLayoutEffect, useRef, useState } from 'react';
+import { Activity, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import type { MessageKey } from '@jarvos/i18n';
 import { objectsOfKind } from '@jarvos/sdk';
 import {
   Blocks,
   Brain,
-  Ellipsis,
   MessageCircle,
   Moon,
   Settings as SettingsIcon,
@@ -14,6 +13,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { nativeApp } from '@/app/native';
+import { MobileNav } from '@/navigation/MobileNav';
 import { ConversationList } from '@/chat/ConversationList';
 import { BadgeDot } from '@/components/badge-dot';
 import { ConnectionBadge } from '@/components/connection-badge';
@@ -76,54 +76,6 @@ function NavLink({ view, active, badge }: { view: View; active: boolean; badge: 
   );
 }
 
-/** Auf dem Handy: vier Orte. Hinter „Mehr“ liegen Gedächtnis, Skills & Tools und Einstellungen. */
-const mobileNav: { views: readonly [View, ...View[]]; key: MessageKey; icon: LucideIcon }[] = [
-  { views: ['chat'], ...nav.chat },
-  { views: ['triggers'], ...nav.triggers },
-  { views: ['workspace'], ...nav.workspace },
-  { views: ['settings', 'memory', 'skills'], key: 'nav.more', icon: Ellipsis },
-];
-
-/** Navigation unten: nur Symbole, damit dem Inhalt möglichst viel Höhe bleibt. */
-function MobileNav({
-  current,
-  update,
-  className,
-}: {
-  current: View;
-  /** Ob ein Update ansteht: Dann weist ein Punkt an „Mehr“ den Weg. */
-  update: boolean;
-  className?: string;
-}) {
-  const { t } = useI18n();
-  return (
-    <nav
-      className={cn(
-        'flex h-(--nav-height) items-start justify-center gap-1 bg-linear-to-t from-background/90 to-transparent px-3 pt-0.5 md:hidden',
-        className,
-      )}
-      aria-label={t('nav.label')}
-    >
-      {mobileNav.map(({ views: [first, ...others], key, icon: Icon }) => (
-        <a
-          key={first}
-          href={routeHref(first)}
-          aria-label={t(key)}
-          title={t(key)}
-          aria-current={current === first || others.includes(current) ? 'page' : undefined}
-          className="relative grid h-11 w-18 place-items-center rounded-full text-foreground/65 transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-[current=page]:bg-primary/15 aria-[current=page]:text-primary"
-        >
-          {/* Der Chat trägt die Farbe des Wesens immer, damit er als Hauptort auffällt. */}
-          <Icon className={cn('size-6', first === 'chat' && 'text-primary')} />
-          {update && first === 'settings' && (
-            <BadgeDot label={t('updates.badge')} className="absolute top-2 right-5" />
-          )}
-        </a>
-      ))}
-    </nav>
-  );
-}
-
 export function App() {
   const { t } = useI18n();
   const { objects } = useJarvState();
@@ -135,6 +87,13 @@ export function App() {
   // Besuchte Ansichten behalten ihren Zustand. Unsichtbare Ansichten pausieren ihre Effekte.
   const [visited, setVisited] = useState<Partial<Record<View, string | null>>>({});
   if (visited[route.view] !== route.param) setVisited({ ...visited, [route.view]: route.param });
+  // Eine Ansicht gleitet aus der Richtung herein, in der sie in der Navigation liegt.
+  const [shown, setShown] = useState({ view: route.view, forward: true });
+  if (shown.view !== route.view)
+    setShown({
+      view: route.view,
+      forward: views.indexOf(route.view) > views.indexOf(shown.view),
+    });
   const creature = objectsOfKind(objects, 'creature')[0];
   const name = creature?.data.name ?? t('app.name');
   const mood = useMood();
@@ -167,7 +126,7 @@ export function App() {
         </nav>
         {inChat && (
           <div className="-mx-1 min-h-0 flex-1 overflow-y-auto border-t px-1 pt-3">
-            <ConversationList activeId={conversationId} creatureName={name} />
+            <ConversationList activeId={conversationId} />
           </div>
         )}
       </aside>
@@ -176,51 +135,67 @@ export function App() {
         <div className="relative flex min-h-0 flex-1 flex-col">
           <main
             ref={main}
+            style={{ '--view-from': shown.forward ? '0.75rem' : '-0.75rem' } as CSSProperties}
             className={cn('min-h-0 flex-1', inChat ? 'overflow-hidden' : 'overflow-y-auto')}
           >
             {visited.chat !== undefined && (
               <Activity mode={route.view === 'chat' ? 'visible' : 'hidden'}>
-                <Chat
-                  creatureName={name}
-                  param={visited.chat}
-                  navigation={<MobileNav current="chat" update={update} />}
-                />
+                <div className="view">
+                  {' '}
+                  <Chat creatureName={name} param={visited.chat} />
+                </div>
               </Activity>
             )}
             {visited.triggers !== undefined && (
               <Activity mode={route.view === 'triggers' ? 'visible' : 'hidden'}>
-                <Triggers creatureName={name} />
+                <div className="view">
+                  {' '}
+                  <Triggers creatureName={name} />
+                </div>
               </Activity>
             )}
             {visited.workspace !== undefined && (
               <Activity mode={route.view === 'workspace' ? 'visible' : 'hidden'}>
-                <Workspace param={visited.workspace} creatureName={name} />
+                <div className="view">
+                  {' '}
+                  <Workspace param={visited.workspace} creatureName={name} />
+                </div>
               </Activity>
             )}
             {visited.skills !== undefined && (
               <Activity mode={route.view === 'skills' ? 'visible' : 'hidden'}>
-                <Skills param={visited.skills} creatureName={name} />
+                <div className="view">
+                  {' '}
+                  <Skills param={visited.skills} creatureName={name} />
+                </div>
               </Activity>
             )}
             {visited.memory !== undefined && (
               <Activity mode={route.view === 'memory' ? 'visible' : 'hidden'}>
-                <Memory param={visited.memory} />
+                <div className="view">
+                  {' '}
+                  <Memory param={visited.memory} />
+                </div>
               </Activity>
             )}
             {visited.settings !== undefined && (
               <Activity mode={route.view === 'settings' ? 'visible' : 'hidden'}>
-                <Settings
-                  creature={creature}
-                  param={visited.settings}
-                  system={system}
-                  update={update}
-                />
+                <div className="view">
+                  {' '}
+                  <Settings
+                    creature={creature}
+                    param={visited.settings}
+                    system={system}
+                    update={update}
+                  />
+                </div>
               </Activity>
             )}
           </main>
           {!inChat && (
             <>
-              <ConnectionBadge className="absolute top-[calc(var(--page-top)+0.75rem)] right-4 z-10 md:hidden" />
+              {/* Mittig über dem Titel, wo auf keiner Seite etwas steht. */}
+              <ConnectionBadge className="absolute top-[calc(var(--page-top)-1.25rem)] left-1/2 z-10 -translate-x-1/2 rounded-full bg-background/80 px-2 py-0.5 md:hidden" />
               <div
                 aria-hidden="true"
                 className="edge edge-top [--under-top:calc(var(--status-bar)-1rem)] md:hidden"
@@ -233,13 +208,9 @@ export function App() {
               >
                 <span />
               </div>
-              <MobileNav
-                current={route.view}
-                update={update}
-                className="absolute inset-x-0 bottom-0 z-10"
-              />
             </>
           )}
+          <MobileNav current={route.view} update={update} />
         </div>
       </div>
     </div>

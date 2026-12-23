@@ -6,6 +6,7 @@ import { EmptyState } from '@/components/page';
 import { SearchInput } from '@/components/search-input';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { useI18n } from '@/i18n';
 import { useRemote } from '@/jarv';
 import { Markdown } from '@/markdown';
@@ -15,14 +16,12 @@ import { useAction } from '@/useAction';
 function CatalogEntry({ skill }: { skill: CatalogSkill }) {
   const { t } = useI18n();
   const { attempt, error, client } = useAction();
-  const [open, setOpen] = useState(false);
   const [adopting, setAdopting] = useState(false);
   const [body, setBody] = useState<string | null>(null);
   const { source, name } = skill;
 
-  const toggle = async () => {
-    setOpen((value) => !value);
-    if (body === null) {
+  const load = async (open: boolean) => {
+    if (open && body === null) {
       const text = await attempt(() => client.request('skills.catalogRead', { source, name }));
       if (text !== undefined) setBody(text);
     }
@@ -35,54 +34,61 @@ function CatalogEntry({ skill }: { skill: CatalogSkill }) {
   };
 
   return (
-    <li className="grid min-w-0 content-start gap-2 rounded-2xl border p-4 [overflow-wrap:anywhere]">
-      <div className="flex flex-wrap items-start gap-3">
-        <div className="grid min-w-0 flex-1 basis-60 gap-1">
-          <span className="font-mono text-sm">{name}</span>
-          <span className="line-clamp-3 text-sm text-muted-foreground">{skill.description}</span>
-          {skill.license && (
-            <span className="text-xs text-muted-foreground">
-              {t('skills.catalog.license', { license: skill.license })}
-            </span>
-          )}
+    <Collapsible asChild onOpenChange={(open) => void load(open)}>
+      <li className="grid min-w-0 content-start gap-2 rounded-2xl border p-4 [overflow-wrap:anywhere]">
+        <div className="flex flex-wrap items-start gap-3">
+          <div className="grid min-w-0 flex-1 basis-60 gap-1">
+            <span className="font-mono text-sm">{name}</span>
+            <span className="line-clamp-3 text-sm text-muted-foreground">{skill.description}</span>
+            {skill.license && (
+              <span className="text-xs text-muted-foreground">
+                {t('skills.catalog.license', { license: skill.license })}
+              </span>
+            )}
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <CollapsibleTrigger asChild>
+              <Button variant="ghost" size="sm" className="group/read">
+                <ChevronDown
+                  className="transition-transform group-data-[state=open]/read:rotate-180"
+                  aria-hidden="true"
+                />
+                {t('skills.catalog.read')}
+              </Button>
+            </CollapsibleTrigger>
+            {skill.state === 'taken' ? (
+              <span className="text-xs text-muted-foreground">{t('skills.catalog.taken')}</span>
+            ) : (
+              <Button
+                size="sm"
+                variant={skill.state === 'adopted' ? 'secondary' : 'default'}
+                disabled={adopting}
+                onClick={() => void adopt()}
+              >
+                {adopting ? (
+                  <LoaderCircle className="animate-spin" aria-hidden="true" />
+                ) : skill.state === 'adopted' ? (
+                  <Check aria-hidden="true" />
+                ) : (
+                  <Download aria-hidden="true" />
+                )}
+                {t(skill.state === 'adopted' ? 'skills.catalog.update' : 'skills.catalog.adopt')}
+              </Button>
+            )}
+          </div>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
-          <Button variant="ghost" size="sm" aria-expanded={open} onClick={() => void toggle()}>
-            <ChevronDown className={open ? 'rotate-180' : undefined} aria-hidden="true" />
-            {t('skills.catalog.read')}
-          </Button>
-          {skill.state === 'taken' ? (
-            <span className="text-xs text-muted-foreground">{t('skills.catalog.taken')}</span>
-          ) : (
-            <Button
-              size="sm"
-              variant={skill.state === 'adopted' ? 'secondary' : 'default'}
-              disabled={adopting}
-              onClick={() => void adopt()}
-            >
-              {adopting ? (
-                <LoaderCircle className="animate-spin" aria-hidden="true" />
-              ) : skill.state === 'adopted' ? (
-                <Check aria-hidden="true" />
-              ) : (
-                <Download aria-hidden="true" />
-              )}
-              {t(skill.state === 'adopted' ? 'skills.catalog.update' : 'skills.catalog.adopt')}
-            </Button>
-          )}
-        </div>
-      </div>
-      {open && (
-        <div className="border-t pt-3">
-          {body === null ? (
-            <p className="text-sm text-muted-foreground">{t('common.loading')}</p>
-          ) : (
-            <Markdown text={body} />
-          )}
-        </div>
-      )}
-      <ErrorNote error={error} />
-    </li>
+        <CollapsibleContent>
+          <div className="border-t pt-3">
+            {body === null ? (
+              <p className="text-sm text-muted-foreground">{t('common.loading')}</p>
+            ) : (
+              <Markdown text={body} />
+            )}
+          </div>
+        </CollapsibleContent>
+        <ErrorNote error={error} />
+      </li>
+    </Collapsible>
   );
 }
 

@@ -181,7 +181,7 @@ export function createMigrationTools(
         'Propose a trigger for each automation of the old assistant. It arrives paused; the person switches it on. schedule: starts at a time (needs repeat). webhook: another system calls a URL. watcher: a long-running command whose output lines are events (needs command). Rewrite the run script for Jarv-OS instead of copying it.',
       input: {
         type: z.enum(['schedule', 'webhook', 'watcher']),
-        title: z.string().trim().min(1).max(200),
+        title: z.string().trim().min(1).max(200).describe('Short name without the interval'),
         repeat: Repeat.optional().describe(
           '{type:"once",at} | {type:"daily",time:"HH:MM",days:[0-6, 0=Sunday]} | {type:"interval",minutes} | {type:"cron",expression}',
         ),
