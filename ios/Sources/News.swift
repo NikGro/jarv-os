@@ -100,10 +100,15 @@ final class News: NSObject, UNUserNotificationCenterDelegate {
     }
 
     nonisolated func userNotificationCenter(
-        _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse
-    ) async {
+        _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+        withCompletionHandler completionHandler: @escaping () -> Void
+    ) {
         let request = response.notification.request
-        guard let conversation = request.content.userInfo["conversation"] as? String else { return }
-        await MainActor.run { onOpen?(conversation, request.identifier) }
+        let conversation = request.content.userInfo["conversation"] as? String
+        // iOS will die Antwort im Hauptthread; die Fassung mit `async` gäbe sie von woanders.
+        DispatchQueue.main.async {
+            if let conversation { self.onOpen?(conversation, request.identifier) }
+            completionHandler()
+        }
     }
 }
