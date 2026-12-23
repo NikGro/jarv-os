@@ -35,6 +35,7 @@ import { migrateTriggers } from './legacy-triggers.js';
 import { Skills } from './skills.js';
 import { announceReply } from './announce.js';
 import { Approvals } from './approvals.js';
+import { Meter } from './consumption.js';
 import { Proactive } from './proactive.js';
 import { currentSettings, ensureSettings } from './settings.js';
 import { loadDeviceKey, RemoteLink } from './remote.js';
@@ -83,6 +84,7 @@ const approvals: Approvals = new Approvals({
   knowledge,
 });
 const journal = new Journal(database);
+const meter = new Meter(database);
 const jobs = new Jobs({
   store,
   journal,
@@ -198,10 +200,12 @@ const provider: Providers = new Providers({
   account,
   store,
   dir: join(config.dataDir, 'geheim'),
+  meter,
   claudeUsage: (token) => readClaudeUsage(token, claude),
   claude: new ClaudeProvider({
     ...claude,
     credentials: account,
+    meter,
     models: () => currentSettings(store).models,
   }),
 });
@@ -366,6 +370,7 @@ const rpc: RpcHandler = createRpcHandler({
   },
   providers: provider,
   usage: () => provider.usage(60_000),
+  meter,
   login,
   access,
   workspace,
@@ -381,6 +386,7 @@ const server = createCoreServer(store, access, {
   speech,
   workspace,
   rpc,
+  working: (conversationId) => chat.working(conversationId),
   webhook: (id, key, payload) => proactive.webhook(id, key, payload),
   geminiCallback: (state, code) => provider.logins.callback(state, code),
   mcpCallback: (state, code) => mcp.finish(state, code),
@@ -412,7 +418,6 @@ const shutdown = (): void => {
   sweeper.stop();
   watchers.stop();
   jobs.close();
-  context.vault.close();
   learner.close();
   migration.close();
   syncWatcher.close();
@@ -425,6 +430,7 @@ const shutdown = (): void => {
   remote.close();
   server.close(() => {
     context.journal.close();
+    meter.close();
     store.close();
     process.exit(0);
   });

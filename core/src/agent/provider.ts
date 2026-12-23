@@ -1,4 +1,4 @@
-import type { Gesture, MessageError, ModelRole } from '@jarvos/schema';
+import type { ConsumptionPurpose, Gesture, MessageError, ModelRole } from '@jarvos/schema';
 import type { z } from 'zod';
 
 /** Was ein Werkzeug während eines Laufs an der Antwort ergänzen kann. */
@@ -24,6 +24,8 @@ export interface AgentTool<Shape extends z.ZodRawShape = z.ZodRawShape> {
   input: Shape;
   /** Erscheint nicht unter den benutzten Werkzeugen der Antwort (z. B. Gesten). */
   silent?: boolean;
+  /** Zeigt etwas in der Antwort; was der Agent davor schrieb, bleibt Teil von ihr. */
+  inline?: boolean;
   run: (args: z.infer<z.ZodObject<Shape>>, context: RunContext) => string | Promise<string>;
 }
 
@@ -36,6 +38,14 @@ export const SITUATION_TITLE = '[Current state from Jarv-OS]';
 export function withSituation(prompt: string, sections: Situation = {}): string {
   const lines = Object.entries(sections).map(([title, body]) => `${title}:\n${body}`);
   return lines.length ? `${SITUATION_TITLE}\n${lines.join('\n')}\n[Message]\n${prompt}` : prompt;
+}
+
+/** Nachrichten, die die Person in einen laufenden Lauf einschiebt. */
+export interface Insertions {
+  /** Ruft `listener` mit jeder Nachricht, auch mit denen, die schon da sind. */
+  listen(listener: (text: string) => void): void;
+  /** Der Agent hat alles Gemeldete gelesen: Ab hier antwortet er darauf. Sagt, ob etwas offen war. */
+  accept(): boolean;
 }
 
 export interface AgentRunInput {
@@ -51,6 +61,9 @@ export interface AgentRunInput {
   signal?: AbortSignal;
   /** Welches Modell arbeitet; ohne Angabe der Hauptagent. */
   model?: ModelRole;
+  /** Wofür der Lauf arbeitet; danach wird der Verbrauch aufgeschlüsselt. */
+  purpose: ConsumptionPurpose;
+  insertions?: Insertions;
   /** Ein einzelner Lauf ohne Sitzung zum Fortsetzen und ohne Helfer, z. B. für Wächter. */
   standalone?: boolean;
 }
@@ -93,8 +106,7 @@ export function backgroundContext(conversationId: string, signal: AbortSignal): 
 }
 
 export interface BackgroundRun {
-  /** Wer läuft; steht bei Fehlern im Log. */
-  name: string;
+  purpose: ConsumptionPurpose;
   systemPrompt: string;
   prompt: string;
   signal: AbortSignal;
@@ -112,7 +124,7 @@ export interface BackgroundRun {
 export async function runInBackground(
   provider: AgentProvider,
   {
-    name,
+    purpose,
     systemPrompt,
     prompt,
     signal,
@@ -127,6 +139,7 @@ export async function runInBackground(
     for await (const output of provider.run({
       prompt,
       systemPrompt,
+      purpose,
       sessionId: null,
       standalone: true,
       tools,
@@ -137,12 +150,12 @@ export async function runInBackground(
       if (output.type === 'text') text += output.delta;
       if (output.type === 'done') return signal.aborted ? null : text.trim();
       if (output.type === 'error') {
-        console.error(`${name} fehlgeschlagen (${output.reason}): ${output.detail}`);
+        console.error(`Lauf „${purpose}“ fehlgeschlagen (${output.reason}): ${output.detail}`);
         return null;
       }
     }
   } catch (error) {
-    if (!signal.aborted) console.error(`${name} abgebrochen`, error);
+    if (!signal.aborted) console.error(`Lauf „${purpose}“ abgebrochen`, error);
   }
   return null;
 }

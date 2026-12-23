@@ -179,7 +179,6 @@ require('node:readline').createInterface({input:process.stdin}).on('line',line=>
     expect(mcp.list()).toEqual([]);
   } finally {
     mcp.close();
-    vault.close();
     store.close();
   }
 });

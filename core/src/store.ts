@@ -127,12 +127,14 @@ export class Store {
 
   /**
    * Der Zustand für einen Client, der sich verbindet: alles außer dem alten Teil der Verläufe.
+   * Offene Rückfragen und Formulare gehören immer dazu; sie stehen am Ende des Gesprächs.
    * So bleibt das Verbinden schnell, egal wie lang die Gespräche werden.
    */
   snapshot(): { objects: ObjectMap; older: string[] } {
     const rows = this.#db
       .prepare(
-        "SELECT * FROM objects WHERE kind NOT IN ('message', 'approval', 'secret_request', 'file')",
+        `SELECT * FROM objects WHERE kind NOT IN ('message', 'approval', 'secret_request', 'file')
+         OR (kind IN ('approval', 'secret_request') AND json_extract(data,'$.state')='pending')`,
       )
       .all() as unknown as ObjectRow[];
     const objects: ObjectMap = Object.fromEntries(rows.map((row) => [row.id, toObject(row)]));
@@ -394,7 +396,7 @@ export class Store {
             ? (
                 this.#db
                   .prepare(
-                    "SELECT id FROM objects WHERE kind IN ('message', 'approval', 'secret_request', 'file', 'job') AND json_extract(data, '$.conversationId') = ?",
+                    "SELECT id FROM objects WHERE kind IN ('message', 'waiting_message', 'approval', 'secret_request', 'file', 'job') AND json_extract(data, '$.conversationId') = ?",
                   )
                   .all(object.id) as { id: string }[]
               ).map((row) => row.id)

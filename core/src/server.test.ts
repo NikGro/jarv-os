@@ -24,6 +24,7 @@ import { Proactive } from './proactive.js';
 import { loadDeviceKey, RemoteLink } from './remote.js';
 import { createRpcHandler } from './rpc.js';
 import { createCoreServer, ensureCreature } from './server.js';
+import { Meter } from './consumption.js';
 import { Store } from './store.js';
 import { Vault } from './vault.js';
 
@@ -110,6 +111,7 @@ async function startCore(multiple = false): Promise<TestCore> {
     webhook: (id, key, payload) => proactive.webhook(id, key, payload),
     rpc: createRpcHandler({
       ...context,
+      meter: new Meter(':memory:'),
       provider,
       proactive,
       catalog: new SkillCatalog(context.skills, []),

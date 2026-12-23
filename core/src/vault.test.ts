@@ -54,10 +54,10 @@ describe('Tresor', () => {
     expect(() => vault.save({ id, name: 'mail', fields: login('x') })).toThrow(VaultError);
   });
 
-  it('nimmt ein erbetenes Passwort direkt in den Tresor', async () => {
+  it('nimmt ein erbetenes Passwort direkt in den Tresor und weckt den Agenten', () => {
     const { store, vault, conversationId } = setup();
     let requestId = '';
-    const answer = vault.request({
+    vault.request({
       conversationId,
       name: 'Stadtwerke',
       fields: login('anna@example.org'),
@@ -65,17 +65,19 @@ describe('Tresor', () => {
       attach: (id) => (requestId = id),
     });
     vault.answer(requestId, ['anna@example.org', 'strom123']);
-    expect(await answer).toBe('saved');
     expect((store.get(requestId) as JarvObject<'secret_request'>).data.state).toBe('saved');
     expect(JSON.stringify(store.objects)).not.toContain('strom123');
     expect(vault.use('Stadtwerke', 'test')).toBe('strom123');
+    expect(store.messages(conversationId).map(({ data }) => data)).toMatchObject([
+      { role: 'event', event: { source: 'vault', title: 'Stadtwerke', sourceId: requestId } },
+    ]);
   });
 
-  it('nimmt beliebige Felder auf und lässt nicht erbetene stehen', async () => {
+  it('nimmt beliebige Felder auf und lässt nicht erbetene stehen', () => {
     const { vault, conversationId } = setup();
     vault.save({ name: 'Spotify', fields: login('anna', 'lied') });
     let requestId = '';
-    const answer = vault.request({
+    vault.request({
       conversationId,
       name: 'Spotify',
       fields: [
@@ -86,7 +88,6 @@ describe('Tresor', () => {
       attach: (id) => (requestId = id),
     });
     vault.answer(requestId, ['abc', 'geheim']);
-    expect(await answer).toBe('saved');
     expect(vault.use('Spotify/client-id', 'test')).toBe('abc');
     expect(vault.use('Spotify/Client-Secret', 'test')).toBe('geheim');
     expect(vault.use('Spotify/password', 'test')).toBe('lied');
@@ -129,30 +130,28 @@ describe('Tresor', () => {
     );
   });
 
-  it('endet abgelehnt oder abgebrochen ohne Eintrag', async () => {
-    const { vault, conversationId } = setup();
-    let requestId = '';
-    const declined = vault.request({
-      conversationId,
-      name: 'A',
-      fields: login(''),
-      reason: '',
-      attach: (id) => (requestId = id),
-    });
-    vault.answer(requestId, null);
-    expect(await declined).toBe('declined');
-
-    const stop = new AbortController();
-    const aborted = vault.request({
-      conversationId,
-      name: 'B',
-      fields: login(''),
-      reason: '',
-      attach: () => undefined,
-      signal: stop.signal,
-    });
-    stop.abort();
-    expect(await aborted).toBe('expired');
-    expect(vault.list()).toEqual([]);
+  it('lässt Formulare über einen Neustart offen, bis sie beantwortet oder ersetzt sind', () => {
+    const { dir, store, vault, conversationId } = setup();
+    const ids: string[] = [];
+    const ask = (target: Vault, name: string) => {
+      target.request({
+        conversationId,
+        name,
+        fields: login(''),
+        reason: '',
+        attach: (id) => ids.push(id),
+      });
+    };
+    const state = (index: number) =>
+      (store.get(ids[index] ?? '') as JarvObject<'secret_request'>).data.state;
+    ask(vault, 'A');
+    ask(vault, 'B');
+    const restarted = new Vault({ dir, store });
+    ask(restarted, 'A');
+    expect([state(0), state(1), state(2)]).toEqual(['expired', 'pending', 'pending']);
+    restarted.answer(ids[1] ?? '', null);
+    expect(state(1)).toBe('declined');
+    expect(restarted.list()).toEqual([]);
+    expect(store.messages(conversationId)).toHaveLength(1);
   });
 });

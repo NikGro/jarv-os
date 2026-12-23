@@ -1,12 +1,15 @@
+import { PassThrough } from 'node:stream';
 import {
   createSdkMcpServer,
   query,
   tool,
+  type ModelUsage,
   type SDKControlGetUsageResponse,
   type SDKMessage,
   type SDKUserMessage,
 } from '@anthropic-ai/claude-agent-sdk';
 import { DEFAULT_MODELS, type ModelChoice, type UsageWindow } from '@jarvos/schema';
+import type { Meter, Totals } from '../consumption.js';
 import { TOKEN_ENV, type Credentials, type Verdict } from '../account.js';
 import {
   withSituation,
@@ -14,6 +17,7 @@ import {
   type AgentProvider,
   type AgentRunInput,
   type AgentTool,
+  type Insertions,
   type RunContext,
   type Situation,
 } from './provider.js';
@@ -71,6 +75,8 @@ function claudeEnv(token: string, configDir: string): NodeJS.ProcessEnv {
     CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: String(COMPACT_AT_PERCENT),
     // Subagenten enden mit dem Lauf, der sie startet; Hintergrundarbeit verwaltet Jarv-OS selbst.
     CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1',
+    // Meldet, wann alles Eingeschobene beantwortet ist (siehe `run`).
+    CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS: '1',
   };
   for (const name of foreignAuth) env[name] = undefined;
   return env;
@@ -176,6 +182,46 @@ export function mapSdkMessage(message: SDKMessage): AgentOutput | null {
   }
 }
 
+/** Der Stand je Modell aus der Abschlussmeldung eines Laufs. */
+const totalsOf = (usage: Record<string, ModelUsage>): Totals =>
+  Object.fromEntries(
+    Object.entries(usage).map(([model, u]) => [
+      model.replace(/\[.*$/, ''),
+      {
+        input: u.inputTokens,
+        cacheRead: u.cacheReadInputTokens,
+        cacheWrite: u.cacheCreationInputTokens,
+        output: u.outputTokens,
+      },
+    ]),
+  );
+
+/**
+ * Der Eingang eines Laufs: erst der Auftrag, dann alles, was die Person einschiebt. Claude Code
+ * liest es zwischen zwei Schritten, ohne die Arbeit abzubrechen.
+ */
+function openInput(prompt: string, insertions: Insertions) {
+  const input = new PassThrough({ objectMode: true });
+  const push = (content: string) => {
+    if (!input.writable) return;
+    input.write({
+      type: 'user',
+      message: { role: 'user', content },
+      parent_tool_use_id: null,
+      priority: 'next',
+      origin: { kind: 'human' },
+    } satisfies SDKUserMessage);
+  };
+  push(prompt);
+  insertions.listen(push);
+  return {
+    messages: input as AsyncIterable<SDKUserMessage>,
+    close: () => {
+      input.end();
+    },
+  };
+}
+
 function toSdkTool(agentTool: AgentTool, context: RunContext) {
   return tool(agentTool.name, agentTool.description, agentTool.input, async (args) => {
     try {
@@ -194,6 +240,7 @@ export interface ClaudeProviderOptions {
   workDir: string;
   configDir: string;
   credentials: Credentials;
+  meter: Meter;
   /** Die Modelle, die gerade gelten; wird bei jedem Lauf neu gelesen. */
   models: () => ModelChoice;
 }
@@ -347,10 +394,16 @@ export class ClaudeProvider implements AgentProvider {
     let compacted = false;
 
     const models = this.options.models();
+    const main = models[input.model ?? 'main'];
+    const { insertions } = input;
+    const prompt = withSituation(input.prompt, news);
+    const stream = insertions && openInput(prompt, insertions);
+    /** Mit offenem Eingang ist ein Ergebnis erst endgültig, wenn Claude Code nichts mehr vorhat. */
+    let result: AgentOutput | null = null;
     const messages = query({
-      prompt: withSituation(input.prompt, news),
+      prompt: stream?.messages ?? prompt,
       options: {
-        model: models[input.model ?? 'main'],
+        model: main,
         systemPrompt: input.systemPrompt,
         ...(input.standalone
           ? { tools: [], persistSession: false }
@@ -376,9 +429,34 @@ export class ClaudeProvider implements AgentProvider {
         if (limit !== undefined) credentials.limit(limit, token);
         // Beim Verdichten kann der Stand verloren gehen; danach kommt er einmal vollständig.
         if (message.type === 'system' && message.subtype === 'compact_boundary') compacted = true;
-        const output = mapSdkMessage(message);
-        if (!output) continue;
+        if (message.type === 'result') {
+          const spent = this.options.meter.since(
+            message.session_id,
+            totalsOf(message.modelUsage),
+            input.sessionId !== null,
+          );
+          for (const [model, tokens] of Object.entries(spent)) {
+            const own = input.purpose !== 'chat' || model === main.replace(/\[.*$/, '');
+            this.options.meter.record(own ? input.purpose : 'helper', model, tokens);
+          }
+        }
+        const idle =
+          message.type === 'system' &&
+          message.subtype === 'session_state_changed' &&
+          message.state === 'idle';
+        const mapped: AgentOutput | null = idle ? result : mapSdkMessage(message);
+        if (!mapped) continue;
+        if (stream && mapped.type === 'done' && !idle) {
+          result = mapped;
+          continue;
+        }
+        // Eingeschobenes liest das Modell mit dem nächsten Ergebnis eines Werkzeugs oder,
+        // wenn keins mehr kommt, gleich nach seiner Antwort.
+        if (mapped.type === 'tool_result' || result) insertions?.accept();
+        result = null;
+        const output = mapped;
         if (output.type === 'done') {
+          stream?.close();
           credentials.report(true, token);
           if (input.situation && !compacted) this.#told.set(output.sessionId, input.situation);
         }

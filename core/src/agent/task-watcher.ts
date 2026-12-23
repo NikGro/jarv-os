@@ -149,7 +149,7 @@ export class TaskWatcher {
       observations?: Awaited<ReturnType<TaskEvidence['verify']>>,
     ) => {
       const text = await runInBackground(provider, {
-        name: 'Aufgaben-Wächter',
+        purpose: 'tasks',
         context,
         signal,
         model: judge ? 'fast' : 'worker',

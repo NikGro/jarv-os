@@ -43,6 +43,47 @@ const chatMessages = (from, to) =>
       return [`m${i}`, { id: `m${i}`, kind: 'message', createdAt, updatedAt: createdAt, data }];
     }),
   );
+/** Der Agent arbeitet, während ein Tresor-Formular offen ist und zwei Nachrichten warten. */
+const workingChat = () => {
+  const object = (id, minute, kind, data) => [
+    id,
+    { id, kind, createdAt: new Date(Date.UTC(2026, 0, 2, 10, minute)).toISOString(), data },
+  ];
+  const message = (id, minute, data) =>
+    object(id, minute, 'message', MessageData.parse({ conversationId: 'q', text: '', ...data }));
+  return Object.fromEntries([
+    message('u1', 0, { role: 'user', text: 'Verbinde GitHub' }),
+    message('a1', 1, {
+      role: 'agent',
+      text: 'Trag den Token ins Formular ein.',
+      tools: ['list_vault', 'request_secret'],
+      interim: [{ text: 'Ich sehe im Tresor nach.', at: 0 }],
+      attachments: [{ id: 'f1', at: 0 }],
+    }),
+    object('f1', 1, 'secret_request', {
+      conversationId: 'q',
+      name: 'GitHub',
+      fields: [{ label: 'Token', secret: true, value: '' }],
+      reason: 'Damit ich deine Projekte lesen kann',
+      state: 'pending',
+    }),
+    message('u2', 2, { role: 'user', text: 'Wo finde ich den Token?' }),
+    message('a2', 3, {
+      role: 'agent',
+      status: 'streaming',
+      phase: 'working',
+      tools: ['browser_open'],
+      interim: [{ text: 'Ich schaue in der Anleitung nach.', at: 0 }],
+    }),
+    ...['Und wie lange gilt er?', 'Danke dir!'].map((text, n) =>
+      object(`w${n + 1}`, 4 + n, 'waiting_message', {
+        conversationId: 'q',
+        text,
+        inserted: false,
+      }),
+    ),
+  ]);
+};
 const b = await chromium.launch({
   executablePath: process.env.JARVOS_CHROMIUM || '/usr/bin/chromium',
   args: ['--disable-webgl', '--host-resolver-rules=MAP jarv.test 127.0.0.1'],
@@ -69,12 +110,16 @@ try {
       summaryCalls = 0,
       onboarded = true,
       provider = 'missing',
+      busy = false,
+      inserted = false,
       releaseHistory;
     await p.routeWebSocket(/.*/, (ws) => {
       wire = ws;
       ws.onMessage((m) => {
         const { type, method, requestId, params } = JSON.parse(m);
         if (type === 'action') {
+          if (busy)
+            return ws.send(JSON.stringify({ type: 'result', requestId, ok: true, id: 'w1' }));
           return ws.send(
             JSON.stringify({ type: 'result', requestId, ok: false, error: 'Testfehler' }),
           );
@@ -87,6 +132,7 @@ try {
           }, 650);
           return;
         }
+        if (method === 'chat.insert') inserted = true;
         if (method === 'system.update') systemRequest = params.request;
         if (method === 'migration.review') accepted = params;
         if (method === 'history.summarize') {
@@ -223,6 +269,7 @@ try {
       if (width === 390) {
         Object.assign(objects, chatMessages(10, 24));
       }
+      if (busy) Object.assign(objects, workingChat());
       for (const o of Object.values(objects)) {
         o.createdAt ??= '2026-01-01T10:00:00Z';
         o.updatedAt = o.createdAt;
@@ -555,6 +602,36 @@ try {
       }
     }
     if (width === 390) {
+      console.log(width, 'Schreiben während der Arbeit');
+      busy = true;
+      await p.evaluate(() => {
+        localStorage.clear();
+        location.hash = 'chat';
+      });
+      await p.reload();
+      const form = p.getByLabel('Token', { exact: true });
+      await form.waitFor();
+      const topOf = async (locator) => (await locator.boundingBox()).y;
+      const latest = p.getByText('Ich schaue in der Anleitung nach.');
+      // Das Formular steht unter allem, was seit seiner Frage kam, und nimmt die Tastatur nicht an sich.
+      assert.ok((await topOf(form)) > (await topOf(latest)));
+      assert.equal(await form.count(), 1);
+      assert.equal(await form.evaluate((el) => el === document.activeElement), false);
+      assert.equal(await p.getByText('Ich sehe im Tresor nach.').count(), 0);
+      await p.getByRole('button', { name: '2 Schritte' }).click();
+      await p.getByText('Ich sehe im Tresor nach.').waitFor();
+      const waiting = p.getByRole('list', { name: 'Wartet auf die laufende Antwort' });
+      assert.equal(await waiting.getByRole('listitem').count(), 2);
+      await waiting.getByRole('button', { name: 'Bearbeiten' }).first().click();
+      await p.waitForFunction(
+        () => document.querySelector('textarea').value === 'Und wie lange gilt er?',
+      );
+      await p.getByRole('button', { name: 'Sofort einschieben' }).click();
+      await p.waitForTimeout(100);
+      assert.ok(inserted);
+      assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      assert.deepEqual(errors, []);
+      busy = false;
       // Der Import bei der Einrichtung: ohne Menüleiste, und ohne KI-Anbieter nicht erreichbar.
       onboarded = false;
       provider = 'working';

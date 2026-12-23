@@ -10,14 +10,18 @@ import { ActionError, Store } from '../store.js';
 import { Approvals } from '../approvals.js';
 import { Jobs } from '../jobs.js';
 import { ensureSettings } from '../settings.js';
+import { userAction } from '../user-actions.js';
+import { Vault } from '../vault.js';
 import { ChatService, TITLE_LENGTH, type EventReply } from './chat.js';
 import { SILENT_REPLY } from './prompt.js';
 import type { AgentOutput, AgentProvider, AgentRunInput } from './provider.js';
 import { createTools } from './tools.js';
+import { createVaultTools } from './vault-tools.js';
 
 /** Lässt den Lauf warten, bis er abgebrochen wird. */
 const WAIT_FOR_ABORT = 'wait-for-abort';
-type Step = AgentOutput | typeof WAIT_FOR_ABORT;
+/** Eine Funktion läuft mitten im Lauf, etwa als Werkzeug. */
+type Step = AgentOutput | typeof WAIT_FOR_ABORT | (() => unknown);
 
 /** Ein Anbieter, der vorgegebene Ausgaben liefert und dabei Werkzeuge aufrufen kann. */
 class ScriptedProvider implements AgentProvider {
@@ -35,7 +39,8 @@ class ScriptedProvider implements AgentProvider {
         return;
       }
       await Promise.resolve();
-      yield step;
+      if (typeof step === 'function') await step();
+      else yield step;
     }
   }
 }
@@ -71,6 +76,7 @@ function setup(
     skills: new Skills(join(dir, 'skills')),
     jobs: new Jobs({ store, open: null }),
     approvals: new Approvals({ store, timeZone: () => 'Europe/Berlin' }),
+    vault: new Vault({ dir, store }),
   };
   const { knowledge } = context;
   const provider = new ScriptedProvider(script);
@@ -85,7 +91,7 @@ function setup(
     onEventReply: (reply) => {
       eventReplies.push(reply);
     },
-    tools: createTools(context),
+    tools: [...createTools(context), ...createVaultTools(context.vault)],
     flushIntervalMs,
     now,
   });
@@ -97,6 +103,16 @@ function setup(
     );
     await chat.idle();
   };
+  /** Schreibt wie aus der Oberfläche, ohne auf die Antwort zu warten. */
+  const write = (text: string) =>
+    store.dispatch(
+      userAction(
+        store,
+        { type: 'object.create', kind: 'message', data: { conversationId, role: 'user', text } },
+        (id) => chat.working(id),
+      ),
+      'user',
+    ).id;
   const messages = () =>
     Object.values(store.objects)
       .filter((o): o is JarvObject<'message'> => o.kind === 'message')
@@ -125,6 +141,9 @@ function setup(
     chat,
     conversationId,
     send,
+    write,
+    vault: context.vault,
+    approvals: context.approvals,
     emit,
     messages,
     eventReplies,
@@ -392,7 +411,27 @@ describe('ChatService', () => {
       { type: 'done', sessionId: 's' },
     ]);
     await send('Hallo');
-    expect(messages()[1]?.text).toBe('Hallo! Ich sehe nach.\n\nEin Termin.');
+    expect(messages()[1]).toMatchObject({
+      text: 'Ein Termin.',
+      interim: [{ text: 'Hallo! Ich sehe nach.', at: 0 }],
+    });
+  });
+
+  it('nimmt den Text vor dem letzten Werkzeug, wenn danach nichts mehr kommt', async () => {
+    const { send, messages } = setup(() => [
+      { type: 'text', delta: 'Ich lege es ab.' },
+      { type: 'tool', name: 'read_objects' },
+      { type: 'text', delta: 'Dein Termin ist um drei.' },
+      { type: 'tool', name: 'offer_choices' },
+      { type: 'text', delta: 'Passt das?' },
+      { type: 'tool', name: 'edit_memory' },
+      { type: 'done', sessionId: 's' },
+    ]);
+    await send('Hallo');
+    expect(messages()[1]).toMatchObject({
+      text: 'Dein Termin ist um drei.\n\nPasst das?',
+      interim: [{ text: 'Ich lege es ab.', at: 0 }],
+    });
   });
 
   it('zeigt benutzte Werkzeuge, angehängte Objekte und Auswahlknöpfe an der Antwort', async () => {
@@ -580,4 +619,166 @@ it('lässt System-Prompt und Werkzeuge über Nachrichten hinweg gleich, damit de
   expect(new Set(fixed).size).toBe(1);
   const times = provider.runs.map(({ situation }) => situation?.['Current time']);
   expect(new Set(times).size).toBe(3);
+});
+
+describe('Nachrichten während der Arbeit', () => {
+  const texts = (messages: { role: string; text: string }[]) =>
+    messages.map(({ role, text }) => `${role}: ${text}`);
+
+  it('warten, bis der Lauf fertig ist, und gehen zusammen auf den Weg', async () => {
+    const test = setup((input) => [
+      () => {
+        if (input.prompt !== 'eins') return;
+        test.write('zwei');
+        const gone = test.write('zurückgenommen');
+        test.write('drei');
+        expect(test.store.byKind('waiting_message')).toHaveLength(3);
+        test.store.dispatch({ type: 'object.delete', id: gone }, 'user');
+      },
+      { type: 'text', delta: `Antwort auf ${input.prompt}` },
+      { type: 'done', sessionId: 's' },
+    ]);
+    await test.send('eins');
+    expect(texts(test.messages())).toEqual([
+      'user: eins',
+      'agent: Antwort auf eins',
+      'user: zwei',
+      'user: drei',
+      'agent: Antwort auf zwei\n\ndrei',
+    ]);
+    expect(test.store.byKind('waiting_message')).toEqual([]);
+  });
+
+  it('gehen nach einem Neustart auf den Weg', async () => {
+    const store = new Store(':memory:');
+    const conversationId = store.dispatch(
+      { type: 'object.create', kind: 'conversation', data: { kind: 'main' } },
+      'system',
+    ).id;
+    store.dispatch(
+      {
+        type: 'object.create',
+        kind: 'waiting_message',
+        data: { conversationId, text: 'Noch da?' },
+      },
+      'system',
+    );
+    const { chat, provider } = setup(() => [{ type: 'done', sessionId: 's' }], 0, store);
+    await chat.idle();
+    expect(provider.runs.map((run) => run.prompt)).toEqual(['Noch da?']);
+  });
+
+  it('lassen sich in die laufende Arbeit einschieben', async () => {
+    const heard: string[] = [];
+    const test = setup((input) => [
+      { type: 'text', delta: 'Ich schaue nach.' },
+      { type: 'tool', name: 'read_objects' },
+      () => {
+        input.insertions?.listen((text) => heard.push(text));
+        test.write('Nur diese Woche');
+        test.chat.insert(test.conversationId);
+        expect(test.store.byKind('waiting_message')).toMatchObject([{ data: { inserted: true } }]);
+        expect(input.insertions?.accept()).toBe(true);
+        expect(input.insertions?.accept()).toBe(false);
+      },
+      { type: 'text', delta: 'Zwei Termine.' },
+      { type: 'done', sessionId: 's' },
+    ]);
+    await test.send('Was steht an?');
+    expect(heard).toEqual(['Nur diese Woche']);
+    expect(test.provider.runs).toHaveLength(1);
+    expect(test.messages()).toMatchObject([
+      { text: 'Was steht an?' },
+      {
+        text: '',
+        status: 'done',
+        tools: ['read_objects'],
+        interim: [{ text: 'Ich schaue nach.' }],
+      },
+      { role: 'user', text: 'Nur diese Woche' },
+      { text: 'Zwei Termine.', status: 'done' },
+    ]);
+  });
+
+  it('gehen den gewohnten Weg, wenn der Lauf sie nicht mehr annimmt', async () => {
+    const test = setup((input) => [
+      () => {
+        if (input.prompt !== 'eins') return;
+        test.write('zwei');
+        test.chat.insert(test.conversationId);
+      },
+      { type: 'text', delta: 'ok' },
+      { type: 'done', sessionId: 's' },
+    ]);
+    await test.send('eins');
+    expect(test.provider.runs.map((run) => run.prompt)).toEqual(['eins', 'zwei']);
+  });
+
+  it('beantwortet Rückfragen bei offenem Tresor-Formular und macht nach dem Ausfüllen weiter', async () => {
+    const test = setup((input) => [
+      ...(input.prompt === 'Verbinde GitHub'
+        ? [
+            { type: 'tool', name: 'request_secret' } as const,
+            () =>
+              input.tools
+                .find((tool) => tool.name === 'request_secret')
+                ?.run(
+                  {
+                    name: 'GitHub',
+                    fields: [{ label: 'Token', secret: true, value: '' }],
+                    reason: '',
+                  },
+                  input.context,
+                ),
+          ]
+        : []),
+      { type: 'text', delta: `Zu: ${input.prompt.split('\n')[0] ?? ''}` },
+      { type: 'done', sessionId: 's' },
+    ]);
+    const form = () => test.store.byKind('secret_request')[0];
+    await test.send('Verbinde GitHub');
+    expect(test.chat.busy).toBe(false);
+    expect(form()?.data.state).toBe('pending');
+    await test.send('Wo finde ich den Token?');
+    expect(test.messages().at(-1)?.text).toBe('Zu: Wo finde ich den Token?');
+    expect(form()?.data.state).toBe('pending');
+
+    test.vault.answer(form()?.id ?? '', ['ghp_geheim']);
+    await test.chat.idle();
+    expect(form()?.data.state).toBe('saved');
+    expect(test.messages().at(-1)?.text).toBe(
+      'Zu: [Event from Vault: GitHub, not written by the user]',
+    );
+  });
+
+  it('kommen gleich an, wenn der Lauf nur auf eine Freigabe wartet', async () => {
+    const verdicts: unknown[] = [];
+    const test = setup((input) => [
+      () => {
+        const verdict = test.approvals
+          .check({
+            command: 'rm -rf a',
+            conversationId: test.conversationId,
+            attach: (id) => {
+              input.context.attach(id);
+            },
+          })
+          .then((result) => verdicts.push(result));
+        test.write('Was macht der Befehl?');
+        return verdict;
+      },
+      () => input.insertions?.accept(),
+      { type: 'text', delta: 'Er löscht a.' },
+      { type: 'done', sessionId: 's' },
+    ]);
+    await test.send('Räum auf');
+    expect(verdicts).toEqual([{ ok: false, state: 'open' }]);
+    expect(texts(test.messages())).toEqual([
+      'user: Räum auf',
+      'agent: ',
+      'user: Was macht der Befehl?',
+      'agent: Er löscht a.',
+    ]);
+    expect(test.store.byKind('approval')).toMatchObject([{ data: { state: 'pending' } }]);
+  });
 });

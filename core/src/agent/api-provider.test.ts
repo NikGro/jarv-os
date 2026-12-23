@@ -5,6 +5,7 @@ import { it, expect, vi } from 'vitest';
 import { Providers } from './api-provider.js';
 import { ClaudeAccount } from '../account.js';
 import { Sealer, writeJson } from '../sealed.js';
+import { Meter } from '../consumption.js';
 import { Store } from '../store.js';
 import { Approvals } from '../approvals.js';
 import { ensureSettings } from '../settings.js';
@@ -22,7 +23,14 @@ it.each(['openai', 'gemini'] as const)(
       },
     };
     const fresh = () =>
-      new Providers({ dir, store, claude, account, claudeUsage: () => Promise.resolve(null) });
+      new Providers({
+        dir,
+        store,
+        claude,
+        account,
+        meter: new Meter(':memory:'),
+        claudeUsage: () => Promise.resolve(null),
+      });
     const key = 'test-only-placeholder';
     const mock = vi
       .fn<typeof fetch>()
@@ -48,6 +56,7 @@ it.each(['openai', 'gemini'] as const)(
           },
           systemPrompt: 'test',
           prompt: 'hi',
+          purpose: 'chat',
           sessionId: null,
           model: 'fast',
           tools: [],
@@ -90,7 +99,14 @@ it('wechselt zwischen verbundenen Anbietern, ohne einen Zugang zu verlieren', as
     },
   };
   const fresh = () =>
-    new Providers({ dir, store, claude, account, claudeUsage: () => Promise.resolve(null) });
+    new Providers({
+      dir,
+      store,
+      claude,
+      account,
+      meter: new Meter(':memory:'),
+      claudeUsage: () => Promise.resolve(null),
+    });
   vi.stubGlobal('fetch', () =>
     Promise.resolve(Response.json({ data: [{ id: 'a' }, { id: 'b' }] })),
   );

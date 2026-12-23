@@ -280,10 +280,7 @@ export const ApprovalGrant = z.object({
 });
 export type ApprovalGrant = z.infer<typeof ApprovalGrant>;
 
-/** Wie lange ein Befehl auf die Freigabe wartet, bevor er als abgelehnt gilt. */
-export const APPROVAL_TIMEOUT_MS = 15 * 60_000;
-
-/** Zustand einer Rückfrage: offen, erlaubt, abgelehnt oder ohne Antwort abgelaufen. */
+/** Zustand einer Rückfrage: offen, erlaubt, abgelehnt oder mit ihrem Lauf abgebrochen. */
 export const ApprovalState = z.enum(['pending', 'approved', 'denied', 'expired']);
 export type ApprovalState = z.infer<typeof ApprovalState>;
 
@@ -547,17 +544,22 @@ export const EventSource = z.enum([
   'process',
   'hatching',
   'connector',
+  'vault',
+  'approval',
 ]);
 export type EventSource = z.infer<typeof EventSource>;
 
 /**
  * Ereignisse, die nur im Hintergrund laufen: Sie wecken den Agenten, stehen aber nicht im
  * Chat. `connector`: was der Herzschlag aus dem Neuen der Konnektoren und der Auslöser für
- * relevant hält.
+ * relevant hält; `vault` und `approval`: die Person hat ein Formular oder eine Freigabe
+ * beantwortet, was deren Karte schon zeigt.
  */
 export const BACKGROUND_EVENT_SOURCES: ReadonlySet<EventSource> = new Set([
   'heartbeat',
   'connector',
+  'vault',
+  'approval',
 ]);
 
 /** Worüber der Agent beim Hatching mit einer Person sprechen will. */
@@ -580,12 +582,10 @@ export const MessageEvent = z.object({
   agenda: z.array(AgendaItem).max(10).default([]),
 });
 
-/**
- * Eine Nachricht in einem Gespräch. Antworten des Agenten werden live fortgeschrieben.
- * `tools` nennt die benutzten Werkzeuge, `attachments` verweist auf Objekte, die als
- * Live-Widget an ihrer Stelle im Text erscheinen, `choices` sind Antworten zum Antippen.
- * `phase` und `gestures` steuern das Wesen, solange die Antwort entsteht.
- */
+/** Was der Agent vor einem Werkzeug schrieb; `at` ist die Zahl der Werkzeuge davor. */
+export const InterimText = z.object({ text: z.string(), at: z.number().int().min(0) });
+export type InterimText = z.infer<typeof InterimText>;
+
 /** Was der Lern-Wächter nach einer Antwort abgelegt hat: Wissen über die Person oder einen Skill. */
 export const Learned = z.object({
   kind: z.enum(['user', 'memory', 'skill']),
@@ -605,6 +605,13 @@ export const MessageAttachment = z.preprocess(
 );
 export type MessageAttachment = z.output<typeof MessageAttachment>;
 
+/**
+ * Eine Nachricht in einem Gespräch. Antworten des Agenten werden live fortgeschrieben.
+ * `text` ist die Antwort nach dem letzten Werkzeug, `interim` was der Agent zwischendurch
+ * schrieb. `tools` nennt die benutzten Werkzeuge, `attachments` verweist auf Objekte, die als
+ * Live-Widget an ihrer Stelle im Text erscheinen, `choices` sind Antworten zum Antippen.
+ * `phase` und `gestures` steuern das Wesen, solange die Antwort entsteht.
+ */
 export const MessageData = z.object({
   conversationId: ObjectId,
   /** `event`: Ein Auslöser weckt den Agenten im Hauptchat. */
@@ -614,6 +621,7 @@ export const MessageData = z.object({
   status: z.enum(['streaming', 'done', 'stopped', 'error']).default('done'),
   error: MessageError.nullable().default(null),
   tools: z.array(z.string().max(100)).default([]),
+  interim: z.array(InterimText).default([]),
   attachments: z.array(MessageAttachment).default([]),
   choices: z.array(z.string().trim().min(1).max(200)).max(MAX_CHOICES).default([]),
   phase: ReplyPhase.nullable().default(null),
@@ -623,12 +631,24 @@ export const MessageData = z.object({
   learned: z.array(Learned).default([]),
 });
 
+/**
+ * Eine Nachricht der Person in Wartestellung, solange der Agent arbeitet. Ist er fertig, wird
+ * daraus eine gewöhnliche Nachricht; bis dahin lässt sie sich ändern oder zurücknehmen.
+ */
+export const WaitingMessageData = z.object({
+  conversationId: ObjectId,
+  text: z.string().min(1).max(100_000),
+  /** Die Person hat sie in die laufende Arbeit eingeschoben; der Agent liest sie gleich. */
+  inserted: z.boolean().default(false),
+});
+
 /** Alle Objektarten mit ihrem Inhalt. Neue Arten werden nur hier ergänzt. */
 export const objectKinds = {
   task: TaskData,
   creature: CreatureData,
   conversation: ConversationData,
   message: MessageData,
+  waiting_message: WaitingMessageData,
   schedule: ScheduleData,
   webhook: WebhookData,
   watcher: WatcherData,

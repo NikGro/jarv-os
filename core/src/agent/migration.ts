@@ -167,6 +167,7 @@ export class Migration {
         context: backgroundContext(conversationId, round.signal),
         signal: round.signal,
         standalone: true,
+        purpose: 'import',
       })) {
         // Nur der Text nach dem letzten Werkzeug ist die Antwort.
         if (output.type === 'tool') open = '';

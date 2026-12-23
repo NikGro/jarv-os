@@ -56,7 +56,6 @@ export function SecretRequestCard({
         <form className="grid gap-3" onSubmit={submit}>
           <VaultFields
             fields={fields}
-            autoFocus
             onChange={(index, value) => {
               setFields(fields.map((field, i) => (i === index ? { ...field, value } : field)));
             }}

@@ -52,6 +52,33 @@ export function messagesOf(objects: ObjectMap, conversationId: string): Message[
   return objectsOfKind(objects, 'message').filter((m) => m.data.conversationId === conversationId);
 }
 
+/** Was die Person geschrieben hat, während der Agent noch arbeitet, in seiner Reihenfolge. */
+export function waitingMessagesOf(
+  objects: ObjectMap,
+  conversationId: string,
+): JarvObject<'waiting_message'>[] {
+  return objectsOfKind(objects, 'waiting_message').filter(
+    (m) => m.data.conversationId === conversationId,
+  );
+}
+
+/** Eine Rückfrage oder ein Formular, auf das der Agent noch eine Antwort braucht. */
+export type OpenRequest = JarvObject<'approval'> | JarvObject<'secret_request'>;
+
+export function isOpenRequest(object: JarvObject | undefined): object is OpenRequest {
+  return (
+    (object?.kind === 'approval' || object?.kind === 'secret_request') &&
+    (object as OpenRequest).data.state === 'pending'
+  );
+}
+
+export function openRequestsOf(objects: ObjectMap, conversationId: string): OpenRequest[] {
+  return Object.values(objects)
+    .filter(isOpenRequest)
+    .filter(({ data }) => data.conversationId === conversationId)
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+}
+
 /** Das Hatching in einem Gespräch: das Ereignis, mit dem der Agent es eröffnet hat. */
 export function hatchingOf(objects: ObjectMap, conversationId: string): Message | undefined {
   return messagesOf(objects, conversationId).find((m) => m.data.event?.source === 'hatching');

@@ -116,6 +116,7 @@ export function createWorkspaceTools(
     }),
     defineTool({
       name: 'share_file',
+      inline: true,
       description:
         'Offer the user a file from your workspace home for download. It appears in the chat as a card with a download button, at this point of your reply. Use it whenever the user wants to have a file (documents, images, archives, exports), instead of pasting its content or naming its path. Pack folders into an archive first.',
       input: { path: z.string().min(1).max(1000).describe('Relative to your home') },

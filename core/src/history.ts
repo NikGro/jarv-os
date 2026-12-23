@@ -1,17 +1,21 @@
 import type { DatabaseSync } from 'node:sqlite';
-import type { HistoryHit } from '@jarvos/schema';
+import { BACKGROUND_EVENT_SOURCES, type HistoryHit } from '@jarvos/schema';
 
 /**
  * Spiegelt sichtbare Nachrichten und Hintergrundarbeit in den Volltextindex.
  * Streaming-Antworten gelangen erst nach dem Abschluss in den Index.
  */
 export function initializeHistory(db: DatabaseSync): void {
-  const index = db.prepare("SELECT 1 FROM sqlite_master WHERE name='history_search'").get();
-  if (index) return;
+  const hidden = [...BACKGROUND_EVENT_SOURCES].map((source) => `'${source}'`).join(',');
+  const index = db
+    .prepare("SELECT sql FROM sqlite_master WHERE name='history_search_insert'")
+    .get() as { sql: string } | undefined;
+  // Kommt eine Art von Hintergrund-Ereignis dazu, entsteht der Index neu.
+  if (index?.sql.includes(`(${hidden})`)) return;
   const indexed = (row: string) => `(
     (${row}.kind='message'
       AND COALESCE(json_extract(${row}.data,'$.status'),'done') <> 'streaming'
-      AND COALESCE(json_extract(${row}.data,'$.event.source'),'') NOT IN ('heartbeat','connector'))
+      AND COALESCE(json_extract(${row}.data,'$.event.source'),'') NOT IN (${hidden}))
     OR ${row}.kind='job'
   )`;
   const content = (row: string) => `CASE ${row}.kind
@@ -22,6 +26,11 @@ export function initializeHistory(db: DatabaseSync): void {
   db.exec('BEGIN IMMEDIATE');
   try {
     db.exec(`
+      DROP TRIGGER IF EXISTS history_search_insert;
+      DROP TRIGGER IF EXISTS history_search_update;
+      DROP TRIGGER IF EXISTS history_search_delete;
+      DROP TABLE IF EXISTS history_search;
+      DROP TABLE IF EXISTS history_keys;
       CREATE TABLE history_keys (id INTEGER PRIMARY KEY, object_id TEXT NOT NULL UNIQUE);
       CREATE VIRTUAL TABLE history_search USING fts5(content);
       INSERT INTO history_keys (object_id)

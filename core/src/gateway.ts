@@ -29,6 +29,8 @@ export function syncProtocol(protocols: Set<string>): string | false {
 export interface GatewayOptions {
   /** Beantwortet Anfragen, die keine Objekte verändern. */
   rpc?: RpcHandler;
+  /** Ob der Agent in einem Gespräch gerade arbeitet; neue Nachrichten warten dann. */
+  working?: (conversationId: string) => boolean;
   /** Bereiche, deren Änderungen an alle Clients gemeldet werden. */
   topics?: Partial<Record<Topic, Emitter>>;
 }
@@ -64,7 +66,7 @@ function errorMessage(error: unknown): string {
 export function createGateway(
   store: Store,
   access: Access,
-  { rpc, topics = {} }: GatewayOptions = {},
+  { rpc, working, topics = {} }: GatewayOptions = {},
 ): WebSocketServer {
   const wss = new WebSocketServer({
     noServer: true,
@@ -146,7 +148,7 @@ export function createGateway(
       if (message.type === 'action') {
         try {
           if (access.resetRequired) throw new RpcError('Ein Werksreset ist erforderlich.');
-          const { id } = store.dispatch(userAction(store, message.action), 'user');
+          const { id } = store.dispatch(userAction(store, message.action, working), 'user');
           send(socket, { type: 'result', requestId: message.requestId, ok: true, id });
         } catch (error) {
           send(socket, {

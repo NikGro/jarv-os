@@ -8,6 +8,7 @@ import type {
   WorkspaceStatus,
 } from './workspace.js';
 import { WORKSPACE_TEXT_LIMIT } from './workspace.js';
+import type { Consumption } from './consumption.js';
 import type { SpeechStatus } from './speech.js';
 import type { RemoteStatus } from './remote.js';
 import { SystemRequest, type SystemStatus } from './system.js';
@@ -273,6 +274,8 @@ export const rpcMethods = {
     until: ObjectId.optional(),
   }),
   'chat.stop': z.object({ conversationId: ObjectId }),
+  /** Schiebt die wartenden Nachrichten in die laufende Arbeit ein. */
+  'chat.insert': z.object({ conversationId: ObjectId }),
   'chat.retry': z.object({ messageId: ObjectId }),
   'triggers.run': z.object({ id: ObjectId }),
   'triggers.rotateWebhook': z.object({ id: ObjectId }),
@@ -290,6 +293,8 @@ export const rpcMethods = {
   'account.disconnect': z.object({}),
   /** Die Kontingente des Abos; `null`, wenn Claude sie gerade nicht nennt. */
   'account.usage': z.object({}),
+  /** Was die Modelle in den letzten Tagen verbraucht haben, je Zweck. */
+  'consumption.read': z.object({ days: z.number().int().min(1).max(30) }),
   'access.current': z.object({}),
   'system.reset': z.object({ confirmation: z.literal('reset') }),
   /**
@@ -404,6 +409,7 @@ export interface RpcResults {
   'tools.list': ToolInfo[];
   'chat.history': HistoryPage;
   'chat.stop': null;
+  'chat.insert': null;
   'chat.retry': null;
   'triggers.run': null;
   'triggers.rotateWebhook': null;
@@ -415,6 +421,7 @@ export interface RpcResults {
   'account.check': AccountStatus;
   'account.disconnect': AccountStatus;
   'account.usage': UsageWindow[] | null;
+  'consumption.read': Consumption[];
   'access.current': AccountInfo;
   'system.reset': null;
   'remote.status': RemoteStatus;

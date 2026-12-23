@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { it, expect, vi } from 'vitest';
 import { ClaudeAccount } from '../account.js';
+import { Meter } from '../consumption.js';
 import { Store } from '../store.js';
 import { Providers } from './api-provider.js';
 import type { AgentOutput } from './provider.js';
@@ -53,6 +54,7 @@ it('schaltet erst nach ChatGPT-Bestätigung um und trennt die Modellsitzungen', 
       dir,
       store,
       account,
+      meter: new Meter(':memory:'),
       claudeUsage: () => Promise.resolve(null),
       claude: {
         run: () => {
@@ -80,6 +82,7 @@ it('schaltet erst nach ChatGPT-Bestätigung um und trennt die Modellsitzungen', 
     for await (const event of next.run({
       prompt: 'test',
       systemPrompt: 'test',
+      purpose: 'chat',
       sessionId: null,
       tools: [{ name: 'read_file', description: 'demo', input: {}, run: () => 'data' }],
       context: {

@@ -2,6 +2,7 @@ import { agendaDone, hatchingOf, messagesOf, sendAction } from '@jarvos/sdk';
 import { Check } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Composer } from '@/chat/Composer';
+import { OpenRequests } from '@/chat/OpenRequests';
 import { MessageView } from '@/chat/MessageView';
 import { ErrorNote } from '@/components/error-note';
 import { useI18n } from '@/i18n';
@@ -83,6 +84,7 @@ export function HatchingChat({ name }: { name: string }) {
             }
           />
         ))}
+        {conversationId && <OpenRequests conversationId={conversationId} creatureName={name} />}
       </ol>
       <ErrorNote error={startError ?? error} />
       <div className="shrink-0">

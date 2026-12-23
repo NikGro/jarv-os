@@ -1,5 +1,5 @@
-import { bufferedReply } from './reply.js';
-import { MAX_GESTURES, type JarvObject, type ObjectData } from '@jarvos/schema';
+import { MAX_GESTURES, type JarvObject, type ObjectData, type ReplyPhase } from '@jarvos/schema';
+import type { Approvals } from '../approvals.js';
 import type { Jobs } from '../jobs.js';
 import { excerpt } from '../journal.js';
 import type { Knowledge } from '../knowledge.js';
@@ -8,7 +8,8 @@ import { mainChatExcerpt, projectsOf } from '../projects.js';
 import { currentSettings } from '../settings.js';
 import { ActionError, type Store } from '../store.js';
 import { buildSituation, buildSystemPrompt, SILENT_REPLY } from './prompt.js';
-import type { AgentProvider, AgentTool, RunContext } from './provider.js';
+import type { AgentProvider, AgentTool, Insertions, RunContext } from './provider.js';
+import { LiveReply } from './reply.js';
 import type { TriggerConflicts } from './trigger-conflicts.js';
 
 export interface ChatServiceOptions {
@@ -17,6 +18,8 @@ export interface ChatServiceOptions {
   skills: Skills;
   /** Führt Buch über die Subagenten der Läufe. */
   jobs: Jobs;
+  /** Wartet ein Lauf auf eine Freigabe, lässt ihn eine neue Nachricht weiterlaufen. */
+  approvals: Pick<Approvals, 'defer'>;
   provider: AgentProvider;
   tools: readonly AgentTool[];
   /** Wie oft eine wachsende Antwort höchstens gespeichert und verteilt wird. */
@@ -54,6 +57,8 @@ const eventLabels = {
   process: 'Background process',
   hatching: 'Onboarding',
   connector: 'Heartbeat',
+  vault: 'Vault',
+  approval: 'Approvals',
 } as const;
 
 /** Was der Agent zu einer Nachricht zu lesen bekommt. Ereignisse tragen ihre Herkunft. */
@@ -78,21 +83,38 @@ function withNotes(prompt: string, notes: readonly string[]): string {
 }
 
 type Message = JarvObject<'message'>;
+type Waiting = JarvObject<'waiting_message'>;
 type Conversation = JarvObject<'conversation'>;
+
+/** Worauf ein Lauf antwortet: ein Ereignis oder alles, was die Person zuletzt schrieb. */
+interface Request {
+  messages: Message[];
+  retry: boolean;
+}
+
+/** Ein laufender Lauf, von außen gesehen. */
+interface Running {
+  abort: AbortController;
+  /** Gibt ihm die wartenden Nachrichten mit. */
+  insert: () => void;
+}
 
 /**
  * Verbindet Gespräche mit dem Agenten: Jede neue Nachricht des Nutzers startet einen Lauf.
  * Die Antwort entsteht als eigenes Objekt und wird live fortgeschrieben, samt benutzter
  * Werkzeuge, angehängter Objekte und Auswahlknöpfe. Dazu kommt, woran der Agent gerade ist
  * (nachdenken, arbeiten, schreiben) und welche Gesten das Wesen dabei zeigt.
- * Pro Gespräch läuft immer nur ein Lauf; weitere Nachrichten warten in einer Schlange.
+ * Pro Gespräch läuft immer nur ein Lauf. Was die Person inzwischen schreibt, wartet sichtbar
+ * (`waiting_message`) und geht danach zusammen auf den Weg, oder sie schiebt es gleich ein.
  * Jeder abgeschlossene Lauf wird gemeldet (`onReply`); ins Journal kommt das Gespräch zusammengefasst, sobald es still wird (siehe `Learner`).
  */
 export class ChatService {
   readonly #options: Required<Omit<ChatServiceOptions, 'conflicts'>> &
     Pick<ChatServiceOptions, 'conflicts'>;
-  readonly #queues = new Map<string, Promise<void>>();
-  readonly #running = new Map<string, AbortController>();
+  /** Gespräche, in denen gerade gearbeitet wird, mit dem, was danach drankommt. */
+  readonly #queues = new Map<string, Request[]>();
+  readonly #work = new Set<Promise<void>>();
+  readonly #running = new Map<string, Running>();
   readonly #unsubscribe: () => void;
   readonly #closed = new AbortController();
 
@@ -116,16 +138,32 @@ export class ChatService {
     }
     this.#unsubscribe = this.#options.store.subscribe(({ event }) => {
       if (event.type === 'object.deleted') {
-        this.#running.get(event.id)?.abort();
+        this.stop(event.id);
         return;
       }
-      if (event.type !== 'object.created' || event.object.kind !== 'message') return;
+      if (event.type !== 'object.created') return;
+      if (event.object.kind === 'waiting_message') {
+        const { conversationId } = (event.object as Waiting).data;
+        // Hält der Lauf nur für eine Freigabe an, soll die Person nicht auch noch warten.
+        if (options.approvals.defer(conversationId)) this.insert(conversationId);
+        return;
+      }
+      if (event.object.kind !== 'message') return;
       const message = event.object as Message;
-      if (message.data.role === 'agent') return;
+      // Was aus der Wartestellung kommt, legt der Core an und reiht es selbst ein.
+      if (
+        message.data.role === 'agent' ||
+        (message.data.role === 'user' && event.actor === 'system')
+      )
+        return;
       if (message.data.role === 'user') this.#nameConversation(message);
-      this.#enqueue(message);
+      this.#enqueue({ messages: [message], retry: false });
     });
-    for (const message of options.store.pendingEventMessages()) this.#enqueue(message);
+    for (const message of options.store.pendingEventMessages())
+      this.#enqueue({ messages: [message], retry: false });
+    // Was vor einem Neustart wartete, geht jetzt auf den Weg.
+    for (const { data } of options.store.byKind('waiting_message'))
+      this.#start(data.conversationId);
   }
 
   /**
@@ -156,7 +194,18 @@ export class ChatService {
 
   /** Bricht den laufenden Lauf eines Gesprächs ab. Die Antwort bleibt als „gestoppt“ stehen. */
   stop(conversationId: string): void {
-    this.#running.get(conversationId)?.abort();
+    this.#running.get(conversationId)?.abort.abort();
+  }
+
+  /** Ob in einem Gespräch gerade gearbeitet wird; Nachrichten der Person warten dann. */
+  working(conversationId: string): boolean {
+    return this.#queues.has(conversationId);
+  }
+
+  /** Gibt die wartenden Nachrichten in die laufende Arbeit, ohne sie abzubrechen. */
+  insert(conversationId: string): void {
+    this.#running.get(conversationId)?.insert();
+    this.#options.approvals.defer(conversationId);
   }
 
   /** Ersetzt eine fehlgeschlagene oder gestoppte Antwort durch einen neuen Lauf. */
@@ -167,12 +216,18 @@ export class ChatService {
       throw new ActionError(`Keine Antwort des Agenten: ${messageId}`);
     }
     if (reply.data.status === 'streaming') throw new ActionError('Die Antwort läuft noch');
-    const request = this.#messages(reply.data.conversationId)
-      .filter((m) => m.data.role !== 'agent' && m.createdAt <= reply.createdAt)
-      .at(-1);
-    if (!request) throw new ActionError('Keine Nachricht zum Wiederholen gefunden');
+    const earlier = this.#messages(reply.data.conversationId).filter(
+      (m) => m.id !== reply.id && m.createdAt <= reply.createdAt,
+    );
+    const last = earlier.findLastIndex((m) => m.data.role !== 'agent');
+    const start = earlier.findLastIndex((m, i) => i < last && m.data.role !== 'user') + 1;
+    const messages = earlier.slice(
+      earlier[last]?.data.role === 'user' ? start : Math.max(last, 0),
+      last + 1,
+    );
+    if (!messages.length) throw new ActionError('Keine Nachricht zum Wiederholen gefunden');
     store.dispatch({ type: 'object.delete', id: reply.id }, 'user');
-    this.#enqueue(request, true);
+    this.#enqueue({ messages, retry: true });
   }
 
   /** Wartet, bis alle angefangenen Läufe fertig sind. */
@@ -180,7 +235,7 @@ export class ChatService {
     return this.#queues.size > 0;
   }
   async idle(): Promise<void> {
-    await Promise.all(this.#queues.values());
+    while (this.#work.size > 0) await Promise.all(this.#work);
   }
 
   close(): void {
@@ -213,69 +268,138 @@ export class ChatService {
     );
   }
 
-  #enqueue(message: Message, retry = false): void {
-    const key = message.data.conversationId;
-    const previous = this.#queues.get(key) ?? Promise.resolve();
-    const next = previous.then(() => this.#respond(message, retry));
-    this.#queues.set(key, next);
-    void next.finally(() => {
-      if (this.#queues.get(key) === next) this.#queues.delete(key);
+  #enqueue(request: Request): void {
+    this.#start(request.messages[0]?.data.conversationId ?? '', request);
+  }
+
+  /** Beginnt die Arbeit in einem Gespräch; läuft sie schon, kommt der Auftrag danach dran. */
+  #start(conversationId: string, ...requests: Request[]): void {
+    const queue = this.#queues.get(conversationId);
+    if (queue) {
+      queue.push(...requests);
+      return;
+    }
+    this.#queues.set(conversationId, requests);
+    const work = Promise.resolve().then(() => this.#workOff(conversationId, requests));
+    this.#work.add(work);
+    void work.finally(() => this.#work.delete(work));
+  }
+
+  async #workOff(conversationId: string, queue: Request[]): Promise<void> {
+    try {
+      while (!this.#closed.signal.aborted) {
+        const messages = this.#deliver(this.#waiting(conversationId));
+        const request = messages.length ? { messages, retry: false } : queue.shift();
+        if (!request) return;
+        await this.#respond(conversationId, request);
+      }
+    } finally {
+      this.#queues.delete(conversationId);
+    }
+  }
+
+  #waiting(conversationId: string): Waiting[] {
+    return this.#options.store
+      .byKind('waiting_message')
+      .filter(({ data }) => data.conversationId === conversationId)
+      .toSorted((a, b) => a.createdAt.localeCompare(b.createdAt));
+  }
+
+  /** Macht aus wartenden Nachrichten gewöhnliche; sie stehen damit am Ende des Verlaufs. */
+  #deliver(waiting: Waiting[]): Message[] {
+    const { store } = this.#options;
+    return waiting.map(({ id, data: { conversationId, text } }) => {
+      store.dispatch({ type: 'object.delete', id }, 'system');
+      const data = { conversationId, role: 'user', text };
+      const message = store.dispatch({ type: 'object.create', kind: 'message', data }, 'system');
+      return store.get(message.id) as Message;
     });
   }
 
-  async #respond(message: Message, retry: boolean): Promise<void> {
+  async #respond(conversationId: string, { messages, retry }: Request): Promise<void> {
     const { store, knowledge, skills, jobs, provider, tools, conflicts } = this.#options;
     const { flushIntervalMs, now, timeZone } = this.#options;
-    const { conversationId } = message.data;
     const conversation = store.get(conversationId) as Conversation | undefined;
-    if (!conversation || this.#closed.signal.aborted) return;
-
-    const action = {
-      type: 'object.create',
-      kind: 'message',
-      data: { conversationId, role: 'agent', text: '', status: 'streaming', phase: 'thinking' },
-    };
-    const queuedEvent = !retry && message.data.role === 'event';
-    const created = queuedEvent
-      ? store.dispatch(action, 'agent', { requestId: message.id })
-      : store.dispatch(action, 'agent');
-    if (!created) return;
-    const replyId = created.id;
+    const [message] = messages;
+    if (!conversation || !message) return;
+    const { event } = message.data;
 
     const abort = new AbortController();
+    const queuedEvent = !retry && message.data.role === 'event';
+    const open = (phase: ReplyPhase, requestId?: string): LiveReply | null => {
+      const action = {
+        type: 'object.create',
+        kind: 'message',
+        data: { conversationId, role: 'agent', text: '', status: 'streaming', phase },
+      };
+      const created = requestId
+        ? store.dispatch(action, 'agent', { requestId })
+        : store.dispatch(action, 'agent');
+      return created && new LiveReply(created.id, store, abort.signal, flushIntervalMs, phase);
+    };
+    const first = open('thinking', queuedEvent ? message.id : undefined);
+    if (!first) return;
+    /** Die Antwort, an der gerade geschrieben wird; eine eingeschobene Nachricht beginnt eine neue. */
+    let live = first;
+
     const onClose = () => {
       abort.abort();
     };
     this.#closed.signal.addEventListener('abort', onClose);
-    this.#running.set(conversationId, abort);
+
+    const inserted = () => this.#waiting(conversationId).filter(({ data }) => data.inserted);
+    let listener: ((text: string) => void) | undefined;
+    const insertions: Insertions = {
+      listen: (next) => {
+        listener = next;
+        for (const { data } of inserted()) next(data.text);
+      },
+      accept: () => {
+        const accepted = inserted();
+        if (!accepted.length || abort.signal.aborted) return false;
+        if (live.empty) {
+          live.cancel();
+          store.dispatch({ type: 'object.delete', id: live.id }, 'system');
+        } else live.finish({ status: 'done' });
+        this.#deliver(accepted);
+        context.userMessage = accepted.map(({ data }) => data.text).join('\n\n');
+        live = open('working') ?? live;
+        return true;
+      },
+    };
+    const running: Running = {
+      abort,
+      insert: () => {
+        for (const { id, data } of this.#waiting(conversationId)) {
+          if (data.inserted) continue;
+          store.dispatch({ type: 'object.update', id, changes: { inserted: true } }, 'system');
+          listener?.(data.text);
+        }
+      },
+    };
+    this.#running.set(conversationId, running);
 
     const silent = new Set(tools.filter((t) => t.silent).map((t) => t.name));
+    const inline = new Set(tools.filter((t) => t.inline).map((t) => t.name));
     let usedTool = false;
-    let separateAfterTool = false;
-    const { reply, flush, setPhase, finish, schedule, cancel } = bufferedReply(
-      store,
-      replyId,
-      abort.signal,
-      flushIntervalMs,
-    );
     const main = conversation.data.kind === 'main';
     const context: RunContext = {
-      ...(message.data.role === 'user' ? { userMessage: message.data.text } : {}),
+      ...(event ? {} : { userMessage: messages.map(({ data }) => data.text).join('\n\n') }),
       conversationId,
       signal: abort.signal,
       attach: (id) => {
-        if (!reply.attachments.some((a) => a.id === id))
-          reply.attachments.push({ id, at: reply.text.length });
-        flush();
+        const { attachments, text } = live.reply;
+        if (!attachments.some((a) => a.id === id)) attachments.push({ id, at: text.length });
+        live.flush();
       },
       offerChoices: (choices) => {
-        reply.choices = choices;
-        flush();
+        live.reply.choices = choices;
+        live.flush();
       },
       gesture: (gesture) => {
-        if (reply.gestures.length >= MAX_GESTURES) return;
-        reply.gestures.push(gesture);
-        flush();
+        if (live.reply.gestures.length >= MAX_GESTURES) return;
+        live.reply.gestures.push(gesture);
+        live.flush();
       },
     };
     /** Die Subagenten dieses Laufs; was am Ende noch läuft, ist gestoppt. */
@@ -289,7 +413,7 @@ export class ChatService {
         : store.byKind('conversation').find(({ data }) => data.kind === 'main');
       const mainContext = mainChatExcerpt(store, mainConversation);
       for await (const output of provider.run({
-        prompt: withNotes(promptFor(message), notes),
+        prompt: withNotes(messages.map(promptFor).join('\n\n'), notes),
         systemPrompt: buildSystemPrompt({
           agentName,
           knowledge,
@@ -312,42 +436,31 @@ export class ChatService {
           ...(conflicts
             ? [
                 conflicts(message.data, (text) => {
-                  reply.text += '\n\n' + text + '\n\n';
-                  flush();
+                  live.notice(text);
                 }),
               ]
             : []),
         ],
         context,
         signal: abort.signal,
+        insertions,
+        purpose: 'chat',
       })) {
         if (abort.signal.aborted) break;
         switch (output.type) {
           case 'thinking':
             // Zwischen zwei Werkzeugen arbeitet der Agent weiter, auch wenn er kurz überlegt.
-            if (reply.phase !== 'working') setPhase('thinking');
+            if (live.reply.phase !== 'working') live.setPhase('thinking');
             break;
           case 'text':
-            if (separateAfterTool && output.delta.trim()) {
-              if (reply.text.trim() && !/\n\s*\n\s*$/.test(reply.text))
-                reply.text = reply.text.trimEnd() + '\n\n';
-              separateAfterTool = false;
-            }
-            reply.text += output.delta;
-            reply.phase = 'writing';
+            live.write(output.delta);
             // Ein stilles „Nichts zu melden“ soll gar nicht erst aufblitzen.
-            if (message.data.role === 'event' && SILENT_REPLY.startsWith(reply.text.trim())) break;
-            // Höchstens alle `flushIntervalMs` speichern, aber nie Text liegen lassen,
-            // wenn das Modell danach eine Pause macht.
-            schedule();
+            if (event && SILENT_REPLY.startsWith(live.reply.text.trim())) break;
+            live.schedule();
             break;
           case 'tool':
             usedTool = true;
-            separateAfterTool = reply.text.length > 0;
-            if (silent.has(output.name)) break;
-            reply.tools.push(output.name);
-            reply.phase = 'working';
-            flush();
+            if (!silent.has(output.name)) live.tool(output.name, inline.has(output.name));
             break;
           case 'tool_result':
             // Klappt etwas nicht, schüttelt das Wesen den Kopf.
@@ -364,20 +477,14 @@ export class ChatService {
             jobs.agentEnded(output.id, output.state, output.summary);
             break;
           case 'done':
-            if (message.data.role === 'event' && reply.text.trim() === SILENT_REPLY) {
+            if (live.conclude() === SILENT_REPLY && event) {
               // Nichts Neues: Das Gespräch bleibt, wie es war.
-              for (const id of [replyId, message.id]) {
+              for (const id of [live.id, message.id]) {
                 if (store.get(id)) store.dispatch({ type: 'object.delete', id }, 'system');
               }
             } else {
-              finish({ status: 'done' });
-              if (message.data.event) {
-                this.#options.onEventReply({
-                  event: message.data.event,
-                  messageId: replyId,
-                  conversationId,
-                });
-              }
+              live.finish({ status: 'done' });
+              if (event) this.#options.onEventReply({ event, messageId: live.id, conversationId });
               this.#options.onReply(conversationId);
             }
             if (store.get(conversationId)) {
@@ -396,27 +503,27 @@ export class ChatService {
               output.reason === 'limited' &&
               queuedEvent &&
               !usedTool &&
-              !reply.text.trim() &&
-              message.data.event &&
-              ['schedule', 'watcher', 'webhook'].includes(message.data.event.source)
+              live.empty &&
+              event &&
+              ['schedule', 'watcher', 'webhook'].includes(event.source)
             ) {
               this.#options.onLimit(message);
             }
             console.error(`Agent-Lauf fehlgeschlagen (${output.reason}): ${output.detail}`);
-            finish({ status: 'error', error: output.reason });
+            live.finish({ status: 'error', error: output.reason });
             return;
         }
       }
       // Lauf endete ohne Abschluss: gestoppt, oder der Core wird beendet.
-      finish({ status: 'error', error: 'failed' });
+      live.finish({ status: 'error', error: 'failed' });
     } catch (error) {
       if (!abort.signal.aborted) console.error('Agent-Lauf abgebrochen', error);
-      finish({ status: 'error', error: 'failed' });
+      live.finish({ status: 'error', error: 'failed' });
     } finally {
-      cancel();
+      live.cancel();
       jobs.runEnded(subagents);
       this.#closed.signal.removeEventListener('abort', onClose);
-      if (this.#running.get(conversationId) === abort) this.#running.delete(conversationId);
+      if (this.#running.get(conversationId) === running) this.#running.delete(conversationId);
     }
   }
 }

@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  SECRET_REQUEST_TIMEOUT_MS,
   VAULT_FIELD_LIMIT,
   VaultInput,
   type JarvObject,
@@ -11,6 +10,7 @@ import {
   type VaultFieldRequest,
 } from '@jarvos/schema';
 import { Emitter } from './emitter.js';
+import { wakeAgent } from './events.js';
 import { readJson, Sealer, writeJson, type Sealed } from './sealed.js';
 import type { Store } from './store.js';
 
@@ -45,7 +45,6 @@ export interface SecretRequest {
   reason: string;
   /** Hängt das Formular an die laufende Antwort. */
   attach: (id: string) => void;
-  signal?: AbortSignal | undefined;
 }
 
 export interface VaultOptions {
@@ -68,7 +67,6 @@ export class Vault {
   readonly #store: Store;
   readonly #now: () => Date;
   readonly #entries: StoredEntry[];
-  readonly #waiting = new Map<string, (state: Settled) => void>();
 
   constructor({ dir, store, now = () => new Date() }: VaultOptions) {
     mkdirSync(dir, { recursive: true, mode: 0o700 });
@@ -77,10 +75,6 @@ export class Vault {
     this.#store = store;
     this.#now = now;
     this.#entries = this.#load();
-    // Was vor einem Neustart offen war, hat keinen wartenden Agenten mehr.
-    for (const request of this.#requests()) {
-      if (request.data.state === 'pending') this.#settle(request.id, 'expired');
-    }
   }
 
   /** Die Einträge, nach Namen sortiert, ohne Geheimnisse. */
@@ -159,27 +153,25 @@ export class Vault {
   }
 
   /**
-   * Bittet die Person im Chat um Zugangsdaten und wartet auf ihre Antwort. Die Werte gehen
-   * über `answer` direkt in den Tresor, nie in den Verlauf.
+   * Bittet die Person im Chat um Zugangsdaten. Niemand wartet darauf: Das Formular bleibt offen,
+   * bis sie es ausfüllt oder ablehnt, und ihre Antwort weckt den Agenten. Die Werte gehen über
+   * `answer` direkt in den Tresor, nie in den Verlauf.
    */
-  async request({
-    conversationId,
-    name,
-    fields,
-    reason,
-    attach,
-    signal,
-  }: SecretRequest): Promise<Settled> {
-    const id = this.#store.dispatch(
-      {
-        type: 'object.create',
-        kind: 'secret_request',
-        data: { conversationId, name, fields, reason },
-      },
-      'agent',
-    ).id;
-    attach(id);
-    return this.#wait(id, signal);
+  request({ conversationId, name, fields, reason, attach }: SecretRequest): void {
+    for (const { id, data } of this.#store.byKind('secret_request')) {
+      const same = data.conversationId === conversationId && data.name === name;
+      if (same && data.state === 'pending') this.#settle(id, 'expired');
+    }
+    attach(
+      this.#store.dispatch(
+        {
+          type: 'object.create',
+          kind: 'secret_request',
+          data: { conversationId, name, fields, reason },
+        },
+        'agent',
+      ).id,
+    );
   }
 
   /** Die Antwort auf eine Bitte: die Werte der Felder in ihrer Reihenfolge, `null` lehnt ab. */
@@ -191,6 +183,7 @@ export class Vault {
     if (request.data.state !== 'pending') return;
     if (values === null) {
       this.#settle(id, 'declined');
+      this.#wake(request, 'The user declined the vault form. Do not ask again for now.');
       return;
     }
     const { name, fields } = request.data;
@@ -212,6 +205,7 @@ export class Vault {
       ].slice(0, VAULT_FIELD_LIMIT),
     });
     this.#settle(id, 'saved');
+    this.#wake(request, `The user filled in the vault form: saved as "${name}". Continue with it.`);
   }
 
   /**
@@ -233,36 +227,16 @@ export class Vault {
     }
   }
 
-  /** Lässt alle Wartenden los, etwa beim Herunterfahren. */
-  close(): void {
-    for (const id of [...this.#waiting.keys()]) this.#settle(id, 'expired');
-  }
-
-  #wait(id: string, signal: AbortSignal | undefined): Promise<Settled> {
-    return new Promise((resolve) => {
-      const expire = () => {
-        this.#settle(id, 'expired');
-      };
-      const timer = setTimeout(expire, SECRET_REQUEST_TIMEOUT_MS);
-      signal?.addEventListener('abort', expire);
-      this.#waiting.set(id, (state) => {
-        clearTimeout(timer);
-        signal?.removeEventListener('abort', expire);
-        this.#waiting.delete(id);
-        resolve(state);
-      });
-    });
-  }
-
   #settle(id: string, state: Settled): void {
-    if (this.#store.get(id)) {
-      this.#store.dispatch({ type: 'object.update', id, changes: { state } }, 'system');
-    }
-    this.#waiting.get(id)?.(state);
+    this.#store.dispatch({ type: 'object.update', id, changes: { state } }, 'system');
   }
 
-  #requests(): JarvObject<'secret_request'>[] {
-    return this.#store.byKind('secret_request');
+  #wake({ id, data }: JarvObject<'secret_request'>, text: string): void {
+    wakeAgent(this.#store, data.conversationId, text, {
+      source: 'vault',
+      title: data.name,
+      sourceId: id,
+    });
   }
 
   #own(id: string): StoredEntry {

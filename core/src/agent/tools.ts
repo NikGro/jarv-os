@@ -103,6 +103,7 @@ export function createTools({
       }),
       defineTool({
         name: 'show_objects',
+        inline: true,
         description:
           'Show tasks as live, interactive cards below your reply, e.g. when the user asks what is open. Objects you create or change are shown automatically.',
         input: { ids: z.array(z.string()).min(1).max(10) },
@@ -124,6 +125,7 @@ export function createTools({
       }),
       defineTool({
         name: 'offer_choices',
+        inline: true,
         description: `Offer up to ${String(MAX_CHOICES)} short answers the user can tap below your reply, e.g. options to pick from or yes/no. Tapping one sends it as the user's next message.`,
         input: { choices: z.array(z.string().min(1).max(200)).min(2).max(MAX_CHOICES) },
         run: ({ choices }, context) => {
@@ -318,6 +320,7 @@ export function createTools({
       }),
       defineTool({
         name: 'suggest_project',
+        inline: true,
         description:
           'Propose a project: a separate conversation for working on one larger topic (planning a trip, a research, a renovation), so the chat stays clear. The user sees a card below your reply and decides whether to open it. Write the brief for yourself: what the project is for and what you already know.',
         input: {

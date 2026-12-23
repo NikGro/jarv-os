@@ -14,6 +14,7 @@ import type { AgentProvider } from './agent/provider.js';
 import type { Access } from './access.js';
 import type { ClaudeAccount } from './account.js';
 import type { Approvals } from './approvals.js';
+import type { Meter } from './consumption.js';
 import type { Vault } from './vault.js';
 import type { Connectors } from './connectors/connectors.js';
 import type { Jobs } from './jobs.js';
@@ -45,6 +46,7 @@ export interface RpcContext {
   catalog: SkillCatalog;
   migration: Migration;
   approvals: Approvals;
+  meter: Meter;
   jobs: Jobs;
   vault: Vault;
   connectors: Connectors;
@@ -96,6 +98,7 @@ function createHandlers({
   account,
   providers,
   usage,
+  meter,
   reset,
   login,
   access,
@@ -225,6 +228,12 @@ function createHandlers({
     'chat.stop': ({ conversationId }) => {
       requireObject(conversationId);
       chat.stop(conversationId);
+      return null;
+    },
+    'consumption.read': ({ days }) => meter.read(days),
+    'chat.insert': ({ conversationId }) => {
+      requireObject(conversationId);
+      chat.insert(conversationId);
       return null;
     },
     'chat.retry': ({ messageId }) => {

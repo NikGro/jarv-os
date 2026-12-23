@@ -23,7 +23,12 @@ export async function approve(
     signal: context.signal,
   });
   if (verdict.ok) return null;
-  return verdict.state === 'denied'
-    ? 'The user declined this, so it did not run. Do not retry it; ask how to proceed or find another way.'
-    : 'Nobody approved this in time, so it did not run. Ask the user before you try it again.';
+  return refusals[verdict.state];
 }
+
+const refusals = {
+  denied:
+    'The user declined this, so it did not run. Do not retry it; ask how to proceed or find another way.',
+  expired: 'This was stopped before the user decided, so it did not run.',
+  open: 'The user has not decided yet, so it did not run. The request stays open in the chat. Answer what they wrote, if anything, then end your reply; you are woken when they decide.',
+};

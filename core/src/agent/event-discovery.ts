@@ -96,7 +96,7 @@ export async function discoverEvents(
     description: description.slice(0, 200),
   }));
   const finished = await runInBackground(provider, {
-    name: 'Ereignissuche',
+    purpose: 'discovery',
     conversationId,
     signal,
     tools,

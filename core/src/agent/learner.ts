@@ -141,7 +141,7 @@ export class Learner {
       ];
     });
     const finished = await runInBackground(provider, {
-      name: 'Lern-Wächter',
+      purpose: 'learning',
       conversationId,
       signal: this.#closed.signal,
       tools: watched,

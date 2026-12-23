@@ -10,6 +10,7 @@ import {
   ChevronRight,
   Clock,
   Eraser,
+  Gauge,
   KeyRound,
   Mic,
   PackageCheck,
@@ -40,6 +41,7 @@ import { Segmented } from '@/components/segmented';
 import { SettingRow } from '@/components/setting-row';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { ConsumptionSettings } from '@/consumption/ConsumptionSettings';
 import { useCreaturePlace } from '@/creature/place';
 import { Creature } from '@/creature/Creature';
 import { CreatureLookEditor, CreatureNameRow } from '@/creature/CreatureBuilder';
@@ -208,6 +210,7 @@ const systemSections = ['claude', 'access', 'vault', 'app', 'updates'] as const;
 const advancedSections = [
   'approvals',
   'models',
+  'consumption',
   'watchers',
   'engine',
   'migration',
@@ -234,6 +237,7 @@ const sectionIcons: Record<SettingsSection, LucideIcon> = {
   migration: Truck,
   reset: Eraser,
   models: Workflow,
+  consumption: Gauge,
   watchers: Clock,
   engine: Mic,
   advanced: SlidersHorizontal,
@@ -440,6 +444,7 @@ export function Settings({
         {active === 'appearance' && <AppearanceSettings />}
         {active === 'claude' && <Providers />}
         {active === 'models' && <ModelSettings />}
+        {active === 'consumption' && <ConsumptionSettings />}
         {active === 'watchers' && <WatcherSettings />}
         {active === 'engine' && <SpeechSettings engineOnly />}
         {active === 'approvals' && (

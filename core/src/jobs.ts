@@ -5,6 +5,7 @@ import {
   type ObjectData,
   type WatcherKind,
 } from '@jarvos/schema';
+import { wakeAgent } from './events.js';
 import type { Journal } from './journal.js';
 import type { Store } from './store.js';
 import type { OpenWatch } from './watchers.js';
@@ -190,19 +191,12 @@ export class Jobs {
   /** Meldet dem Agenten im Gespräch des Jobs, dass sein Prozess beendet ist. */
   #wake(id: string, reason: string, output: string): void {
     const job = this.#store.get(id) as Job | undefined;
-    if (!job || !this.#store.get(job.data.conversationId)) return;
-    this.#store.dispatch(
-      {
-        type: 'object.create',
-        kind: 'message',
-        data: {
-          conversationId: job.data.conversationId,
-          role: 'event',
-          text: `Your background process ended. ${reason}\nCommand: ${job.data.detail}`,
-          event: { source: 'process', title: job.data.title, sourceId: id, payload: output },
-        },
-      },
-      'system',
+    if (!job) return;
+    wakeAgent(
+      this.#store,
+      job.data.conversationId,
+      `Your background process ended. ${reason}\nCommand: ${job.data.detail}`,
+      { source: 'process', title: job.data.title, sourceId: id, payload: output },
     );
   }
 

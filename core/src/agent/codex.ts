@@ -6,8 +6,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { z } from 'zod';
-import type { UsageWindow } from '@jarvos/schema';
-import type { AgentOutput } from './provider.js';
+import type { Tokens, UsageWindow } from '@jarvos/schema';
+import type { AgentOutput, Insertions } from './provider.js';
 
 interface Packet {
   id?: number | string;
@@ -34,6 +34,14 @@ const thread = z.object({
     id: z.string(),
     ephemeral: z.literal(true),
     environments: z.array(z.unknown()).length(0),
+  }),
+});
+const tokenUsage = z.object({
+  last: z.object({
+    inputTokens: z.number(),
+    cachedInputTokens: z.number(),
+    cacheWriteInputTokens: z.number().default(0),
+    outputTokens: z.number(),
   }),
 });
 type Execute = (
@@ -224,7 +232,8 @@ export class Codex {
     execute: Execute,
     abort: AbortSignal,
     fast: boolean,
-  ): AsyncGenerator<AgentOutput> {
+    insertions?: Insertions,
+  ): AsyncGenerator<AgentOutput | { type: 'usage'; tokens: Tokens }> {
     const signal = AbortSignal.any([abort, this.#closed.signal]);
     signal.throwIfAborted();
     const threadId = await this.startThread(system, tools);
@@ -241,6 +250,20 @@ export class Codex {
         ...(fast ? { effort: 'low' } : {}),
       });
       turnId = z.object({ turn: z.object({ id: z.string() }) }).parse(started).turn.id;
+      // Lehnt der Anbieter ab, weil er gerade fertig wird, bleibt die Nachricht in Wartestellung.
+      const steered: string[] = [];
+      insertions?.listen((text) => {
+        this.#request('turn/steer', {
+          threadId,
+          expectedTurnId: turnId,
+          input: [{ type: 'text', text, text_elements: [] }],
+        }).then(
+          () => {
+            steered.push(text);
+          },
+          () => undefined,
+        );
+      });
       for await (const args of queue) {
         signal.throwIfAborted();
         const packet = args[0] as Packet | AgentOutput;
@@ -249,6 +272,10 @@ export class Codex {
           continue;
         }
         const { id, method, params } = packet;
+        if (steered.length && method === 'item/started') {
+          steered.length = 0;
+          insertions?.accept();
+        }
         if (id !== undefined) {
           if (
             method !== 'item/tool/call' ||
@@ -276,6 +303,17 @@ export class Codex {
           typeof params.delta === 'string'
         ) {
           yield { type: 'text', delta: params.delta };
+        } else if (method === 'thread/tokenUsage/updated') {
+          const { last } = tokenUsage.parse(params?.tokenUsage);
+          yield {
+            type: 'usage',
+            tokens: {
+              input: last.inputTokens - last.cachedInputTokens,
+              cacheRead: last.cachedInputTokens,
+              cacheWrite: last.cacheWriteInputTokens,
+              output: last.outputTokens,
+            },
+          };
         } else if (method === 'turn/completed') {
           const turn = z
             .object({

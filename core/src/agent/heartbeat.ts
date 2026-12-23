@@ -329,7 +329,7 @@ export class Heartbeat {
       },
     });
     const finished = await runInBackground(provider, {
-      name: 'Herzschlag',
+      purpose: 'heartbeat',
       conversationId,
       signal: this.#closed.signal,
       tools: [notifyTool],

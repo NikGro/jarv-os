@@ -232,7 +232,7 @@ export class SyncWatcher {
       },
     });
     const finished = await runInBackground(provider, {
-      name: 'Synchronitäts-Wächter',
+      purpose: 'sync',
       conversationId,
       signal: this.#closed.signal,
       tools: [noteTool],

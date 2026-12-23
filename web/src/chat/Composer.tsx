@@ -7,6 +7,7 @@ import { setTyping } from '@/creature/typing';
 import { useI18n } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { useDraft } from '@/chat/draft';
+import { WaitingMessages } from '@/chat/WaitingMessages';
 import { useSettings } from '@/settings';
 import { dictationBlocker, useDictation } from '@/speech/useDictation';
 
@@ -129,6 +130,15 @@ export function Composer({
   const dictateLabel = t(listening ? 'speech.dictate.stop' : 'speech.dictate');
   return (
     <>
+      {conversationId && (
+        <WaitingMessages
+          conversationId={conversationId}
+          onEdit={(waiting) => {
+            setText([waiting, text].filter(Boolean).join('\n\n'));
+            area.current?.focus();
+          }}
+        />
+      )}
       <div className="flex min-w-0 items-center gap-2">
         {beside}
         <form

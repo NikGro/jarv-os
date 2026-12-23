@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { z } from 'zod';
 import type { AccountStatus, AiProvider, ApiConfig, UsageWindow } from '@jarvos/schema';
 import type { ClaudeAccount } from '../account.js';
+import type { Meter } from '../consumption.js';
 import type { Store } from '../store.js';
 import { readJson, writeJson, Sealer, type Sealed } from '../sealed.js';
 import {
@@ -20,6 +21,13 @@ const roots = {
   gemini: 'https://generativelanguage.googleapis.com/v1beta/openai/',
 };
 const output = z.object({
+  usage: z
+    .object({
+      prompt_tokens: z.number(),
+      completion_tokens: z.number(),
+      prompt_tokens_details: z.object({ cached_tokens: z.number().nullish() }).nullish(),
+    })
+    .nullish(),
   choices: z.array(
     z.object({
       finish_reason: z.string(),
@@ -66,6 +74,7 @@ interface Options {
   account: ClaudeAccount;
   claude: AgentProvider;
   store: Store;
+  meter: Meter;
   /** Fragt die Kontingente des Claude-Abos ab; startet dafür einen eigenen Prozess. */
   claudeUsage: (token: string) => Promise<UsageWindow[] | null>;
 }
@@ -240,9 +249,13 @@ export class Providers implements AgentProvider {
     const sessionId = 'api:' + (c.login ?? c.provider);
     const messages: unknown[] = [{ role: 'system', content: input.systemPrompt }];
     if (!input.standalone && input.sessionId === sessionId) {
-      const prior = this.o.store
-        .messages(input.context.conversationId)
-        .slice(0, -2)
+      const all = this.o.store.messages(input.context.conversationId);
+      const answered = all.findLastIndex(
+        ({ data }) => data.role === 'agent' && data.status !== 'streaming',
+      );
+      const prior = all
+        // Ab der letzten fertigen Antwort beginnt, worauf dieser Lauf antwortet.
+        .slice(0, answered + 1)
         .filter((m) => m.data.role !== 'event' && m.data.status === 'done')
         .slice(-14);
       for (const { data } of prior)
@@ -253,6 +266,9 @@ export class Providers implements AgentProvider {
     }
     const request = withSituation(input.prompt, input.situation);
     messages.push({ role: 'user', content: request });
+    /** Was die Person inzwischen eingeschoben hat. */
+    const news: string[] = [];
+    input.insertions?.listen((text) => news.push(text));
     try {
       const tools = input.tools.map((t) => {
         const schema = z.toJSONSchema(z.object(t.input), { io: 'input', unrepresentable: 'any' });
@@ -301,7 +317,12 @@ export class Providers implements AgentProvider {
           },
           signal,
           input.model === 'fast',
+          input.insertions,
         )) {
+          if (event.type === 'usage') {
+            this.o.meter.record(input.purpose, c.model, event.tokens);
+            continue;
+          }
           signal.throwIfAborted();
           if (event.type === 'done' || event.type === 'error') {
             c.rejected = event.type === 'error' && event.reason === 'not_connected';
@@ -313,6 +334,11 @@ export class Providers implements AgentProvider {
         }
         return;
       }
+      const insert = () => {
+        if (!news.length || !input.insertions?.accept()) return false;
+        messages.push({ role: 'user', content: news.splice(0).join('\n\n') });
+        return true;
+      };
       for (let step = 0; step < 16; step++) {
         signal.throwIfAborted();
         if (c.login === 'google' && c.google.expiresAt <= Date.now()) {
@@ -356,13 +382,25 @@ export class Providers implements AgentProvider {
           };
           return;
         }
-        const choice = output.parse(await response.json()).choices[0];
+        const { choices, usage } = output.parse(await response.json());
+        if (usage) {
+          const cacheRead = usage.prompt_tokens_details?.cached_tokens ?? 0;
+          this.o.meter.record(input.purpose, input.model === 'fast' ? c.fast : c.model, {
+            input: usage.prompt_tokens - cacheRead,
+            cacheRead,
+            cacheWrite: 0,
+            output: usage.completion_tokens,
+          });
+        }
+        const [choice] = choices;
         if (!choice) break;
         const m = choice.message;
         if (m.content) yield { type: 'text', delta: m.content };
         if (!m.tool_calls?.length) {
           if (choice.finish_reason !== 'stop' || !m.content) break;
           signal.throwIfAborted();
+          messages.push(m);
+          if (insert()) continue;
           c.lastOkAt = new Date().toISOString();
           c.rejected = false;
           c.until = 0;
@@ -382,6 +420,7 @@ export class Providers implements AgentProvider {
           if (!tool.silent) yield { type: 'tool_result', ok };
           messages.push({ role: 'tool', tool_call_id: call.id, content: text.slice(0, 32000) });
         }
+        insert();
       }
     } catch {
       /* Never log credentials, prompt fragments or remote responses. */

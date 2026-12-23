@@ -5,6 +5,7 @@ import { expect, it, vi, afterEach } from 'vitest';
 import { ProviderLogin } from '@jarvos/schema';
 import { Providers } from './api-provider.js';
 import { ClaudeAccount } from '../account.js';
+import { Meter } from '../consumption.js';
 import { Store } from '../store.js';
 import { Codex } from './codex.js';
 import { ProviderLogins } from './provider-login.js';
@@ -65,6 +66,7 @@ it('verknüpft Google nur mit gültigem State, PKCE und Bestätigung, erneuert v
       dir,
       store,
       account,
+      meter: new Meter(':memory:'),
       claudeUsage: () => Promise.resolve(null),
       claude: {
         run: () => {
@@ -106,6 +108,7 @@ it('verknüpft Google nur mit gültigem State, PKCE und Bestätigung, erneuert v
     for await (const event of next.run({
       prompt: 'test',
       systemPrompt: 'test',
+      purpose: 'chat',
       sessionId: null,
       tools: [],
       context: {

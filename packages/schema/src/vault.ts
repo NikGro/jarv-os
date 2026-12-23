@@ -60,9 +60,6 @@ export type VaultInput = z.input<typeof VaultInput>;
 /** Name einer Umgebungsvariablen, unter der ein Befehl ein Passwort bekommt. */
 export const SecretEnvName = z.string().regex(/^[A-Z_][A-Z0-9_]{0,63}$/);
 
-/** Wie lange eine Bitte um ein Passwort im Chat offen bleibt. */
-export const SECRET_REQUEST_TIMEOUT_MS = 15 * 60_000;
-
-/** Offen, gespeichert, abgelehnt oder ohne Antwort abgelaufen. */
+/** Offen, gespeichert, abgelehnt oder von einer neueren Bitte ersetzt. */
 export const SecretRequestState = z.enum(['pending', 'saved', 'declined', 'expired']);
 export type SecretRequestState = z.infer<typeof SecretRequestState>;

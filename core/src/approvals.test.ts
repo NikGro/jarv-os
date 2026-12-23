@@ -1,6 +1,6 @@
 import type { ApprovalMode, JarvObject } from '@jarvos/schema';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Approvals, riskOf, SESSION_IDLE_MS } from './approvals.js';
+import { APPROVAL_WAIT_MS, Approvals, riskOf, SESSION_IDLE_MS } from './approvals.js';
 import { ensureSettings } from './settings.js';
 import { Store } from './store.js';
 
@@ -79,6 +79,7 @@ function setup(mode: ApprovalMode = 'ask', advanced = true) {
     check,
     answer,
     attached,
+    defer: () => approvals.defer(conversationId),
     advance: (ms: number) => {
       now = new Date(now.getTime() + ms);
     },
@@ -149,13 +150,34 @@ describe('Freigaben', () => {
     });
   });
 
-  it('lehnt ohne Antwort nach einer Weile ab', async () => {
+  it('hält den Lauf nicht ewig an und weckt ihn mit der späteren Antwort', async () => {
     vi.useFakeTimers();
-    const { check, store, attached } = setup();
+    const { check, store, answer, attached } = setup();
     const pending = check('rm -rf a');
-    await vi.advanceTimersByTimeAsync(15 * 60_000);
-    expect(await pending).toEqual({ ok: false, state: 'expired' });
-    expect((store.get(attached[0] ?? '') as JarvObject<'approval'>).data.state).toBe('expired');
+    await vi.advanceTimersByTimeAsync(APPROVAL_WAIT_MS);
+    expect(await pending).toEqual({ ok: false, state: 'open' });
+    expect((store.get(attached[0] ?? '') as JarvObject<'approval'>).data.state).toBe('pending');
+    const { data } = await answer('once');
+    expect(store.messages(data.conversationId).map((m) => m.data)).toMatchObject([
+      { role: 'event', event: { source: 'approval', title: 'rm -rf a' } },
+    ]);
+    // Der erneute Aufruf läuft, genau einmal; danach fragt er wieder.
+    expect(await check('rm -rf a')).toEqual({ ok: true });
+    void check('rm -rf a');
+    await vi.waitFor(() => {
+      expect(attached).toHaveLength(1);
+    });
+  });
+
+  it('lässt den Lauf los, wenn die Person etwas anderes schreibt', async () => {
+    const { check, answer, defer, store } = setup();
+    const pending = check('rm -rf a');
+    expect(defer()).toBe(true);
+    expect(await pending).toEqual({ ok: false, state: 'open' });
+    expect(defer()).toBe(false);
+    const { data } = await answer('deny');
+    expect(data.state).toBe('denied');
+    expect(store.messages(data.conversationId)[0]?.data.text).toContain('declined');
   });
 
   it('gibt beim Stoppen der Antwort auf', async () => {

@@ -1,7 +1,7 @@
 import { MessageData } from '@jarvos/schema';
 import type { Message } from '@jarvos/sdk';
 import { expect, it } from 'vitest';
-import { stackFailures } from './stack';
+import { timeline } from './timeline';
 
 let count = 0;
 const message = (data: object): Message => {
@@ -30,7 +30,7 @@ it('stapelt nur gleiche Fehlschläge direkt hintereinander', () => {
     message({ role: 'event', text: 'Auftrag', event: { source: 'webhook', title: 'Briefing' } }),
     message({ role: 'agent', text: 'Guten Morgen' }),
   ];
-  const stacked = stackFailures([
+  const stacked = timeline([
     ...first,
     ...second,
     ...third,
@@ -44,4 +44,13 @@ it('stapelt nur gleiche Fehlschläge direkt hintereinander', () => {
   expect(stacked[0]?.repeats).toEqual([first[0], second[0]]);
   expect(stacked[1]?.message).toBe(third[1]);
   expect(stacked.slice(1).every(({ repeats }) => repeats.length === 0)).toBe(true);
+});
+
+it('stellt Laufendes ans Ende, auch wenn inzwischen ein Ereignis dazukam', () => {
+  const asked = message({ role: 'user', text: 'Was steht an?' });
+  const running = message({ role: 'agent', status: 'streaming' });
+  const event = message({ role: 'event', event: { source: 'webhook', title: 'Paket' } });
+  const entries = timeline([asked, running, event]);
+  expect(entries.map(({ message }) => message)).toEqual([asked, event, running]);
+  expect(entries.map(({ day }) => day)).toEqual([asked.createdAt, undefined, undefined]);
 });

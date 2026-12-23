@@ -7,7 +7,7 @@ import {
   type Learned,
   type MessageError,
 } from '@jarvos/schema';
-import type { Message } from '@jarvos/sdk';
+import { isOpenRequest, type Message } from '@jarvos/sdk';
 import {
   Activity,
   ChevronRight,
@@ -15,12 +15,12 @@ import {
   Clock,
   Egg,
   Link,
-  LoaderCircle,
   HeartPulse,
+  LockKeyhole,
   RotateCcw,
+  ShieldAlert,
   Sparkles,
   SquareTerminal,
-  Wrench,
   type LucideIcon,
 } from 'lucide-react';
 import { CopyButton } from '@/components/copy-button';
@@ -36,6 +36,7 @@ import { routeHref } from '@/router';
 import { ReadAloudButton, useSpeaking } from '@/speech/ReadAloud';
 import { ApprovalCard } from '@/widgets/ApprovalCard';
 import { ProjectCard } from '@/widgets/ProjectCard';
+import { Steps } from '@/chat/Steps';
 import { replySegments } from '@/chat/segments';
 import { FileCard } from '@/widgets/FileCard';
 import { TaskItem } from '@/widgets/TaskItem';
@@ -54,6 +55,8 @@ const eventIcons: Record<EventSource, LucideIcon> = {
   process: SquareTerminal,
   hatching: Egg,
   connector: HeartPulse,
+  vault: LockKeyhole,
+  approval: ShieldAlert,
 };
 
 /** Ereigniskarte: Ein Auslöser hat den Agenten geweckt, bei gleichen Fehlschlägen mit ihrer Zahl. */
@@ -104,55 +107,6 @@ function EventCard({ message, repeats }: { message: Message; repeats: readonly M
   );
 }
 
-/** Werkzeuge mit eigener Beschriftung. Reine Anzeige-Werkzeuge erscheinen nicht als Chip. */
-const toolKeys: Record<string, MessageKey | null> = {
-  read_objects: 'chat.tool.read_objects',
-  show_objects: null,
-  offer_choices: null,
-  share_file: null,
-  gesture: null,
-  create_task: 'chat.tool.create_task',
-  update_task: 'chat.tool.update_task',
-  delete_object: 'chat.tool.delete_object',
-  create_schedule: 'chat.tool.schedule',
-  update_schedule: 'chat.tool.schedule',
-  write_user_memory: 'chat.tool.write_user_memory',
-  write_character: 'chat.tool.write_character',
-  list_vault: 'chat.tool.vault',
-  request_secret: 'chat.tool.vault',
-  save_secret: 'chat.tool.vault',
-  suggest_project: 'chat.tool.suggest_project',
-  create_webhook: 'chat.tool.webhook',
-  update_webhook: 'chat.tool.webhook',
-  create_script_trigger: 'chat.tool.watcher',
-  update_script_trigger: 'chat.tool.watcher',
-  read_system: 'chat.tool.read_system',
-  change_settings: 'chat.tool.change_settings',
-  control_system: 'chat.tool.control_system',
-  read_skill: 'chat.tool.read_skill',
-  write_skill: 'chat.tool.write_skill',
-  delete_skill: 'chat.tool.write_skill',
-  run_command: 'chat.tool.run_command',
-  start_background_process: 'chat.tool.background',
-  stop_background_process: 'chat.tool.run_command',
-  Agent: 'chat.tool.subagent',
-  list_files: 'chat.tool.workspace_read',
-  read_file: 'chat.tool.workspace_read',
-  write_file: 'chat.tool.workspace_write',
-};
-
-/** Fasst gleiche Beschriftungen zusammen, in der Reihenfolge des ersten Auftretens. */
-function toolChips(tools: readonly string[], t: (key: MessageKey) => string): [string, number][] {
-  const chips = new Map<string, number>();
-  for (const name of tools) {
-    const key = name in toolKeys ? toolKeys[name] : 'chat.tool.other';
-    if (key === null || key === undefined) continue;
-    const label = t(key);
-    chips.set(label, (chips.get(label) ?? 0) + 1);
-  }
-  return [...chips.entries()];
-}
-
 function Attachment({ id, creatureName }: { id: string; creatureName: string }) {
   const { t } = useI18n();
   const { objects } = useJarvState();
@@ -175,13 +129,16 @@ function Attachment({ id, creatureName }: { id: string; creatureName: string }) 
   return <p className="text-sm text-muted-foreground">{t('chat.attachment.gone')}</p>;
 }
 
-/** Was der Agent an einer Stelle anhängt: Aufgaben als Liste aufklappbarer Karten, dann den Rest. */
+/**
+ * Was der Agent an einer Stelle anhängt: Aufgaben als Liste aufklappbarer Karten, dann den Rest.
+ * Offene Formulare und Freigaben zeigt `OpenRequests` am Ende des Verlaufs.
+ */
 function Attachments({ ids, creatureName }: { ids: readonly string[]; creatureName: string }) {
   const { objects } = useJarvState();
   const tasks = ids
     .map((id) => objects[id])
     .filter((o): o is JarvObject<'task'> => o?.kind === 'task');
-  const rest = ids.filter((id) => objects[id]?.kind !== 'task');
+  const rest = ids.filter((id) => objects[id]?.kind !== 'task' && !isOpenRequest(objects[id]));
   return (
     <div className="grid gap-2.5">
       {tasks.length > 0 && (
@@ -257,7 +214,7 @@ export function MessageView({
   onRetry: () => void;
 }) {
   const { t, locale } = useI18n();
-  const { role, text, status, error, tools, attachments, choices, learned } = message.data;
+  const { role, text, status, error, tools, interim, attachments, choices, learned } = message.data;
   const time = formatTime(message.createdAt, locale);
   const reading = useSpeaking(message.id) !== null;
 
@@ -281,33 +238,14 @@ export function MessageView({
 
   const streaming = status === 'streaming';
   const segments = replySegments(text, attachments);
-  const chips = toolChips(tools, t);
-  const working = streaming && !text;
 
   return (
     <li
       id={`message-${message.id}`}
       className="group grid grid-cols-[minmax(0,1fr)] content-start gap-2.5"
     >
-      {chips.length > 0 && (
-        <ul className="flex flex-wrap gap-1.5" aria-label={t('chat.tools')}>
-          {chips.map(([label, count], index) => (
-            <li
-              key={label}
-              className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 text-xs text-muted-foreground"
-            >
-              {streaming && index === chips.length - 1 && !text ? (
-                <LoaderCircle className="size-3 animate-spin" aria-hidden="true" />
-              ) : (
-                <Wrench className="size-3" aria-hidden="true" />
-              )}
-              {label}
-              {count > 1 && <span className="opacity-70">×{count}</span>}
-            </li>
-          ))}
-        </ul>
-      )}
-      {working && chips.length === 0 && (
+      <Steps tools={tools} interim={interim} working={streaming && !text} />
+      {streaming && !text && tools.length === 0 && (
         <p className="flex items-baseline gap-1 text-muted-foreground" role="status">
           {t('chat.thinking', { name: creatureName })}
           <span className="inline-flex gap-0.5" aria-hidden="true">

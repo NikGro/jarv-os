@@ -1,11 +1,11 @@
 import {
-  APPROVAL_TIMEOUT_MS,
   type ApprovalGrant,
   type ApprovalRisk,
   type ApprovalScope,
   type ApprovalState,
   type JarvObject,
 } from '@jarvos/schema';
+import { wakeAgent } from './events.js';
 import type { Knowledge } from './knowledge.js';
 import { findSettings, type Settings } from './settings.js';
 import type { Store } from './store.js';
@@ -57,6 +57,12 @@ export function riskOf(command: string): DangerousRisk | null {
   return patterns.find(({ pattern }) => pattern.test(command))?.risk ?? null;
 }
 
+/**
+ * So lange hält ein Lauf für die Antwort an. Danach endet er; die Rückfrage bleibt offen, und
+ * ihre Antwort weckt den Agenten.
+ */
+export const APPROVAL_WAIT_MS = 5 * 60_000;
+
 /** Eine Sitzung endet, wenn im Gespräch so lange kein Befehl mehr kam. */
 export const SESSION_IDLE_MS = 60 * 60_000;
 
@@ -71,7 +77,8 @@ export interface ApprovalRequest {
   signal?: AbortSignal | undefined;
 }
 
-export type ApprovalVerdict = { ok: true } | { ok: false; state: 'denied' | 'expired' };
+/** `open`: Die Person hat noch nicht entschieden, der Lauf soll aber nicht länger warten. */
+export type ApprovalVerdict = { ok: true } | { ok: false; state: 'denied' | 'expired' | 'open' };
 
 export interface ApprovalsOptions {
   /** Hier liegen dauerhafte Freigaben als Entscheidungen. */
@@ -84,7 +91,8 @@ export interface ApprovalsOptions {
 /**
  * Freigaben für Befehle des Agenten. Je nach Modus fragt er vor gefährlichen oder vor
  * allen Befehlen nach; die Person erlaubt einmal, für diese Sitzung, für heute oder für
- * immer, oder lehnt ab. Ohne Antwort gilt ein Befehl nach einer Weile als abgelehnt.
+ * immer, oder lehnt ab. Schreibt sie erst einmal etwas anderes, geht das Gespräch weiter,
+ * und die Rückfrage bleibt offen.
  */
 export class Approvals {
   readonly #store: Store;
@@ -92,7 +100,10 @@ export class Approvals {
   readonly #now: () => Date;
   /** Freigaben je Gespräch für die laufende Sitzung. */
   readonly #sessions = new Map<string, { risks: Set<ApprovalRisk>; lastUsed: number }>();
-  readonly #waiting = new Map<string, (state: Settled) => void>();
+  /** Läufe, die gerade auf eine Antwort warten, je Rückfrage. */
+  readonly #waiting = new Map<string, (state: Settled | 'open') => void>();
+  /** Einmal erlaubte Befehle, deren Lauf nicht mehr wartete; der nächste gleiche Aufruf zählt. */
+  readonly #released = new Set<string>();
 
   readonly #knowledge: Knowledge | undefined;
   constructor({ store, timeZone, knowledge, now = () => new Date() }: ApprovalsOptions) {
@@ -100,10 +111,6 @@ export class Approvals {
     this.#store = store;
     this.#timeZone = timeZone;
     this.#now = now;
-    // Was vor einem Neustart offen war, hat keinen wartenden Befehl mehr.
-    for (const approval of this.#approvals()) {
-      if (approval.data.state === 'pending') this.#settle(approval.id, 'expired', null);
-    }
   }
 
   migrate() {
@@ -134,6 +141,7 @@ export class Approvals {
     if (mode === 'open') return { ok: true };
     const risk = known ?? riskOf(command) ?? (mode === 'strict' ? 'command' : null);
     if (!risk) return { ok: true };
+    if (this.#released.delete(releaseKey({ risk, conversationId, command }))) return { ok: true };
     if (this.#granted(risk, conversationId, grants)) return { ok: true };
 
     const id = this.#store.dispatch(
@@ -150,28 +158,56 @@ export class Approvals {
     return state === 'approved' ? { ok: true } : { ok: false, state };
   }
 
+  /**
+   * Lässt Läufe los, die in diesem Gespräch auf eine Antwort warten, etwa weil die Person etwas
+   * anderes schreibt. Die Rückfragen bleiben offen. Sagt, ob einer gewartet hat.
+   */
+  defer(conversationId: string): boolean {
+    const waiting = this.#store
+      .byKind('approval')
+      .flatMap(({ id, data }) =>
+        data.conversationId === conversationId ? (this.#waiting.get(id) ?? []) : [],
+      );
+    for (const release of waiting) release('open');
+    return waiting.length > 0;
+  }
+
   /** Die Entscheidung der Person: eine Reichweite der Freigabe oder `deny`. */
   decide(id: string, decision: ApprovalScope | 'deny'): void {
     const approval = this.#store.get(id) as JarvObject<'approval'> | undefined;
     if (approval?.kind !== 'approval' || approval.data.state !== 'pending') return;
+    const { risk, conversationId } = approval.data;
+    const abandoned = !this.#waiting.has(id);
     if (decision === 'deny') {
       this.#settle(id, 'denied', null);
+      if (abandoned) this.#wake(approval, 'declined this. Do not retry it.');
       return;
     }
-    const { risk, conversationId } = approval.data;
     if (decision === 'session') this.#session(conversationId).risks.add(risk);
     if (decision === 'day' || decision === 'always') {
       this.#grant({ risk, until: decision === 'day' ? this.#endOfDay() : null });
     }
+    if (abandoned && decision === 'once') this.#released.add(releaseKey(approval.data));
     this.#settle(id, 'approved', decision);
+    if (abandoned)
+      this.#wake(approval, 'approved this. Make exactly the same call again now and continue.');
   }
 
-  #wait(id: string, signal: AbortSignal | undefined): Promise<Settled> {
+  #wake({ id, data }: JarvObject<'approval'>, verdict: string): void {
+    wakeAgent(
+      this.#store,
+      data.conversationId,
+      `The user answered your open approval request: they ${verdict}\nCommand: ${data.command}`,
+      { source: 'approval', title: data.command.slice(0, 200), sourceId: id },
+    );
+  }
+
+  #wait(id: string, signal: AbortSignal | undefined): Promise<Settled | 'open'> {
     return new Promise((resolve) => {
       const expire = () => {
         this.#settle(id, 'expired', null);
       };
-      const timer = setTimeout(expire, APPROVAL_TIMEOUT_MS);
+      const timer = setTimeout(() => this.#waiting.get(id)?.('open'), APPROVAL_WAIT_MS);
       signal?.addEventListener('abort', expire);
       this.#waiting.set(id, (state) => {
         clearTimeout(timer);
@@ -242,8 +278,7 @@ export class Approvals {
     if (!settings) throw new Error('Einstellungen fehlen');
     return settings;
   }
-
-  #approvals(): JarvObject<'approval'>[] {
-    return this.#store.byKind('approval');
-  }
 }
+
+const releaseKey = (data: { conversationId: string; risk: ApprovalRisk; command: string }) =>
+  JSON.stringify([data.conversationId, data.risk, data.command]);

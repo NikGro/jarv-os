@@ -11,7 +11,8 @@ import { LimitBanner } from '@/chat/LimitBanner';
 import { Composer } from '@/chat/Composer';
 import { ConversationList } from '@/chat/ConversationList';
 import { MessageView } from '@/chat/MessageView';
-import { stackFailures } from '@/chat/stack';
+import { OpenRequests } from '@/chat/OpenRequests';
+import { timeline } from '@/chat/timeline';
 import { useChatScroll } from '@/chat/useChatScroll';
 import { ConnectionBadge } from '@/components/connection-badge';
 import { ErrorNote } from '@/components/error-note';
@@ -21,7 +22,7 @@ import { Sheet, SheetContent } from '@/components/ui/sheet';
 import { Creature } from '@/creature/Creature';
 import { useCreaturePlace } from '@/creature/place';
 import { useGesture, useMood } from '@/creature/useMood';
-import { formatDay, groupByDay } from '@/format';
+import { formatDay } from '@/format';
 import { useI18n } from '@/i18n';
 import { InstallHint } from '@/install/InstallHint';
 import { useJarvState } from '@/jarv';
@@ -270,31 +271,33 @@ export function Chat({
                   />
                 )}
                 <ol className="grid grid-cols-[minmax(0,1fr)] gap-6" aria-live="polite">
-                  {groupByDay(messages, (m) => m.createdAt).map(([day, group]) => (
-                    <Fragment key={day}>
-                      <li
-                        className="flex items-center gap-3 text-xs text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border"
-                        aria-hidden="true"
-                      >
-                        {formatDay(group[0]?.createdAt ?? day, locale)}
-                      </li>
-                      {stackFailures(group).map(({ message, repeats }) => (
-                        <MessageView
-                          key={message.id}
-                          message={message}
-                          repeats={repeats}
-                          creatureName={creatureName}
-                          isLast={message.id === last?.id}
-                          onChoice={(text) => void send(text)}
-                          onRetry={() =>
-                            void attempt(() =>
-                              client.request('chat.retry', { messageId: message.id }),
-                            )
-                          }
-                        />
-                      ))}
+                  {timeline(messages).map(({ day, message, repeats }) => (
+                    <Fragment key={message.id}>
+                      {day && (
+                        <li
+                          className="flex items-center gap-3 text-xs text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border"
+                          aria-hidden="true"
+                        >
+                          {formatDay(day, locale)}
+                        </li>
+                      )}
+                      <MessageView
+                        message={message}
+                        repeats={repeats}
+                        creatureName={creatureName}
+                        isLast={message.id === last?.id}
+                        onChoice={(text) => void send(text)}
+                        onRetry={() =>
+                          void attempt(() =>
+                            client.request('chat.retry', { messageId: message.id }),
+                          )
+                        }
+                      />
                     </Fragment>
                   ))}
+                  {conversation && (
+                    <OpenRequests conversationId={conversation.id} creatureName={creatureName} />
+                  )}
                 </ol>
               </>
             )}
