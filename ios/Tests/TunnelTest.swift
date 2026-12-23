@@ -50,6 +50,20 @@ struct TunnelTest {
             try await group.waitForAll()
         }
 
+        NSLog("Die ganze Oberfläche, so wie die Web-Ansicht sie lädt")
+        let page = try await String(decoding: URLSession.shared.data(from: Tunnel.origin).0, as: UTF8.self)
+        let files = page.matches(of: /"(\/assets\/[^"]+)"/).map { String($0.1) }
+        precondition(files.count > 3, page)
+        try await withThrowingTaskGroup(of: Void.self) { group in
+            for file in files {
+                group.addTask {
+                    let (data, response) = try await URLSession.shared.data(from: Tunnel.origin.appending(path: file))
+                    precondition((response as? HTTPURLResponse)?.statusCode == 200 && !data.isEmpty, file)
+                }
+            }
+            try await group.waitForAll()
+        }
+
         NSLog("Anfrage, größer als das Fenster")
         // Eine Anfrage, die größer ist als das Fenster: Der Core lehnt sie ab, der Tunnel hält.
         var large = URLRequest(url: Tunnel.origin.appending(path: "auth/login"))

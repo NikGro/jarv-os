@@ -1,6 +1,6 @@
 #!/bin/sh
 # Prüft den Tunnel der App gegen den echten Core und Projekt-Server, zuhause und unterwegs.
-# Braucht macOS mit Xcode und die installierten Pakete (pnpm install).
+# Braucht macOS mit Xcode und die gebaute Oberfläche (pnpm --filter ./web build).
 set -eu
 cd "$(dirname "$0")/.."
 work=$(mktemp -d)

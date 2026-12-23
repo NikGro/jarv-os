@@ -36,7 +36,9 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Tunnel gegen Core und Projekt-Server prüfen
-        run: ios/test.sh
+        run: |
+          pnpm --filter ./web build
+          ios/test.sh
       - name: App bauen
         if: ${{ !cancelled() }}
         run: |
@@ -47,9 +49,7 @@ jobs:
           name: Jarv-OS-ipa
           path: ios/build/Jarv-OS.ipa
       - name: App im Simulator bedienen
-        run: |
-          pnpm --filter ./web build
-          ios/start.sh
+        run: ios/start.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: ${{ !cancelled() }}
         with:

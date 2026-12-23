@@ -41,6 +41,7 @@ export TEST_RUNNER_JARVOS_LINK TEST_RUNNER_JARVOS_SHOTS
 xcodebuild -project JarvOS.xcodeproj -scheme JarvOS -configuration Release \
   -destination "id=$phone" -derivedDataPath build/simulator test-without-building || {
   xcrun simctl spawn "$phone" log show --last 15m --style compact \
-    --predicate 'process == "JarvOS" AND (sender == "JarvOS" OR messageType == error)' | tail -300
+    --predicate 'process == "JarvOS" AND (sender == "Foundation" OR sender == "JarvOS" OR
+      (subsystem == "com.apple.WebKit" AND category IN {"Loading", "Network", "Process"}))' | cut -c1-400 | tail -400
   exit 1
 }
