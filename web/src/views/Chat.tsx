@@ -211,9 +211,13 @@ export function Chat({ creatureName, param }: { creatureName: string; param: str
           ref={scroller}
           className="edge-content min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]"
           onScroll={onScroll}
-          // Wer den Verlauf berührt, will lesen: Die Tastatur geht zu.
-          onPointerDown={({ pointerType }) => {
-            if (pointerType === 'touch') (document.activeElement as HTMLElement | null)?.blur();
+          // Wer den Text berührt, will lesen: Die Tastatur geht zu. Formulare und Knöpfe nicht,
+          // sie rutschten sonst unter dem Finger weg.
+          onPointerDown={({ pointerType, target }) => {
+            const control = (target as Element).closest('form, button, a, input, textarea');
+            if (pointerType === 'touch' && !control) {
+              (document.activeElement as HTMLElement | null)?.blur();
+            }
           }}
         >
           <div ref={content} className="mx-auto w-full max-w-3xl px-4 pt-3 pb-4 md:px-6 md:py-6">
