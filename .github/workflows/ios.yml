@@ -1,8 +1,9 @@
 name: iPhone-App
 
-# Prüft den Tunnel der App gegen Core und Projekt-Server, baut sie unsigniert und bedient sie im
-# Simulator. Nennt ios/version.json auf main eine neue Version, ersetzt sie die im Release „ios“,
-# aus dem SideStore sie lädt.
+# Prüft den Tunnel der App gegen Core und Projekt-Server und baut sie unsigniert. Nennt
+# ios/version.json auf main eine neue Version, ersetzt sie die im Release „ios“, aus dem SideStore
+# sie lädt. Danach wird sie im Simulator bedient: Der ist hier langsam und hält deshalb keine
+# Veröffentlichung auf, ein Fehler darin macht den Lauf aber rot.
 on:
   push:
     paths:
@@ -48,15 +49,6 @@ jobs:
         with:
           name: Jarv-OS-ipa
           path: ios/build/Jarv-OS.ipa
-      - name: App im Simulator bedienen
-        run: ios/start.sh
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: ${{ !cancelled() }}
-        with:
-          name: Bilder
-          path: |
-            ios/build/start
-            ios/build/test
       - name: Version veröffentlichen
         if: github.ref == 'refs/heads/main'
         env:
@@ -73,4 +65,18 @@ jobs:
             exit 0
           fi
           python3 ios/sidestore_source.py ios/build/Jarv-OS.ipa "$GITHUB_REPOSITORY" > sidestore-source.json
-          gh release upload ios ios/build/Jarv-OS.ipa ios/build/start/*.png sidestore-source.json --clobber
+          gh release upload ios ios/build/Jarv-OS.ipa sidestore-source.json --clobber
+      - name: App im Simulator bedienen
+        run: ios/start.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: ${{ !cancelled() }}
+        with:
+          name: Bilder
+          path: |
+            ios/build/start
+            ios/build/test
+      - name: Bilder für SideStore erneuern
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload ios ios/build/start/*.png --clobber
