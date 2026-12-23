@@ -42,6 +42,7 @@ final class Page: NSObject, ObservableObject {
     }
 
     private func load() {
+        NSLog("Oberfläche lädt")
         var address = URLComponents(url: Tunnel.origin, resolvingAgainstBaseURL: false)!
         if !place.isEmpty { address.fragment = place }
         view.load(URLRequest(url: address.url!, timeoutInterval: 15))
@@ -217,6 +218,7 @@ extension Page: WKNavigationDelegate, WKUIDelegate {
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        NSLog("Oberfläche steht")
         loaded = true
         tellKeyboard()
         goToPlace()
@@ -232,6 +234,7 @@ extension Page: WKNavigationDelegate, WKUIDelegate {
         let error = error as NSError
         // Kein Fehler: Eine neuere Navigation kam dazwischen, oder daraus wurde ein Download.
         if error.code == NSURLErrorCancelled || error.domain == "WebKitErrorDomain" { return }
+        NSLog("Oberfläche lädt nicht: %@", error)
         lost(retryAfter: 1)
     }
 

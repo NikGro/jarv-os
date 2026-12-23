@@ -182,8 +182,15 @@ final class Tunnel {
         self.listener = listener
         listener.newConnectionHandler = { [weak self] in self?.accept($0) }
         listener.stateUpdateHandler = { [weak self, weak listener] state in
-            guard case .failed = state, let self, self.listener === listener else { return }
-            // Im Hintergrund nimmt iOS der App den Port weg.
+            NSLog("Port der App: %@", String(describing: state))
+            guard let self, self.listener === listener else { return }
+            // Im Hintergrund nimmt iOS der App den Port weg, und nach dem Koppeln eines anderen
+            // Geräts ist er noch kurz belegt.
+            switch state {
+            case .failed, .waiting: break
+            default: return
+            }
+            listener?.cancel()
             self.listener = nil
             self.queue.asyncAfter(deadline: .now() + 0.5) { if self.listener == nil && !self.stopped { self.listen() } }
         }

@@ -39,4 +39,8 @@ TEST_RUNNER_JARVOS_LINK=$(cd ../core && node --import tsx scripts/app-device.ts 
 TEST_RUNNER_JARVOS_SHOTS=$PWD/build/test
 export TEST_RUNNER_JARVOS_LINK TEST_RUNNER_JARVOS_SHOTS
 xcodebuild -project JarvOS.xcodeproj -scheme JarvOS -configuration Release \
-  -destination "id=$phone" -derivedDataPath build/simulator test-without-building
+  -destination "id=$phone" -derivedDataPath build/simulator test-without-building || {
+  xcrun simctl spawn "$phone" log show --last 15m --style compact \
+    --predicate 'process == "JarvOS" AND (sender == "JarvOS" OR messageType == error)' | tail -300
+  exit 1
+}

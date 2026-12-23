@@ -11,6 +11,11 @@ struct TunnelTest {
         NSLog("Verbindung zum Gerät")
         let (statuses, continuation) = AsyncStream<Tunnel.Status>.makeStream()
         let tunnel = Tunnel(pairing: pairing) { continuation.yield($0) }
+        // Wie beim Koppeln eines anderen Geräts: Eben hatte noch ein anderer Tunnel den Port.
+        let former = Tunnel(pairing: pairing) { _ in }
+        former.wake()
+        try await Task.sleep(for: .milliseconds(500))
+        former.stop()
         tunnel.wake()
         Task {
             try await Task.sleep(for: .seconds(20))
@@ -23,6 +28,11 @@ struct TunnelTest {
                 return print("Grund erkannt: \(reason)")
             }
             if status == .ready { break }
+        }
+
+        // Der Port ist frei, sobald der alte Tunnel ihn losgelassen hat.
+        while (try? await URLSession.shared.data(from: Tunnel.origin.appending(path: "health"))) == nil {
+            try await Task.sleep(for: .milliseconds(200))
         }
 
         NSLog("Viele Verbindungen gleichzeitig")
