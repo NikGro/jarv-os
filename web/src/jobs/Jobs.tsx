@@ -8,7 +8,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { useI18n } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { useAction } from '@/useAction';
-import { JOB_ICONS, type Job } from './jobs';
+import { JOB_ICONS, type Job } from './all-jobs';
 
 /** Das Bild eines Jobs in seinem Kästchen: nach Wächter oder nach Art, hervorgehoben solange er läuft. */
 export function JobIcon({ kind, running }: { kind: string; running: boolean }) {

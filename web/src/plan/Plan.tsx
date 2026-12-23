@@ -6,7 +6,7 @@ import { Sheet, SheetContent } from '@/components/ui/sheet';
 import { useI18n } from '@/i18n';
 import { useJarvState } from '@/jarv';
 import { TaskItem } from '@/widgets/TaskItem';
-import { planOf, type Task } from './plan';
+import { planOf, type Task } from './plan-of';
 
 /** Die Knöpfe neben dem Wesen: groß, kräftig und auch über durchlaufendem Text lesbar. */
 export const headerButton =

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { planOf, RECENT_DONE, type Task } from './plan';
+import { planOf, RECENT_DONE, type Task } from './plan-of';
 
 let clock = 0;
 function task(title: string, data: Partial<Task['data']> = {}): Task {

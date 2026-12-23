@@ -2,7 +2,7 @@ import { useI18n } from '@/i18n';
 import { useJarvState } from '@/jarv';
 import { cn } from '@/lib/utils';
 import type { Mood } from '@/creature/mood';
-import { presenceOf, type PresenceTone } from '@/creature/presence';
+import { presenceOf, type PresenceTone } from '@/creature/presence-of';
 
 const dots: Record<PresenceTone, string> = {
   ready: 'bg-success',

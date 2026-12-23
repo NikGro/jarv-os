@@ -1,6 +1,6 @@
 import type { JarvObject, JobState, ObjectMap } from '@jarvos/schema';
 import { describe, expect, it } from 'vitest';
-import { allJobs } from './jobs';
+import { allJobs } from './all-jobs';
 
 function job(
   id: string,

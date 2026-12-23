@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { presenceOf } from '@/creature/presence';
+import { presenceOf } from '@/creature/presence-of';
 
 describe('Statuspunkt', () => {
   it('folgt mit Verbindung der Stimmung des Wesens', () => {

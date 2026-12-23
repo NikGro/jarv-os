@@ -17,7 +17,7 @@ import { useI18n } from '@/i18n';
 import { describeInterval } from '@/interval';
 import { useJarvState } from '@/jarv';
 import { JobIcon, JobItem } from '@/jobs/Jobs';
-import { allJobs, type Job } from '@/jobs/jobs';
+import { allJobs, type Job } from '@/jobs/all-jobs';
 import { routeHref } from '@/router';
 import { useSettings } from '@/settings';
 import { useAction } from '@/useAction';
