@@ -17,8 +17,6 @@ final class Link {
     private let ephemeral = Session.Ephemeral()
     private var session: Session?
     private var closed = false
-    /// Ob die Gegenstelle schon einmal etwas angenommen hat.
-    private var accepted = false
 
     init(url: URL, isRelay: Bool, deviceKey: Data, queue: DispatchQueue) {
         self.queue = queue
@@ -31,7 +29,6 @@ final class Link {
     func start() {
         socket.resume()
         socket.send(.data(ephemeral.publicKey.rawRepresentation)) { [weak self] error in
-            if error == nil { self?.queue.async { self?.accepted = true } }
             self?.check(error)
         }
         receive()
@@ -60,7 +57,10 @@ final class Link {
 
     /// Woran es liegt, wenn die Verbindung nicht zustande kommt. Hat der Projekt-Server die
     /// Leitung angenommen, fehlt nur das Gerät dahinter.
-    var suspicion: Tunnel.Reason { isRelay && !accepted ? .server : .device }
+    var suspicion: Tunnel.Reason {
+        let accepted = (socket.response as? HTTPURLResponse)?.statusCode == 101
+        return isRelay && !accepted ? .server : .device
+    }
 
     func close() {
         close(as: suspicion)

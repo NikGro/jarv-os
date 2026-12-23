@@ -152,8 +152,8 @@ final class Tunnel {
 
     private func complain() {
         // Wer noch wartet, nennt, was er vermutet.
-        let reason = attempts.map(\.suspicion).reduce(reason, max)
-        let current = paths.currentPath.status == .satisfied ? reason : .offline
+        let likely = attempts.map(\.suspicion).reduce(reason, max)
+        let current = paths.currentPath.status == .satisfied ? likely : .offline
         shown = current
         onStatus(.failed(current))
     }

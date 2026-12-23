@@ -583,13 +583,13 @@ try {
         // Die Tastatur der iPhone-App liegt über der Seite; das Feld steht direkt darüber.
         const keyboard = (height) =>
           p.evaluate((detail) => {
-            window.dispatchEvent(new CustomEvent('jarv:keyboard', { detail }));
+            globalThis.dispatchEvent(new CustomEvent('jarv:keyboard', { detail }));
           }, height);
         const top = await p.locator('header').first().boundingBox();
         await keyboard(300);
         await p.waitForTimeout(400);
         const field = await t.boundingBox();
-        const gap = (await p.evaluate(() => window.innerHeight)) - 300 - field.y - field.height;
+        const gap = (await p.evaluate(() => globalThis.innerHeight)) - 300 - field.y - field.height;
         assert.ok(gap >= 0 && gap < 60, `Abstand zur Tastatur: ${String(gap)}`);
         assert.deepEqual(await p.locator('header').first().boundingBox(), top);
         await keyboard(0);
