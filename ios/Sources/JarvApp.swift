@@ -98,6 +98,7 @@ final class AppModel: ObservableObject {
     }
 
     private func disconnect() {
+        CreaturePicture.remove()
         tunnel?.stop()
         tunnel = nil
         page = nil

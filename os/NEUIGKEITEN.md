@@ -1,5 +1,1 @@
-- **Weiterreden, während Jarv arbeitet:** Deine Nachricht wartet sichtbar, bis er fertig ist, oder du schiebst sie gleich ein. Formulare und Freigaben halten ihn nicht mehr auf.
-- **Ruhigere Oberfläche:** Menüleiste mit gleitender Auswahl, größere Knöpfe neben dem Wesen, aufgeräumte Gespräche, und alles reagiert sichtbar auf Berührung.
-- **Arbeitsplatz:** Jarv darf dort Programme installieren und erreicht andere Rechner per SSH. Skills, Konnektoren und Tools stehen an einem Ort; Dateien, Terminal und Desktop sind wohnlicher.
-- **Import:** klarer in Schritten, mit Angabe der Dauer, größeren Dateien und zwei Helfern gleichzeitig.
-- **iPhone-App 1.1.2** (über SideStore aktualisieren): sagt, woran die Verbindung scheitert, hält beim Schreiben den Kopf fest, blendet die Leiste über der Tastatur aus und meldet neue Nachrichten. Ohne Entwicklerkonto kommen Mitteilungen später als sofort, wenn die App länger zu ist.
+- **iPhone-App 1.1.3** (über SideStore aktualisieren): stürzt beim Öffnen nicht mehr ab und zeigt beim Verbinden dein eigenes Wesen statt eines anderen.

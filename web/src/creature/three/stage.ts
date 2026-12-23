@@ -206,14 +206,6 @@ class Stage {
     if (canvas.width !== pixels || canvas.height !== pixels) {
       canvas.width = canvas.height = pixels;
     }
-    const target = this.#renderer.domElement;
-    if (target.width < pixels || target.height < pixels) {
-      this.#renderer.setSize(
-        Math.max(pixels, target.width),
-        Math.max(pixels, target.height),
-        false,
-      );
-    }
 
     const motion = !still && !this.#motion.matches;
     let look: { x: number; y: number } | null = null;
@@ -228,8 +220,39 @@ class Stage {
     const dt = Math.min(Math.max(now - entry.last, 0) / 1000, 0.1);
     entry.last = now;
     updatePose(entry.pose, this.#rig, { mood, now, dt, look, motion, cue });
-    this.#rig.setShells(shellsFor(rect.width));
+    this.#paint(canvas, shellsFor(rect.width));
+    entry.dirty = false;
+  }
 
+  /** Das Wesen, wie es ruhig dasitzt, als PNG (Data-URL). */
+  picture(pixels: number): string {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = pixels;
+    const now = performance.now();
+    updatePose(createPoseState('awake', now), this.#rig, {
+      mood: 'awake',
+      now,
+      dt: 0,
+      look: null,
+      motion: false,
+      cue: null,
+    });
+    this.#paint(canvas, MAX_SHELLS);
+    return canvas.toDataURL('image/png');
+  }
+
+  /** Zeichnet das Wesen in seiner jetzigen Haltung und kopiert es in die Leinwand. */
+  #paint(canvas: HTMLCanvasElement, shells: number): void {
+    const pixels = canvas.width;
+    const target = this.#renderer.domElement;
+    if (target.width < pixels || target.height < pixels) {
+      this.#renderer.setSize(
+        Math.max(pixels, target.width),
+        Math.max(pixels, target.height),
+        false,
+      );
+    }
+    this.#rig.setShells(shells);
     this.#renderer.setViewport(0, 0, pixels, pixels);
     this.#renderer.setScissor(0, 0, pixels, pixels);
     this.#renderer.setScissorTest(true);
@@ -238,7 +261,6 @@ class Stage {
     if (!context) return;
     context.clearRect(0, 0, pixels, pixels);
     context.drawImage(target, 0, target.height - pixels, pixels, pixels, 0, 0, pixels, pixels);
-    entry.dirty = false;
   }
 }
 

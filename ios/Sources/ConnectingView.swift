@@ -39,26 +39,25 @@ struct ConnectingView: View {
     }
 }
 
-/// Ein kleines Wesen, das ruhig atmet.
+/// Das eigene Wesen, das ruhig atmet; bis die App es kennt, dreht sich nur ein Kreis.
 private struct BreathingCreature: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var inhaled = false
+    private let picture = CreaturePicture.load()
 
     var body: some View {
-        Circle()
-            .fill(Color.accentColor.gradient)
-            .frame(width: 88, height: 88)
-            .overlay {
-                HStack(spacing: 14) {
-                    ForEach(0..<2, id: \.self) { _ in
-                        Capsule().fill(.black.opacity(0.75)).frame(width: 9, height: 16)
-                    }
-                }
-            }
-            .scaleEffect(inhaled ? 1.06 : 0.96)
-            .animation(reduceMotion ? nil : .easeInOut(duration: 1.6).repeatForever(), value: inhaled)
-            .onAppear { inhaled = !reduceMotion }
-            .accessibilityHidden(true)
+        if let picture {
+            Image(uiImage: picture)
+                .resizable()
+                .scaledToFit()
+                .frame(width: 132, height: 132)
+                .scaleEffect(inhaled ? 1.04 : 0.98)
+                .animation(reduceMotion ? nil : .easeInOut(duration: 1.6).repeatForever(), value: inhaled)
+                .onAppear { inhaled = !reduceMotion }
+                .accessibilityHidden(true)
+        } else {
+            ProgressView().controlSize(.large)
+        }
     }
 }
 

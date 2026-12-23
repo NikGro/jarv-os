@@ -6,7 +6,9 @@ import WebKit
 @MainActor
 final class Page: NSObject, ObservableObject {
     @Published private(set) var loaded = false
-    let view: WKWebView
+    /// Entsteht erst, wenn sie gebraucht wird: Das gekoppelte Gerät lädt die App schon, bevor iOS
+    /// sie fertig gestartet hat, und eine Webansicht zu diesem Zeitpunkt bringt sie zum Absturz.
+    private(set) lazy var view = makeView()
     /// Ob die Verbindung zum Gerät steht; erst dann lohnt sich das Laden.
     var reachable = false {
         didSet { if reachable && !oldValue && !loaded { load() } }
@@ -16,7 +18,7 @@ final class Page: NSObject, ObservableObject {
     private var keyboard: CGFloat = 0
     private var downloads: [WKDownload: URL] = [:]
 
-    override init() {
+    private func makeView() -> WKWebView {
         let configuration = WKWebViewConfiguration()
         configuration.allowsInlineMediaPlayback = true
         // Jarv liest Antworten vor, ohne dass man noch einmal tippt.
@@ -28,8 +30,7 @@ final class Page: NSObject, ObservableObject {
                 source: "window.jarvApp = { version: '\(version)' }", injectionTime: .atDocumentStart,
                 forMainFrameOnly: true))
         configuration.userContentController.addScriptMessageHandler(Bridge(), contentWorld: .page, name: "jarv")
-        view = PlainWebView(frame: .zero, configuration: configuration)
-        super.init()
+        let view = PlainWebView(frame: .zero, configuration: configuration)
         view.navigationDelegate = self
         view.uiDelegate = self
         view.isOpaque = false
@@ -39,6 +40,7 @@ final class Page: NSObject, ObservableObject {
         view.scrollView.bounces = false
         view.scrollView.delegate = self
         view.allowsBackForwardNavigationGestures = true
+        return view
     }
 
     private func load() {
@@ -153,6 +155,9 @@ private final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
         switch body?["type"] as? String {
         case "haptic":
             UISelectionFeedbackGenerator().selectionChanged()
+            replyHandler(nil, nil)
+        case "creature":
+            CreaturePicture.save(body?["image"] as? String ?? "")
             replyHandler(nil, nil)
         case "notifications":
             let action = body?["action"] as? String

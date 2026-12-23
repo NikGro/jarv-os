@@ -25,7 +25,7 @@ function loadStage(): Promise<Stage | null> {
   return loading;
 }
 
-function useStage(): Stage | null | undefined {
+export function useStage(): Stage | null | undefined {
   const [stage, setStage] = useState(loaded);
   useEffect(() => {
     if (stage !== undefined) return;
@@ -62,7 +62,7 @@ class Fallback extends Component<
 
 /** Farbe und Aussehen aus dem Baukasten; das Aussehen als Text, damit ein neuer Sync-Stand
  * mit gleichem Aussehen nichts neu baut. */
-function useLook(): { color: string; look: string } {
+export function useLook(): { color: string; look: string } {
   const { objects } = useJarvState();
   const data = objectsOfKind(objects, 'creature')[0]?.data;
   if (!data) return { color: defaultCreatureColor, look: JSON.stringify(defaultLook) };

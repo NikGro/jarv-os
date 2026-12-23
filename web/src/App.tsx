@@ -23,6 +23,7 @@ import { useMood } from '@/creature/useMood';
 import { useI18n } from '@/i18n';
 import { useJarvState } from '@/jarv';
 import { cn } from '@/lib/utils';
+import { useCreaturePicture } from '@/creature/useCreaturePicture';
 import { useAnnouncements } from '@/notifications/useAnnouncements';
 import { routeHref, useRoute, views, type View } from '@/router';
 import { useSystem } from '@/system/useSystem';
@@ -102,6 +103,7 @@ export function App() {
   const inChat = route.view === 'chat';
   const conversationId = inChat ? (activeConversation(objects, route.param)?.id ?? null) : null;
   useAnnouncements(name);
+  useCreaturePicture();
 
   return (
     <div className="flex h-(--app-height)">

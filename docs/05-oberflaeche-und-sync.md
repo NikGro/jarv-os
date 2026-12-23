@@ -357,7 +357,7 @@ Siehe [Kanäle](#kanäle-getrennte-gespräche-gemeinsames-gedächtnis). Jeder Ka
 
 Die iPhone-App zeigt die **Web-GUI des Geräts**, bildschirmfüllend. Nativ sind Kopplung, Tunnel, Ladeansicht, Mitteilungen, Mikrofon, das leichte Klopfen beim Umschalten und das Teilen heruntergeladener Dateien. Im Browser erreicht man Jarv-OS nur im Heimnetz oder über einen eigenen Weg dorthin, etwa ein VPN.
 
-**Beim Öffnen** steht vor der Oberfläche eine ruhige Ladeansicht, bis die Seite wirklich da ist; sie kehrt zurück, wenn iOS die Seite im Hintergrund verworfen hat. Klappt die Verbindung nicht, nennt sie nach wenigen Sekunden den Grund mit dem nächsten Schritt: kein Internet, Projekt-Server nicht erreichbar, Gerät nicht verbunden oder Kopplung nicht mehr gültig. Im Hintergrund versucht sie es weiter.
+**Beim Öffnen** steht vor der Oberfläche eine ruhige Ladeansicht mit dem eigenen Wesen (sein Bild gibt die Oberfläche der App bei jeder Änderung), bis die Seite wirklich da ist; sie kehrt zurück, wenn iOS die Seite im Hintergrund verworfen hat. Klappt die Verbindung nicht, nennt sie nach wenigen Sekunden den Grund mit dem nächsten Schritt: kein Internet, Projekt-Server nicht erreichbar, Gerät nicht verbunden oder Kopplung nicht mehr gültig. Im Hintergrund versucht sie es weiter.
 
 **Beim Schreiben** bleibt die Seite stehen, und die Tastatur legt sich darüber. Die App meldet der Oberfläche, wie viel davon verdeckt ist (`--keyboard`): Der Kopf mit dem Wesen bleibt oben, der Verlauf wird kürzer, das Eingabefeld steht direkt über der Tastatur, und die Navigation verschwindet dahinter. Ein Tipp in den Verlauf schließt die Tastatur.
 
@@ -377,7 +377,7 @@ Die iPhone-App zeigt die **Web-GUI des Geräts**, bildschirmfüllend. Nativ sind
 - **Im Tunnel** laufen beliebig viele Verbindungen nebeneinander. Die App öffnet auf dem iPhone einen Port nur für sich selbst und lädt die Oberfläche von dort; jede Verbindung dorthin landet am Webserver des Cores. Für ihn ist die App ein Browser wie jeder andere, mit denselben Sitzungen, aber ohne die Rechte des Geräts selbst. Damit ein langsames Netz nichts verstopft, bestätigt jede Seite, was sie verarbeitet hat.
 - **Derselbe Server** soll später auch den [Katalog](03-agent-und-wissen.md#skills-teilen-der-eigene-katalog) beherbergen.
 
-Der Projekt-Server ist das Paket `relay/` (ein Container); Schlüssel, Handschlag und Protokoll liegen in `packages/tunnel/` und werden von Core und Server gemeinsam genutzt. Die App hat ihre Seite in Swift (`ios/Sources/`); die CI prüft sie gegen den echten Core und Server und bedient die App im Simulator.
+Der Projekt-Server ist das Paket `relay/` (ein Container); Schlüssel, Handschlag und Protokoll liegen in `packages/tunnel/` und werden von Core und Server gemeinsam genutzt. Die App hat ihre Seite in Swift (`ios/Sources/`); die CI prüft sie gegen den echten Core und Server und startet die App vor jeder Veröffentlichung im Simulator, ohne Gerät und gekoppelt.
 
 **Warum ein Server statt einer direkten Verbindung?** Eine direkte Verbindung (Hole Punching, z. B. iroh) spart nur Bandbreite. Die ist bei Chat-Nachrichten, Objekt-Änderungen und Sprache gering, und ein einfacher Weiterleitungs-Server ist deutlich leichter zu bauen und zu betreiben.
 

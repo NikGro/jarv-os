@@ -5,7 +5,9 @@ type NotificationPermission = 'ask' | 'granted' | 'denied';
 
 /** Worum die Oberfläche die App bittet. */
 type AppMessage =
-  { type: 'haptic' } | { type: 'notifications'; action: 'state' | 'request' | 'settings' };
+  | { type: 'haptic' }
+  | { type: 'creature'; image: string }
+  | { type: 'notifications'; action: 'state' | 'request' | 'settings' };
 
 declare global {
   interface Window {
@@ -32,6 +34,13 @@ export function iphoneBrowser(): boolean {
 /** Ein leichter Tick in der App, etwa wenn die Navigation einrastet; im Browser nichts. */
 export function haptic(): void {
   void window.webkit?.messageHandlers?.jarv?.postMessage({ type: 'haptic' });
+}
+
+/** Gibt der App das Bild des Wesens (PNG als Data-URL) für ihre Ladeansicht. */
+export function shareCreature(image: string): void {
+  window.webkit?.messageHandlers?.jarv?.postMessage({ type: 'creature', image }).catch(() => {
+    // Eine ältere App kennt die Bitte noch nicht.
+  });
 }
 
 /**
