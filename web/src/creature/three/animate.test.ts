@@ -1,7 +1,7 @@
 import { Group, Mesh, Object3D, Sprite, SpriteMaterial } from 'three';
 import { describe, expect, it } from 'vitest';
 import type { Gesture } from '@jarvos/schema';
-import { GESTURE_MS } from '@/creature/gesture';
+import { GESTURE_MS } from '@/creature/gesture-cue';
 import type { Mood } from '@/creature/mood';
 import { createPoseState, updatePose } from '@/creature/three/animate';
 import type { Rig } from '@/creature/three/rig';

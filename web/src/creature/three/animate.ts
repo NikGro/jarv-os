@@ -1,5 +1,5 @@
 import type { Gesture } from '@jarvos/schema';
-import { GESTURE_MS, type GestureCue } from '@/creature/gesture';
+import { GESTURE_MS, type GestureCue } from '@/creature/gesture-cue';
 import type { Mood } from '@/creature/mood';
 import type { Rig } from '@/creature/three/rig';
 

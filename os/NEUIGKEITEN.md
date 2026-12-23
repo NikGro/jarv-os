@@ -1,1 +1,2 @@
 - **iPhone-App 1.1.3** (über SideStore aktualisieren): stürzt beim Öffnen nicht mehr ab und zeigt beim Verbinden dein eigenes Wesen statt eines anderen.
+- **Flüssiger am PC:** Das Wesen hält die Bedienung nicht mehr auf, Knöpfe reagieren sofort, und der Plan-Knopf ist dort wieder klein.

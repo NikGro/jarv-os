@@ -18,6 +18,6 @@ export function useCreaturePicture(): void {
     if (!nativeApp() || !stage || !known) return;
     stage.setLook(JSON.parse(look) as RigLook);
     stage.setColor(color);
-    shareCreature(stage.picture(PIXELS));
+    void stage.picture(PIXELS).then(shareCreature);
   }, [stage, known, color, look]);
 }

@@ -4,11 +4,10 @@ import { CanvasTexture, RepeatWrapping } from 'three';
 
 /** Gezeichnet wird immer auf 128 × 128; `pixels` bestimmt, wie fein das Bild wird. */
 function spriteTexture(
-  draw: (ctx: CanvasRenderingContext2D, size: number) => void,
+  draw: (ctx: OffscreenCanvasRenderingContext2D, size: number) => void,
   pixels = 128,
-): CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = pixels;
+): CanvasTexture<OffscreenCanvas> {
+  const canvas = new OffscreenCanvas(pixels, pixels);
   const ctx = canvas.getContext('2d');
   ctx?.scale(pixels / 128, pixels / 128);
   if (ctx) draw(ctx, 128);

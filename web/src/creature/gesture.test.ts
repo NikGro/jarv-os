@@ -1,6 +1,7 @@
 import type { Gesture, JarvObject, ObjectData, ObjectMap } from '@jarvos/schema';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { GESTURE_MS, GestureQueue } from '@/creature/gesture';
+import { GestureQueue } from '@/creature/gesture';
+import { GESTURE_MS } from '@/creature/gesture-cue';
 
 function replies(...gestures: Gesture[][]): ObjectMap {
   const map: ObjectMap = {};

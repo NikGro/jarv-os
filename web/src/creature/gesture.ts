@@ -1,16 +1,9 @@
 import type { Gesture, JarvObject, ObjectMap } from '@jarvos/schema';
 import { objectsOfKind } from '@jarvos/sdk';
+import { GESTURE_MS, type GestureCue } from '@/creature/gesture-cue';
 
-/** So lange dauert eine Geste. */
-export const GESTURE_MS = 1900;
 /** Mehr Gesten warten nicht; ältere verfallen, damit das Wesen nicht hinterherhinkt. */
 export const MAX_PENDING = 2;
-
-/** Eine Geste, die gerade läuft. `id` unterscheidet zwei gleiche Gesten nacheinander. */
-export interface GestureCue {
-  gesture: Gesture;
-  id: number;
-}
 
 /**
  * Spielt die Gesten aus den Antworten des Agenten nacheinander ab. Gezeigt wird nur, was

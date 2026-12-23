@@ -8,9 +8,12 @@ import { useJarvState } from '@/jarv';
 import { TaskItem } from '@/widgets/TaskItem';
 import { planOf, type Task } from './plan-of';
 
-/** Die Knöpfe neben dem Wesen: groß, kräftig und auch über durchlaufendem Text lesbar. */
+/**
+ * Die Knöpfe neben dem Wesen: auf dem Handy groß, kräftig und auch über durchlaufendem Text
+ * lesbar, am PC so zurückhaltend wie die übrigen.
+ */
 export const headerButton =
-  "relative size-11 bg-background/60 text-foreground backdrop-blur-md [&_svg:not([class*='size-'])]:size-6 [&_svg]:stroke-[2.25]";
+  'relative text-foreground max-md:size-11 max-md:bg-background/60 max-md:backdrop-blur-md [&_svg]:size-5 max-md:[&_svg]:size-6 max-md:[&_svg]:stroke-[2.25]';
 
 function Section({ title, tasks }: { title: string; tasks: readonly Task[] }) {
   if (tasks.length === 0) return null;

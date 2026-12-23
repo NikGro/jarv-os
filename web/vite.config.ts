@@ -17,11 +17,18 @@ export default defineConfig({
         codeSplitting: {
           groups: [
             { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
-            // three.js lädt erst mit dem ersten 3D-Wesen
-            { name: 'three', test: /node_modules[\\/]three[\\/]/ },
             { name: 'vendor', test: /node_modules[\\/]/ },
           ],
         },
+      },
+    },
+  },
+  // Das Wesen zeichnet ein eigener Thread (`src/creature/three/painter.ts`).
+  worker: {
+    format: 'es',
+    rolldownOptions: {
+      output: {
+        codeSplitting: { groups: [{ name: 'three', test: /node_modules[\\/]three[\\/]/ }] },
       },
     },
   },

@@ -4,19 +4,18 @@ import { LoaderCircle } from 'lucide-react';
 import { Component, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useJarvState } from '@/jarv';
 import { Creature2D } from '@/creature/Creature2D';
-import type { GestureCue } from '@/creature/gesture';
+import type { GestureCue } from '@/creature/gesture-cue';
 import type { Mood } from '@/creature/mood';
 import { defaultLook, type RigLook } from '@/creature/three/look';
-import type { Stage } from '@/creature/three/stage';
+import { openStage, type Stage } from '@/creature/three/stage';
 
 import { FOLLOW_SIZE } from '@/creature/gaze';
 
-// three.js wird erst geladen, wenn das erste Wesen erscheint; nur bei fehlendem WebGL gilt 2D.
+// three.js lädt erst mit dem ersten Wesen, in einem eigenen Thread; nur ohne WebGL gilt 2D.
 let loading: Promise<Stage | null> | undefined;
 let loaded: Stage | null | undefined;
 function loadStage(): Promise<Stage | null> {
-  loading ??= import('@/creature/three/stage')
-    .then(({ getStage }) => getStage())
+  loading ??= openStage()
     .catch(() => null)
     .then((stage) => {
       loaded = stage;
