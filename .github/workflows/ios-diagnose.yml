@@ -1,6 +1,6 @@
 name: iPhone-App 1.1.2 nachstellen
 
-# Vorübergehend: startet die abstürzende Fassung auf dem neuesten iOS.
+# Vorübergehend: berührt die abstürzende und die korrigierte Fassung auf altem und neuestem iOS.
 on:
   push:
     branches: [claude/serene-ritchie-svcb4s]
@@ -14,10 +14,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [macos-15-intel, macos-15]
-    runs-on: ${{ matrix.runner }}
+        fassung: [alt, neu]
+        mac:
+          - { runner: xcode-27, xcode: /Applications/Xcode_27.2.app }
+          - { runner: macos-15-intel, xcode: /Applications/Xcode_16.4.app }
+    runs-on: ${{ matrix.mac.runner }}
     env:
-      SIMULATOR_XCODE: /Applications/Xcode_26.3.app
+      DEVELOPER_DIR: ${{ matrix.mac.xcode }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -29,10 +32,12 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter ./web build
-      - run: |
+      - if: matrix.fassung == 'alt'
+        run: |
           rm -r ios/Sources
-          git checkout a66bc42 -- ios/Sources ios/version.json
+          git checkout a66bc42 -- ios/Sources
+      - run: |
           brew install xcodegen
           cd ios
-          JARVOS_APP_VERSION=1.1.2 xcodegen generate
+          JARVOS_APP_VERSION=1.1.3 xcodegen generate
       - run: ios/start.sh

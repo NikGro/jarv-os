@@ -46,11 +46,11 @@ targets:
         NSLocalNetworkUsageDescription: Jarv-OS verbindet sich zuhause direkt mit deinem Gerät.
         NSMicrophoneUsageDescription: Damit du Jarv etwas diktieren kannst.
         NSCameraUsageDescription: Damit du den QR-Code deines Jarv-OS scannen und Jarv Fotos schicken kannst.
-  # Bedient die App im Simulator gegen einen echten Core (ios/use.sh).
+  # Bedient die App im Simulator gegen einen echten Core (ios/start.sh, ios/use.sh).
   JarvOSTests:
     type: bundle.ui-testing
     platform: iOS
-    sources: [Tests/AppTest.swift]
+    sources: [Tests/AppTest.swift, Tests/StartTest.swift]
     dependencies: [{ target: JarvOS }]
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: org.jarvos.app.tests

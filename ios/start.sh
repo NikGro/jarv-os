@@ -1,7 +1,7 @@
 #!/bin/sh
 # Startet die App im Simulator so, wie sie nach dem Installieren startet: einmal ohne Gerät, mit
 # Bildern hell und dunkel in ios/build/start, und einmal gekoppelt mit einem echten Core, bis dessen
-# Oberfläche steht. Läuft nach ios/build.sh, das das Xcode-Projekt erzeugt. SIMULATOR_XCODE nennt das
+# Oberfläche steht, und noch einmal mit Berührungen (Tests/StartTest.swift). Läuft nach ios/build.sh, das das Xcode-Projekt erzeugt. SIMULATOR_XCODE nennt das
 # Xcode, dessen Simulator das neueste iOS mitbringt; gebaut wird mit dem der Veröffentlichung.
 set -eu
 cd "$(dirname "$0")"
@@ -17,7 +17,7 @@ xcodebuild -quiet -project JarvOS.xcodeproj -scheme JarvOS -configuration Releas
 phone=$(xcrun simctl list devices available -j | jq -r '
   [.devices | to_entries[] | select(.key | contains(".iOS-"))
     | { ios: (.key | split(".iOS-")[1] | split("-") | map(tonumber)), phone: .value[] }
-    | select(.phone.name | startswith("iPhone") and (contains("SE") | not))]
+    | select(.phone.name | startswith("iPhone") and (test("SE|Duo") | not))]
   | max_by(.ios) | "\(.phone.udid) \(.phone.name), iOS \(.ios | join("."))"')
 echo "Simulator: ${phone#* }"
 phone=${phone%% *}
@@ -35,7 +35,9 @@ launch() {
   pid=$(xcrun simctl launch "$phone" "$app" -AppleLanguages '(de)' -AppleLocale de_DE | awk '{ print $2 }')
 }
 alive() {
-  kill -0 "$pid" 2>/dev/null && return
+  kill -0 "$pid" 2>/dev/null || crashed
+}
+crashed() {
   echo "Die App ist abgestürzt."
   sleep 10
   for report in "$HOME"/Library/Logs/DiagnosticReports/JarvOS*.ips; do
@@ -82,3 +84,6 @@ sleep 10
 alive
 xcrun simctl io "$phone" screenshot build/start/gekoppelt.png
 xcrun simctl terminate "$phone" "$app"
+xcodebuild -project JarvOS.xcodeproj -scheme JarvOS -configuration Release \
+  -destination "id=$phone" -derivedDataPath build/simulator \
+  -only-testing:JarvOSTests/StartTest test-without-building || crashed

@@ -22,7 +22,8 @@ TEST_RUNNER_JARVOS_LINK=$(cd ../core && node --import tsx scripts/app-device.ts 
 TEST_RUNNER_JARVOS_SHOTS=$PWD/build/test
 export TEST_RUNNER_JARVOS_LINK TEST_RUNNER_JARVOS_SHOTS
 xcodebuild -project JarvOS.xcodeproj -scheme JarvOS -configuration Release \
-  -destination "id=$phone" -derivedDataPath build/simulator test-without-building || {
+  -destination "id=$phone" -derivedDataPath build/simulator \
+  -only-testing:JarvOSTests/AppTest test-without-building || {
   xcrun simctl spawn "$phone" log show --last 15m --style compact \
     --predicate 'process == "JarvOS" AND (sender == "Foundation" OR sender == "JarvOS" OR
       (subsystem == "com.apple.WebKit" AND category IN {"Loading", "Network", "Process"}))' | cut -c1-400 | tail -400
