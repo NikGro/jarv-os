@@ -2,7 +2,7 @@ import { observeGaze, type GazeTarget } from '@/creature/gaze';
 import type { GestureCue } from '@/creature/gesture-cue';
 import type { Mood } from '@/creature/mood';
 import { defaultLook, type RigLook } from '@/creature/three/look';
-import type { PainterAnswer, PainterOrder } from '@/creature/three/painter';
+import type { DrawOrder, PainterAnswer, PainterOrder } from '@/creature/three/painter';
 
 /** Was eine Stelle in der Oberfläche vom Wesen zeigen will. */
 export interface CreatureView {
@@ -24,12 +24,15 @@ interface Entry {
 }
 
 const FRAME_MS = 1000 / 30;
+/** Länger wartet auch ein langsames Gerät nicht auf das nächste Bild. */
+const MAX_FRAME_MS = 250;
 
 /**
  * Alle Wesen auf der Seite. Gezeichnet werden sie nacheinander in einem eigenen Thread
  * (`painter.ts`); hier steht, welche zu sehen sind und wann sie ein neues Bild brauchen.
- * Das nächste wird erst bestellt, wenn das letzte da ist: So richtet sich die Bewegung nach
- * dem Gerät, und unsichtbare oder ruhende Wesen kosten nichts.
+ * Das nächste wird erst bestellt, wenn das letzte da ist, und das Zeichnen nimmt höchstens die
+ * halbe Zeit: So bleibt auch auf schwachen Geräten genug Grafikleistung für die Oberfläche.
+ * Unsichtbare oder ruhende Wesen kosten nichts.
  */
 export class Stage {
   readonly #painter: Worker;
@@ -44,6 +47,9 @@ export class Stage {
   #pointer: GazeTarget | null = null;
   #color = '';
   #lastFrame = 0;
+  #frameMs = FRAME_MS;
+  /** Wann die laufenden Bestellungen begannen. */
+  #orderedAt = 0;
 
   constructor(painter: Worker) {
     this.#painter = painter;
@@ -53,6 +59,10 @@ export class Stage {
       const deliver = this.#ordered.get(data.id);
       this.#ordered.delete(data.id);
       deliver?.(data.image);
+      if (!this.#ordered.size) {
+        const spent = performance.now() - this.#orderedAt;
+        this.#frameMs = Math.min(MAX_FRAME_MS, Math.max(FRAME_MS, 2 * spent));
+      }
       this.#schedule();
     });
     this.#observer = new IntersectionObserver((records) => {
@@ -128,18 +138,19 @@ export class Stage {
   async picture(pixels: number): Promise<string> {
     const id = ++this.#lastId;
     const image = await new Promise<ImageBitmap>((resolve) => {
-      this.#ordered.set(id, resolve);
-      this.#send({
-        type: 'draw',
-        id,
-        size: pixels,
-        pixels,
-        now: performance.now(),
-        mood: 'awake',
-        look: null,
-        motion: false,
-        cue: null,
-      });
+      this.#order(
+        {
+          id,
+          size: pixels,
+          pixels,
+          now: performance.now(),
+          mood: 'awake',
+          look: null,
+          motion: false,
+          cue: null,
+        },
+        resolve,
+      );
       this.#send({ type: 'remove', id });
     });
     const canvas = document.createElement('canvas');
@@ -150,6 +161,12 @@ export class Stage {
 
   #send(order: PainterOrder): void {
     this.#painter.postMessage(order);
+  }
+
+  #order(order: DrawOrder, deliver: (image: ImageBitmap) => void): void {
+    if (!this.#ordered.size) this.#orderedAt = performance.now();
+    this.#ordered.set(order.id, deliver);
+    this.#send({ type: 'draw', ...order });
   }
 
   #redraw(): void {
@@ -173,7 +190,7 @@ export class Stage {
     this.#frame = 0;
     // Bewegung läuft mit höchstens 30 Bildern pro Sekunde, das schont den Akku
     const settled = [...this.#entries.values()].every((entry) => !entry.dirty);
-    if (settled && now - this.#lastFrame < FRAME_MS) {
+    if (settled && now - this.#lastFrame < this.#frameMs) {
       this.#schedule();
       return;
     }
@@ -202,11 +219,10 @@ export class Stage {
       look = { x: Math.max(-1, Math.min(1, dx / reach)), y: Math.max(-1, Math.min(1, dy / reach)) };
     }
     entry.dirty = false;
-    this.#ordered.set(id, (image) => {
+    const pixels = Math.round(rect.width * ratio);
+    this.#order({ id, size: rect.width, pixels, now, mood, look, motion, cue }, (image) => {
       canvas.getContext('bitmaprenderer')?.transferFromImageBitmap(image);
     });
-    const pixels = Math.round(rect.width * ratio);
-    this.#send({ type: 'draw', id, size: rect.width, pixels, now, mood, look, motion, cue });
   }
 }
 

@@ -40,8 +40,9 @@ alive() {
 }
 crashed() {
   echo "Die App ist abgestürzt."
-  sleep 10
-  for report in "$HOME"/Library/Logs/DiagnosticReports/JarvOS*.ips; do
+  # Den Bericht schreibt macOS erst nach einer Weile.
+  sleep 60
+  for report in $(find "$HOME/Library/Logs/DiagnosticReports" -name 'JarvOS*.ips'); do
     tail -n +2 "$report" | jq -c '{exception, termination, asi}, (.lastExceptionBacktrace // [] | map(.symbol)),
       (.threads[] | select(.triggered) | .frames | map(.symbol))'
   done

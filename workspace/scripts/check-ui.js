@@ -588,9 +588,12 @@ try {
           }, height);
         const top = await p.locator('header').first().boundingBox();
         await keyboard(300);
-        await p.waitForTimeout(400);
-        const field = await t.boundingBox();
-        const gap = (await p.evaluate(() => globalThis.innerHeight)) - 300 - field.y - field.height;
+        let gap;
+        for (let i = 0; i < 40 && !(gap >= 0 && gap < 60); i++) {
+          await p.waitForTimeout(100);
+          const field = await t.boundingBox();
+          gap = (await p.evaluate(() => globalThis.innerHeight)) - 300 - field.y - field.height;
+        }
         assert.ok(gap >= 0 && gap < 60, `Abstand zur Tastatur: ${String(gap)}`);
         assert.deepEqual(await p.locator('header').first().boundingBox(), top);
         await keyboard(0);

@@ -7,7 +7,8 @@ import WebKit
 final class Page: NSObject, ObservableObject {
     @Published private(set) var loaded = false
     /// Entsteht erst, wenn sie gebraucht wird: Das gekoppelte Gerät lädt die App schon, bevor iOS
-    /// sie fertig gestartet hat, und eine Webansicht zu diesem Zeitpunkt bringt sie zum Absturz.
+    /// sie fertig gestartet hat. Die Gesten einer so frühen Webansicht kennt iOS nicht und beendet
+    /// die App bei der ersten Berührung.
     private(set) lazy var view = makeView()
     /// Ob die Verbindung zum Gerät steht; erst dann lohnt sich das Laden.
     var reachable = false {
