@@ -32,6 +32,8 @@ final class AppTest: XCTestCase {
         let user = app.webViews.textFields["Benutzername"]
         XCTAssert(user.waitForExistence(timeout: Self.patience))
         user.tap()
+        // Vorher ginge verloren, was der Test tippt.
+        XCTAssert(app.keyboards.firstMatch.waitForExistence(timeout: Self.patience))
         user.typeText("anna")
         XCTAssertEqual(user.value as? String, "anna")
         let password = app.webViews.secureTextFields["Passwort"]
