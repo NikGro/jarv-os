@@ -2,6 +2,7 @@
 # Bedient die App im Simulator gegen einen echten Core (Tests/AppTest.swift); die Bilder davon
 # liegen in ios/build/test. Läuft nach ios/start.sh, das den Simulator vorbereitet.
 set -eu
+[ -z "${SIMULATOR_XCODE:-}" ] || export DEVELOPER_DIR="$SIMULATOR_XCODE"
 cd "$(dirname "$0")"
 JARVOS_DATA_DIR=$(mktemp -d)
 export JARVOS_DATA_DIR JARVOS_HOST=127.0.0.1 JARVOS_PORT=8940

@@ -1,17 +1,26 @@
 #!/bin/sh
 # Startet die App im Simulator so, wie sie nach dem Installieren startet: einmal ohne Gerät, mit
 # Bildern hell und dunkel in ios/build/start, und einmal gekoppelt mit einem echten Core, bis dessen
-# Oberfläche steht. Läuft nach ios/build.sh, das das Xcode-Projekt erzeugt.
+# Oberfläche steht. Läuft nach ios/build.sh, das das Xcode-Projekt erzeugt. SIMULATOR_XCODE nennt das
+# Xcode, dessen Simulator das neueste iOS mitbringt; gebaut wird mit dem der Veröffentlichung.
 set -eu
 cd "$(dirname "$0")"
 JARVOS_DATA_DIR=$(mktemp -d)
 export JARVOS_DATA_DIR JARVOS_HOST=127.0.0.1 JARVOS_PORT=8940
 app=org.jarvos.app
 
-phone=$(xcrun simctl list devices available -j |
-  jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone") and (contains("SE") | not))][-1].udid')
 xcodebuild -quiet -project JarvOS.xcodeproj -scheme JarvOS -configuration Release \
-  -destination "id=$phone" -derivedDataPath build/simulator build-for-testing
+  -destination 'generic/platform=iOS Simulator' -derivedDataPath build/simulator \
+  ARCHS="$(uname -m)" build-for-testing
+
+[ -z "${SIMULATOR_XCODE:-}" ] || export DEVELOPER_DIR="$SIMULATOR_XCODE"
+phone=$(xcrun simctl list devices available -j | jq -r '
+  [.devices | to_entries[] | select(.key | contains(".iOS-"))
+    | { ios: (.key | split(".iOS-")[1] | split("-") | map(tonumber)), phone: .value[] }
+    | select(.phone.name | startswith("iPhone") and (contains("SE") | not))]
+  | max_by(.ios) | "\(.phone.udid) \(.phone.name), iOS \(.ios | join("."))"')
+echo "Simulator: ${phone#* }"
+phone=${phone%% *}
 
 # Sonst bliebe die Tastatur auf dem Bildschirm aus.
 defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false

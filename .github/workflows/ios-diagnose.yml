@@ -1,0 +1,38 @@
+name: iPhone-App 1.1.2 nachstellen
+
+# Vorübergehend: startet die abstürzende Fassung auf dem neuesten iOS.
+on:
+  push:
+    branches: [claude/serene-ritchie-svcb4s]
+    paths: ['.github/workflows/ios-diagnose.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  start:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15-intel, macos-15]
+    runs-on: ${{ matrix.runner }}
+    env:
+      SIMULATOR_XCODE: /Applications/Xcode_26.3.app
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter ./web build
+      - run: |
+          rm -r ios/Sources
+          git checkout a66bc42 -- ios/Sources ios/version.json
+          brew install xcodegen
+          cd ios
+          JARVOS_APP_VERSION=1.1.2 xcodegen generate
+      - run: ios/start.sh

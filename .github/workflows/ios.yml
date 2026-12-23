@@ -27,6 +27,8 @@ jobs:
   app:
     # Intel: Auf die Macs mit Apple-Chip wartet man bei GitHub oft vergeblich.
     runs-on: macos-15-intel
+    env:
+      SIMULATOR_XCODE: /Applications/Xcode_26.3.app
     permissions:
       contents: write
     steps:

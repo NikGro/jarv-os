@@ -545,6 +545,7 @@ try {
           const topOf = (id) =>
             p.evaluate((name) => document.getElementById(name).getBoundingClientRect().top, id);
           await p.waitForTimeout(100);
+          for (let i = 0; i < 100 && !releaseHistory; i++) await p.waitForTimeout(50);
           const readingAt = await topOf('message-m8');
           releaseHistory();
           await p.locator('#message-m-20').waitFor({ state: 'attached' });
