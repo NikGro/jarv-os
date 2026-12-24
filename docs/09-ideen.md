@@ -7,8 +7,6 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. **Jet
 - **Stimmen anhören:** Es gibt nur noch „Warm“ und „Klar“, beide aus den natürlichsten Piper-Modellen. Ob sie freundlich genug klingen, muss ein Mensch entscheiden; sonst eine andere Sprachausgabe suchen.
 - **ChatGPT und Gemini mit echten Konten erproben:** Die Anmeldung und die Läufe sind bisher nur mit nachgestellten Antworten getestet.
 - **iPhone-App im Alltag ausprobieren:** Kommt das Eingabefeld nach längerer Pause und nach einer anderen App mit Tastatur sofort wieder richtig, und reichen die Mitteilungen ohne Entwicklerkonto?
-- **Leistung der iPhone-App prüfen und verbessern:** messen, wo Start, Scrollen, Animationen und Tippen Zeit oder Akku kosten, und die größten Brocken beheben.
-- **Arbeitsanimation mit dem gebogenen Bildschirm:** Der Bildschirm sitzt etwas zu tief und soll höher. Er soll leicht in Richtung des Wesens strahlen und eher schwarz als blau sein.
 
 ## Zukunft
 

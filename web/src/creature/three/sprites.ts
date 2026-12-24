@@ -24,14 +24,12 @@ export function letterTexture(letter: string) {
   });
 }
 
-/** Rahmen und Glas des Bildschirms, der unter den Augen schwebt. */
+/** Rahmen und Glas des Bildschirms, der vor den Augen schwebt. */
 export function screenTexture() {
   return spriteTexture((ctx) => {
-    ctx.shadowColor = '#5fe0f5';
-    ctx.shadowBlur = 7;
-    ctx.fillStyle = 'rgba(24, 116, 146, 0.34)';
-    ctx.strokeStyle = '#8ee6f2';
-    ctx.lineWidth = 2;
+    ctx.fillStyle = 'rgba(1, 1, 2, 0.5)';
+    ctx.strokeStyle = 'rgba(110, 150, 165, 0.6)';
+    ctx.lineWidth = 1.5;
     ctx.beginPath();
     // Oben und unten gewölbt wie ein Curved-Monitor; die Fläche wird doppelt so breit gezeigt.
     ctx.lineJoin = 'round';
@@ -43,6 +41,20 @@ export function screenTexture() {
     ctx.fill();
     ctx.stroke();
   }, 256);
+}
+
+/** Das Licht des Bildschirms auf dem Gesicht: an seiner Oberkante am hellsten. */
+export function glowTexture() {
+  return spriteTexture((ctx, size) => {
+    ctx.translate(size / 2, size);
+    ctx.scale(0.5, 1);
+    const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, size);
+    glow.addColorStop(0, 'rgba(190, 236, 255, 0.4)');
+    glow.addColorStop(0.45, 'rgba(170, 226, 255, 0.13)');
+    glow.addColorStop(1, 'rgba(160, 220, 255, 0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(-size, -size, 2 * size, size);
+  });
 }
 
 /** Codezeilen, die sich nahtlos wiederholen, damit sie durchlaufen können. */
@@ -60,6 +72,7 @@ export function codeTexture() {
       [0, 14, 0],
     ] as const;
     const step = size / lines.length;
+    ctx.scale(1.25, 1);
     lines.forEach(([indent, first, second], i) => {
       const y = (i + 0.5) * step - 2;
       ctx.fillStyle = '#b7f4ff';

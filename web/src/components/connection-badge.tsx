@@ -1,11 +1,11 @@
 import { useI18n } from '@/i18n';
-import { useJarvState } from '@/jarv';
+import { useConnectionStatus } from '@/jarv';
 import { cn } from '@/lib/utils';
 
 /** Hinweis, solange die Verbindung zum Core fehlt; mit Verbindung zeigt er nichts. */
 export function ConnectionBadge({ className }: { className?: string }) {
   const { t } = useI18n();
-  const { status } = useJarvState();
+  const status = useConnectionStatus();
   if (status === 'online') return null;
   const connecting = status === 'connecting';
   return (

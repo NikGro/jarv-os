@@ -1,6 +1,7 @@
+import type { ClientState } from '@jarvos/sdk';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useAccount } from '@/account/useAccount';
-import { useJarvState } from '@/jarv';
+import { useClient, useJarvSelect } from '@/jarv';
 import { GestureQueue } from '@/creature/gesture';
 import type { GestureCue } from '@/creature/gesture-cue';
 import { deriveMood, nextMoodChange, type Mood } from '@/creature/mood';
@@ -28,13 +29,12 @@ function useLastActivity(): number {
 
 /** Die aktuelle Stimmung des Wesens, aus Sync-Zustand, Konto und Bedienung. */
 export function useMood(): Mood {
-  const { objects, status } = useJarvState();
   const account = useAccount();
   const typing = useSyncExternalStore(subscribeTyping, isTyping);
   const lastActivity = useLastActivity();
   const [now, setNow] = useState(() => Date.now());
 
-  const input = {
+  const input = ({ objects, status }: ClientState) => ({
     objects,
     online: status === 'online',
     connecting: status === 'connecting',
@@ -42,9 +42,9 @@ export function useMood(): Mood {
     typing,
     lastActivity,
     now,
-  };
-  const mood = deriveMood(input);
-  const next = nextMoodChange(input);
+  });
+  const mood = useJarvSelect((state) => deriveMood(input(state)));
+  const next = useJarvSelect((state) => nextMoodChange(input(state)));
 
   useEffect(() => {
     if (!Number.isFinite(next)) return;
@@ -64,11 +64,15 @@ export function useMood(): Mood {
 
 /** Die Geste, die das Wesen gerade zeigt (Idee, Nicken, Kopfschütteln, Stirnrunzeln). */
 export function useGesture(): GestureCue | null {
-  const { objects } = useJarvState();
+  const jarv = useClient();
   const [queue] = useState(() => new GestureQueue());
   useEffect(() => {
-    queue.observe(objects);
-  }, [queue, objects]);
+    const observe = () => {
+      queue.observe(jarv.state.objects);
+    };
+    observe();
+    return jarv.subscribe(observe);
+  }, [queue, jarv]);
   useEffect(
     () => () => {
       queue.dispose();

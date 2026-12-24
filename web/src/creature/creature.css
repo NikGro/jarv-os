@@ -350,9 +350,9 @@
 }
 
 .working-screen .frame {
-  fill: #072a3c;
-  fill-opacity: 0.54;
-  stroke: #8ee6f2;
+  fill: #090b0f;
+  fill-opacity: 0.5;
+  stroke: #7d8f96;
   stroke-width: 0.9;
   stroke-linejoin: round;
 }
@@ -361,6 +361,7 @@
   fill: none;
   stroke: #b7f4ff;
   stroke-width: 0.8;
+  stroke-dasharray: 14 3 9 5 17 3;
   animation: creature-work-lines 1.4s ease-in-out infinite;
 }
 

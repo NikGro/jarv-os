@@ -119,10 +119,10 @@ export function useChatScroll(
     if (bottom !== atBottom) setAtBottom(bottom);
   }
 
-  function followNextMessage() {
+  const followNextMessage = useCallback(() => {
     follow.current = true;
-    setAtBottom(true);
-  }
+    setScrollState({ conversationId, atBottom: true });
+  }, [conversationId]);
 
   function jumpToBottom() {
     follow.current = true;

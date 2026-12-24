@@ -186,11 +186,11 @@ export function Creature2D({
               <g className="working-screen">
                 <path
                   className="frame"
-                  d={path`M20 ${eyeY + 6}Q50 ${eyeY + 12} 80 ${eyeY + 6}L78 ${eyeY + 29}Q50 ${eyeY + 34} 22 ${eyeY + 29}Z`}
+                  d={path`M14 ${eyeY - 11}Q50 ${eyeY - 5} 86 ${eyeY - 11}L84 ${eyeY + 25}Q50 ${eyeY + 30} 16 ${eyeY + 25}Z`}
                 />
                 <path
                   className="code"
-                  d={path`M29 ${eyeY + 15}h12m3 0h14m3 0h6M29 ${eyeY + 20}h22m3 0h12M31 ${eyeY + 25}h9m3 0h16`}
+                  d={path`M22 ${eyeY - 1}Q50 ${eyeY + 3} 78 ${eyeY - 1}M22 ${eyeY + 5}Q50 ${eyeY + 9} 78 ${eyeY + 5}M22 ${eyeY + 11}Q50 ${eyeY + 15} 78 ${eyeY + 11}M22 ${eyeY + 17}Q50 ${eyeY + 21} 78 ${eyeY + 17}`}
                 />
               </g>
             )}

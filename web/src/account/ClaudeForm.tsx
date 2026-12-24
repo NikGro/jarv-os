@@ -5,7 +5,7 @@ import { ErrorNote } from '@/components/error-note';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useI18n } from '@/i18n';
-import { useClient, useJarvState } from '@/jarv';
+import { useClient, useConnectionStatus } from '@/jarv';
 
 const SETUP_COMMAND = 'claude setup-token';
 
@@ -13,7 +13,7 @@ const SETUP_COMMAND = 'claude setup-token';
 function TokenForm() {
   const { t } = useI18n();
   const jarv = useClient();
-  const { status } = useJarvState();
+  const status = useConnectionStatus();
   const [token, setToken] = useState('');
   const [visible, setVisible] = useState(false);
   const [pending, setPending] = useState(false);
@@ -96,7 +96,7 @@ type LoginStep = { step: 'idle' } | { step: 'starting' } | { step: 'code'; url: 
 function LoginFlow() {
   const { t } = useI18n();
   const jarv = useClient();
-  const { status } = useJarvState();
+  const status = useConnectionStatus();
   const [login, setLogin] = useState<LoginStep>({ step: 'idle' });
   const [code, setCode] = useState('');
   const [pending, setPending] = useState(false);

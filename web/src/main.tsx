@@ -5,7 +5,7 @@ import { followKeyboard } from '@/app/native';
 import { AuthScreen, LegacyInstallation } from '@/auth';
 import { DeviceScreen, isDeviceScreen } from '@/device/DeviceScreen';
 import { I18nProvider } from '@/i18n';
-import { JarvProvider, useJarvState, useRemote } from '@/jarv';
+import { JarvProvider, useConnectionStatus, useRemote } from '@/jarv';
 import { Onboarding } from '@/onboarding/Onboarding';
 import { ThemeProvider } from '@/theme';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -17,7 +17,7 @@ import '@/index.css';
  * nichts aufblitzt.
  */
 function Gate() {
-  const { status } = useJarvState();
+  const status = useConnectionStatus();
   const { data: current, error } = useRemote('access.current', {}, 'access');
   if (status === 'unauthorized') return <AuthScreen />;
   if (current?.resetRequired) return <LegacyInstallation />;

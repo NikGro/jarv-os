@@ -1,8 +1,7 @@
-import { objectsOfKind } from '@jarvos/sdk';
 import { defaultCreatureColor } from '@jarvos/theme';
 import { LoaderCircle } from 'lucide-react';
 import { Component, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { useJarvState } from '@/jarv';
+import { useSingle } from '@/jarv';
 import { Creature2D } from '@/creature/Creature2D';
 import type { GestureCue } from '@/creature/gesture-cue';
 import type { Mood } from '@/creature/mood';
@@ -62,8 +61,7 @@ class Fallback extends Component<
 /** Farbe und Aussehen aus dem Baukasten; das Aussehen als Text, damit ein neuer Sync-Stand
  * mit gleichem Aussehen nichts neu baut. */
 export function useLook(): { color: string; look: string } {
-  const { objects } = useJarvState();
-  const data = objectsOfKind(objects, 'creature')[0]?.data;
+  const data = useSingle('creature')?.data;
   if (!data) return { color: defaultCreatureColor, look: JSON.stringify(defaultLook) };
   const { shape, eyes, glasses, texture, accessories, glassesColor, accessoryColor } = data;
   return {

@@ -23,6 +23,7 @@ import {
   SquareTerminal,
   type LucideIcon,
 } from 'lucide-react';
+import { memo } from 'react';
 import { CopyButton } from '@/components/copy-button';
 import { IconButton } from '@/components/icon-button';
 import { Button } from '@/components/ui/button';
@@ -30,7 +31,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { formatTime } from '@/format';
 import { SecretRequestCard } from '@/vault/SecretRequestCard';
 import { useI18n } from '@/i18n';
-import { useJarvState } from '@/jarv';
+import { useJarvSelect, useJarvState } from '@/jarv';
 import { cn } from '@/lib/utils';
 import { Markdown } from '@/markdown';
 import { routeHref } from '@/router';
@@ -113,8 +114,7 @@ function EventCard({ message, repeats }: { message: Message; repeats: readonly M
 
 function Attachment({ id, creatureName }: { id: string; creatureName: string }) {
   const { t } = useI18n();
-  const { objects } = useJarvState();
-  const object = objects[id];
+  const object = useJarvSelect(({ objects }) => objects[id]);
   if (object?.kind === 'conversation') {
     return <ProjectCard conversation={object as JarvObject<'conversation'>} />;
   }
@@ -199,7 +199,8 @@ function MessageActions({
   );
 }
 
-export function MessageView({
+/** Eine Nachricht; `memo`, weil beim Schreiben einer Antwort alle übrigen gleich bleiben. */
+export const MessageView = memo(function MessageView({
   message,
   repeats = [],
   creatureName,
@@ -213,7 +214,7 @@ export function MessageView({
   creatureName: string;
   isLast: boolean;
   onChoice: (text: string) => void;
-  onRetry: () => void;
+  onRetry: (messageId: string) => void;
 }) {
   const { t, locale } = useI18n();
   const { role, text, status, error, tools, phase, attachments, choices, learned } = message.data;
@@ -314,10 +315,17 @@ export function MessageView({
           {text && <CopyButton text={uiBlocksToText(text)} label={t('common.copy')} />}
           {text && <ReadAloudButton id={message.id} text={text} />}
           {(isLast || status !== 'done') && (
-            <IconButton icon={RotateCcw} size="icon-sm" label={t('chat.retry')} onClick={onRetry} />
+            <IconButton
+              icon={RotateCcw}
+              size="icon-sm"
+              label={t('chat.retry')}
+              onClick={() => {
+                onRetry(message.id);
+              }}
+            />
           )}
         </MessageActions>
       )}
     </li>
   );
-}
+});

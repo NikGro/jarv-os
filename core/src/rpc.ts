@@ -29,6 +29,7 @@ import type { Speech } from './speech.js';
 import type { Migration } from './agent/migration.js';
 import type { Proactive } from './proactive.js';
 import type { RemoteLink } from './remote.js';
+import { sendReport } from './reports.js';
 import { findSettings } from './settings.js';
 import type { Store } from './store.js';
 import type { System } from './system.js';
@@ -69,6 +70,8 @@ export interface RpcContext {
   /** Fehlt, wenn Jarv-OS nur als Container läuft. */
   system?: System | undefined;
   remote: RemoteLink;
+  /** Die Adresse des Projekt-Servers; fehlt, wenn keiner eingerichtet ist. */
+  relayUrl?: string | undefined;
 }
 
 type Handlers = {
@@ -106,6 +109,7 @@ function createHandlers({
   speech,
   system,
   remote,
+  relayUrl,
 }: RpcContext): Handlers {
   const requireObject = (id: string): void => {
     if (!store.get(id)) throw new RpcError('Nicht gefunden.');
@@ -279,6 +283,7 @@ function createHandlers({
       return null;
     },
     'remote.status': ({ local }) => remote.status(local),
+    'report.send': (report) => sendReport(relayUrl, report),
     'system.status': () => system?.status() ?? null,
     'system.update': ({ request }) => {
       if (!system) throw new RpcError('Jarv-OS läuft hier nicht als Betriebssystem.');

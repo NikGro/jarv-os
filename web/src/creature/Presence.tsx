@@ -1,5 +1,5 @@
 import { useI18n } from '@/i18n';
-import { useJarvState } from '@/jarv';
+import { useConnectionStatus } from '@/jarv';
 import { cn } from '@/lib/utils';
 import type { Mood } from '@/creature/mood';
 import { presenceOf, type PresenceTone } from '@/creature/presence-of';
@@ -27,7 +27,7 @@ export function Presence({
   className?: string;
 }) {
   const { t } = useI18n();
-  const { status } = useJarvState();
+  const status = useConnectionStatus();
   const presence = presenceOf(status, mood);
   const label =
     presence.kind === 'mood'

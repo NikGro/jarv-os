@@ -283,9 +283,10 @@ export function updatePose(
     eye.visible = mood === 'loading';
     eye.rotation.z = motion && eye.visible ? -t * 7 : 0;
   }
-  const { group: screen, frame, code } = rig.workScreen;
+  const { group: screen, glow, frame, code } = rig.workScreen;
   screen.visible = values.workBob > 0.03;
-  frame.material.opacity = values.workBob * (motion ? 0.88 + Math.sin(t * 3) * 0.1 : 1);
+  frame.material.opacity = values.workBob;
+  glow.material.opacity = values.workBob * (motion ? 0.85 + Math.sin(t * 3) * 0.15 : 1);
   code.material.opacity = values.workBob * 0.8;
   if (code.material.map) code.material.map.offset.y = motion ? -((t * 0.16) % 1) : 0;
   const show = (

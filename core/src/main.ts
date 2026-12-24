@@ -379,6 +379,7 @@ const rpc: RpcHandler = createRpcHandler({
   speech,
   system,
   remote,
+  relayUrl: config.relayUrl,
 });
 
 const server = createCoreServer(store, access, {

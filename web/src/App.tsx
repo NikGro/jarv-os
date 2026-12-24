@@ -1,6 +1,5 @@
 import { Activity, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import type { MessageKey } from '@jarvos/i18n';
-import { objectsOfKind } from '@jarvos/sdk';
 import {
   Brain,
   MessageCircle,
@@ -21,7 +20,7 @@ import { Creature } from '@/creature/Creature';
 import { Presence } from '@/creature/Presence';
 import { useMood } from '@/creature/useMood';
 import { useI18n } from '@/i18n';
-import { useJarvState } from '@/jarv';
+import { useJarvSelect, useSingle } from '@/jarv';
 import { cn } from '@/lib/utils';
 import { useCreaturePicture } from '@/creature/useCreaturePicture';
 import { useAnnouncements } from '@/notifications/useAnnouncements';
@@ -76,7 +75,6 @@ function NavLink({ view, active, badge }: { view: View; active: boolean; badge: 
 
 export function App() {
   const { t } = useI18n();
-  const { objects } = useJarvState();
   const route = useRoute();
   const main = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
@@ -92,7 +90,7 @@ export function App() {
       view: route.view,
       forward: views.indexOf(route.view) > views.indexOf(shown.view),
     });
-  const creature = objectsOfKind(objects, 'creature')[0];
+  const creature = useSingle('creature');
   const name = creature?.data.name ?? t('app.name');
   const mood = useMood();
   const system = useSystem();
@@ -101,7 +99,9 @@ export function App() {
   const moodLabel = t('creature.label', { name, mood: t(`creature.mood.${mood}`) });
   // Im Chat wacht das Wesen über dem Verlauf; oben in der Leiste steht es dann ruhig.
   const inChat = route.view === 'chat';
-  const conversationId = inChat ? (activeConversation(objects, route.param)?.id ?? null) : null;
+  const conversationId = useJarvSelect(({ objects }) =>
+    inChat ? (activeConversation(objects, route.param)?.id ?? null) : null,
+  );
   useAnnouncements(name);
   useCreaturePicture();
 

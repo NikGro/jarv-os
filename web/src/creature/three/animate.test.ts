@@ -16,7 +16,7 @@ function bareRig(): Rig {
     gaze: new Group(),
     eyes: [new Group(), new Group()],
     loadingEyes: [new Object3D(), new Object3D()],
-    workScreen: { group: new Group(), frame: sprite(), code: sprite() },
+    workScreen: { group: new Group(), glow: sprite(), frame: sprite(), code: sprite() },
     eyesClosed: new Object3D(),
     eyesHappy: new Object3D(),
     brows: new Object3D(),

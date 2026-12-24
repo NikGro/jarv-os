@@ -17,6 +17,7 @@ import {
 } from '@jarvos/tunnel';
 import { WebSocketServer, WebSocket, type RawData } from 'ws';
 import { createMoves, MOVES_PATH } from './moves.js';
+import { createReports, REPORTS_PATH, type ReportOptions } from './reports.js';
 
 export interface RelayOptions {
   /** So viele Apps dürfen gleichzeitig mit einem Gerät verbunden sein. */
@@ -29,6 +30,8 @@ export interface RelayOptions {
   helloTimeoutMs?: number;
   /** Abstand der Pings, mit denen tote Verbindungen auffallen. */
   pingIntervalMs?: number;
+  /** Ohne Angabe nimmt der Server keine Fehlerberichte an. */
+  reports?: ReportOptions;
 }
 
 interface DeviceLink {
@@ -71,7 +74,8 @@ function addressOf(request: IncomingMessage): string {
 /**
  * Der Projekt-Server: Geräte verbinden sich ausgehend und weisen sich mit ihrem Schlüssel
  * aus, Apps verbinden sich mit der Kennung eines Geräts. Er reicht nur verschlüsselte
- * Bytes weiter und speichert nichts. Unter `/moves/` vermittelt er den Import früherer Assistenten.
+ * Bytes weiter und speichert nichts davon. Unter `/moves/` vermittelt er den Import früherer
+ * Assistenten, unter `/reports` nimmt er Fehlerberichte an.
  */
 export function createRelayServer({
   maxClientsPerDevice = 8,
@@ -79,11 +83,13 @@ export function createRelayServer({
   connectionsPerMinute = 60,
   helloTimeoutMs = 10_000,
   pingIntervalMs = 30_000,
+  reports: reportOptions,
 }: RelayOptions = {}): Server {
   const devices = new Map<string, DeviceLink>();
   const sockets = new WebSocketServer({ noServer: true, maxPayload: RELAY_MAX_PAYLOAD + 4 });
   const alive = new WeakSet<WebSocket>();
   const moves = createMoves();
+  const report = reportOptions && createReports(reportOptions);
   /** Verbindungen je Adresse in der laufenden Minute. */
   const recent = new Map<string, number>();
 
@@ -93,6 +99,10 @@ export function createRelayServer({
     (request, response) => {
       if (request.url?.startsWith(MOVES_PATH)) {
         moves.request(request, response);
+        return;
+      }
+      if (report && request.url === REPORTS_PATH) {
+        void report(request, response, addressOf(request));
         return;
       }
       if (request.url === '/health') {

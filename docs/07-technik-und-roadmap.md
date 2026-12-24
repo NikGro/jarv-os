@@ -92,7 +92,7 @@ Stand: ✅ erledigt · ⏸ auf Halde · ⬜ offen
 - ✅ Volltextsuche im Wortlaut aller Gespräche und der Hintergrundarbeit, in der Übersicht und als Werkzeug für den Agenten; Lagebild im Prompt
 - ✅ Ein Arbeitsplatz mit Shell und Dateien: eigener Debian-Container, in dem der Agent mit `sudo` Programme installiert, Werkzeuge `run_command`, `install_program`, `ssh`, `list_files`, `read_file`, `write_file`, dazu Hintergrundprozesse; Ansicht „Arbeitsplatz“ mit Dateibrowser und Terminal, das live zeigt, was der Agent ausführt; Editor im erweiterten Modus, bewusst ohne eigene Shell. Im OS-Image tritt Incus an die Stelle des Containers.
 - ✅ Jarv meldet sich im Chat: proaktive Antworten mit Inhalt erscheinen als Mitteilung, die den Chat öffnet (Browser pro Gerät); stille Zeiten regelt das Gerät
-- ✅ Projekt-Server als Container: vermittelt den Import früherer Assistenten und reicht Ende-zu-Ende-verschlüsselte Nachrichten zwischen App und Gerät weiter
+- ✅ Projekt-Server als Container: vermittelt den Import früherer Assistenten und reicht Ende-zu-Ende-verschlüsselte Nachrichten zwischen App und Gerät weiter und trägt Fehlerberichte als Issue ein
 - ✅ Verschlüsselter Tunnel zwischen App und Core, zuhause direkt und unterwegs über den Projekt-Server; Kopplung per QR-Code
 - ✅ Diktat und Vorlesen im Web: Mikrofon im Chat, Vorlesen-Knopf an jeder Antwort, auf Wunsch automatisch; wählbar Whisper und Piper auf dem Gerät (Wyoming-Container im Compose-Betrieb) oder die Sprache des Browsers
 - ✅ Hintergrundarbeit: Helfer (Subagenten mit Sonnet 5.5) und Hintergrundprozesse im Arbeitsplatz, sichtbar im Arbeitsplatz unter „Wächter“

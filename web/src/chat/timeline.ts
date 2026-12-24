@@ -7,6 +7,9 @@ interface StackedMessage {
   repeats: Message[];
 }
 
+/** Immer dieselbe leere Liste, damit unveränderte Nachrichten nicht neu gezeichnet werden. */
+const NO_REPEATS: Message[] = [];
+
 /** Woran man ein gescheitertes Ereignis wiedererkennt; `null`, wenn die Antwort etwas gebracht hat. */
 function failureKey(event: Message | undefined, reply: Message | undefined): string | null {
   const source = event?.data.event;
@@ -25,14 +28,14 @@ function stackFailures(messages: readonly Message[]): StackedMessage[] {
     if (!message) continue;
     const key = failureKey(message, reply);
     if (!key || !reply) {
-      stacked.push({ message, repeats: [] });
+      stacked.push({ message, repeats: NO_REPEATS });
       previous = null;
       continue;
     }
     const [event] = key === previous ? stacked.splice(-2) : [];
     stacked.push(
-      { message, repeats: event ? [...event.repeats, event.message] : [] },
-      { message: reply, repeats: [] },
+      { message, repeats: event ? [...event.repeats, event.message] : NO_REPEATS },
+      { message: reply, repeats: NO_REPEATS },
     );
     previous = key;
     i++;
@@ -60,6 +63,8 @@ export function timeline(
   );
   return [
     ...settled,
-    ...messages.filter(running).map((message) => ({ message, repeats: [], day: undefined })),
+    ...messages
+      .filter(running)
+      .map((message) => ({ message, repeats: NO_REPEATS, day: undefined })),
   ];
 }

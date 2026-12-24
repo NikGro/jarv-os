@@ -320,6 +320,12 @@ export const rpcMethods = {
       .max(200)
       .nullable(),
   }),
+  /** Meldet einen Fehler ans Projekt; der Bericht erscheint öffentlich auf GitHub, der Kontakt nicht. */
+  'report.send': z.object({
+    text: z.string().trim().min(1).max(4000),
+    contact: z.string().trim().max(200),
+    debug: z.string().max(50_000),
+  }),
   /** Der Zustand des Betriebssystems; `null`, wenn Jarv-OS nur als Container läuft. */
   'system.status': z.object({}),
   /** Sucht nach einem Update oder installiert es; danach startet das Gerät neu. */
@@ -449,6 +455,7 @@ export interface RpcResults {
   'access.current': AccountInfo;
   'system.reset': null;
   'remote.status': RemoteStatus;
+  'report.send': { url: string };
   'system.status': SystemStatus | null;
   'system.update': null;
   'onboarding.finish': null;

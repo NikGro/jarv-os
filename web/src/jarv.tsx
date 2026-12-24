@@ -1,5 +1,7 @@
 import {
   SYNC_PATH,
+  type JarvObject,
+  type ObjectKind,
   type RpcMethod,
   type RpcParams,
   type RpcResults,
@@ -44,12 +46,30 @@ export function useClient(): JarvClient {
   return value;
 }
 
-/** Der live synchronisierte Zustand des Cores. */
-export function useJarvState(): ClientState {
+/**
+ * Ein Ausschnitt des Zustands: Neu gezeichnet wird nur, wenn er sich ändert, nicht bei jedem Stück
+ * einer Antwort. `select` liefert dafür einen einfachen Wert oder ein Objekt aus dem Zustand.
+ */
+export function useJarvSelect<T>(select: (state: ClientState) => T): T {
   const jarv = useClient();
-  return useSyncExternalStore(
-    (listener) => jarv.subscribe(listener),
-    () => jarv.state,
+  const subscribe = useCallback((listener: () => void) => jarv.subscribe(listener), [jarv]);
+  return useSyncExternalStore(subscribe, () => select(jarv.state));
+}
+
+/** Der ganze live synchronisierte Zustand des Cores, für Ansichten, die viele Objekte zeigen. */
+export function useJarvState(): ClientState {
+  return useJarvSelect((state) => state);
+}
+
+/** Ob die Verbindung zum Core steht. */
+export function useConnectionStatus(): ClientState['status'] {
+  return useJarvSelect((state) => state.status);
+}
+
+/** Ein Objekt, das es nur einmal gibt: das Wesen oder die Einstellungen. */
+export function useSingle<K extends ObjectKind>(kind: K): JarvObject<K> | undefined {
+  return useJarvSelect(({ objects }) =>
+    Object.values(objects).find((object): object is JarvObject<K> => object.kind === kind),
   );
 }
 
@@ -85,7 +105,7 @@ export function useRemote<M extends RpcMethod>(
   topic: Topic | null,
 ): Remote<RpcResults[M]> {
   const jarv = useClient();
-  const { status } = useJarvState();
+  const status = useConnectionStatus();
   const [resultState, setData] = useState<{ id: string; value: RpcResults[M] }>();
   const [error, setError] = useState<string | null>(null);
   const [version, setVersion] = useState(0);

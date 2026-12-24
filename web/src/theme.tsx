@@ -1,4 +1,3 @@
-import { objectsOfKind } from '@jarvos/sdk';
 import {
   createTheme,
   defaultCreatureColor,
@@ -17,7 +16,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from 'react';
-import { useJarvState } from '@/jarv';
+import { useSingle } from '@/jarv';
 import { loadThemePreference, saveThemePreference } from '@/preferences';
 
 interface ThemeContextValue {
@@ -45,8 +44,7 @@ function useSystemPrefersDark(): boolean {
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [preference, setPreference] = useState(loadThemePreference);
   const systemPrefersDark = useSystemPrefersDark();
-  const { objects } = useJarvState();
-  const color = objectsOfKind(objects, 'creature')[0]?.data.color ?? defaultCreatureColor;
+  const color = useSingle('creature')?.data.color ?? defaultCreatureColor;
   const mode = resolveMode(preference, systemPrefersDark);
 
   useEffect(() => {

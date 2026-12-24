@@ -4,7 +4,7 @@ import type { ObjectMap } from '@jarvos/schema';
 import type { Conversation } from '@jarvos/sdk';
 import { mainConversation, messagesOf, newConversationAction, sendAction } from '@jarvos/sdk';
 import { ArrowDown, Menu } from 'lucide-react';
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { Providers } from '@/account/Providers';
 import { needsConnection, useAccount } from '@/account/useAccount';
 import { LimitBanner } from '@/chat/LimitBanner';
@@ -95,6 +95,24 @@ export function activeConversation(objects: ObjectMap, param: string | null): Co
   return mainConversation(objects) ?? null;
 }
 
+/** Schickt eine Nachricht; ohne offenes Gespräch entsteht dafür ein neues. */
+function useSend(
+  conversationId: string | undefined,
+  run: ReturnType<typeof useAction>['run'],
+  followNextMessage: () => void,
+) {
+  return useCallback(
+    async (text: string) => {
+      const id = conversationId ?? (await run(newConversationAction));
+      if (!id) return undefined;
+      if (!conversationId) navigate('chat', id);
+      followNextMessage();
+      return run(sendAction(id, text));
+    },
+    [conversationId, run, followNextMessage],
+  );
+}
+
 export function Chat({ creatureName, param }: { creatureName: string; param: string | null }) {
   const { t, locale } = useI18n();
   const { objects, older, status } = useJarvState();
@@ -104,6 +122,7 @@ export function Chat({ creatureName, param }: { creatureName: string; param: str
   const place = useCreaturePlace();
   const sides = place === 'top' ? 'h-16 md:h-24' : 'h-12';
   const conversation = activeConversation(objects, param);
+  const conversationId = conversation?.id;
   const messages = conversation ? messagesOf(objects, conversation.id) : [];
   // Im Chat steht der Name des Wesens im Kopf, in einem Projekt dessen Titel.
   const project = conversation?.data.kind === 'project' ? conversation : null;
@@ -119,7 +138,7 @@ export function Chat({ creatureName, param }: { creatureName: string; param: str
     onScroll,
     followNextMessage,
     jumpToBottom,
-  } = useChatScroll(conversation?.id, messages[0]?.id, targetLoaded ? targetId : undefined);
+  } = useChatScroll(conversationId, messages[0]?.id, targetLoaded ? targetId : undefined);
   // Verweist der Link auf eine ältere Nachricht, etwa aus der Suche, kommt der Verlauf bis dorthin.
   const searchedId = conversation && !targetLoaded ? conversation.id : undefined;
   useEffect(() => {
@@ -148,13 +167,12 @@ export function Chat({ creatureName, param }: { creatureName: string; param: str
     if (param && status === 'online' && !conversation) navigate('chat');
   }, [param, status, conversation]);
 
-  const send = async (text: string) => {
-    const id = conversation?.id ?? (await run(newConversationAction));
-    if (!id) return undefined;
-    if (!conversation) navigate('chat', id);
-    followNextMessage();
-    return run(sendAction(id, text));
-  };
+  const send = useSend(conversationId, run, followNextMessage);
+  const choose = useCallback((text: string) => void send(text), [send]);
+  const retry = useCallback(
+    (messageId: string) => void attempt(() => client.request('chat.retry', { messageId })),
+    [attempt, client],
+  );
 
   return (
     <div className="isolate flex h-full min-h-0 flex-col bg-background">
@@ -287,12 +305,8 @@ export function Chat({ creatureName, param }: { creatureName: string; param: str
                         repeats={repeats}
                         creatureName={creatureName}
                         isLast={message.id === last?.id}
-                        onChoice={(text) => void send(text)}
-                        onRetry={() =>
-                          void attempt(() =>
-                            client.request('chat.retry', { messageId: message.id }),
-                          )
-                        }
+                        onChoice={choose}
+                        onRetry={retry}
                       />
                     </Fragment>
                   ))}

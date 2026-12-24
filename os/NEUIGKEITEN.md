@@ -1,2 +1,4 @@
 - **Schneller wieder verbunden:** Kommst du in die App oder in den Browser zurück, verbindet sich Jarv-OS sofort neu, statt auf den nächsten Versuch zu warten. Ein Verbindungsaufbau, der stecken bleibt, beginnt von selbst neu.
-- **Fehler melden:** Unter Einstellungen → Fehler melden wird aus deiner Beschreibung ein fertiger Bericht für GitHub, auf Wunsch mit Debug-Daten. Du siehst vorher alles und schickst ihn selbst ab.
+- **Fehler melden:** Unter Einstellungen → Fehler melden schickst du einen Bericht direkt ans Projekt, auf Wunsch mit Debug-Daten und einer Kontaktmöglichkeit.
+- **Flüssiger:** Während Jarv schreibt, braucht die Oberfläche in langen Gesprächen nur noch etwa ein Drittel der Rechenzeit. Auch der Wechsel zwischen den Bereichen geht schneller.
+- **Neuer Bildschirm bei der Arbeit:** größer, gebogen und schwarz durchscheinend, mit einem sanften Schein auf dem Gesicht.

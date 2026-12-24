@@ -162,6 +162,7 @@ try {
       limited = false,
       deviceChecks = 0,
       systemRequest,
+      report,
       accepted,
       summaryCalls = 0,
       onboarded = true,
@@ -191,6 +192,7 @@ try {
         }
         if (method === 'chat.insert') inserted = true;
         if (method === 'system.update') systemRequest = params.request;
+        if (method === 'report.send') report = params;
         if (method === 'migration.review') accepted = params;
         if (method === 'history.summarize') {
           assert.deepEqual(params, { query: 'Testnachricht 5', language: 'de' });
@@ -226,6 +228,7 @@ try {
               remainingSeconds: 130,
               checkedAt: null,
             },
+            'report.send': { url: 'https://github.com/NikGro/jarv-os/issues/1' },
             'remote.status': { state: 'online', link: 'jarvos://pair?k=test&d=test' },
             'account.provider.start':
               params?.provider === 'chatgpt'
@@ -454,12 +457,12 @@ try {
       }
       if (route === 'settings/report') {
         await p.getByLabel('Was ist passiert?').fill('Chat lädt nicht');
-        const link = p.getByRole('link', { name: 'Weiter zu GitHub' });
-        const body = async () =>
-          new URL(await link.getAttribute('href')).searchParams.get('body') ?? '';
-        assert.match(await body(), /^Chat lädt nicht[^]*Verbindung: online/);
-        await p.getByRole('switch', { name: 'Debug-Daten mitsenden' }).click();
-        assert.equal(await body(), 'Chat lädt nicht');
+        await p.getByLabel('Kontakt (optional)').fill('a@example.org');
+        await p.getByRole('button', { name: 'Bericht senden' }).click();
+        await p.getByText('Dein Bericht ist angekommen').waitFor();
+        const { text, contact, debug } = report;
+        assert.deepEqual([text, contact], ['Chat lädt nicht', 'a@example.org']);
+        assert.match(debug, /^Jarv-OS: [^]*Verbindung: online/);
       }
       if (route === 'settings/updates') {
         await p.getByText('Neuigkeiten der Testversion').waitFor();

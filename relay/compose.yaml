@@ -17,6 +17,9 @@ services:
       - /tmp:size=64m,mode=1777
     ports:
       - '127.0.0.1:${JARVOS_RELAY_PORT:-8041}:8080'
+    volumes:
+      # GitHub-Zugang für Fehlerberichte und die Kontakte der Meldenden (siehe README.md).
+      - ${JARVOS_RELAY_REPORTS:-./berichte}:/reports
 
   caddy:
     profiles: [caddy]

@@ -12,6 +12,7 @@ import { authenticate } from './auth.js';
 import type { Emitter } from './emitter.js';
 import { LimitError } from './knowledge.js';
 import { SkillsError } from './skills.js';
+import { ReportError } from './reports.js';
 import { RpcError, type RpcHandler } from './rpc.js';
 import { ConnectorError } from './connectors/http.js';
 import { ActionError, type Store } from './store.js';
@@ -39,6 +40,7 @@ export interface GatewayOptions {
 const userErrors = [
   ActionError,
   RpcError,
+  ReportError,
   LimitError,
   SkillsError,
   AccountError,

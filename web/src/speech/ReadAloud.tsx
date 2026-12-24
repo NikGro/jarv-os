@@ -1,25 +1,23 @@
 import type { JarvObject } from '@jarvos/schema';
-import { objectsOfKind } from '@jarvos/sdk';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { Loader2, Pause, Play, Square, Volume2 } from 'lucide-react';
 import { ErrorNote } from '@/components/error-note';
 import { IconButton } from '@/components/icon-button';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/i18n';
-import { useJarvState } from '@/jarv';
+import { useSingle } from '@/jarv';
 import { useSettings } from '@/settings';
 import { SPEECH_RATES, speaker, type SpeakOptions, type Speaking } from '@/speech/speaker';
 
 /** Wie vorgelesen wird: wer spricht, in welcher Sprache und mit der Stimme des Wesens. */
 export function useSpeakOptions(): SpeakOptions & { autoRead: boolean } {
   const { locale } = useI18n();
-  const { objects } = useJarvState();
   const speech = useSettings()?.data.speech;
   return {
     engine: speech?.engine ?? 'local',
     autoRead: speech?.autoRead ?? false,
     locale,
-    voice: objectsOfKind(objects, 'creature')[0]?.data.voice,
+    voice: useSingle('creature')?.data.voice,
   };
 }
 

@@ -893,12 +893,16 @@
   "onboarding.done.app": "Jarv-OS gibt es auch als App. Installiere sie zuerst; der Link koppelt sie dann mit deinem Gerät.",
   "app.pair.phone": "Öffne den Link in der App, oder kopiere ihn und füge ihn dort ein. Danach meldest du dich in der App einmal an wie im Browser.",
   "settings.section.report": "Fehler melden",
-  "report.hint": "Dein Bericht öffnet sich auf GitHub und ist dort öffentlich. Du siehst ihn vorher und schickst ihn selbst ab; dafür brauchst du ein GitHub-Konto.",
+  "report.hint": "Dein Bericht geht ans Projekt und erscheint dort öffentlich auf GitHub. Deine Kontaktmöglichkeit bleibt privat.",
   "report.text": "Was ist passiert?",
   "report.placeholder": "Was wolltest du tun, und was geschah stattdessen?",
   "report.debug": "Debug-Daten mitsenden",
   "report.debug.hint": "Versionen, Browser und Protokoll dieser Oberfläche, keine Gespräche",
   "report.debug.hint.app": "Versionen und Protokolle von Oberfläche und App, keine Gespräche",
   "report.preview": "Debug-Daten ansehen",
-  "report.send": "Weiter zu GitHub"
+  "report.send": "Bericht senden",
+  "report.contact": "Kontakt (optional)",
+  "report.contact.hint": "Für Rückfragen, etwa eine E-Mail-Adresse. Sie wird nicht veröffentlicht.",
+  "report.sent": "Danke! Dein Bericht ist angekommen.",
+  "report.open": "Bericht ansehen"
 }

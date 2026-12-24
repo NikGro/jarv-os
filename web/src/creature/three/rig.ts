@@ -1,9 +1,11 @@
 import {
+  AdditiveBlending,
   Color,
   Group,
   Mesh,
   MeshPhysicalMaterial,
   MeshStandardMaterial,
+  PlaneGeometry,
   SphereGeometry,
   Sprite,
   SpriteMaterial,
@@ -23,6 +25,7 @@ import {
   codeTexture,
   letterTexture,
   starTexture,
+  glowTexture,
   screenTexture,
 } from '@/creature/three/sprites';
 import { FACE_FUR, placeFacing, Surface, textures } from '@/creature/three/surface';
@@ -37,8 +40,8 @@ export interface Rig {
   gaze: Group;
   eyes: Group[];
   loadingEyes: Object3D[];
-  /** Durchscheinender Bildschirm vor den Augen; über ihn läuft Code. */
-  workScreen: { group: Group; frame: Sprite; code: Sprite };
+  /** Durchscheinender Bildschirm vor den Augen, über den Code läuft; sein Licht fällt aufs Gesicht. */
+  workScreen: { group: Group; glow: Sprite; frame: Sprite; code: Sprite };
   eyesClosed: Object3D;
   eyesHappy: Object3D;
   brows: Object3D;
@@ -76,6 +79,16 @@ function bodyGeometry(surface: Surface) {
   }
   geometry.computeVertexNormals();
   return geometry;
+}
+
+/** Eine Fläche, die durchhängt wie der gebogene Bildschirm: So folgen die Codezeilen seiner Kante. */
+function curvedPlane() {
+  const plane = new PlaneGeometry(1, 1, 24);
+  const position = plane.getAttribute('position');
+  for (let i = 0; i < position.count; i++) {
+    position.setY(i, position.getY(i) + 0.42 * position.getX(i) ** 2);
+  }
+  return plane;
 }
 
 /** Baut das Wesen nach seinem Aussehen: Körper mit Fell, Augen, Zubehör, Begleitzeichen. */
@@ -130,11 +143,16 @@ export function createRig(look: RigLook = defaultLook): Rig {
   };
   const workScreen = {
     group: new Group(),
-    frame: screenPart(screenTexture(), [2.1, 0.64], 1),
-    code: screenPart(codeTexture(), [1.6, 0.36], 2),
+    glow: screenPart(glowTexture(), [2, 1.3], 0),
+    frame: screenPart(screenTexture(), [2.45, 1.2], 1),
+    code: screenPart(codeTexture(), [1.9, 0.75], 2),
   };
-  workScreen.group.position.set(0, face.y - 0.54, 1.2);
-  workScreen.group.add(workScreen.frame, workScreen.code);
+  workScreen.glow.material.blending = AdditiveBlending;
+  workScreen.glow.position.y = 0.42;
+  workScreen.code.geometry = curvedPlane();
+  workScreen.code.position.y = -0.04;
+  workScreen.group.position.set(0, face.y - 0.2, 1.2);
+  workScreen.group.add(workScreen.glow, workScreen.frame, workScreen.code);
   body.add(workScreen.group);
   const pair = (points: (x: number, y: number, side: number) => [number, number][]) => {
     const group = new Group();

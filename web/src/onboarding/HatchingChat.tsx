@@ -79,9 +79,7 @@ export function HatchingChat({ name }: { name: string }) {
             creatureName={name}
             isLast={message.id === last?.id}
             onChoice={(text) => void send(text)}
-            onRetry={() =>
-              void attempt(() => client.request('chat.retry', { messageId: message.id }))
-            }
+            onRetry={(messageId) => void attempt(() => client.request('chat.retry', { messageId }))}
           />
         ))}
         {conversationId && <OpenRequests conversationId={conversationId} creatureName={name} />}

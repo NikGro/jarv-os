@@ -8,7 +8,7 @@ import { Field } from '@/components/field';
 import { ErrorNote } from '@/components/error-note';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { useI18n } from '@/i18n';
-import { useJarvState } from '@/jarv';
+import { useConnectionStatus } from '@/jarv';
 import { useAction } from '@/useAction';
 
 /** Verbinden mit ChatGPT oder Gemini: per Anmeldung oder mit einem API-Schlüssel. */
@@ -25,7 +25,7 @@ export function ProviderForm({ provider }: { provider: ApiConfig['provider'] }) 
   const redirect = location.origin + '/connect/gemini';
   const secure =
     location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname);
-  const { status } = useJarvState();
+  const status = useConnectionStatus();
   const checking = useRef(false);
   // Nur die Seite, die die Anmeldung begonnen hat, kann sie abschließen. Im Hintergrund ruht die
   // Abfrage und läuft weiter, sobald die Person von OpenAI zurückkommt.

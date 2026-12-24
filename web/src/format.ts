@@ -12,16 +12,22 @@ export function daysFromToday(date: string, today: Date = new Date()): number {
   return Math.round((target - now) / 86_400_000);
 }
 
+const formatters = new Map<string, Intl.DateTimeFormat>();
+
+/** Ein `Intl.DateTimeFormat` anzulegen ist teuer, deshalb gibt es je Sprache und Form nur eines. */
+function format(iso: string, locale: string, options: Intl.DateTimeFormatOptions): string {
+  const key = locale + JSON.stringify(options);
+  let formatter = formatters.get(key);
+  if (!formatter) formatters.set(key, (formatter = new Intl.DateTimeFormat(locale, options)));
+  return formatter.format(new Date(iso));
+}
+
 export function formatTime(iso: string, locale: string): string {
-  return new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(
-    new Date(iso),
-  );
+  return format(iso, locale, { hour: '2-digit', minute: '2-digit' });
 }
 
 export function formatDateTime(iso: string, locale: string): string {
-  return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(
-    new Date(iso),
-  );
+  return format(iso, locale, { dateStyle: 'medium', timeStyle: 'short' });
 }
 
 /** „Heute“, „Gestern“ oder ein Datum, für Trenner in Chat und Journal. */
@@ -30,9 +36,7 @@ export function formatDay(iso: string, locale: string, now: Date = new Date()): 
   if (days >= -1) {
     return new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(days, 'day');
   }
-  return new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long' }).format(
-    new Date(iso),
-  );
+  return format(iso, locale, { weekday: 'long', day: 'numeric', month: 'long' });
 }
 
 /** Gruppiert Einträge nach Kalendertag, in der gegebenen Reihenfolge. */
