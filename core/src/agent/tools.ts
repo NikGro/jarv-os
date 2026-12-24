@@ -23,6 +23,7 @@ import type { Knowledge } from '../knowledge.js';
 import type { Skills } from '../skills.js';
 import type { Store } from '../store.js';
 import { approve } from './approve.js';
+import { excerpt, OffsetInput } from './excerpt.js';
 import { defineTool, type AgentTool, type RunContext } from './provider.js';
 
 /** Der Ablauf, den jeder Auslöser startet, wenn er anschlägt. */
@@ -435,19 +436,20 @@ export function createTools({
       defineTool({
         name: 'read_skill',
         description:
-          'Read one of your skills: the full instructions, plus a list of extra files. Pass file to read one of those files instead (templates, scripts, references). Read the matching skill before you start a task its description covers.',
+          'Read one of your skills: the full instructions, plus a list of extra files. Pass file to read one of those instead. Read the matching skill before you start a task its description covers.',
         input: {
           name: SkillName,
           file: z
             .string()
             .optional()
             .describe('An extra file of the skill, e.g. "scripts/fill.py"'),
+          offset: OffsetInput,
         },
-        run: ({ name, file }) => {
-          if (file) return skills.readFile(name, file);
+        run: ({ name, file, offset }) => {
+          if (file) return excerpt(skills.readFile(name, file), offset);
           const { description, body, files } = skills.read(name);
           const extra = files.length > 0 ? `\n\nExtra files: ${files.join(', ')}` : '';
-          return `# ${name}\n${description}\n\n${body}${extra}`;
+          return excerpt(`# ${name}\n${description}\n\n${body}${extra}`, offset);
         },
       }),
       defineTool({

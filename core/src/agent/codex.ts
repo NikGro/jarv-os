@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { z } from 'zod';
 import type { Tokens, UsageWindow } from '@jarvos/schema';
+import { fitResult } from './excerpt.js';
 import type { AgentOutput, Insertions } from './provider.js';
 
 interface Packet {
@@ -293,7 +294,7 @@ export class Codex {
           this.#send({
             id,
             result: {
-              contentItems: [{ type: 'inputText', text: result.text.slice(0, 32000) }],
+              contentItems: [{ type: 'inputText', text: fitResult(result.text) }],
               success: result.ok,
             },
           });

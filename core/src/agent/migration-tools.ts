@@ -14,6 +14,7 @@ import { pillars, type Knowledge } from '../knowledge.js';
 import { ROUND_LENGTH, type MoveFile } from '../move-files.js';
 import type { MoveMerge, MoveRound } from '../moves.js';
 import type { Skills } from '../skills.js';
+import { excerpt, OffsetInput } from './excerpt.js';
 import { defineTool, type AgentTool } from './provider.js';
 import { RUN } from './tools.js';
 
@@ -201,8 +202,8 @@ export function createMigrationTools(
     defineTool({
       name: 'read_skill',
       description: 'Read a skill that already exists in Jarv-OS.',
-      input: { name: SkillName },
-      run: ({ name }) => skillVersion(skills, name) || 'No such skill',
+      input: { name: SkillName, offset: OffsetInput },
+      run: ({ name, offset }) => excerpt(skillVersion(skills, name) || 'No such skill', offset),
     }),
     defineTool({
       name: 'propose_skill',

@@ -6,6 +6,7 @@ import type { Store } from '../store.js';
 import type { Vault } from '../vault.js';
 import { installCommand, type Workspace } from '../workspace.js';
 import { approve } from './approve.js';
+import { excerpt, OffsetInput } from './excerpt.js';
 import { defineTool, type AgentTool } from './provider.js';
 import { resolveSecrets, SecretsInput } from './vault-tools.js';
 
@@ -117,14 +118,14 @@ export function createWorkspaceTools(
     }),
     defineTool({
       name: 'read_file',
-      description: 'Read a text file from your workspace home (up to 1 MB).',
-      input: { path: z.string().describe('Relative to your home') },
-      run: async ({ path }) => {
+      description: 'Read a text file from your workspace home (up to 1 MB), long ones in parts.',
+      input: { path: z.string().describe('Relative to your home'), offset: OffsetInput },
+      run: async ({ path, offset }) => {
         const file = await workspace.read(path);
         if (file.binary) return `${path} is a binary file (${String(file.size)} bytes).`;
         if (file.tooLarge)
           return `${path} is too large (${String(file.size)} bytes); use run_command.`;
-        return file.content ?? '';
+        return excerpt(file.content ?? '', offset);
       },
     }),
     defineTool({

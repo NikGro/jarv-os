@@ -11,6 +11,7 @@ import {
 import { DEFAULT_MODELS, type ModelChoice, type UsageWindow } from '@jarvos/schema';
 import type { Meter, Totals } from '../consumption.js';
 import { TOKEN_ENV, type Credentials, type Verdict } from '../account.js';
+import { fitResult } from './excerpt.js';
 import {
   withSituation,
   type AgentOutput,
@@ -226,7 +227,7 @@ function toSdkTool(agentTool: AgentTool, context: RunContext) {
   return tool(agentTool.name, agentTool.description, agentTool.input, async (args) => {
     try {
       context.signal.throwIfAborted();
-      const text = await agentTool.run(args, context);
+      const text = fitResult(await agentTool.run(args, context));
       return { content: [{ type: 'text' as const, text }] };
     } catch (error) {
       const text = error instanceof Error ? error.message : String(error);

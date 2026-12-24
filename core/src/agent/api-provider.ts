@@ -6,6 +6,7 @@ import type { ClaudeAccount } from '../account.js';
 import type { Meter } from '../consumption.js';
 import type { Store } from '../store.js';
 import { readJson, writeJson, Sealer, type Sealed } from '../sealed.js';
+import { fitResult } from './excerpt.js';
 import {
   withSituation,
   type AgentTool,
@@ -418,7 +419,7 @@ export class Providers implements AgentProvider {
           if (!tool.silent) yield { type: 'tool', name };
           const { ok, text } = await execute(tool, args);
           if (!tool.silent) yield { type: 'tool_result', ok };
-          messages.push({ role: 'tool', tool_call_id: call.id, content: text.slice(0, 32000) });
+          messages.push({ role: 'tool', tool_call_id: call.id, content: fitResult(text) });
         }
         insert();
       }

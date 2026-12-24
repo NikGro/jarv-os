@@ -2,3 +2,4 @@
 - **Fehler melden:** Unter Einstellungen → Fehler melden schickst du einen Bericht direkt ans Projekt, auf Wunsch mit Debug-Daten und einer Kontaktmöglichkeit.
 - **Flüssiger:** Während Jarv schreibt, braucht die Oberfläche in langen Gesprächen nur noch etwa ein Drittel der Rechenzeit. Auch der Wechsel zwischen den Bereichen geht schneller.
 - **Neuer Bildschirm bei der Arbeit:** größer, gebogen und schwarz durchscheinend, mit einem sanften Schein auf dem Gesicht.
+- **Lange Texte vollständig:** Große Dateien, Skills und Ausgaben liest Jarv in Abschnitten, statt nur den Anfang zu sehen.
