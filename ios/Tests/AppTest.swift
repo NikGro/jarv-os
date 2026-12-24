@@ -18,6 +18,7 @@ final class AppTest: XCTestCase {
     }
 
     func testApp() throws {
+        keepKeyboard()
         app.launchArguments = ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE"]
         app.launch()
         let link = try XCTUnwrap(environment["JARVOS_LINK"])
@@ -62,6 +63,18 @@ final class AppTest: XCTestCase {
         XCTAssert(field.waitForExistence(timeout: Self.patience))
         if app.keyboards.firstMatch.exists { checkField(field) }
         shoot("zurueck")
+    }
+
+    /// Was der Test tippt, hält iOS für eine angeschlossene Tastatur und blendet die auf dem
+    /// Bildschirm manchmal von selbst aus. Eine öffentliche Einstellung dafür gibt es nicht; Appium
+    /// schaltet es genauso ab.
+    private func keepKeyboard() {
+        let type: AnyObject? = NSClassFromString("UIKeyboardImpl")
+        let keyboard = type?.perform(NSSelectorFromString("sharedInstance"))?.takeUnretainedValue() as? NSObject
+        guard let keyboard, keyboard.responds(to: NSSelectorFromString("setAutomaticMinimizationEnabled:")) else {
+            return XCTFail("iOS kennt die Einstellung der Tastatur nicht mehr")
+        }
+        keyboard.setValue(false, forKey: "automaticMinimizationEnabled")
     }
 
     private func pair(_ link: String) {
