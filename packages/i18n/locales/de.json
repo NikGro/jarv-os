@@ -891,5 +891,14 @@
   "migration.promptSecrets": "Ausgenommen sind Passwörter, Schlüssel und Tokens. Schick davon keine Werte, sondern nur eine Liste, wofür es welche gab; ich trage sie selbst neu ein. Steht so ein Wert in einem Skript oder einer Konfiguration, ersetze nur ihn durch eine benannte Umgebungsvariable wie GITHUB_TOKEN und lass alles andere unverändert.",
   "migration.promptSafety": "So ist die Übergabe geschützt: Das Ziel ist mein eigenes Gerät. Die Verbindung ist mit TLS verschlüsselt, das Einmalpasswort gilt für eine einzige Anmeldung. Der Zugang schließt nach dem Abschluss, spätestens nach 24 Stunden; Unvollständiges wird dann gelöscht. Ein Projekt-Server reicht die Daten an mein Gerät durch. Er speichert sie nicht, könnte sie dabei aber lesen. Kannst oder willst du etwas nicht übergeben, lass es weg und sag mir, was und warum.",
   "onboarding.done.app": "Jarv-OS gibt es auch als App. Installiere sie zuerst; der Link koppelt sie dann mit deinem Gerät.",
-  "app.pair.phone": "Öffne den Link in der App, oder kopiere ihn und füge ihn dort ein. Danach meldest du dich in der App einmal an wie im Browser."
+  "app.pair.phone": "Öffne den Link in der App, oder kopiere ihn und füge ihn dort ein. Danach meldest du dich in der App einmal an wie im Browser.",
+  "settings.section.report": "Fehler melden",
+  "report.hint": "Dein Bericht öffnet sich auf GitHub und ist dort öffentlich. Du siehst ihn vorher und schickst ihn selbst ab; dafür brauchst du ein GitHub-Konto.",
+  "report.text": "Was ist passiert?",
+  "report.placeholder": "Was wolltest du tun, und was geschah stattdessen?",
+  "report.debug": "Debug-Daten mitsenden",
+  "report.debug.hint": "Versionen, Browser und Protokoll dieser Oberfläche, keine Gespräche",
+  "report.debug.hint.app": "Versionen und Protokolle von Oberfläche und App, keine Gespräche",
+  "report.preview": "Debug-Daten ansehen",
+  "report.send": "Weiter zu GitHub"
 }

@@ -10,6 +10,7 @@ struct JarvApp: App {
 
     init() {
         // Gleich hier, denn eine angetippte Mitteilung kann die App erst starten.
+        Log.note("App gestartet")
         let model = AppModel()
         _model = StateObject(wrappedValue: model)
     }
@@ -71,6 +72,7 @@ final class AppModel: ObservableObject {
     func retry() { tunnel?.retry() }
 
     func enter() {
+        Log.note("App im Vordergrund")
         news.enter()
         tunnel?.wake(renewPort: paused)
         paused = false
@@ -78,6 +80,7 @@ final class AppModel: ObservableObject {
     }
 
     func leave() {
+        Log.note("App im Hintergrund")
         paused = true
         guard pairing != nil else { return }
         news.leave()
@@ -117,6 +120,7 @@ final class AppModel: ObservableObject {
         let tunnel = Tunnel(pairing: pairing) { [weak self] status in
             Task { @MainActor in
                 guard let self, self.page === page else { return }
+                if status != self.status { Log.note("Verbindung: \(status)") }
                 self.status = status
                 page.reachable = status == .ready
             }

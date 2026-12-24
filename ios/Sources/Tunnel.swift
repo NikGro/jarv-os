@@ -189,7 +189,7 @@ final class Tunnel {
         self.listener = listener
         listener.newConnectionHandler = { [weak self] in self?.accept($0) }
         listener.stateUpdateHandler = { [weak self, weak listener] state in
-            NSLog("Port der App: %@", String(describing: state))
+            Log.note("Port der App: \(state)")
             guard let self, self.listener === listener else { return }
             // Im Hintergrund nimmt iOS der App den Port weg, und nach dem Koppeln eines anderen
             // Geräts ist er noch kurz belegt.

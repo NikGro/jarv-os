@@ -5,6 +5,7 @@ import type { ThemePreference } from '@jarvos/theme';
 import {
   LoaderCircle,
   Brain,
+  Bug,
   Bell,
   ChevronRight,
   Clock,
@@ -57,6 +58,7 @@ import { VoiceSettings } from '@/speech/VoiceSettings';
 import { AppSettings } from '@/app/AppSettings';
 import { nativeApp } from '@/app/native';
 import { UpdateSettings } from '@/system/UpdateSettings';
+import { ReportSettings } from '@/report/ReportSettings';
 import { useThemePreference } from '@/theme';
 import { TimeSettings } from '@/time';
 import { useAction } from '@/useAction';
@@ -205,7 +207,7 @@ export function ModeSettings({
 }
 
 const personalSections = ['creature', 'appearance', 'notifications', 'speech', 'time'] as const;
-const systemSections = ['claude', 'access', 'vault', 'app', 'updates'] as const;
+const systemSections = ['claude', 'access', 'vault', 'app', 'updates', 'report'] as const;
 const advancedSections = [
   'approvals',
   'models',
@@ -233,6 +235,7 @@ const sectionIcons: Record<SettingsSection, LucideIcon> = {
   time: Clock,
   app: Smartphone,
   updates: PackageCheck,
+  report: Bug,
   migration: Truck,
   reset: Eraser,
   models: Workflow,
@@ -459,6 +462,7 @@ export function Settings({
         {active === 'time' && <TimeSettings />}
         {active === 'app' && <AppSettings />}
         {active === 'updates' && <UpdateSettings system={system} />}
+        {active === 'report' && <ReportSettings system={system} />}
         {active === 'reset' && <FactoryResetSettings />}
         {active === 'migration' && (
           <MigrationSettings creatureName={creature?.data.name ?? t('app.name')} />

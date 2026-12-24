@@ -891,5 +891,14 @@
   "migration.promptSecrets": "Passwords, keys and tokens are the exception. Do not send their values, only a list of what they were for; I will enter them again myself. If such a value is in a script or configuration, replace only that value with a named environment variable such as GITHUB_TOKEN and leave everything else unchanged.",
   "migration.promptSafety": "How the handover is protected: the destination is my own device. The connection is encrypted with TLS, and the one-time password works for a single sign-in. Access closes on completion, after 24 hours at the latest; incomplete transfers are deleted then. A project server passes the data on to my device. It does not store the data but could read it in transit. If you cannot or do not want to hand something over, leave it out and tell me what and why.",
   "onboarding.done.app": "Jarv-OS also comes as an app. Install it first; the link then pairs it with your device.",
-  "app.pair.phone": "Open the link in the app, or copy it and paste it there. Then sign in once in the app, just like in the browser."
+  "app.pair.phone": "Open the link in the app, or copy it and paste it there. Then sign in once in the app, just like in the browser.",
+  "settings.section.report": "Report a problem",
+  "report.hint": "Your report opens on GitHub and is public there. You see it first and submit it yourself; you need a GitHub account for that.",
+  "report.text": "What happened?",
+  "report.placeholder": "What did you want to do, and what happened instead?",
+  "report.debug": "Include debug data",
+  "report.debug.hint": "Versions, browser and this interface's log, no conversations",
+  "report.debug.hint.app": "Versions and the logs of the interface and the app, no conversations",
+  "report.preview": "View debug data",
+  "report.send": "Continue to GitHub"
 }

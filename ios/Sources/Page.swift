@@ -49,7 +49,7 @@ final class Page: NSObject, ObservableObject {
     }
 
     private func load() {
-        NSLog("Oberfläche lädt")
+        Log.note("Oberfläche lädt")
         var address = URLComponents(url: Tunnel.origin, resolvingAgainstBaseURL: false)!
         if !place.isEmpty { address.fragment = place }
         view.load(URLRequest(url: address.url!, timeoutInterval: 15))
@@ -64,7 +64,7 @@ final class Page: NSObject, ObservableObject {
             guard let self, self.attempt == current, self.reachable, !self.loaded else { return }
             let reached = self.view.estimatedProgress
             if reached > progress { return self.watch(current, progress: reached) }
-            NSLog("Oberfläche bleibt beim Laden stehen")
+            Log.note("Oberfläche bleibt beim Laden stehen")
             self.stuck()
         }
     }
@@ -187,6 +187,8 @@ private final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
         case "creature":
             CreaturePicture.save(body?["image"] as? String ?? "")
             replyHandler(nil, nil)
+        case "log":
+            replyHandler(Log.lines(), nil)
         case "notifications":
             let action = body?["action"] as? String
             Task { @MainActor in
@@ -251,7 +253,7 @@ extension Page: WKNavigationDelegate, WKUIDelegate {
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        NSLog("Oberfläche steht")
+        Log.note("Oberfläche steht")
         loaded = true
         tellKeyboard()
         goToPlace()
@@ -267,11 +269,14 @@ extension Page: WKNavigationDelegate, WKUIDelegate {
         let error = error as NSError
         // Kein Fehler: Eine neuere Navigation kam dazwischen, oder daraus wurde ein Download.
         if error.code == NSURLErrorCancelled || error.domain == "WebKitErrorDomain" { return }
-        NSLog("Oberfläche lädt nicht: %@", error)
+        Log.note("Oberfläche lädt nicht: \(Log.name(error))")
         stuck()
     }
 
-    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { lost() }
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        Log.note("iOS hat die Oberfläche beendet")
+        lost()
+    }
 }
 
 /// Dateien herunterladen und teilen.

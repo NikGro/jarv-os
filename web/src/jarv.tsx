@@ -16,6 +16,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from 'react';
+import { startLog } from '@/report/log';
 
 const JarvContext = createContext<JarvClient | null>(null);
 
@@ -25,6 +26,7 @@ function syncUrl(): string {
 }
 
 const client = new JarvClient(syncUrl());
+startLog(client);
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) client.wake();
 });

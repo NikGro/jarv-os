@@ -379,6 +379,7 @@ try {
       'settings/migration',
       'settings/app',
       'settings/updates',
+      'settings/report',
       'settings/creature',
     ]) {
       console.log(width, route);
@@ -450,6 +451,15 @@ try {
         await p.getByText('Das kann bis zu 15 Minuten dauern.').waitFor();
         migration = review;
         await p.getByText('Noch offen').waitFor();
+      }
+      if (route === 'settings/report') {
+        await p.getByLabel('Was ist passiert?').fill('Chat lädt nicht');
+        const link = p.getByRole('link', { name: 'Weiter zu GitHub' });
+        const body = async () =>
+          new URL(await link.getAttribute('href')).searchParams.get('body') ?? '';
+        assert.match(await body(), /^Chat lädt nicht[^]*Verbindung: online/);
+        await p.getByRole('switch', { name: 'Debug-Daten mitsenden' }).click();
+        assert.equal(await body(), 'Chat lädt nicht');
       }
       if (route === 'settings/updates') {
         await p.getByText('Neuigkeiten der Testversion').waitFor();

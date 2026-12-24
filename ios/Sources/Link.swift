@@ -74,7 +74,7 @@ final class Link {
     }
 
     private func close(because error: Error) {
-        if !closed { NSLog("Verbindung zum Gerät beendet: %@", String(describing: error)) }
+        if !closed { Log.note("Verbindung zum Gerät beendet: \(Log.name(error))") }
         close()
     }
 

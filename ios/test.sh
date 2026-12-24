@@ -9,6 +9,7 @@ export JARVOS_RELAY_HOST=127.0.0.1 JARVOS_RELAY_PORT=8941 JARVOS_RELAY_URL=http:
 
 swiftc -swift-version 5 -parse-as-library -o "$work/test" \
   ios/Sources/Pairing.swift ios/Sources/Session.swift ios/Sources/Link.swift \
+  ios/Sources/Log.swift \
   ios/Sources/Tunnel.swift ios/Tests/TunnelTest.swift
 
 (cd relay && exec node --import tsx src/main.ts) & relay=$!

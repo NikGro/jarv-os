@@ -1,1 +1,2 @@
 - **Schneller wieder verbunden:** Kommst du in die App oder in den Browser zurück, verbindet sich Jarv-OS sofort neu, statt auf den nächsten Versuch zu warten. Ein Verbindungsaufbau, der stecken bleibt, beginnt von selbst neu.
+- **Fehler melden:** Unter Einstellungen → Fehler melden wird aus deiner Beschreibung ein fertiger Bericht für GitHub, auf Wunsch mit Debug-Daten. Du siehst vorher alles und schickst ihn selbst ab.
