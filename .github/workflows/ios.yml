@@ -37,7 +37,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ios.yml/runs?head_sha=$GITHUB_SHA&event=push&status=success" \
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ios.yml/runs?head_sha=$GITHUB_SHA&status=success" \
             -q '[.workflow_runs[] | select(.head_branch != "main")][0].id // empty')
           echo "run=$run" >> "$GITHUB_OUTPUT"
 

@@ -48,6 +48,7 @@ final class AppTest: XCTestCase {
 
         let field = app.webViews.textViews.firstMatch
         XCTAssert(field.waitForExistence(timeout: Self.patience))
+        settle(field)
         shoot("chat")
         field.tap()
         checkField(field)
@@ -71,6 +72,16 @@ final class AppTest: XCTestCase {
         XCTAssert(input.waitForExistence(timeout: Self.patience))
         input.tap()
         input.typeText(link + "\n")
+    }
+
+    /// Wartet, bis das Feld stillsteht: Gleitet der Chat noch herein, geht ein Tippen daneben.
+    private func settle(_ element: XCUIElement) {
+        let end = Date(timeIntervalSinceNow: Self.patience)
+        var before = CGRect.null
+        while element.frame != before, Date() < end {
+            before = element.frame
+            Thread.sleep(forTimeInterval: 2)
+        }
     }
 
     /// Das Feld steht direkt über der Tastatur, ohne Leiste dazwischen.
