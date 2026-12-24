@@ -82,6 +82,13 @@ function withNotes(prompt: string, notes: readonly string[]): string {
   return `${prompt}\n\n[Notes from the sync watcher about your last run, not written by the user. Correct it if you chose the way yourself, tell the person briefly if they asked for it, or ignore it if they already said it is fine.]\n${list}`;
 }
 
+/** Sagt dem Agenten nach einem Neustart, wie weit seine unterbrochene Antwort war. */
+function withInterruption(prompt: string, { text, tools }: Message['data']): string {
+  const used = tools.length ? `\nTools you had called: ${tools.join(', ')}` : '';
+  const written = text.trim() ? `\nWhat you had written:\n${text.trim()}` : '';
+  return `${prompt}\n\n[Jarv-OS restarted while you were answering this; not written by the user. Continue your reply: the user still sees what you had written, so don't repeat it. Some actions may already be done, so check before doing them again, and never restart again for this.]${used}${written}`;
+}
+
 type Message = JarvObject<'message'>;
 type Waiting = JarvObject<'waiting_message'>;
 type Conversation = JarvObject<'conversation'>;
@@ -90,6 +97,8 @@ type Conversation = JarvObject<'conversation'>;
 interface Request {
   messages: Message[];
   retry: boolean;
+  /** Die Antwort, die ein Neustart unterbrochen hat; sie wird fortgesetzt. */
+  interrupted?: Message;
 }
 
 /** Ein laufender Lauf, von außen gesehen. */
@@ -129,13 +138,6 @@ export class ChatService {
       notes: () => [],
       ...options,
     };
-    for (const reply of options.store.byKind('message')) {
-      if (reply.data.role === 'agent' && reply.data.status === 'streaming')
-        options.store.dispatch(
-          { type: 'object.update', id: reply.id, changes: { status: 'stopped', phase: null } },
-          'system',
-        );
-    }
     this.#unsubscribe = this.#options.store.subscribe(({ event }) => {
       if (event.type === 'object.deleted') {
         this.stop(event.id);
@@ -159,6 +161,8 @@ export class ChatService {
       if (message.data.role === 'user') this.#nameConversation(message);
       this.#enqueue({ messages: [message], retry: false });
     });
+    for (const reply of options.store.byKind('message'))
+      if (reply.data.role === 'agent' && reply.data.status === 'streaming') this.#resume(reply);
     for (const message of options.store.pendingEventMessages())
       this.#enqueue({ messages: [message], retry: false });
     // Was vor einem Neustart wartete, geht jetzt auf den Weg.
@@ -216,18 +220,34 @@ export class ChatService {
       throw new ActionError(`Keine Antwort des Agenten: ${messageId}`);
     }
     if (reply.data.status === 'streaming') throw new ActionError('Die Antwort läuft noch');
+    const messages = this.#answered(reply);
+    if (!messages.length) throw new ActionError('Keine Nachricht zum Wiederholen gefunden');
+    store.dispatch({ type: 'object.delete', id: reply.id }, 'user');
+    this.#enqueue({ messages, retry: true });
+  }
+
+  /**
+   * Setzt eine Antwort fort, die ein Neustart unterbrochen hat. Unterbricht sie noch einer, bleibt
+   * sie gestoppt: Sonst könnte ein Lauf, der das Gerät neu startet, das endlos wiederholen.
+   */
+  #resume(reply: Message): void {
+    const messages = reply.data.resumed ? [] : this.#answered(reply);
+    const changes = messages.length
+      ? { resumed: true, phase: 'thinking' }
+      : { status: 'stopped', phase: null };
+    const { store } = this.#options;
+    store.dispatch({ type: 'object.update', id: reply.id, changes }, 'system');
+    if (messages.length) this.#enqueue({ messages, retry: false, interrupted: reply });
+  }
+
+  /** Worauf eine Antwort antwortet: ein Ereignis oder alles, was die Person davor schrieb. */
+  #answered(reply: Message): Message[] {
     const earlier = this.#messages(reply.data.conversationId).filter(
       (m) => m.id !== reply.id && m.createdAt <= reply.createdAt,
     );
     const last = earlier.findLastIndex((m) => m.data.role !== 'agent');
     const start = earlier.findLastIndex((m, i) => i < last && m.data.role !== 'user') + 1;
-    const messages = earlier.slice(
-      earlier[last]?.data.role === 'user' ? start : Math.max(last, 0),
-      last + 1,
-    );
-    if (!messages.length) throw new ActionError('Keine Nachricht zum Wiederholen gefunden');
-    store.dispatch({ type: 'object.delete', id: reply.id }, 'user');
-    this.#enqueue({ messages, retry: true });
+    return earlier.slice(earlier[last]?.data.role === 'user' ? start : Math.max(last, 0), last + 1);
   }
 
   /** Wartet, bis alle angefangenen Läufe fertig sind. */
@@ -288,7 +308,8 @@ export class ChatService {
   async #workOff(conversationId: string, queue: Request[]): Promise<void> {
     try {
       while (!this.#closed.signal.aborted) {
-        const messages = this.#deliver(this.#waiting(conversationId));
+        // Eine unterbrochene Antwort geht vor; was danach geschrieben wurde, wartet auf sie.
+        const messages = queue[0]?.interrupted ? [] : this.#deliver(this.#waiting(conversationId));
         const request = messages.length ? { messages, retry: false } : queue.shift();
         if (!request) return;
         await this.#respond(conversationId, request);
@@ -316,7 +337,7 @@ export class ChatService {
     });
   }
 
-  async #respond(conversationId: string, { messages, retry }: Request): Promise<void> {
+  async #respond(conversationId: string, { messages, retry, interrupted }: Request): Promise<void> {
     const { store, knowledge, skills, jobs, provider, tools, conflicts } = this.#options;
     const { flushIntervalMs, now, timeZone } = this.#options;
     const conversation = store.get(conversationId) as Conversation | undefined;
@@ -325,7 +346,11 @@ export class ChatService {
     const { event } = message.data;
 
     const abort = new AbortController();
-    const queuedEvent = !retry && message.data.role === 'event';
+    const queuedEvent = !retry && !interrupted && message.data.role === 'event';
+    const follow = (id: string): LiveReply | null => {
+      const reply = store.get(id) as Message | undefined;
+      return reply ? new LiveReply(reply, store, abort.signal, flushIntervalMs) : null;
+    };
     const open = (phase: ReplyPhase, requestId?: string): LiveReply | null => {
       const action = {
         type: 'object.create',
@@ -335,14 +360,17 @@ export class ChatService {
       const created = requestId
         ? store.dispatch(action, 'agent', { requestId })
         : store.dispatch(action, 'agent');
-      return created && new LiveReply(created.id, store, abort.signal, flushIntervalMs, phase);
+      return created && follow(created.id);
     };
-    const first = open('thinking', queuedEvent ? message.id : undefined);
+    const first = interrupted
+      ? follow(interrupted.id)
+      : open('thinking', queuedEvent ? message.id : undefined);
     if (!first) return;
     /** Die Antwort, an der gerade geschrieben wird; eine eingeschobene Nachricht beginnt eine neue. */
     let live = first;
 
     const onClose = () => {
+      live.suspend();
       abort.abort();
     };
     this.#closed.signal.addEventListener('abort', onClose);
@@ -411,8 +439,9 @@ export class ChatService {
         ? undefined
         : store.byKind('conversation').find(({ data }) => data.kind === 'main');
       const mainContext = mainChatExcerpt(store, mainConversation);
+      const prompt = withNotes(messages.map(promptFor).join('\n\n'), notes);
       for await (const output of provider.run({
-        prompt: withNotes(messages.map(promptFor).join('\n\n'), notes),
+        prompt: interrupted ? withInterruption(prompt, interrupted.data) : prompt,
         systemPrompt: buildSystemPrompt({
           agentName,
           knowledge,
@@ -513,7 +542,7 @@ export class ChatService {
             return;
         }
       }
-      // Lauf endete ohne Abschluss: gestoppt, oder der Core wird beendet.
+      // Der Lauf endete ohne Abschluss, zum Beispiel weil ihn die Person gestoppt hat.
       live.finish({ status: 'error', error: 'failed' });
     } catch (error) {
       if (!abort.signal.aborted) console.error('Agent-Lauf abgebrochen', error);

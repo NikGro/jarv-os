@@ -1,4 +1,4 @@
-import type { ObjectData, ReplyPhase } from '@jarvos/schema';
+import type { JarvObject, ObjectData, ReplyPhase } from '@jarvos/schema';
 import type { Store } from '../store.js';
 
 type Reply = Pick<
@@ -8,36 +8,33 @@ type Reply = Pick<
 type ReplyChanges = Partial<Pick<ObjectData<'message'>, 'status' | 'error'>>;
 
 /**
- * Eine Antwort, die gerade entsteht. Sie sammelt, was der Agent liefert, und speichert es
+ * Eine Antwort, die gerade entsteht oder nach einem Neustart weitergeht. Sie sammelt, was der Agent liefert, und speichert es
  * höchstens alle `flushIntervalMs`.
  */
 export class LiveReply {
+  readonly id: string;
   readonly reply: Reply;
   /** Wo der Text seit dem letzten Werkzeug beginnt. */
-  #latest = 0;
+  #latest: number;
   /** Jarv-OS hat selbst etwas in die Antwort geschrieben; sie muss stehen bleiben. */
   noticed = false;
   /** Der nächste Text gehört in einen neuen Absatz. */
-  #separate = false;
+  #separate: boolean;
   #finished = false;
   #lastFlush = 0;
   #pending: ReturnType<typeof setTimeout> | undefined;
 
   constructor(
-    readonly id: string,
+    { id, data }: JarvObject<'message'>,
     private readonly store: Store,
     private readonly signal: AbortSignal,
     private readonly flushIntervalMs: number,
-    phase: ReplyPhase,
   ) {
-    this.reply = {
-      text: '',
-      tools: [],
-      attachments: [],
-      choices: [],
-      gestures: [],
-      phase,
-    };
+    const { text, tools, attachments, choices, gestures, phase } = data;
+    this.id = id;
+    this.reply = structuredClone({ text, tools, attachments, choices, gestures, phase });
+    this.#latest = text.length;
+    this.#separate = text.length > 0;
   }
 
   get empty(): boolean {
@@ -110,6 +107,12 @@ export class LiveReply {
     if (this.#finished) return;
     this.reply.phase = null;
     this.flush(this.signal.aborted ? { status: 'stopped' } : changes);
+    this.cancel();
+  }
+
+  /** Der Core endet: Der Stand bleibt als laufend stehen, damit es nach dem Neustart weitergeht. */
+  suspend(): void {
+    this.flush();
     this.cancel();
   }
 

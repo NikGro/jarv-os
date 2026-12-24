@@ -23,6 +23,7 @@ function message(id: string, at: string, announce: boolean): JarvObject<'message
       gestures: [],
       announce,
       learned: [],
+      resumed: false,
     },
   };
 }

@@ -161,6 +161,66 @@ describe('ChatService', () => {
     await started.emit('Prüfen');
     expect(started.limited).toEqual([]);
   });
+  it('setzt eine vom Neustart unterbrochene Antwort einmal fort, vor allem Wartenden', async () => {
+    const begin = (): Step[] => [
+      { type: 'text', delta: 'Ich fange an.' },
+      { type: 'tool', name: 'read_objects' },
+      WAIT_FOR_ABORT,
+    ];
+    const first = setup(begin);
+    const { store } = first;
+    first.write('Räum auf');
+    await until(store, () => first.messages()[1]?.tools.length === 1);
+    first.write('Danach Kaffee');
+    first.chat.close();
+    await first.chat.idle();
+    expect(first.messages()[1]).toMatchObject({ text: 'Ich fange an.', status: 'streaming' });
+
+    const second = setup(
+      () => [
+        { type: 'text', delta: 'Fertig.' },
+        { type: 'done', sessionId: 's' },
+      ],
+      0,
+      store,
+    );
+    await second.chat.idle();
+    const [resumed, next] = second.provider.runs;
+    expect(resumed?.prompt).toMatch(
+      /^Räum auf\n\n\[Jarv-OS restarted[^]*read_objects[^]*Ich fange an\.$/,
+    );
+    expect(next?.prompt).toBe('Danach Kaffee');
+    expect(second.messages()).toMatchObject([
+      { text: 'Räum auf' },
+      { text: 'Ich fange an.\n\nFertig.', status: 'done', resumed: true },
+      { text: 'Danach Kaffee' },
+      { text: 'Fertig.', status: 'done', resumed: false },
+    ]);
+    second.chat.close();
+    store.close();
+  });
+
+  it('gibt eine Antwort auf, die auch der zweite Neustart unterbricht', async () => {
+    const script = (): Step[] => [{ type: 'tool', name: 'read_objects' }, WAIT_FOR_ABORT];
+    const first = setup(script);
+    const { store } = first;
+    const restart = async (chat: ChatService) => {
+      chat.close();
+      await chat.idle();
+      return setup(script, 0, store);
+    };
+    first.write('Starte neu');
+    await until(store, () => first.messages()[1]?.tools.length === 1);
+    const second = await restart(first.chat);
+    await until(store, () => first.messages()[1]?.tools.length === 2);
+    const third = await restart(second.chat);
+    await third.chat.idle();
+    expect(third.provider.runs).toHaveLength(0);
+    expect(third.messages()[1]).toMatchObject({ status: 'stopped', phase: null });
+    third.chat.close();
+    store.close();
+  });
+
   it.each(['connector', 'schedule'])(
     'holt eine offene Meldung (%s) genau einmal nach',
     async (source) => {

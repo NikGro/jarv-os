@@ -630,6 +630,8 @@ export const MessageData = z.object({
   /** Jarv meldet sich: Die Geräte zeigen diese Antwort als Mitteilung, die den Chat öffnet. */
   announce: z.boolean().default(false),
   learned: z.array(Learned).default([]),
+  /** Ein Neustart hat diese Antwort unterbrochen, und Jarv hat sie fortgesetzt; das gibt es nur einmal. */
+  resumed: z.boolean().default(false),
 });
 
 /**
