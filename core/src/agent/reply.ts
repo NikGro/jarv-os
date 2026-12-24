@@ -7,6 +7,9 @@ type Reply = Pick<
 > & { phase: ReplyPhase | null };
 type ReplyChanges = Partial<Pick<ObjectData<'message'>, 'status' | 'error'>>;
 
+/** Länger ist kein Zwischenstand; im Prompt steht dafür „one short sentence“. */
+const MAX_INTERIM = 160;
+
 /**
  * Eine Antwort, die gerade entsteht. Sie sammelt, was der Agent liefert, und speichert es
  * höchstens alle `flushIntervalMs`.
@@ -65,22 +68,24 @@ export class LiveReply {
   }
 
   /**
-   * Der Agent benutzt ein Werkzeug. Was er bis dahin schrieb, war ein Zwischenstand, außer das
-   * Werkzeug zeigt selbst etwas in der Antwort (`inline`).
+   * Der Agent benutzt ein Werkzeug. Ein kurzer Satz davor war ein Zwischenstand, außer das
+   * Werkzeug zeigt selbst etwas in der Antwort (`inline`). Hat er mehr geschrieben, gehört es zur
+   * Antwort, auch wenn er danach noch etwas erledigt.
    */
   tool(name: string, inline: boolean): void {
     const { reply } = this;
-    if (inline) this.#separate = reply.text.length > 0;
-    else this.#setAside();
+    const text = reply.text.slice(this.#notice.length).trim();
+    if (inline || text.length > MAX_INTERIM || text.includes('\n'))
+      this.#separate = reply.text.length > 0;
+    else this.#setAside(text);
     reply.tools.push(name);
     reply.phase = 'working';
     this.flush();
   }
 
-  #setAside(): void {
-    const { reply } = this;
-    const text = reply.text.slice(this.#notice.length).trim();
+  #setAside(text: string): void {
     if (!text) return;
+    const { reply } = this;
     reply.interim.push({ text, at: reply.tools.length });
     reply.text = this.#notice;
     reply.attachments = reply.attachments.map(({ id }) => ({ id, at: reply.text.length }));

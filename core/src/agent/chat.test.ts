@@ -434,6 +434,25 @@ describe('ChatService', () => {
     });
   });
 
+  it('klappt eine ausführliche Antwort nicht ein, wenn danach noch ein Werkzeug kommt', async () => {
+    const answer = 'Doch, der Helfer liest auch große Dateien, nur nicht am Stück. '
+      .repeat(4)
+      .trim();
+    const { send, messages } = setup(() => [
+      { type: 'text', delta: 'Ich sehe nach.' },
+      { type: 'tool', name: 'read_objects' },
+      { type: 'text', delta: answer },
+      { type: 'tool', name: 'edit_memory' },
+      { type: 'text', delta: 'Soll ich ihn aufteilen?' },
+      { type: 'done', sessionId: 's' },
+    ]);
+    await send('Kann der Helfer keine großen Dateien lesen?');
+    expect(messages()[1]).toMatchObject({
+      text: `${answer}\n\nSoll ich ihn aufteilen?`,
+      interim: [{ text: 'Ich sehe nach.', at: 0 }],
+    });
+  });
+
   it('zeigt benutzte Werkzeuge, angehängte Objekte und Auswahlknöpfe an der Antwort', async () => {
     const { send, messages, store } = setup((input) => {
       const createTask = input.tools.find((t) => t.name === 'create_task');
