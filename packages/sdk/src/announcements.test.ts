@@ -17,7 +17,6 @@ function message(id: string, at: string, announce: boolean): JarvObject<'message
       status: 'done',
       error: null,
       tools: [],
-      interim: [],
       attachments: [],
       choices: [],
       phase: null,

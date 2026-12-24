@@ -380,7 +380,6 @@ export class ChatService {
     this.#running.set(conversationId, running);
 
     const silent = new Set(tools.filter((t) => t.silent).map((t) => t.name));
-    const inline = new Set(tools.filter((t) => t.inline).map((t) => t.name));
     let usedTool = false;
     const main = conversation.data.kind === 'main';
     const context: RunContext = {
@@ -455,12 +454,12 @@ export class ChatService {
           case 'text':
             live.write(output.delta);
             // Ein stilles „Nichts zu melden“ soll gar nicht erst aufblitzen.
-            if (event && SILENT_REPLY.startsWith(live.reply.text.trim())) break;
+            if (event && SILENT_REPLY.startsWith(live.latest)) break;
             live.schedule();
             break;
           case 'tool':
             usedTool = true;
-            if (!silent.has(output.name)) live.tool(output.name, inline.has(output.name));
+            if (!silent.has(output.name)) live.tool(output.name);
             break;
           case 'tool_result':
             // Klappt etwas nicht, schüttelt das Wesen den Kopf.
@@ -477,7 +476,7 @@ export class ChatService {
             jobs.agentEnded(output.id, output.state, output.summary);
             break;
           case 'done':
-            if (live.conclude() === SILENT_REPLY && event) {
+            if (event && live.latest === SILENT_REPLY && !live.noticed) {
               // Nichts Neues: Das Gespräch bleibt, wie es war.
               for (const id of [live.id, message.id]) {
                 if (store.get(id)) store.dispatch({ type: 'object.delete', id }, 'system');

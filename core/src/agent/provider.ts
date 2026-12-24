@@ -24,8 +24,6 @@ export interface AgentTool<Shape extends z.ZodRawShape = z.ZodRawShape> {
   input: Shape;
   /** Erscheint nicht unter den benutzten Werkzeugen der Antwort (z. B. Gesten). */
   silent?: boolean;
-  /** Zeigt etwas in der Antwort; was der Agent davor schrieb, bleibt Teil von ihr. */
-  inline?: boolean;
   run: (args: z.infer<z.ZodObject<Shape>>, context: RunContext) => string | Promise<string>;
 }
 

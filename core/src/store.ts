@@ -110,6 +110,7 @@ export class Store {
     );
     this.#dropRetiredKinds();
     initializeHistory(this.#db);
+    this.#restoreInterim();
     this.#now = now;
   }
 
@@ -330,6 +331,31 @@ export class Store {
     this.#db
       .prepare(`DELETE FROM objects WHERE kind NOT IN (${kinds.map(() => '?').join(', ')})`)
       .run(...kinds);
+  }
+
+  /**
+   * Bis 2026.12.8 stand neben der Antwort, was der Agent vor einem Werkzeug schrieb (`interim`).
+   * Es gehört zur Antwort und kommt an ihren Anfang.
+   */
+  #restoreInterim(): void {
+    const rows = this.#db
+      .prepare(
+        "SELECT id,data FROM objects WHERE kind='message' AND json_type(data,'$.interim')='array'",
+      )
+      .all() as { id: string; data: string }[];
+    const update = this.#db.prepare('UPDATE objects SET data=? WHERE id=?');
+    for (const row of rows) {
+      const { interim, ...data } = JSON.parse(row.data) as JarvObject<'message'>['data'] & {
+        interim: { text: string }[];
+      };
+      const before = interim.map(({ text }) => `${text}\n\n`).join('');
+      data.text = before + data.text;
+      data.attachments = data.attachments.map((attachment) => ({
+        ...attachment,
+        at: attachment.at === null ? null : attachment.at + before.length,
+      }));
+      update.run(JSON.stringify(data), row.id);
+    }
   }
 
   #apply(action: Action, actor: Actor): DispatchResult {

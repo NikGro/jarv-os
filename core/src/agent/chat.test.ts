@@ -199,6 +199,17 @@ describe('ChatService', () => {
     },
   );
 
+  it('lässt ein Ereignis ohne Neues verschwinden, auch nach einem Zwischensatz', async () => {
+    const { emit, messages } = setup(() => [
+      { type: 'text', delta: 'Ich sehe nach.' },
+      { type: 'tool', name: 'read_objects' },
+      { type: 'text', delta: SILENT_REPLY },
+      { type: 'done', sessionId: 's' },
+    ]);
+    await emit('Gibt es Neues?');
+    expect(messages()).toEqual([]);
+  });
+
   it('beantwortet Ereignisse im Gespräch und kennzeichnet sie für den Agenten', async () => {
     const { emit, messages, provider, store, conversationId, eventReplies } = setup(() => [
       { type: 'text', delta: 'Guten Morgen!' },
@@ -412,45 +423,22 @@ describe('ChatService', () => {
     ]);
     await send('Hallo');
     expect(messages()[1]).toMatchObject({
-      text: 'Ein Termin.',
-      interim: [{ text: 'Hallo! Ich sehe nach.', at: 0 }],
+      text: 'Hallo! Ich sehe nach.\n\nEin Termin.',
     });
   });
 
-  it('nimmt den Text vor dem letzten Werkzeug, wenn danach nichts mehr kommt', async () => {
-    const { send, messages } = setup(() => [
-      { type: 'text', delta: 'Ich lege es ab.' },
-      { type: 'tool', name: 'read_objects' },
-      { type: 'text', delta: 'Dein Termin ist um drei.' },
-      { type: 'tool', name: 'offer_choices' },
-      { type: 'text', delta: 'Passt das?' },
-      { type: 'tool', name: 'edit_memory' },
-      { type: 'done', sessionId: 's' },
-    ]);
-    await send('Hallo');
-    expect(messages()[1]).toMatchObject({
-      text: 'Dein Termin ist um drei.\n\nPasst das?',
-      interim: [{ text: 'Ich lege es ab.', at: 0 }],
-    });
-  });
-
-  it('klappt eine ausführliche Antwort nicht ein, wenn danach noch ein Werkzeug kommt', async () => {
-    const answer = 'Doch, der Helfer liest auch große Dateien, nur nicht am Stück. '
-      .repeat(4)
-      .trim();
+  it('behält alles, was vor und zwischen Werkzeugen steht', async () => {
     const { send, messages } = setup(() => [
       { type: 'text', delta: 'Ich sehe nach.' },
       { type: 'tool', name: 'read_objects' },
-      { type: 'text', delta: answer },
+      { type: 'text', delta: 'Dein Termin ist um drei.' },
       { type: 'tool', name: 'edit_memory' },
-      { type: 'text', delta: 'Soll ich ihn aufteilen?' },
+      { type: 'text', delta: 'Passt das?' },
+      { type: 'tool', name: 'offer_choices' },
       { type: 'done', sessionId: 's' },
     ]);
-    await send('Kann der Helfer keine großen Dateien lesen?');
-    expect(messages()[1]).toMatchObject({
-      text: `${answer}\n\nSoll ich ihn aufteilen?`,
-      interim: [{ text: 'Ich sehe nach.', at: 0 }],
-    });
+    await send('Hallo');
+    expect(messages()[1]?.text).toBe('Ich sehe nach.\n\nDein Termin ist um drei.\n\nPasst das?');
   });
 
   it('zeigt benutzte Werkzeuge, angehängte Objekte und Auswahlknöpfe an der Antwort', async () => {
@@ -709,10 +697,9 @@ describe('Nachrichten während der Arbeit', () => {
     expect(test.messages()).toMatchObject([
       { text: 'Was steht an?' },
       {
-        text: '',
+        text: 'Ich schaue nach.',
         status: 'done',
         tools: ['read_objects'],
-        interim: [{ text: 'Ich schaue nach.' }],
       },
       { role: 'user', text: 'Nur diese Woche' },
       { text: 'Zwei Termine.', status: 'done' },

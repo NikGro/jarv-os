@@ -182,6 +182,38 @@ describe('Store', () => {
   });
 });
 
+it('holt eingeklappte Zwischensätze alter Antworten in die Antwort zurück', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'store-'));
+  const path = join(dir, 'jarvos.db');
+  try {
+    const store = new Store(path);
+    const { id } = store.dispatch(
+      {
+        type: 'object.create',
+        kind: 'message',
+        data: { conversationId: 'c', role: 'agent', text: 'Passt das?', attachments: ['x'] },
+      },
+      'agent',
+    );
+    store.close();
+    const db = new DatabaseSync(path);
+    db.prepare(
+      `UPDATE objects SET data=json_set(data,'$.interim',json(?),'$.attachments',json(?)) WHERE id=?`,
+    ).run('[{"text":"Um drei.","at":1}]', '[{"id":"x","at":0}]', id);
+    db.close();
+    for (let start = 0; start < 2; start++) {
+      const restarted = new Store(path);
+      expect(restarted.get(id)?.data).toMatchObject({
+        text: 'Um drei.\n\nPasst das?',
+        attachments: [{ id: 'x', at: 10 }],
+      });
+      restarted.close();
+    }
+  } finally {
+    rmSync(dir, { recursive: true });
+  }
+});
+
 it('behält bei laufenden Antworten nur den jüngsten Zwischenstand', () => {
   const store = new Store(':memory:');
   const conversationId = store.dispatch(

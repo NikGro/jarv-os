@@ -216,7 +216,7 @@ export function MessageView({
   onRetry: () => void;
 }) {
   const { t, locale } = useI18n();
-  const { role, text, status, error, tools, interim, attachments, choices, learned } = message.data;
+  const { role, text, status, error, tools, phase, attachments, choices, learned } = message.data;
   const time = formatTime(message.createdAt, locale);
   const reading = useSpeaking(message.id) !== null;
 
@@ -246,7 +246,7 @@ export function MessageView({
       id={`message-${message.id}`}
       className="group grid grid-cols-[minmax(0,1fr)] content-start gap-2.5"
     >
-      <Steps tools={tools} interim={interim} working={streaming && !text} />
+      <Steps tools={tools} working={streaming && phase === 'working'} />
       {streaming && !text && tools.length === 0 && (
         <p className="flex items-baseline gap-1 text-muted-foreground" role="status">
           {t('chat.thinking', { name: creatureName })}
@@ -268,7 +268,7 @@ export function MessageView({
           <Attachments key={index} ids={segment.ids} creatureName={creatureName} />
         ),
       )}
-      {streaming && segments.at(-1)?.kind === 'text' && (
+      {streaming && phase !== 'working' && segments.at(-1)?.kind === 'text' && (
         <span
           className="-mt-1.5 inline-block h-[1.1em] w-2 animate-pulse rounded-sm bg-primary"
           aria-hidden="true"

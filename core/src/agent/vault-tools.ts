@@ -23,7 +23,6 @@ export function createVaultTools(vault: Vault): AgentTool[] {
       name: 'request_secret',
       description:
         'Ask the user for credentials you need. They see a form with exactly the fields you list; what they type goes straight into the vault under this name and never into the chat. The form stays open while you talk; their answer wakes you. Never ask for passwords in plain chat. Ask only for what the service needs: username and password for a login, just one field for a password, API key or token, several fields for things like client ID and client secret.',
-      inline: true,
       input: {
         name: z.string().trim().min(1).max(80).describe('Vault name, e.g. the service'),
         fields: z

@@ -76,10 +76,9 @@ const workingChat = () => {
     message('u1', 0, { role: 'user', text: 'Verbinde GitHub' }),
     message('a1', 1, {
       role: 'agent',
-      text: 'Trag den Token ins Formular ein.',
+      text: 'Ich sehe im Tresor nach.\n\nTrag den Token ins Formular ein.',
       tools: ['list_vault', 'request_secret'],
-      interim: [{ text: 'Ich sehe im Tresor nach.', at: 0 }],
-      attachments: [{ id: 'f1', at: 0 }],
+      attachments: [{ id: 'f1', at: 24 }],
     }),
     object('f1', 1, 'secret_request', {
       conversationId: 'q',
@@ -93,8 +92,8 @@ const workingChat = () => {
       role: 'agent',
       status: 'streaming',
       phase: 'working',
+      text: 'Ich schaue in der Anleitung nach.',
       tools: ['browser_open'],
-      interim: [{ text: 'Ich schaue in der Anleitung nach.', at: 0 }],
     }),
     ...['Und wie lange gilt er?', 'Danke dir!'].map((text, n) =>
       object(`w${n + 1}`, 4 + n, 'waiting_message', {
@@ -750,9 +749,8 @@ try {
       assert.ok((await topOf(form)) > (await topOf(latest)));
       assert.equal(await form.count(), 1);
       assert.equal(await form.evaluate((el) => el === document.activeElement), false);
-      assert.equal(await p.getByText('Ich sehe im Tresor nach.').count(), 0);
-      await p.getByRole('button', { name: '2 Schritte' }).click();
       await p.getByText('Ich sehe im Tresor nach.').waitFor();
+      await p.getByRole('button', { name: '1 Schritt' }).click();
       const waiting = p.getByRole('list', { name: 'Wartet auf die laufende Antwort' });
       assert.equal(await waiting.getByRole('listitem').count(), 2);
       await waiting.getByRole('button', { name: 'Bearbeiten' }).first().click();

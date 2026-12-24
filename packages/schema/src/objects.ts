@@ -590,10 +590,6 @@ export const MessageEvent = z.object({
   agenda: z.array(AgendaItem).max(10).default([]),
 });
 
-/** Was der Agent vor einem Werkzeug schrieb; `at` ist die Zahl der Werkzeuge davor. */
-export const InterimText = z.object({ text: z.string(), at: z.number().int().min(0) });
-export type InterimText = z.infer<typeof InterimText>;
-
 /** Was der Lern-Wächter nach einer Antwort abgelegt hat: Wissen über die Person oder einen Skill. */
 export const Learned = z.object({
   kind: z.enum(['user', 'memory', 'skill']),
@@ -615,9 +611,7 @@ export type MessageAttachment = z.output<typeof MessageAttachment>;
 
 /**
  * Eine Nachricht in einem Gespräch. Antworten des Agenten werden live fortgeschrieben.
- * `text` ist die Antwort nach dem letzten Werkzeug, `interim` was der Agent zwischendurch
- * schrieb. `tools` nennt die benutzten Werkzeuge, `attachments` verweist auf Objekte, die als
- * Live-Widget an ihrer Stelle im Text erscheinen, `choices` sind Antworten zum Antippen.
+ * `tools` nennt die benutzten Werkzeuge, `attachments` verweist auf Objekte, die als Live-Widget an ihrer Stelle im Text erscheinen, `choices` sind Antworten zum Antippen.
  * `phase` und `gestures` steuern das Wesen, solange die Antwort entsteht.
  */
 export const MessageData = z.object({
@@ -629,7 +623,6 @@ export const MessageData = z.object({
   status: z.enum(['streaming', 'done', 'stopped', 'error']).default('done'),
   error: MessageError.nullable().default(null),
   tools: z.array(z.string().max(100)).default([]),
-  interim: z.array(InterimText).default([]),
   attachments: z.array(MessageAttachment).default([]),
   choices: z.array(z.string().trim().min(1).max(200)).max(MAX_CHOICES).default([]),
   phase: ReplyPhase.nullable().default(null),

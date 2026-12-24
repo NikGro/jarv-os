@@ -1,9 +1,7 @@
 import type { MessageKey } from '@jarvos/i18n';
-import type { InterimText } from '@jarvos/schema';
 import { ChevronRight, LoaderCircle, Wrench } from 'lucide-react';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { useI18n } from '@/i18n';
-import { Markdown } from '@/markdown';
 
 /** Werkzeuge mit eigener Beschriftung. Reine Anzeige-Werkzeuge erscheinen nicht als Schritt. */
 const toolKeys: Record<string, MessageKey | null> = {
@@ -44,29 +42,17 @@ const toolKeys: Record<string, MessageKey | null> = {
   write_file: 'chat.tool.workspace_write',
 };
 
-type Step = { kind: 'text'; text: string } | { kind: 'tool'; label: string; count: number };
-
-/** Der Weg zur Antwort in seiner Reihenfolge; gleiche Werkzeuge hintereinander zählen zusammen. */
-export function replySteps(
-  tools: readonly string[],
-  interim: readonly InterimText[],
-  t: (key: MessageKey) => string,
-): Step[] {
-  const steps: Step[] = [];
-  const addTexts = (at: number) => {
-    for (const { text } of interim.filter((entry) => entry.at === at))
-      steps.push({ kind: 'text', text });
-  };
-  tools.forEach((name, index) => {
-    addTexts(index);
+/** Die benutzten Werkzeuge der Reihe nach; gleiche hintereinander zählen zusammen. */
+function replySteps(tools: readonly string[], t: (key: MessageKey) => string) {
+  const steps: { label: string; count: number }[] = [];
+  for (const name of tools) {
     const key = name in toolKeys ? toolKeys[name] : 'chat.tool.other';
-    if (!key) return;
+    if (!key) continue;
     const label = t(key);
     const last = steps.at(-1);
-    if (last?.kind === 'tool' && last.label === label) last.count += 1;
-    else steps.push({ kind: 'tool', label, count: 1 });
-  });
-  addTexts(tools.length);
+    if (last?.label === label) last.count += 1;
+    else steps.push({ label, count: 1 });
+  }
   return steps;
 }
 
@@ -74,21 +60,11 @@ export function replySteps(
  * Woran der Agent gerade ist: eine Zeile mit dem jüngsten Schritt. Ist die Antwort fertig,
  * bleibt davon nur die Zahl der Schritte; alles Weitere klappt auf.
  */
-export function Steps({
-  tools,
-  interim,
-  working,
-}: {
-  tools: readonly string[];
-  interim: readonly InterimText[];
-  /** Der Agent arbeitet noch und hat mit der Antwort nicht begonnen. */
-  working: boolean;
-}) {
+export function Steps({ tools, working }: { tools: readonly string[]; working: boolean }) {
   const { t } = useI18n();
-  const steps = replySteps(tools, interim, t);
-  if (steps.length === 0) return null;
-  const tool = steps.findLast((step) => step.kind === 'tool');
-  const status = steps.findLast((step) => step.kind === 'text');
+  const steps = replySteps(tools, t);
+  const latest = steps.at(-1);
+  if (!latest) return null;
   return (
     <Collapsible className="grid min-w-0 gap-2">
       <CollapsibleTrigger className="group/steps inline-flex w-fit max-w-full cursor-pointer items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 text-xs text-muted-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
@@ -98,8 +74,8 @@ export function Steps({
           <Wrench className="size-3 shrink-0" aria-hidden="true" />
         )}
         <span className="truncate">
-          {working && tool
-            ? tool.label
+          {working
+            ? latest.label
             : t(steps.length === 1 ? 'chat.steps.one' : 'chat.steps', { count: steps.length })}
         </span>
         <ChevronRight
@@ -111,23 +87,12 @@ export function Steps({
         <ol className="grid gap-1.5 border-l-2 pl-3 text-sm text-muted-foreground">
           {steps.map((step, index) => (
             <li key={index}>
-              {step.kind === 'text' ? (
-                <Markdown text={step.text} />
-              ) : (
-                <>
-                  {step.label}
-                  {step.count > 1 && <span className="opacity-70"> ×{step.count}</span>}
-                </>
-              )}
+              {step.label}
+              {step.count > 1 && <span className="opacity-70"> ×{step.count}</span>}
             </li>
           ))}
         </ol>
       </CollapsibleContent>
-      {working && status && (
-        <p className="text-sm text-muted-foreground" role="status">
-          {status.text}
-        </p>
-      )}
     </Collapsible>
   );
 }
