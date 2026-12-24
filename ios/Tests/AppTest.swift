@@ -31,9 +31,7 @@ final class AppTest: XCTestCase {
         pair(link)
         let user = app.webViews.textFields["Benutzername"]
         XCTAssert(user.waitForExistence(timeout: Self.patience))
-        user.tap()
-        // Vorher ginge verloren, was der Test tippt.
-        XCTAssert(app.keyboards.firstMatch.waitForExistence(timeout: Self.patience))
+        focus(user)
         user.typeText("anna")
         XCTAssertEqual(user.value as? String, "anna")
         let password = app.webViews.secureTextFields["Passwort"]
@@ -48,9 +46,8 @@ final class AppTest: XCTestCase {
 
         let field = app.webViews.textViews.firstMatch
         XCTAssert(field.waitForExistence(timeout: Self.patience))
-        settle(field)
         shoot("chat")
-        field.tap()
+        focus(field)
         checkField(field)
         shoot("tastatur")
 
@@ -74,14 +71,15 @@ final class AppTest: XCTestCase {
         input.typeText(link + "\n")
     }
 
-    /// Wartet, bis das Feld stillsteht: Gleitet der Chat noch herein, geht ein Tippen daneben.
-    private func settle(_ element: XCUIElement) {
-        let end = Date(timeIntervalSinceNow: Self.patience)
-        var before = CGRect.null
-        while element.frame != before, Date() < end {
-            before = element.frame
-            Thread.sleep(forTimeInterval: 2)
+    /// Tippt in ein Feld, bis die Tastatur kommt. Der langsame Simulator der CI verschluckt
+    /// einzelne Tipps; wie eine Person versucht es der Test dann noch einmal.
+    private func focus(_ field: XCUIElement) {
+        for attempt in 1...4 {
+            field.tap()
+            if app.keyboards.firstMatch.waitForExistence(timeout: 60) { return }
+            print("Tippen \(attempt) ohne Tastatur")
         }
+        XCTFail("Keine Tastatur nach vier Tipps")
     }
 
     /// Das Feld steht direkt über der Tastatur, ohne Leiste dazwischen.
