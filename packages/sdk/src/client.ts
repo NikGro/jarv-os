@@ -37,8 +37,12 @@ export interface SyncSocket {
   addEventListener(type: 'close', listener: (event: { code: number }) => void): void;
 }
 
-/** `readyState` einer offenen Verbindung, wie bei WebSocket. */
+/** `readyState` einer Verbindung, wie bei WebSocket. */
+const SOCKET_CONNECTING = 0;
 export const SOCKET_OPEN = 1;
+
+/** So lange darf der Aufbau einer Verbindung dauern, bevor ein neuer Versuch besser ist. */
+const CONNECT_TIMEOUT_MS = 10_000;
 
 export interface ClientOptions {
   /** Wartezeit vor dem ersten Neuverbinden; verdoppelt sich bis `maxReconnectDelayMs`. */
@@ -73,6 +77,8 @@ export class JarvClient {
   #closed = false;
   #requestCounter = 0;
   #reconnectDelay: number;
+  /** Der nächste Versuch, solange er noch aussteht. */
+  #retry: ReturnType<typeof setTimeout> | undefined;
   readonly #options: Required<Omit<ClientOptions, 'token' | 'connect'>>;
   readonly #open: () => SyncSocket;
 
@@ -163,8 +169,18 @@ export class JarvClient {
     });
   }
 
+  /** Jemand sieht wieder hin, oder das Netz ist zurück: nicht erst den nächsten Versuch abwarten. */
+  wake(): void {
+    this.#reconnectDelay = this.#options.reconnectDelayMs;
+    if (this.#retry === undefined) return;
+    clearTimeout(this.#retry);
+    this.#connect();
+  }
+
   close(): void {
     this.#closed = true;
+    clearTimeout(this.#retry);
+    this.#retry = undefined;
     this.#socket?.close();
   }
 
@@ -177,12 +193,17 @@ export class JarvClient {
   }
 
   #connect(): void {
+    this.#retry = undefined;
     const socket = this.#open();
     this.#socket = socket;
+    const timeout = setTimeout(() => {
+      if (socket.readyState === SOCKET_CONNECTING) socket.close();
+    }, CONNECT_TIMEOUT_MS);
     socket.addEventListener('message', (event: { data: unknown }) => {
       this.#handle(JSON.parse(String(event.data)) as ServerMessage);
     });
     socket.addEventListener('close', (event: { code: number }) => {
+      clearTimeout(timeout);
       this.#rejectPending(new Error('Verbindung zum Core getrennt'));
       if (event.code === UNAUTHORIZED_CLOSE_CODE && !this.#closed) {
         // Ohne Anmeldung hilft erneutes Verbinden nicht; die Objekte gehören niemandem mehr.
@@ -191,7 +212,7 @@ export class JarvClient {
       }
       this.#update({ status: this.#closed ? 'offline' : 'connecting' });
       if (!this.#closed) {
-        setTimeout(() => {
+        this.#retry = setTimeout(() => {
           this.#connect();
         }, this.#reconnectDelay);
         this.#reconnectDelay = Math.min(

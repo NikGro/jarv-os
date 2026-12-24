@@ -1,1 +1,1 @@
-- **Nichts fehlt mehr in den Antworten:** Was Jarv zwischendurch schreibt, bleibt im Chat stehen, auch kurze Sätze. Eingeklappt sind nur noch die Werkzeuge. Bisher versteckte Texte sind zurück.
+- **Schneller wieder verbunden:** Kommst du in die App oder in den Browser zurück, verbindet sich Jarv-OS sofort neu, statt auf den nächsten Versuch zu warten. Ein Verbindungsaufbau, der stecken bleibt, beginnt von selbst neu.

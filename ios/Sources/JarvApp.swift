@@ -41,6 +41,8 @@ final class AppModel: ObservableObject {
     /// Ein geöffneter Kopplungs-Link, der noch auf ein Ja wartet.
     @Published var proposed: Pairing?
     private var tunnel: Tunnel?
+    /// Ob die App seit dem letzten Mal im Hintergrund war.
+    private var paused = false
     private let news = News()
 
     init() {
@@ -70,11 +72,13 @@ final class AppModel: ObservableObject {
 
     func enter() {
         news.enter()
-        tunnel?.wake()
+        tunnel?.wake(renewPort: paused)
+        paused = false
         page?.resume()
     }
 
     func leave() {
+        paused = true
         guard pairing != nil else { return }
         news.leave()
         scheduleRefresh()
@@ -83,7 +87,7 @@ final class AppModel: ObservableObject {
     /// iOS hat die App im Hintergrund geweckt: einmal nachsehen, sobald die Verbindung steht.
     func refresh() async {
         scheduleRefresh()
-        tunnel?.wake()
+        tunnel?.wake(renewPort: true)
         for _ in 0..<8 {
             if await news.check() { return }
             try? await Task.sleep(for: .seconds(2))
@@ -118,6 +122,7 @@ final class AppModel: ObservableObject {
             }
         }
         self.tunnel = tunnel
+        page.onTrouble = { [weak tunnel] in tunnel?.wake(renewPort: true) }
         tunnel.wake()
     }
 }

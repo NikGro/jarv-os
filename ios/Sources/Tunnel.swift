@@ -57,9 +57,16 @@ final class Tunnel {
         paths.start(queue: queue)
     }
 
-    /// Nach dem Start, nach einer Pause im Hintergrund und bei neuem Netz: Steht alles noch?
-    func wake() {
-        queue.async { self.verify() }
+    /// Steht alles noch? Nach einer Pause im Hintergrund kann iOS der App den Port genommen haben,
+    /// ohne es zu melden; `renewPort` öffnet ihn neu. Bestehende Verbindungen bleiben dabei stehen.
+    func wake(renewPort: Bool = false) {
+        queue.async {
+            if renewPort {
+                self.listener?.cancel()
+                self.listener = nil
+            }
+            self.verify()
+        }
     }
 
     /// Die Person will nicht bis zum nächsten Versuch warten.

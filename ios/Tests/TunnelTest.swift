@@ -35,6 +35,14 @@ struct TunnelTest {
             try await Task.sleep(for: .milliseconds(200))
         }
 
+        // Wie nach einer Pause im Hintergrund: Der Port wird neu geöffnet und ist gleich wieder da.
+        NSLog("Port erneuern")
+        for _ in 0..<3 {
+            tunnel.wake(renewPort: true)
+            try await Task.sleep(for: .seconds(1))
+            _ = try await URLSession.shared.data(from: Tunnel.origin.appending(path: "health"))
+        }
+
         NSLog("Viele Verbindungen gleichzeitig")
         // Mehrere Verbindungen gleichzeitig, dazu Antworten mit und ohne Inhalt.
         try await withThrowingTaskGroup(of: Void.self) { group in

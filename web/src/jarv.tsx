@@ -25,6 +25,12 @@ function syncUrl(): string {
 }
 
 const client = new JarvClient(syncUrl());
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) client.wake();
+});
+window.addEventListener('online', () => {
+  client.wake();
+});
 
 export function JarvProvider({ children }: { children: ReactNode }) {
   return <JarvContext value={client}>{children}</JarvContext>;

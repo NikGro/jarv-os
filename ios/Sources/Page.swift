@@ -14,6 +14,10 @@ final class Page: NSObject, ObservableObject {
     var reachable = false {
         didSet { if reachable && !oldValue && !loaded { load() } }
     }
+    /// Die Seite lädt nicht, obwohl die Verbindung stehen soll.
+    var onTrouble: (() -> Void)?
+    /// Unterscheidet Ladeversuche, damit nur der jüngste überwacht wird.
+    private var attempt = 0
     /// Die Stelle, die nach dem Laden offen sein soll, z. B. aus einer Mitteilung.
     private var place = ""
     private var keyboard: CGFloat = 0
@@ -49,6 +53,25 @@ final class Page: NSObject, ObservableObject {
         var address = URLComponents(url: Tunnel.origin, resolvingAgainstBaseURL: false)!
         if !place.isEmpty { address.fragment = place }
         view.load(URLRequest(url: address.url!, timeoutInterval: 15))
+        attempt += 1
+        // Bei diesem Wert beginnt WebKit jedes Laden.
+        watch(attempt, progress: 0.1)
+    }
+
+    /// Kommt das Laden nicht mehr voran, beginnt es neu; von selbst meldet WebKit das nicht immer.
+    private func watch(_ current: Int, progress: Double) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 20) { [weak self] in
+            guard let self, self.attempt == current, self.reachable, !self.loaded else { return }
+            let reached = self.view.estimatedProgress
+            if reached > progress { return self.watch(current, progress: reached) }
+            NSLog("Oberfläche bleibt beim Laden stehen")
+            self.stuck()
+        }
+    }
+
+    private func stuck() {
+        if reachable { onTrouble?() }
+        lost(retryAfter: 1)
     }
 
     /// Die Seite ist leer: Die Ladeansicht übernimmt, bis sie wieder steht.
@@ -59,9 +82,13 @@ final class Page: NSObject, ObservableObject {
         }
     }
 
-    /// Nach einer Pause im Hintergrund: Lebt die Seite noch, und stimmt die Höhe der Tastatur?
+    /// Nach einer Pause im Hintergrund: Lud die Seite noch, beginnt sie neu. Sonst: Lebt sie noch,
+    /// und stimmt die Höhe der Tastatur?
     func resume() {
-        guard loaded else { return }
+        guard loaded else {
+            if reachable { load() }
+            return
+        }
         view.evaluateJavaScript("document.readyState") { [weak self] _, error in
             if error != nil { self?.lost() }
         }
@@ -241,7 +268,7 @@ extension Page: WKNavigationDelegate, WKUIDelegate {
         // Kein Fehler: Eine neuere Navigation kam dazwischen, oder daraus wurde ein Download.
         if error.code == NSURLErrorCancelled || error.domain == "WebKitErrorDomain" { return }
         NSLog("Oberfläche lädt nicht: %@", error)
-        lost(retryAfter: 1)
+        stuck()
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { lost() }
