@@ -19,9 +19,14 @@ export function excerpt(text: string, offset = 0): string {
   return `${text.slice(offset, end)}\n\n(continues at offset ${String(end)} of ${String(text.length)})`;
 }
 
-/** Kürzt ein Ergebnis, das niemand in Abschnitten liest, und sagt es dem Agenten. */
+/**
+ * Kürzt ein Ergebnis, das niemand in Abschnitten liest, und sagt es dem Agenten. Es fehlt die
+ * Mitte: Am Anfang steht, worum es geht, am Ende stehen Fehler und das Neueste.
+ */
 export function fitResult(text: string): string {
   if (text.length <= RESULT_LIMIT) return text;
-  const missing = text.length - PAGE;
-  return `${text.slice(0, PAGE)}\n\n(${String(missing)} more characters cut off. Narrow the call down, or write the output to a file and read it in parts.)`;
+  const head = Math.round(PAGE * 0.4);
+  const tail = PAGE - head;
+  const missing = String(text.length - PAGE);
+  return `${text.slice(0, head)}\n\n(${missing} characters cut out here. Narrow the call down, or write the output to a file and read it in parts.)\n\n${text.slice(-tail)}`;
 }

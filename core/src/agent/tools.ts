@@ -125,11 +125,11 @@ export function createTools({
       }),
       defineTool({
         name: 'offer_choices',
-        description: `Offer up to ${String(MAX_CHOICES)} short answers the user can tap below your reply, e.g. options to pick from or yes/no. Tapping one sends it as the user's next message.`,
+        description: `Offer up to ${String(MAX_CHOICES)} answers the user can tap below your reply, e.g. options or yes/no. Call it before writing the reply. Tapping one sends it as the user's next message.`,
         input: { choices: z.array(z.string().min(1).max(200)).min(2).max(MAX_CHOICES) },
         run: ({ choices }, context) => {
           context.offerChoices(choices);
-          return 'Choices shown';
+          return 'Choices appear below your reply. Write it now.';
         },
       }),
     ];

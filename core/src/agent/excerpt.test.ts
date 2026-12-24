@@ -21,8 +21,10 @@ it('lässt kurze Texte unverändert', () => {
   expect(fitResult('kurz')).toBe('kurz');
 });
 
-it('kürzt zu lange Ergebnisse und sagt es', () => {
-  const result = fitResult('x'.repeat(RESULT_LIMIT + 1));
+it('nimmt aus zu langen Ergebnissen die Mitte heraus und sagt es', () => {
+  const result = fitResult(`Anfang${'x'.repeat(RESULT_LIMIT)}Fehler am Ende`);
   expect(result.length).toBeLessThanOrEqual(RESULT_LIMIT);
-  expect(result).toContain('more characters cut off');
+  expect(result).toMatch(/^Anfang/);
+  expect(result).toContain('characters cut out here');
+  expect(result).toMatch(/Fehler am Ende$/);
 });
