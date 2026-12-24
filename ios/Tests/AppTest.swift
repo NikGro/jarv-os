@@ -71,15 +71,11 @@ final class AppTest: XCTestCase {
         input.typeText(link + "\n")
     }
 
-    /// Tippt in ein Feld, bis die Tastatur kommt. Der langsame Simulator der CI verschluckt
-    /// einzelne Tipps; wie eine Person versucht es der Test dann noch einmal.
+    /// Tippt einmal in ein Feld; die Tastatur muss kommen. Bliebe sie aus, tippte auch eine Person
+    /// vergeblich, deshalb versucht es der Test nicht noch einmal.
     private func focus(_ field: XCUIElement) {
-        for attempt in 1...4 {
-            field.tap()
-            if app.keyboards.firstMatch.waitForExistence(timeout: 60) { return }
-            print("Tippen \(attempt) ohne Tastatur")
-        }
-        XCTFail("Keine Tastatur nach vier Tipps")
+        field.tap()
+        XCTAssert(app.keyboards.firstMatch.waitForExistence(timeout: 60), "Keine Tastatur nach dem Tippen")
     }
 
     /// Das Feld steht direkt über der Tastatur, ohne Leiste dazwischen.

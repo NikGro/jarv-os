@@ -110,6 +110,7 @@ final class Page: NSObject, ObservableObject {
     func keyboardChanged(to height: CGFloat) {
         guard height != keyboard else { return }
         keyboard = height
+        Log.note("Tastatur verdeckt \(Int(height.rounded()))")
         tellKeyboard()
     }
 
