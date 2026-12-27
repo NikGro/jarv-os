@@ -11,6 +11,7 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. **Jet
 - **Textüberlauf im Tresor:** Text läuft rechts über den Container hinaus.
 - **Auf Nachrichten antworten:** Ein Antworten-Knopf an eigenen Nachrichten und an denen von Jarv, um sich gezielt auf eine davon zu beziehen.
 - **Performance der App verbessern:** Die App soll spürbar schneller und flüssiger werden.
+- **Allgemeines Code-Review und Fehlersuche:** Den aktuellen Stand auf Fehler, Sicherheitslücken, mögliche Datenverluste und Regressionen prüfen. Besonders auf das Zusammenspiel von Core, Arbeitsplatz, Weboberfläche und iPhone-App achten. Befunde nach Schwere priorisieren, Fehler reproduzieren und die Korrekturen mit Regressionstests absichern.
 - **Schlafendes Wesen in der Browser-Ansicht entfernen:** Das Wesen, das dort schläft, solange der Browser nicht in Benutzung ist, kann raus.
 - **Proportionen des schlafenden Wesens:** Es wirkt etwas zusammengedrückt.
 - **Stimmen anhören:** Es gibt nur noch „Warm“ und „Klar“, beide aus den natürlichsten Piper-Modellen. Ob sie freundlich genug klingen, muss ein Mensch entscheiden; sonst eine andere Sprachausgabe suchen.
