@@ -15,10 +15,12 @@ import { useAction } from '@/useAction';
 export function WaitingMessages({
   conversationId,
   onEdit,
+  blockContextEdit,
 }: {
   conversationId: string;
   /** Holt den Text zurück ins Eingabefeld. */
-  onEdit: (text: string) => void;
+  blockContextEdit: boolean;
+  onEdit: (text: string, context?: JarvObject<'waiting_message'>['data']['context']) => void;
 }) {
   const { t } = useI18n();
   const { objects } = useJarvState();
@@ -37,11 +39,12 @@ export function WaitingMessages({
               <>
                 <IconButton
                   icon={Pencil}
+                  disabled={Boolean(message.data.context && blockContextEdit)}
                   size="icon-sm"
                   label={t('chat.waiting.edit')}
                   onClick={() => {
                     void remove(message).then((id) => {
-                      if (id) onEdit(message.data.text);
+                      if (id) onEdit(message.data.text, message.data.context);
                     });
                   }}
                 />

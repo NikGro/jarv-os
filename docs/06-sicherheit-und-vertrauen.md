@@ -143,7 +143,11 @@ Die Zugänge der Verbindungen (OAuth-Tokens, das app-spezifische Passwort für i
 - **„Warum?“** an jeder Agentenaktion: zeigt Auslöser, Begründung (Kurzfassung) und genutzte Notizen
 - **Datenexport:** alles (Wissen, Gespräche, Skills, Objekte, Dateien) als offenes Format exportierbar. Kein Lock-in.
 
-## Dateien herunterladen
+## Dateien im Chat
+
+Der Core nimmt unter `/files/upload` pro Anfrage eine Datei von 1 Byte bis 25 MiB an. Dafür braucht es eine gültige Sitzung. Maximal zwei Übertragungen laufen gleichzeitig. Jeder Upload kommt in einen eigenen zufällig benannten Ordner im Zuhause. Pfadbestandteile und versteckte Dateinamen sind gesperrt. Der Core prüft bei Zitaten Gespräch, Rolle und Text gegen die Originalnachricht. Zitate und Dateiangaben werden dem Modell als nicht vertrauenswürdige Daten übergeben. Diese Markierung allein verhindert keine Prompt-Injection.
+
+Beim Lesen und Herunterladen prüft der Linux-Arbeitsplatz die geöffnete Datei über ihren Dateideskriptor. Links am Dateiende und Ziele außerhalb des Zuhauses sind gesperrt. Shellbefehle bleiben davon unabhängig.
 
 Dateien aus dem Zuhause liefert der Core unter `/files/download` aus, nur an angemeldete Geräte und nur aus dem Zuhause des Arbeitsplatzes. Sie kommen immer als Anhang ohne erkennbaren Typ, damit der Browser fremde Inhalte nie im Namen von Jarv-OS ausführt.
 

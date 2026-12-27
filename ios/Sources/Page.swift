@@ -296,7 +296,12 @@ extension Page: WKDownloadDelegate {
     ) {
         let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let file = folder.appending(path: suggestedFilename)
+        let name = (suggestedFilename as NSString).lastPathComponent
+        guard !name.isEmpty, name != ".", name != "..", name != "/" else {
+            completionHandler(nil)
+            return
+        }
+        let file = folder.appendingPathComponent(name, isDirectory: false)
         downloads[download] = file
         completionHandler(file)
     }

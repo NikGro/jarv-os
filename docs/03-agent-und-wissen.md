@@ -209,6 +209,10 @@ Weil es ohnehin einen Projekt-Server gibt (siehe [Kapitel 5](05-oberflaeche-und-
 - **Finden:** Der Agent sucht dort wie in den gepflegten Katalogen nach passenden Skills und schlägt sie vor. Übernommen wird erst durch die Person.
 - **Kompatibel:** Das Format ist das offene Agent-Skills-Format, also funktionieren Skills auch mit Claude Code, Hermes oder OpenClaw.
 
+## Zeitbezug
+
+Der Core gibt dem Modell den Zeitpunkt der vorherigen Nutzernachricht und den Abstand in Minuten mit. Das gilt über Gespräche hinweg. Antworten von Jarv und automatische Ereignisse setzen diesen Zeitpunkt nicht zurück.
+
 ## Wächter: unabhängige Prüfer im Hintergrund
 
 Die **Wächter** sind bewusst **losgelöst vom Hauptagenten**: kein Charakter, kein Gesprächston, keine Rücksicht auf das, was der Hauptagent gern hören würde. Sie bekommen nur ihren Prüfauftrag und die nötigen Daten. So prüfen sie unvoreingenommen. Alle halten sich an die [Entscheidungen](#wissen-charakter-über-dich-memory-und-entscheidungen) der Person.

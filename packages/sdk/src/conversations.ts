@@ -1,4 +1,4 @@
-import type { Action, JarvObject, ObjectMap } from '@jarvos/schema';
+import type { ChatContext, Action, JarvObject, ObjectMap } from '@jarvos/schema';
 import { objectsOfKind } from './client.js';
 
 export type Conversation = JarvObject<'conversation'>;
@@ -49,7 +49,12 @@ export function mainConversation(objects: ObjectMap): Conversation | undefined {
 }
 
 export function messagesOf(objects: ObjectMap, conversationId: string): Message[] {
-  return objectsOfKind(objects, 'message').filter((m) => m.data.conversationId === conversationId);
+  return Object.values(objects)
+    .filter(
+      (m): m is Message =>
+        m.kind === 'message' && (m as Message).data.conversationId === conversationId,
+    )
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 }
 
 /** Was die Person geschrieben hat, während der Agent noch arbeitet, in seiner Reihenfolge. */
@@ -90,11 +95,11 @@ export function agendaDone(message: Message): boolean {
   return agenda.length > 0 && agenda.every((item) => item.done);
 }
 
-export function sendAction(conversationId: string, text: string): Action {
+export function sendAction(conversationId: string, text: string, context?: ChatContext): Action {
   return {
     type: 'object.create',
     kind: 'message',
-    data: { conversationId, role: 'user', text },
+    data: { conversationId, role: 'user', text, ...(context ? { context } : {}) },
   };
 }
 

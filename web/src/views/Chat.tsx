@@ -1,10 +1,11 @@
 import { useNarrow } from '@/useNarrow';
 import type { MessageKey } from '@jarvos/i18n';
-import type { ObjectMap } from '@jarvos/schema';
+import { useChatContext } from '@/chat/ChatContext';
+import type { ChatContext, ObjectMap } from '@jarvos/schema';
 import type { Conversation } from '@jarvos/sdk';
 import { mainConversation, messagesOf, newConversationAction, sendAction } from '@jarvos/sdk';
 import { ArrowDown, Menu } from 'lucide-react';
-import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, useMemo, useCallback, useEffect, useRef, useState } from 'react';
 import { Providers } from '@/account/Providers';
 import { needsConnection, useAccount } from '@/account/useAccount';
 import { LimitBanner } from '@/chat/LimitBanner';
@@ -95,6 +96,15 @@ export function activeConversation(objects: ObjectMap, param: string | null): Co
   return mainConversation(objects) ?? null;
 }
 
+function useTimeline(objects: ObjectMap, conversationId: string | undefined) {
+  const messages = useMemo(
+    () => (conversationId ? messagesOf(objects, conversationId) : []),
+    [objects, conversationId],
+  );
+  const entries = useMemo(() => timeline(messages), [messages]);
+  return { messages, entries };
+}
+
 /** Schickt eine Nachricht; ohne offenes Gespräch entsteht dafür ein neues. */
 function useSend(
   conversationId: string | undefined,
@@ -102,12 +112,12 @@ function useSend(
   followNextMessage: () => void,
 ) {
   return useCallback(
-    async (text: string) => {
+    async (text: string, context?: ChatContext) => {
       const id = conversationId ?? (await run(newConversationAction));
       if (!id) return undefined;
       if (!conversationId) navigate('chat', id);
       followNextMessage();
-      return run(sendAction(id, text));
+      return run(sendAction(id, text, context));
     },
     [conversationId, run, followNextMessage],
   );
@@ -123,7 +133,7 @@ export function Chat({ creatureName, param }: { creatureName: string; param: str
   const sides = place === 'top' ? 'h-16 md:h-24' : 'h-12';
   const conversation = activeConversation(objects, param);
   const conversationId = conversation?.id;
-  const messages = conversation ? messagesOf(objects, conversation.id) : [];
+  const { messages, entries } = useTimeline(objects, conversationId);
   // Im Chat steht der Name des Wesens im Kopf, in einem Projekt dessen Titel.
   const project = conversation?.data.kind === 'project' ? conversation : null;
   const targetId = param?.split('/')[1];
@@ -167,6 +177,7 @@ export function Chat({ creatureName, param }: { creatureName: string; param: str
     if (param && status === 'online' && !conversation) navigate('chat');
   }, [param, status, conversation]);
 
+  const extras = useChatContext(conversationId);
   const send = useSend(conversationId, run, followNextMessage);
   const choose = useCallback((text: string) => void send(text), [send]);
   const retry = useCallback(
@@ -290,7 +301,7 @@ export function Chat({ creatureName, param }: { creatureName: string; param: str
                   />
                 )}
                 <ol className="grid grid-cols-[minmax(0,1fr)] gap-6" aria-live="polite">
-                  {timeline(messages).map(({ day, message, repeats }) => (
+                  {entries.map(({ day, message, repeats }) => (
                     <Fragment key={message.id}>
                       {day && (
                         <li
@@ -305,6 +316,7 @@ export function Chat({ creatureName, param }: { creatureName: string; param: str
                         repeats={repeats}
                         creatureName={creatureName}
                         isLast={message.id === last?.id}
+                        onReply={extras.reply}
                         onChoice={choose}
                         onRetry={retry}
                       />
@@ -335,6 +347,7 @@ export function Chat({ creatureName, param }: { creatureName: string; param: str
           <ErrorNote error={error} className="px-2" />
           <div className="grid min-w-0 gap-1.5">
             <Composer
+              extras={extras}
               beside={place === 'composer' && <Watcher name={creatureName} beside />}
               placeholder={t('chat.placeholder', { name: creatureName })}
               busy={busy}

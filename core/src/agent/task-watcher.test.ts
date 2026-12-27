@@ -6,7 +6,7 @@ import { Store } from '../store.js';
 import { Jobs } from '../jobs.js';
 import { TaskWatcher } from './task-watcher.js';
 import type { AgentProvider } from './provider.js';
-function setup(result: string, reserve = true, actual?: string) {
+function setup(result: string, reserve = true, actual?: string, requires?: string) {
   const dir = mkdtempSync(join(tmpdir(), 'tasks-'));
   const store = new Store(':memory:');
   const jobs = new Jobs({ store, open: null });
@@ -31,7 +31,8 @@ function setup(result: string, reserve = true, actual?: string) {
       }
       yield {
         type: 'text',
-        delta: input.model === 'fast' ? JSON.stringify({ result, summary: 'Stand' }) : 'Beleg',
+        delta:
+          input.model === 'fast' ? JSON.stringify({ result, requires, summary: 'Stand' }) : 'Beleg',
       };
       yield { type: 'done', sessionId: 'unused' };
     },
@@ -68,7 +69,7 @@ function setup(result: string, reserve = true, actual?: string) {
 it.each([
   ['stalled', 3],
   ['progress', 25],
-  ['blocked', 1],
+  ['blocked', 3],
   ['done', 1],
 ] as const)('prüft %s auch nach Neustart', async (result, n) => {
   const s = setup(result);
@@ -90,6 +91,18 @@ it.each([
     s.close();
   }
 });
+it.each(['input', 'permission'])(
+  'wartet bei fehlender Voraussetzung %s sofort',
+  async (requires) => {
+    const s = setup('blocked', true, undefined, requires);
+    try {
+      await s.create().tick();
+      expect(s.task()?.status).toBe('paused');
+    } finally {
+      s.close();
+    }
+  },
+);
 it('reserviert den Chat und meldet die Pause einmal', async () => {
   const s = setup('done', false);
   try {

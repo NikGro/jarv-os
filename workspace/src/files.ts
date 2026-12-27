@@ -1,5 +1,5 @@
-import type { ReadStream } from 'node:fs';
-import { mkdir, open, readdir, rm, stat, writeFile } from 'node:fs/promises';
+import { constants, type ReadStream } from 'node:fs';
+import { realpath, mkdir, open, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join, normalize, relative, sep } from 'node:path';
 import { WORKSPACE_TEXT_LIMIT, type WorkspaceEntry, type WorkspaceFile } from '@jarvos/schema';
 
@@ -61,20 +61,20 @@ export class HomeFiles {
 
   async read(path: string): Promise<WorkspaceFile> {
     const full = this.resolve(path);
-    let info;
+    const { handle, info } = await this.#openFile(path);
     try {
-      info = await stat(full);
-    } catch {
-      throw new FilesError(`Datei nicht gefunden: ${path}`);
-    }
-    if (!info.isFile()) throw new FilesError(`Keine Datei: ${path}`);
-    const result = { path: this.#relative(full), size: info.size };
-    if (info.size > WORKSPACE_TEXT_LIMIT) {
-      return { ...result, content: null, binary: false, tooLarge: true };
-    }
-    const handle = await open(full);
-    try {
-      const buffer = await handle.readFile();
+      const result = { path: this.#relative(full), size: info.size };
+      if (info.size > WORKSPACE_TEXT_LIMIT) {
+        return { ...result, content: null, binary: false, tooLarge: true };
+      }
+      const bytes = Buffer.alloc(info.size);
+      let offset = 0;
+      while (offset < info.size) {
+        const { bytesRead } = await handle.read(bytes, offset, info.size - offset, offset);
+        if (!bytesRead) break;
+        offset += bytesRead;
+      }
+      const buffer = bytes.subarray(0, offset);
       // Ein Nullbyte am Anfang verrät fast immer eine Binärdatei.
       const binary = buffer.subarray(0, 8000).includes(0);
       return {
@@ -88,16 +88,29 @@ export class HomeFiles {
     }
   }
 
-  /** Öffnet eine Datei beliebiger Größe zum Herunterladen. */
-  async open(path: string): Promise<{ stream: ReadStream; size: number }> {
-    const handle = await open(this.resolve(path)).catch(() => {
+  async #openFile(path: string) {
+    const handle = await open(
+      this.resolve(path),
+      constants.O_RDONLY | constants.O_NONBLOCK | constants.O_NOFOLLOW,
+    ).catch(() => {
       throw new FilesError(`Datei nicht gefunden: ${path}`);
     });
-    const info = await handle.stat();
-    if (!info.isFile()) {
+    try {
+      const info = await handle.stat();
+      const opened = await realpath('/proc/self/fd/' + String(handle.fd)).catch(() => null);
+      if (!info.isFile() || !opened || !opened.startsWith((await realpath(this.root)) + sep)) {
+        throw new FilesError(`Keine Datei: ${path}`);
+      }
+      return { handle, info };
+    } catch (error) {
       await handle.close();
-      throw new FilesError(`Keine Datei: ${path}`);
+      throw error;
     }
+  }
+
+  /** Öffnet eine Datei beliebiger Größe zum Herunterladen. */
+  async open(path: string): Promise<{ stream: ReadStream; size: number }> {
+    const { handle, info } = await this.#openFile(path);
     // `end` hält die angekündigte Länge ein, auch wenn die Datei gerade weiter wächst.
     const stream = info.size
       ? handle.createReadStream({ end: info.size - 1 })

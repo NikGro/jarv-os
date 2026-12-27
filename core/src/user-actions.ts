@@ -31,16 +31,32 @@ export function userAction(
       if (action.kind === 'waiting_message')
         throw new ActionError('In Wartestellung kommen Nachrichten von selbst.');
       if (action.kind === 'message') {
-        const { role, conversationId, text } = action.data as Partial<ObjectData<'message'>>;
-        return role === 'user' && conversationId && busy(conversationId)
-          ? { ...action, kind: 'waiting_message', data: { conversationId, text } }
-          : action;
+        const { role, conversationId, text, context } = action.data as Partial<
+          ObjectData<'message'>
+        >;
+        if (role !== 'user')
+          throw new ActionError('Nur eigene Nachrichten können gesendet werden.');
+        if (context?.quote) {
+          const original = store.get(context.quote.id) as JarvObject<'message'> | undefined;
+          if (
+            original?.kind !== 'message' ||
+            original.data.conversationId !== conversationId ||
+            original.data.role !== context.quote.role ||
+            original.data.text.slice(0, 600) !== context.quote.text
+          )
+            throw new ActionError('Bezugsnachricht nicht verfügbar.');
+        }
+        return conversationId && busy(conversationId)
+          ? { ...action, kind: 'waiting_message', data: { conversationId, text, context } }
+          : { ...action, data: { conversationId, role, text, context } };
       }
       if (action.kind !== 'conversation') return action;
       const data = typeof action.data === 'object' && action.data !== null ? action.data : {};
       return { ...action, data: { ...data, kind: 'project', sessionId: null } };
     }
     case 'object.update': {
+      if (object?.kind === 'message' || object?.kind === 'waiting_message')
+        throw new ActionError('Gesendete Nachrichten bleiben unverändert.');
       const changes = Object.fromEntries(
         Object.entries(action.changes).filter(([key]) => !systemFields.includes(key)),
       );

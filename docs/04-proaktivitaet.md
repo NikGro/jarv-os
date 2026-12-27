@@ -21,7 +21,7 @@ Proaktive Nachrichten wirken oft „dumm“, wenn sie in einer frischen, leeren 
 
 Der Core prüft jede Minute die offenen Aufgaben. Während eines Chats wartet er. Andernfalls bearbeitet er die am längsten unveränderte offene Aufgabe einen Schritt lang. Das Arbeitsmodell bekommt den aktuellen Stand und die Entscheidungen. Ein getrennter Aufruf des schnellen Modells bewertet den Bericht ohne Werkzeuge oder vorherige Sitzung. Er prüft die berichteten Belege und hat keinen eigenen Zugriff auf die Arbeitsdateien.
 
-Bei drei erfolglosen Schritten hintereinander, einer Blockade, einem unklaren Abbruch oder spätestens nach 25 Durchläufen pausiert die Aufgabe. Der Chat erhält den Stand einmal. Bei einer erneuten Öffnung beginnt die Zählung neu. Wenn Claude mindestens 80 Prozent Wochenverbrauch meldet, pausiert der Wächter die offenen Aufgaben. Bei fehlenden Verbrauchsdaten lässt sich diese Reserve nicht garantieren. Ein bekanntes Kontingentlimit stoppt die Arbeit ebenfalls.
+Bei drei erfolglosen Schritten hintereinander, einer konkret fehlenden Eingabe oder Erlaubnis, einem unklaren Abbruch oder spätestens nach 25 Durchläufen pausiert die Aufgabe. Der Chat erhält den Stand einmal. Bei einer erneuten Öffnung beginnt die Zählung neu. Wenn Claude mindestens 80 Prozent Wochenverbrauch meldet, pausiert der Wächter die offenen Aufgaben. Bei fehlenden Verbrauchsdaten lässt sich diese Reserve nicht garantieren. Ein bekanntes Kontingentlimit stoppt die Arbeit ebenfalls.
 
 ### Aufbau eines Auslösers: Anlass und Ablauf
 

@@ -152,6 +152,49 @@ function setup(
 }
 
 describe('ChatService', () => {
+  it('bewahrt Rückbezug und Upload beim Einreihen und trennt sie vom Auftrag', async () => {
+    const s = setup((input) => [
+      () => input.context.requestFile?.('Bitte PDF'),
+      { type: 'text', delta: 'Bericht' },
+    ]);
+    await s.send('Start');
+    const original = s.store.messages(s.conversationId)[1];
+    if (!original) throw new Error('Antwort fehlt');
+    expect(original.data.fileRequest).toBe('Bitte PDF');
+    const context = {
+      quote: { id: original.id, text: 'Bericht', role: 'agent' },
+      files: [
+        { path: 'Upload-12345678-1234-1234-1234-123456789012/a.pdf', name: 'a.pdf', size: 4 },
+      ],
+    };
+    const action = {
+      type: 'object.create',
+      kind: 'message',
+      data: { role: 'user', text: 'Prüfen', conversationId: s.conversationId, context },
+    } as const;
+    expect(() =>
+      userAction(s.store, { type: 'object.update', id: original.id, changes: { role: 'user' } }),
+    ).toThrow();
+    expect(() =>
+      userAction(s.store, {
+        ...action,
+        data: { ...action.data, context: { quote: { ...context.quote, text: 'Falsch' } } },
+      }),
+    ).toThrow();
+    const queued = s.store.dispatch(
+      userAction(s.store, action, () => true),
+      'user',
+    );
+    const delivered = s.store.deliverWaiting(queued.id);
+    expect(delivered.data.context).toEqual(context);
+    expect(s.store.get(queued.id)).toBeFalsy();
+    expect(() => s.store.deliverWaiting(queued.id)).toThrow();
+    expect(s.store.previousInteraction(delivered.id)).toBe(
+      s.store.messages(s.conversationId)[0]?.createdAt,
+    );
+    await s.chat.idle();
+  });
+
   it('merkt erstmalige Kontingentfehler nur vor der ersten Aktion zum Nachholen vor', async () => {
     const limited: Step = { type: 'error', reason: 'limited', detail: 'quota' };
     const fresh = setup(() => [limited]);

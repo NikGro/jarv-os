@@ -33,8 +33,10 @@ function stackFailures(messages: readonly Message[]): StackedMessage[] {
       continue;
     }
     const [event] = key === previous ? stacked.splice(-2) : [];
+    const repeats = event && event.repeats !== NO_REPEATS ? event.repeats : [];
+    if (event) repeats.push(event.message);
     stacked.push(
-      { message, repeats: event ? [...event.repeats, event.message] : NO_REPEATS },
+      { message, repeats: event ? repeats : NO_REPEATS },
       { message: reply, repeats: NO_REPEATS },
     );
     previous = key;

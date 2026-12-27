@@ -1,6 +1,8 @@
 import { agendaDone, hatchingOf, messagesOf, sendAction } from '@jarvos/sdk';
 import { Check } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { ChatContext } from '@jarvos/schema';
+import { useChatContext } from '@/chat/ChatContext';
 import { Composer } from '@/chat/Composer';
 import { OpenRequests } from '@/chat/OpenRequests';
 import { MessageView } from '@/chat/MessageView';
@@ -51,9 +53,10 @@ export function HatchingChat({ name }: { name: string }) {
     if (follow.current) log.current?.scrollTo({ top: log.current.scrollHeight });
   }, [last?.data.text, messages.length]);
 
-  const send = async (text: string) => {
+  const extras = useChatContext(conversationId ?? undefined);
+  const send = async (text: string, context?: ChatContext) => {
     follow.current = true;
-    return conversationId ? await run(sendAction(conversationId, text)) : undefined;
+    return conversationId ? await run(sendAction(conversationId, text, context)) : undefined;
   };
 
   return (
@@ -74,6 +77,7 @@ export function HatchingChat({ name }: { name: string }) {
         )}
         {messages.map((message) => (
           <MessageView
+            onReply={extras.reply}
             key={message.id}
             message={message}
             creatureName={name}
@@ -98,6 +102,7 @@ export function HatchingChat({ name }: { name: string }) {
           </div>
         ) : (
           <Composer
+            extras={extras}
             placeholder={t('chat.placeholder', { name })}
             busy={busy}
             disabled={status !== 'online' || !conversationId}

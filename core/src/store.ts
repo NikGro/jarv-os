@@ -196,6 +196,17 @@ export class Store {
     return rows.map(toObject) as JarvObject<'message'>[];
   }
 
+  previousInteraction(id: string): string | undefined {
+    const row = this.#db
+      .prepare(
+        `SELECT created_at FROM objects WHERE kind='message'
+      AND rowid < (SELECT rowid FROM objects WHERE id=?) AND json_extract(data,'$.role')='user'
+      ORDER BY rowid DESC LIMIT 1`,
+      )
+      .get(id) as { created_at: string } | undefined;
+    return row?.created_at;
+  }
+
   messageStats(conversationId: string): { count: number; latest: string | null } {
     return this.#db
       .prepare(
@@ -265,6 +276,40 @@ export class Store {
       this.#db.exec('ROLLBACK');
       throw error;
     }
+    this.#notify(result);
+    return result;
+  }
+
+  /** Löschen und Einreihen müssen gemeinsam gelingen, auch bei einem Neustart. */
+  deliverWaiting(id: string): JarvObject<'message'> {
+    const waiting = this.get(id) as JarvObject<'waiting_message'> | undefined;
+    if (waiting?.kind !== 'waiting_message')
+      throw new ActionError('Nachricht nicht mehr verfügbar.');
+    const { conversationId, text, context } = waiting.data;
+    let removed: DispatchResult, added: DispatchResult;
+    this.#db.exec('BEGIN IMMEDIATE');
+    try {
+      removed = this.#apply({ type: 'object.delete', id }, 'system');
+      added = this.#apply(
+        {
+          type: 'object.create',
+          kind: 'message',
+          data: { conversationId, text, context, role: 'user' },
+        },
+        'system',
+      );
+      this.#db.exec('COMMIT');
+    } catch (error) {
+      this.#db.exec('ROLLBACK');
+      throw error;
+    }
+    const message = this.get(added.id) as JarvObject<'message'>;
+    this.#notify(removed);
+    this.#notify(added);
+    return message;
+  }
+
+  #notify(result: DispatchResult) {
     for (const listener of this.#listeners) {
       try {
         listener(result);
@@ -272,7 +317,6 @@ export class Store {
         console.error('Fehler im Store-Beobachter', error);
       }
     }
-    return result;
   }
 
   #claimConnectorDispatch(delivery: ConnectorDispatch): boolean {

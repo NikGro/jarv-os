@@ -4,16 +4,6 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. **Jet
 
 ## Jetzt
 
-- **Senden/Abbrechen im Textfeld:** Der Knopf sitzt nicht richtig; Position korrigieren.
-- **Dateien im Chat:** Ein Plus-Knopf zum Hochladen und ein Chat-UI-Element, über das der Agent Dateien anfordern kann.
-- **Nicht vorschnell pausieren:** Schutz dagegen, dass der Agent eine Aufgabe pausiert, nur weil er im ersten Anlauf keine Lösung findet.
-- **Zeit seit der letzten Interaktion:** An den Agenten übergeben, damit er nach ein paar Stunden Pause angepasst reagiert.
-- **Textüberlauf im Tresor:** Text läuft rechts über den Container hinaus.
-- **Auf Nachrichten antworten:** Ein Antworten-Knopf an eigenen Nachrichten und an denen von Jarv, um sich gezielt auf eine davon zu beziehen.
-- **Performance der App verbessern:** Die App soll spürbar schneller und flüssiger werden.
-- **Allgemeines Code-Review und Fehlersuche:** Den aktuellen Stand auf Fehler, Sicherheitslücken, mögliche Datenverluste und Regressionen prüfen. Besonders auf das Zusammenspiel von Core, Arbeitsplatz, Weboberfläche und iPhone-App achten. Befunde nach Schwere priorisieren, Fehler reproduzieren und die Korrekturen mit Regressionstests absichern.
-- **Schlafendes Wesen in der Browser-Ansicht entfernen:** Das Wesen, das dort schläft, solange der Browser nicht in Benutzung ist, kann raus.
-- **Proportionen des schlafenden Wesens:** Es wirkt etwas zusammengedrückt.
 - **Stimmen anhören:** Es gibt nur noch „Warm“ und „Klar“, beide aus den natürlichsten Piper-Modellen. Ob sie freundlich genug klingen, muss ein Mensch entscheiden; sonst eine andere Sprachausgabe suchen.
 - **ChatGPT und Gemini mit echten Konten erproben:** Die Anmeldung und die Läufe sind bisher nur mit nachgestellten Antworten getestet.
 - **iPhone-App im Alltag ausprobieren:** Kommt das Eingabefeld nach längerer Pause und nach einer anderen App mit Tastatur sofort wieder richtig, und reichen die Mitteilungen ohne Entwicklerkonto?

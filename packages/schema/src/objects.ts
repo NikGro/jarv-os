@@ -614,7 +614,23 @@ export type MessageAttachment = z.output<typeof MessageAttachment>;
  * `tools` nennt die benutzten Werkzeuge, `attachments` verweist auf Objekte, die als Live-Widget an ihrer Stelle im Text erscheinen, `choices` sind Antworten zum Antippen.
  * `phase` und `gestures` steuern das Wesen, solange die Antwort entsteht.
  */
+export const ChatUpload = z.object({
+  path: z.string().regex(/^Upload-[a-f0-9-]{36}\/[^/\\]{1,200}$/u),
+  name: z.string().min(1).max(200),
+  size: z.number().int().nonnegative(),
+});
+export type ChatUpload = z.infer<typeof ChatUpload>;
+const ChatContext = z.object({
+  quote: z
+    .object({ id: ObjectId, role: z.enum(['user', 'agent']), text: z.string().max(600) })
+    .optional(),
+  files: z.array(ChatUpload).max(5).optional(),
+});
+export type ChatContext = z.infer<typeof ChatContext>;
+
 export const MessageData = z.object({
+  context: ChatContext.optional(),
+  fileRequest: z.string().trim().min(1).max(240).optional(),
   conversationId: ObjectId,
   /** `event`: Ein Auslöser weckt den Agenten im Hauptchat. */
   role: z.enum(['user', 'agent', 'event']),
@@ -639,6 +655,7 @@ export const MessageData = z.object({
  * daraus eine gewöhnliche Nachricht; bis dahin lässt sie sich ändern oder zurücknehmen.
  */
 export const WaitingMessageData = z.object({
+  context: ChatContext.optional(),
   conversationId: ObjectId,
   text: z.string().min(1).max(100_000),
   /** Die Person hat sie in die laufende Arbeit eingeschoben; der Agent liest sie gleich. */

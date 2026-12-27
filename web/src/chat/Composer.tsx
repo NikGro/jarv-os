@@ -1,5 +1,7 @@
+import type { ChatContext } from '@jarvos/schema';
+import { FilePicker, PendingContext, type useChatContext } from './ChatContext';
 import { ArrowUp, LoaderCircle, Mic, Square } from 'lucide-react';
-import { useEffect, useRef, useState, type ReactNode, type SubmitEvent } from 'react';
+import { useEffect, useCallback, useRef, useState, type ReactNode, type SubmitEvent } from 'react';
 import { ErrorNote } from '@/components/error-note';
 import { Button } from '@/components/ui/button';
 import { followCaret } from '@/creature/gaze';
@@ -19,6 +21,7 @@ const MAX_HEIGHT = 220;
  * Solange der Agent antwortet, wird aus Senden ein Stopp-Knopf.
  */
 export function Composer({
+  extras,
   beside,
   placeholder,
   busy,
@@ -27,11 +30,12 @@ export function Composer({
   onStop,
   conversationId,
 }: {
+  extras: ReturnType<typeof useChatContext>;
   beside?: ReactNode;
   placeholder: string;
   busy: boolean;
   disabled: boolean;
-  onSend: (text: string) => Promise<string | undefined>;
+  onSend: (text: string, context?: ChatContext) => Promise<string | undefined>;
   onStop: () => void;
   /** Beim Wechsel bekommt das Feld den Fokus; der angefangene Text gilt je Gespräch. */
   conversationId: string | null;
@@ -40,6 +44,15 @@ export function Composer({
   const [sending, setSending] = useState(false);
   const [text, setText, acknowledge] = useDraft(conversationId);
   const area = useRef<HTMLTextAreaElement>(null);
+  const { bindArea } = extras;
+  const attach = useCallback(
+    (el: HTMLTextAreaElement | null) => {
+      area.current = el;
+      bindArea(el);
+    },
+    [bindArea],
+  );
+  const hasFiles = Boolean(extras.draft.files?.length);
   const engine = useSettings()?.data.speech.engine ?? 'local';
   /** Was vor dem Diktat im Feld stand; das Erkannte kommt dahinter. */
   const before = useRef('');
@@ -54,7 +67,7 @@ export function Composer({
     if (!element) return;
     element.style.height = 'auto';
     element.style.height = `${String(Math.min(element.scrollHeight, MAX_HEIGHT))}px`;
-  }, [text]);
+  }, [text, area]);
 
   const trackCaret = Boolean(beside);
   useEffect(() => {
@@ -75,7 +88,7 @@ export function Composer({
       element.removeEventListener('select', update);
       element.removeEventListener('scroll', update);
     };
-  }, [trackCaret, text]);
+  }, [trackCaret, text, area]);
 
   // Das Wesen hört zu, solange etwas im Feld steht oder diktiert wird.
   useEffect(() => {
@@ -90,16 +103,19 @@ export function Composer({
 
   useEffect(() => {
     if (window.matchMedia('(pointer: fine)').matches) area.current?.focus();
-  }, [conversationId]);
+  }, [conversationId, area]);
 
   const send = () => {
-    const value = text.trim();
-    if (!value || disabled || sending) return;
+    const value = text.trim() || (hasFiles ? t('chat.filesSent') : '');
+    if (!value || disabled || sending || extras.uploading) return;
     dictation.cancel();
     setSending(true);
-    void onSend(value)
+    void onSend(value, extras.draft.quote || hasFiles ? extras.draft : undefined)
       .then((id) => {
-        if (id) acknowledge();
+        if (id) {
+          acknowledge();
+          extras.clear();
+        }
       })
       .finally(() => {
         setSending(false);
@@ -108,7 +124,7 @@ export function Composer({
 
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (busy && !text.trim()) onStop();
+    if (busy && !text.trim() && !hasFiles) onStop();
     else send();
   };
 
@@ -126,32 +142,36 @@ export function Composer({
   };
 
   const blocker = blocked ? dictationBlocker(engine) : null;
-  const showStop = busy && !text.trim();
+  const showStop = busy && !text.trim() && !hasFiles;
   const dictateLabel = t(listening ? 'speech.dictate.stop' : 'speech.dictate');
   return (
     <>
       {conversationId && (
         <WaitingMessages
+          blockContextEdit={Boolean(hasFiles || extras.uploading || extras.draft.quote)}
           conversationId={conversationId}
-          onEdit={(waiting) => {
+          onEdit={(waiting, context) => {
+            if (context) extras.update(() => context);
             setText([waiting, text].filter(Boolean).join('\n\n'));
             area.current?.focus();
           }}
         />
       )}
+      <PendingContext extras={extras} />
       <div className="flex min-w-0 items-center gap-2">
         {beside}
         <form
-          className="flex min-w-0 flex-1 items-end gap-2 rounded-3xl border bg-secondary p-1.5 pl-4 shadow-lg shadow-black/10 transition-colors focus-within:border-primary"
+          className="flex min-w-0 flex-1 items-end gap-0.5 rounded-[26px] border bg-secondary p-1.5 shadow-lg shadow-black/10 transition-colors focus-within:border-primary"
           onSubmit={submit}
         >
+          <FilePicker extras={extras} disabled={disabled || sending} />
           <textarea
-            ref={area}
+            ref={attach}
             rows={1}
             value={text}
             placeholder={placeholder}
             aria-label={placeholder}
-            className="max-h-[220px] min-w-0 flex-1 resize-none bg-transparent py-2.5 outline-none placeholder:text-muted-foreground"
+            className="max-h-[220px] min-w-0 flex-1 resize-none bg-transparent px-1 py-2 text-base leading-6 outline-none placeholder:text-muted-foreground"
             onChange={(e) => {
               setText(e.target.value);
             }}
@@ -186,11 +206,14 @@ export function Composer({
             type="submit"
             size="icon"
             variant={showStop ? 'secondary' : 'default'}
-            className="rounded-full"
+            className="grid size-10 shrink-0 place-items-center rounded-full p-0"
             aria-label={showStop ? t('chat.stop') : t('chat.send')}
             title={showStop ? t('chat.stop') : t('chat.send')}
             aria-busy={sending}
-            disabled={sending || (!showStop && (disabled || !text.trim()))}
+            disabled={
+              sending ||
+              (!showStop && (disabled || extras.uploading || (!text.trim() && !hasFiles)))
+            }
           >
             {showStop ? <Square className="fill-current" /> : <ArrowUp />}
           </Button>

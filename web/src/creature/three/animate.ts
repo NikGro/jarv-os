@@ -85,7 +85,7 @@ const poses: Record<Mood, Partial<Record<PoseKey, number>>> = {
   waiting: { eyeScale: 1.14, lean: 0.08, waitBob: 1 },
   happy: { eyeOpen: 0, happyEyes: 1, sparkles: 1 },
   worried: { eyeScale: 0.86, brows: 1, sweat: 1, squash: 0.04, gazeY: -0.02 },
-  sleeping: { eyeOpen: 0, closed: 1, zz: 1, squash: 0.07, pitch: -0.12, sleepy: 1 },
+  sleeping: { eyeOpen: 0, closed: 1, zz: 1, squash: 0, pitch: -0.08, sleepy: 1 },
 };
 
 /** Wie schnell die Haltung ihrem Ziel folgt; der Blick folgt dem Zeiger schneller. */
@@ -243,7 +243,7 @@ export function updatePose(
   // Atmen, Hüpfen, Wippen, Sprechen. Wach atmet es flach und schneller, im Schlaf tief und
   // langsam; beide Atemzüge laufen weiter und werden nur gegeneinander überblendet.
   const breathe = motion
-    ? Math.sin(t * 1.6) * 0.014 * (1 - values.sleepy) + Math.sin(t * 1.1) * 0.035 * values.sleepy
+    ? Math.sin(t * 1.6) * 0.014 * (1 - values.sleepy) + Math.sin(t * 1.1) * 0.016 * values.sleepy
     : 0;
   let hop = 0;
   let stretch = 0;

@@ -60,7 +60,12 @@ const chatMessages = (from, to) =>
       const i = from + n;
       const createdAt = new Date(Date.UTC(2026, 0, 1, 10, i)).toISOString();
       const text = i === 23 ? 'Letzte Testnachricht' : `Testnachricht ${i + 1}`;
-      const data = MessageData.parse({ conversationId: 'q', role: 'agent', text });
+      const data = MessageData.parse({
+        conversationId: 'q',
+        role: i === 21 ? 'user' : 'agent',
+        fileRequest: i === 22 ? 'Bitte PDF' : undefined,
+        text,
+      });
       return [`m${i}`, { id: `m${i}`, kind: 'message', createdAt, updatedAt: createdAt, data }];
     }),
   );
@@ -171,11 +176,23 @@ try {
       busy = false,
       inserted = false,
       releaseHistory;
+    let sent;
+    await p.route('**/files/upload*', (route) =>
+      route.fulfill({
+        status: 201,
+        json: {
+          name: 'Beleg.pdf',
+          size: 4,
+          path: 'Upload-12345678-1234-1234-1234-123456789012/Beleg.pdf',
+        },
+      }),
+    );
     await p.routeWebSocket(/.*/, (ws) => {
       wire = ws;
       ws.onMessage((m) => {
         const { type, method, requestId, params } = JSON.parse(m);
         if (type === 'action') {
+          sent = JSON.parse(m).action;
           if (busy)
             return ws.send(JSON.stringify({ type: 'result', requestId, ok: true, id: 'w1' }));
           return ws.send(
@@ -292,6 +309,15 @@ try {
               screenshot: PIXEL,
               at: '2026-01-01T10:00:00Z',
             },
+            'vault.list': [
+              {
+                id: 'test',
+                name: 'Beispiel'.repeat(30),
+                note: 'Notiz'.repeat(80),
+                fields: [{ label: 'Feld'.repeat(70), secret: false, value: 'Wert'.repeat(80) }],
+                uses: [],
+              },
+            ],
             'tools.list': ['browser_open', 'run_command', 'ssh', 'read_image_text'].map((name) => ({
               name,
               source: 'jarvos',
@@ -407,7 +433,12 @@ try {
       await p.evaluate((r) => {
         location.hash = r;
       }, route);
-      await p.waitForTimeout(route.endsWith('creature') ? 2800 : 450);
+      if (editor) {
+        await p.locator('[data-slot=card]:visible').nth(3).waitFor();
+        await p.evaluate(async () => {
+          await document.fonts.ready;
+        });
+      } else await p.waitForTimeout(450);
       assert.deepEqual(errors, []);
       assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
       if (editor) {
@@ -513,6 +544,22 @@ try {
         await more.click();
         await overview.getByRole('link', { name: 'Tresor', exact: true }).click();
         await p.getByRole('heading', { name: 'Tresor', exact: true }).first().waitFor();
+        const note = p.getByText('Notiz'.repeat(80));
+        await note.waitFor();
+        assert.ok(
+          await note.evaluate(
+            (el) =>
+              el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= innerWidth,
+          ),
+        );
+        assert.ok(
+          await p
+            .getByText('Wert'.repeat(80))
+            .evaluate(
+              (el) =>
+                el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= innerWidth,
+            ),
+        );
         await p.getByRole('link', { name: 'Zurück', exact: true }).click();
         await overview.getByRole('link', { name: 'Tresor', exact: true }).waitFor();
       }
@@ -611,9 +658,40 @@ try {
         await keyboard(0);
         await p.waitForTimeout(400);
         await t.fill('Testentwurf');
+        const fieldBox = await t.boundingBox();
+        const sendBox = await p.locator('form button[type=submit]:visible').first().boundingBox();
+        assert.ok(
+          Math.abs(fieldBox.y + fieldBox.height / 2 - (sendBox.y + sendBox.height / 2)) < 1,
+        );
+        if (width === 390) {
+          await p
+            .locator('#message-m21')
+            .getByRole('button', { name: 'Antworten', exact: true })
+            .click();
+          await p.getByRole('button', { name: 'Anhang oder Zitat entfernen' }).first().waitFor();
+          await p
+            .locator('#message-m23')
+            .getByRole('button', { name: 'Antworten', exact: true })
+            .click();
+          const chooser = p.waitForEvent('filechooser');
+          await p.locator('#message-m22').getByRole('button', { name: 'Datei hinzufügen' }).click();
+          await (
+            await chooser
+          ).setFiles({
+            name: 'Beleg.pdf',
+            mimeType: 'application/pdf',
+            buffer: Buffer.from('test'),
+          });
+          await p.getByRole('link', { name: 'Beleg.pdf' }).waitFor();
+        }
         await t.press('Enter');
         await p.waitForTimeout(300);
         assert.equal(await t.inputValue(), 'Testentwurf');
+        if (width === 390) {
+          assert.equal(sent.data.context.quote.id, 'm22');
+          assert.equal(sent.data.context.files[0].name, 'Beleg.pdf');
+          assert.equal(await p.getByRole('link', { name: 'Beleg.pdf' }).count(), 1);
+        }
         const status = p.getByRole('status').filter({ hasText: 'Verbinde …' }).first();
         await wire.close({ code: 1012, reason: 'Neustart' });
         await status.waitFor({ state: 'visible' });
@@ -757,6 +835,11 @@ try {
       const form = p.getByLabel('Token', { exact: true });
       await form.waitFor();
       const topOf = async (locator) => (await locator.boundingBox()).y;
+      const stopBox = await p
+        .getByRole('button', { name: 'Antwort stoppen', exact: true })
+        .boundingBox();
+      const areaBox = await p.locator('textarea:visible').first().boundingBox();
+      assert.ok(Math.abs(areaBox.y + areaBox.height / 2 - (stopBox.y + stopBox.height / 2)) < 1);
       const latest = p.getByText('Ich schaue in der Anleitung nach.');
       // Das Formular steht unter allem, was seit seiner Frage kam, und nimmt die Tastatur nicht an sich.
       assert.ok((await topOf(form)) > (await topOf(latest)));

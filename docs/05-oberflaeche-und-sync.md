@@ -73,6 +73,10 @@ Darunter stehen die **Projekte**, Gespräche zum Arbeiten an einem Thema (eine R
 - **Der Chat kennt die Projekte:** Im Chat sieht er alle Projekte mit Auftrag, Zahl der Nachrichten und letzter Aktivität (`core/src/projects.ts`).
 - Das Suchfeld in der Übersicht durchsucht den Wortlaut aller Gespräche und der Hintergrundarbeit.
 
+### Antworten und Dateien
+
+An eigenen Nachrichten und an Antworten von Jarv übernimmt der Antwortpfeil einen Ausschnitt von bis zu 600 Zeichen in den Entwurf. Das Plus und die Karte „Datei hinzufügen“ öffnen dieselbe Dateiauswahl. Bis zu fünf Dateien gelangen **schon beim Auswählen** in den Arbeitsplatz. Das Kreuz entfernt nur den Verweis aus dem Entwurf. Zitat und Dateiverweise bleiben bis zum Senden im geöffneten Chat und gehen auch mit wartenden Nachrichten mit. Beim Einreihen ersetzt der Core den Warteeintrag und legt die Nachricht in derselben Datenbanktransaktion an.
+
 ## Der Plan: Aufgaben im Chat
 
 Aufgaben sind der **gemeinsame Plan**, keine eigene Ansicht in der Navigation. Man gibt sie im Chat („Kümmer dich um den Stromwechsel“), und der Agent legt Punkte an und hakt sie ab. Eine Aufgabe hat eine **Bezeichnung**, einen **Inhalt** und den Status **offen**, **pausiert** oder **geschlossen**; Fälligkeit und Zuständigkeit gibt es bewusst nicht, denn alles soll gleich abgearbeitet werden.

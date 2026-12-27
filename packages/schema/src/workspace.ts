@@ -3,6 +3,7 @@ import { TRIGGER_RUN_LIMIT } from './objects.js';
 import { SecretEnvName } from './vault.js';
 
 /** Hier lädt man eine Datei aus dem Arbeitsplatz herunter, mit `?path=`. */
+export const FILE_UPLOAD_PATH = '/files/upload';
 export const FILE_DOWNLOAD_PATH = '/files/download';
 /** Ein Eintrag im Zuhause des Arbeitsplatzes. `path` ist relativ zum Zuhause. */
 export interface WorkspaceEntry {

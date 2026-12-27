@@ -13,6 +13,7 @@ export interface RunContext {
   attach(objectId: string): void;
   /** Bietet Antworten zum Antippen an. */
   offerChoices(choices: string[]): void;
+  requestFile?(label: string): void;
   /** Lässt das Wesen eine Geste zeigen. */
   gesture(gesture: Gesture): void;
 }

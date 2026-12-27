@@ -50,7 +50,10 @@ function EntryForm({ entry, onDone }: { entry?: VaultEntry; onDone: () => void }
   };
 
   return (
-    <form className="grid gap-3" onSubmit={(event) => void submit(event)}>
+    <form
+      className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 [overflow-wrap:anywhere]"
+      onSubmit={(event) => void submit(event)}
+    >
       {!entry && (
         <Segmented<Template>
           label={t('vault.template')}
@@ -112,7 +115,7 @@ function FieldRow({ entry, field }: { entry: VaultEntry; field: VaultField }) {
     (await client.request('vault.reveal', { id: entry.id, label: field.label })).secret;
 
   return (
-    <div className="grid">
+    <div className="grid min-w-0 [overflow-wrap:anywhere]">
       <div className="flex items-center gap-1">
         <dl className="grid min-w-0 flex-1">
           <dt className="text-xs text-muted-foreground">{label}</dt>
@@ -153,7 +156,8 @@ function EntryRow({ entry }: { entry: VaultEntry }) {
   const { attempt, client, error } = useAction();
   const [editing, setEditing] = useState(false);
   const lastUse = entry.uses[0];
-  const className = 'grid gap-2 border-t pt-3 first:border-t-0 first:pt-0';
+  const className =
+    'grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2 [overflow-wrap:anywhere] border-t pt-3 first:border-t-0 first:pt-0';
 
   if (editing) {
     return (
@@ -188,7 +192,9 @@ function EntryRow({ entry }: { entry: VaultEntry }) {
       {entry.fields.map((field) => (
         <FieldRow key={field.label} entry={entry} field={field} />
       ))}
-      {entry.note && <p className="text-sm whitespace-pre-wrap">{entry.note}</p>}
+      {entry.note && (
+        <p className="text-sm whitespace-pre-wrap [overflow-wrap:anywhere]">{entry.note}</p>
+      )}
       <p className="text-xs text-muted-foreground">
         {lastUse
           ? t('vault.last_use', {
@@ -236,7 +242,7 @@ export function VaultSettings({ creatureName }: { creatureName: string }) {
         <p className="text-sm text-muted-foreground">{t('vault.empty', { name: creatureName })}</p>
       )}
       {!!entries?.length && (
-        <ul className="grid gap-3">
+        <ul className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 [overflow-wrap:anywhere]">
           {entries.map((entry) => (
             <EntryRow key={entry.id} entry={entry} />
           ))}

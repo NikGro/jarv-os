@@ -23,6 +23,8 @@ import {
   SquareTerminal,
   type LucideIcon,
 } from 'lucide-react';
+import { Reply, FileUp } from 'lucide-react';
+import { ContextPreview } from './ChatContext';
 import { memo } from 'react';
 import { CopyButton } from '@/components/copy-button';
 import { IconButton } from '@/components/icon-button';
@@ -207,6 +209,7 @@ export const MessageView = memo(function MessageView({
   isLast,
   onChoice,
   onRetry,
+  onReply,
 }: {
   message: Message;
   /** Frühere Ereignisse, die genauso gescheitert sind wie dieses. */
@@ -214,6 +217,7 @@ export const MessageView = memo(function MessageView({
   creatureName: string;
   isLast: boolean;
   onChoice: (text: string) => void;
+  onReply: (message: Message, pick?: boolean) => void;
   onRetry: (messageId: string) => void;
 }) {
   const { t, locale } = useI18n();
@@ -223,9 +227,20 @@ export const MessageView = memo(function MessageView({
 
   if (role === 'event') return <EventCard message={message} repeats={repeats} />;
 
+  const respond = (
+    <IconButton
+      icon={Reply}
+      size="icon-sm"
+      label={t('chat.reply')}
+      onClick={() => {
+        onReply(message);
+      }}
+    />
+  );
   if (role === 'user') {
     return (
       <li id={`message-${message.id}`} className="group flex flex-col items-end gap-1">
+        {message.data.context && <ContextPreview context={message.data.context} />}
         <div className="max-w-[min(85%,620px)] rounded-[20px_20px_6px_20px] border bg-secondary px-4 py-2.5 break-words whitespace-pre-wrap">
           {text}
         </div>
@@ -233,6 +248,7 @@ export const MessageView = memo(function MessageView({
           <time dateTime={message.createdAt} className="mr-1.5">
             {time}
           </time>
+          {respond}
           <CopyButton text={text} label={t('common.copy')} />
         </MessageActions>
       </li>
@@ -275,6 +291,21 @@ export const MessageView = memo(function MessageView({
           aria-hidden="true"
         />
       )}
+      {message.data.fileRequest && (
+        <div className="grid max-w-md gap-3 rounded-2xl border bg-card p-4">
+          <p className="text-sm font-medium [overflow-wrap:anywhere]">{message.data.fileRequest}</p>
+          <Button
+            variant="secondary"
+            className="justify-self-start"
+            onClick={() => {
+              onReply(message, true);
+            }}
+          >
+            <FileUp />
+            {t('chat.addFile')}
+          </Button>
+        </div>
+      )}
       {learned.length > 0 && <LearnedNote learned={learned} />}
       {status === 'stopped' && <p className="text-sm text-muted-foreground">{t('chat.stopped')}</p>}
       {error && (
@@ -312,6 +343,7 @@ export const MessageView = memo(function MessageView({
           <time dateTime={message.createdAt} className="mr-1.5">
             {time}
           </time>
+          {respond}
           {text && <CopyButton text={uiBlocksToText(text)} label={t('common.copy')} />}
           {text && <ReadAloudButton id={message.id} text={text} />}
           {(isLast || status !== 'done') && (

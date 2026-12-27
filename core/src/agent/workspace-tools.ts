@@ -40,7 +40,7 @@ export function createWorkspaceTools(
     defineTool({
       name: 'run_command',
       description:
-        'Run a shell command (bash) in your workspace, your own Debian Linux computer with your home folder. Use it for scripts, downloads, data processing, git and anything a terminal is good for. Commands run non-interactively as user jarv; sudo works. Output is limited to 64 KB per stream.',
+        'Run noninteractive bash in your Debian workspace as jarv (sudo available). Output limited to 64 KB per stream.',
       input: {
         command: z.string().min(1),
         cwd: z.string().optional().describe('Folder relative to your home'),
@@ -60,7 +60,7 @@ export function createWorkspaceTools(
     defineTool({
       name: 'install_program',
       description:
-        'Install a program into your workspace from Debian (apt), PyPI (pip) or npm, and note what it is for. It survives restarts and updates; the user sees it with its purpose under Skills & Tools → Tools. Prefer apt. If it is already there, only the purpose changes.',
+        'Persistently install via apt (preferred), pip or npm. State its purpose for Skills & Tools → Tools. For existing installs only the purpose changes.',
       input: {
         source: ProgramSource,
         name: ProgramName,
@@ -83,7 +83,7 @@ export function createWorkspaceTools(
     defineTool({
       name: 'start_background_process',
       description:
-        'Start a long-running shell command (bash) in your workspace in the background, e.g. a build, a download or a server. You can keep talking meanwhile; the user sees it under "In the background". When it ends, you are woken in this conversation with its exit code and last output lines.',
+        'Run background bash while chatting. Visible under "In the background". Completion wakes this chat with exit code and last output lines.',
       input: {
         title: z.string().trim().min(1).max(200).describe('Short name the user sees'),
         command: z.string().min(1).max(2000),
@@ -130,8 +130,7 @@ export function createWorkspaceTools(
     }),
     defineTool({
       name: 'write_file',
-      description:
-        'Create or overwrite a text file in your workspace home; missing folders are created. The user sees these files in the Workspace view.',
+      description: 'Write or replace text in workspace home, creating parent directories.',
       input: { path: z.string().describe('Relative to your home'), content: z.string() },
       run: async ({ path, content }) => {
         await workspace.write(path, content);
@@ -139,9 +138,20 @@ export function createWorkspaceTools(
       },
     }),
     defineTool({
+      name: 'request_file',
+      description:
+        'Show an upload card in the user language. Await the path in a later message. Never request credentials.',
+      input: { label: z.string().trim().min(1).max(240) },
+      run: ({ label }, context) => {
+        if (!context.requestFile) return 'File requests require an interactive chat.';
+        context.requestFile(label);
+        return 'File picker displayed. Wait for the user to attach a file.';
+      },
+    }),
+    defineTool({
       name: 'share_file',
       description:
-        'Offer the user a file from your workspace home for download. It appears in the chat as a card with a download button, at this point of your reply. Use it whenever the user wants to have a file (documents, images, archives, exports), instead of pasting its content or naming its path. Pack folders into an archive first.',
+        'Share a workspace home file as a download card here instead of pasting content or paths. Archive folders first.',
       input: { path: z.string().min(1).max(1000).describe('Relative to your home') },
       run: async ({ path }, context) => {
         const { path: file, size } = await workspace.read(path);

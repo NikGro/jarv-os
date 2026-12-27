@@ -1,9 +1,9 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { symlinkSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { FILE_DOWNLOAD_PATH } from '@jarvos/schema';
+import { FILE_UPLOAD_PATH, FILE_DOWNLOAD_PATH } from '@jarvos/schema';
 import { createWorkspaceServer } from '@jarvos/workspace/server';
 import { afterEach, expect, it } from 'vitest';
 import type { Access } from './access.js';
@@ -43,6 +43,31 @@ it('lädt nur angemeldeten Personen Dateien aus dem Zuhause herunter', async () 
       headers: { authorization: `Bearer ${token}` },
     });
 
+  symlinkSync(join(home, 'leer.txt'), join(home, 'symlink'));
+  expect((await get('symlink')).status).toBe(404);
+  writeFileSync(join(home, '..', 'outside.txt'), 'privat');
+  symlinkSync(join(home, '..'), join(home, 'outside'));
+  expect((await get('outside/outside.txt')).status).toBe(404);
+  await expect(workspace.read('outside/outside.txt')).rejects.toThrow();
+  const post = (name: string, token = 'gut', type = 'application/octet-stream') =>
+    fetch(origin + FILE_UPLOAD_PATH + '?name=' + encodeURIComponent(name), {
+      method: 'POST',
+      headers: { authorization: 'Bearer ' + token, 'content-type': type },
+      body: content,
+    });
+  expect((await post('a', 'falsch')).status).toBe(401);
+  expect((await post('a', 'gut', 'text/plain')).status).toBe(400);
+  for (const name of ['../a', '.env', 'a/b', 'a\\b', ''])
+    expect((await post(name)).status).toBe(400);
+  const paths = new Set<string>();
+  for (let i = 0; i < 2; i++) {
+    const response = await post('Übersicht 1.bin');
+    expect(response.status).toBe(201);
+    const file = (await response.json()) as { path: string };
+    paths.add(file.path);
+    expect(Buffer.from(await (await get(file.path)).arrayBuffer()).equals(content)).toBe(true);
+  }
+  expect(paths.size).toBe(2);
   expect((await get('Übersicht 1.bin', 'falsch')).status).toBe(401);
   const file = await get('Übersicht 1.bin');
   expect(file.status).toBe(200);

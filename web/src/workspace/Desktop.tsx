@@ -4,7 +4,7 @@ import { Sheet, SheetContent } from '@/components/ui/sheet';
 import { formatTime } from '@/format';
 import { useI18n } from '@/i18n';
 import { useRemote } from '@/jarv';
-import { Frame, FrameHeader, Resting } from '@/workspace/Frame';
+import { Frame, FrameHeader } from '@/workspace/Frame';
 
 /**
  * Was der Browser im Arbeitsplatz gerade zeigt: Adresse, Titel und das letzte
@@ -24,7 +24,9 @@ export function Desktop({ creatureName }: { creatureName: string }) {
         <FrameHeader>
           <span className="px-1 text-sm text-muted-foreground">{t('workspace.desktop.idle')}</span>
         </FrameHeader>
-        <Resting>{t('workspace.desktop.empty', { name: creatureName })}</Resting>
+        <p className="p-6 text-center text-sm text-muted-foreground">
+          {t('workspace.desktop.empty', { name: creatureName })}
+        </p>
       </Frame>
     );
 
