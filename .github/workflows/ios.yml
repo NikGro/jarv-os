@@ -20,6 +20,11 @@ on:
       - '.github/workflows/ios.yml'
   workflow_dispatch:
 
+# Nur ein Lauf je Branch darf gleichzeitig die gemeinsamen SideStore-Dateien ersetzen.
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: false
+
 permissions:
   contents: read
 
@@ -77,6 +82,7 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: bash ios/test-publish.sh
       - name: Tunnel gegen Core und Projekt-Server prüfen
         run: |
           pnpm --filter ./web build
