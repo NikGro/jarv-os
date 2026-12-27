@@ -8,6 +8,7 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. **Jet
 - **Dateien im Chat:** Ein Plus-Knopf zum Hochladen und ein Chat-UI-Element, über das der Agent Dateien anfordern kann.
 - **Nicht vorschnell pausieren:** Schutz dagegen, dass der Agent eine Aufgabe pausiert, nur weil er im ersten Anlauf keine Lösung findet.
 - **Zeit seit der letzten Interaktion:** An den Agenten übergeben, damit er nach ein paar Stunden Pause angepasst reagiert.
+- **Textüberlauf im Tresor:** Text läuft rechts über den Container hinaus.
 - **Stimmen anhören:** Es gibt nur noch „Warm“ und „Klar“, beide aus den natürlichsten Piper-Modellen. Ob sie freundlich genug klingen, muss ein Mensch entscheiden; sonst eine andere Sprachausgabe suchen.
 - **ChatGPT und Gemini mit echten Konten erproben:** Die Anmeldung und die Läufe sind bisher nur mit nachgestellten Antworten getestet.
 - **iPhone-App im Alltag ausprobieren:** Kommt das Eingabefeld nach längerer Pause und nach einer anderen App mit Tastatur sofort wieder richtig, und reichen die Mitteilungen ohne Entwicklerkonto?
