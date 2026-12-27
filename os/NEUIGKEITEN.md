@@ -1,6 +1,6 @@
-- **Antworten kommen vollständig an:** Bot Jarv Antwortknöpfe an oder benutzte er danach noch ein Werkzeug, konnte der Text davor fehlen, zum Beispiel das Morgen-Briefing. Jetzt schreibt er die Antwort immer zuletzt.
-- **Schneller wieder verbunden:** Kommst du in die App oder in den Browser zurück, verbindet sich Jarv-OS sofort neu, statt auf den nächsten Versuch zu warten. Ein Verbindungsaufbau, der stecken bleibt, beginnt von selbst neu.
-- **Fehler melden:** Unter Einstellungen → Fehler melden schickst du einen Bericht direkt ans Projekt, auf Wunsch mit Debug-Daten und einer Kontaktmöglichkeit.
-- **Flüssiger:** Während Jarv schreibt, braucht die Oberfläche in langen Gesprächen nur noch etwa ein Drittel der Rechenzeit. Auch der Wechsel zwischen den Bereichen geht schneller.
-- **Neuer Bildschirm bei der Arbeit:** größer, gebogen und schwarz durchscheinend, mit einem sanften Schein auf dem Gesicht.
-- **Lange Texte vollständig:** Große Dateien, Skills und Ausgaben liest Jarv in Abschnitten, statt nur den Anfang zu sehen.
+- **Dateien im Chat** – Mit dem Plus kannst du bis zu fünf Dateien auswählen. Jarv kann auch direkt im Gespräch nach einer Datei fragen. Die Dateien landen schon bei der Auswahl auf dem Arbeitsplatz.
+- **Direkt antworten** – Der Antwortpfeil übernimmt ein Zitat aus deiner Nachricht oder aus Jarvs Antwort. Auch wartende Nachrichten behalten ihre Zitate und Anhänge.
+- **Aufgaben** – Wenn der erste Versuch scheitert, sucht Jarv nach einem anderen sicheren Weg. Fehlt deine Eingabe oder Erlaubnis, wartet er weiterhin auf dich.
+- **Nach einer Pause** – Jarv erfährt, wie lange deine letzte Nachricht zurückliegt.
+- **Oberfläche** – Senden und Stoppen sitzen mittig im Eingabefeld. Lange Einträge passen in den Tresor. Das schlafende Wesen behält seine Form und erscheint nicht mehr auf dem inaktiven Desktop.
+- **Lange Verläufe** – Wiederholte Fehler werden schneller zusammengefasst. Ein Neustart zwischen Warteschlange und Chat kann keine Nachricht mehr aus der Datenbank entfernen, ohne sie einzureihen.
