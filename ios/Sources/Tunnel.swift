@@ -12,6 +12,11 @@ final class Tunnel {
 
     /// Fest, damit Anmeldung und Einstellungen der Oberfläche an derselben Adresse hängen.
     static let origin = URL(string: "http://127.0.0.1:48040")!
+    /// Nur die Hauptseite am lokalen Tunnel darf native Funktionen aufrufen.
+    static func trusts(mainFrame: Bool, scheme: String, host: String, port: Int) -> Bool {
+        mainFrame && scheme == origin.scheme && host == origin.host() && port == origin.port
+    }
+
     private static let port = NWEndpoint.Port(rawValue: 48040)!
 
     private enum Kind: UInt8 { case data, end, credit }

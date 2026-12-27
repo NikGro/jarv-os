@@ -5,6 +5,11 @@ import Foundation
 @main
 struct TunnelTest {
     static func main() async throws {
+        precondition(Tunnel.trusts(mainFrame: true, scheme: "http", host: "127.0.0.1", port: 48040))
+        precondition(!Tunnel.trusts(mainFrame: false, scheme: "http", host: "127.0.0.1", port: 48040))
+        precondition(!Tunnel.trusts(mainFrame: true, scheme: "http", host: "127.0.0.1", port: 48041))
+        precondition(!Tunnel.trusts(mainFrame: true, scheme: "https", host: "127.0.0.1", port: 48040))
+        precondition(!Tunnel.trusts(mainFrame: true, scheme: "http", host: "example.org", port: 48040))
         guard let pairing = URL(string: CommandLine.arguments[1]).flatMap(Pairing.init(link:)) else {
             fatalError("Kopplungs-Link ist ungültig")
         }

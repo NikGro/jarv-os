@@ -180,6 +180,12 @@ private final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
         _ controller: WKUserContentController, didReceive message: WKScriptMessage,
         replyHandler: @escaping (Any?, String?) -> Void
     ) {
+        let frame = message.frameInfo
+        let source = frame.securityOrigin
+        guard Tunnel.trusts(mainFrame: frame.isMainFrame, scheme: source.protocol, host: source.host, port: source.port) else {
+            replyHandler(nil, "Diese Seite hat keinen App-Zugriff.")
+            return
+        }
         let body = message.body as? [String: Any]
         switch body?["type"] as? String {
         case "haptic":
@@ -213,7 +219,7 @@ extension Page: UIScrollViewDelegate {
 
 extension Page: WKNavigationDelegate, WKUIDelegate {
     private func isOwn(_ url: URL?) -> Bool {
-        url?.host() == Tunnel.origin.host() && url?.port == Tunnel.origin.port
+        url?.scheme == Tunnel.origin.scheme && url?.host() == Tunnel.origin.host() && url?.port == Tunnel.origin.port
     }
 
     // Fremde Seiten und andere Apps (Mail, SideStore) öffnet das System, nie diese Ansicht.
@@ -250,7 +256,8 @@ extension Page: WKNavigationDelegate, WKUIDelegate {
         decisionHandler: @escaping (WKPermissionDecision) -> Void
     ) {
         // Nach der Erlaubnis fragt schon iOS selbst.
-        decisionHandler(origin.host == Tunnel.origin.host() ? .grant : .deny)
+        let own = Tunnel.trusts(mainFrame: frame.isMainFrame, scheme: origin.protocol, host: origin.host, port: origin.port)
+        decisionHandler(own && type == .microphone ? .grant : .deny)
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
