@@ -145,6 +145,25 @@ const review = {
     ],
   },
 };
+// Nach einem mehrzeiligen Entwurf passt React die Höhe erst nach dem Eingabeereignis an.
+// Beide Elemente im selben Frame messen, auch während die Tastatur verschwindet.
+async function checkComposer(page, label) {
+  const button = page.getByRole('button', { name: label, exact: true });
+  await button.waitFor();
+  await page.waitForFunction(
+    (node) => {
+      const input = node.form?.querySelector('textarea');
+      if (!input || input.scrollHeight > 40) return false;
+      const field = input.getBoundingClientRect();
+      const control = node.getBoundingClientRect();
+      return (
+        field.height > 0 &&
+        Math.abs(field.y + field.height / 2 - (control.y + control.height / 2)) < 1
+      );
+    },
+    await button.elementHandle(),
+  );
+}
 const b = await chromium.launch({
   executablePath: process.env.JARVOS_CHROMIUM || '/usr/bin/chromium',
   args: ['--disable-webgl', '--host-resolver-rules=MAP jarv.test 127.0.0.1'],
@@ -658,11 +677,7 @@ try {
         await keyboard(0);
         await p.waitForTimeout(400);
         await t.fill('Testentwurf');
-        const fieldBox = await t.boundingBox();
-        const sendBox = await p.locator('form button[type=submit]:visible').first().boundingBox();
-        assert.ok(
-          Math.abs(fieldBox.y + fieldBox.height / 2 - (sendBox.y + sendBox.height / 2)) < 1,
-        );
+        await checkComposer(p, 'Senden');
         if (width === 390) {
           await p
             .locator('#message-m21')
@@ -835,11 +850,7 @@ try {
       const form = p.getByLabel('Token', { exact: true });
       await form.waitFor();
       const topOf = async (locator) => (await locator.boundingBox()).y;
-      const stopBox = await p
-        .getByRole('button', { name: 'Antwort stoppen', exact: true })
-        .boundingBox();
-      const areaBox = await p.locator('textarea:visible').first().boundingBox();
-      assert.ok(Math.abs(areaBox.y + areaBox.height / 2 - (stopBox.y + stopBox.height / 2)) < 1);
+      await checkComposer(p, 'Antwort stoppen');
       const latest = p.getByText('Ich schaue in der Anleitung nach.');
       // Das Formular steht unter allem, was seit seiner Frage kam, und nimmt die Tastatur nicht an sich.
       assert.ok((await topOf(form)) > (await topOf(latest)));
