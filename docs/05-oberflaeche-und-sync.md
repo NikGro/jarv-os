@@ -75,7 +75,7 @@ Darunter stehen die **Projekte**, Gespräche zum Arbeiten an einem Thema (eine R
 
 ### Antworten und Dateien
 
-An eigenen Nachrichten und an Antworten von Jarv übernimmt der Antwortpfeil einen Ausschnitt von bis zu 600 Zeichen in den Entwurf. Das Plus und die Karte „Datei hinzufügen“ öffnen dieselbe Dateiauswahl. Bis zu fünf Dateien gelangen **schon beim Auswählen** in den Arbeitsplatz. Das Kreuz entfernt nur den Verweis aus dem Entwurf. Zitat und Dateiverweise bleiben bis zum Senden im geöffneten Chat und gehen auch mit wartenden Nachrichten mit. Beim Einreihen ersetzt der Core den Warteeintrag und legt die Nachricht in derselben Datenbanktransaktion an.
+An eigenen Nachrichten und an Antworten von Jarv übernimmt der Antwortpfeil einen Ausschnitt von bis zu 600 Zeichen in den Entwurf. Das Zitat steht mit Absender im Eingabefeld. Lokale Rasterbilder erscheinen dort als Vorschau und im Verlauf als Bild mit Download. Nicht darstellbare Dateien bleiben als Download erreichbar. Das Plus und die Karte „Datei hinzufügen“ öffnen dieselbe Dateiauswahl. Bis zu fünf Dateien gelangen **schon beim Auswählen** in den Arbeitsplatz. Das Kreuz entfernt nur den Verweis aus dem Entwurf. Zitat und Dateiverweise bleiben bis zum Senden im geöffneten Chat und gehen auch mit wartenden Nachrichten mit. Beim Einreihen ersetzt der Core den Warteeintrag und legt die Nachricht in derselben Datenbanktransaktion an.
 
 ## Der Plan: Aufgaben im Chat
 
@@ -174,7 +174,7 @@ Hat Jarv-OS von sich aus etwas zu sagen, schreibt es in den Chat. Der Chat ist d
 - **Mitteilungen:** Gekennzeichnete Antworten zeigen die Geräte als Mitteilung mit dem Namen des Wesens und einem kurzen Text ohne Markdown; ein Tipp öffnet den Chat. Gemeldet wird nur, was frisch ist.
 - **Stille Zeiten:** regelt das Gerät mit Fokus oder Schlafmodus; Jarv-OS hat keine eigenen Ruhezeiten.
 - **Web:** Mitteilungen im Browser schaltet man pro Gerät in den Einstellungen ein. Sie kommen, solange Jarv-OS in einem Tab offen ist, der gerade nicht zu sehen ist. Wie das Mikrofon gibt der Browser sie nur über HTTPS oder auf `localhost` frei.
-- **iPhone-App:** meldet jede fertige Antwort, auch eine auf deine Frage, solange die App nicht offen ist; ein Tipp öffnet die Stelle im Chat. Pushes von Apple gibt es ohne Entwicklerkonto nicht, deshalb fragt die App selbst nach (`/news` am Core, durch den Tunnel und mit der Sitzung der Oberfläche): nach dem Verlassen etwa eine halbe Minute lang alle paar Sekunden, danach nur, wenn iOS sie im Hintergrund weckt, also verzögert und ohne Zusage. iOS fragt einmal um Erlaubnis; ändern lässt sie sich in den Einstellungen.
+- **iPhone-App:** meldet jede fertige Antwort, auch eine auf deine Frage, solange die App nicht offen ist; ein Tipp öffnet die Stelle im Chat. Pushes von Apple gibt es ohne Entwicklerkonto nicht, deshalb fragt die App selbst nach (`/news` am Core, durch den Tunnel und mit der Sitzung der Oberfläche): nach dem Verlassen etwa eine halbe Minute lang alle paar Sekunden, danach nur, wenn iOS sie im Hintergrund weckt, also verzögert und ohne Zusage. Die App merkt sich beim Verlassen den Zeitpunkt, auch wenn der erste Abruf mangels Netz scheitert. Der Core liefert höchstens die fünf neuesten passenden Antworten. Die App übernimmt den neuen Stand erst, wenn iOS alle Meldungen angenommen hat, und merkt sich Teilerfolge für Wiederholungen. iOS fragt einmal um Erlaubnis; ändern lässt sie sich in den Einstellungen.
 
 ## Gestaltung der Oberfläche
 

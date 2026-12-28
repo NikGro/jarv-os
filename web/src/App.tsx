@@ -94,7 +94,7 @@ export function App() {
   const name = creature?.data.name ?? t('app.name');
   const mood = useMood();
   const system = useSystem();
-  const update = Boolean(system?.available ?? nativeApp()?.outdated);
+  const update = Boolean(system?.available || nativeApp()?.outdated);
   useAdoptTimeZone();
   const moodLabel = t('creature.label', { name, mood: t(`creature.mood.${mood}`) });
   // Im Chat wacht das Wesen über dem Verlauf; oben in der Leiste steht es dann ruhig.

@@ -7,7 +7,7 @@ import { Providers } from './api-provider.js';
 import { ClaudeAccount } from '../account.js';
 import { Meter } from '../consumption.js';
 import { Store } from '../store.js';
-import { Codex } from './codex.js';
+import { backgroundModel, Codex } from './codex.js';
 import { ProviderLogins } from './provider-login.js';
 
 const google = ProviderLogin.parse({
@@ -23,6 +23,14 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
+it('trennt Prüfungen, ausführende Helfer und das ChatGPT-Hauptmodell', () => {
+  const list = ['gpt-6.3-astra', 'gpt-6.2-sol', 'gpt-6-luna'];
+  expect(backgroundModel('main', list)).toBeUndefined();
+  expect(backgroundModel('fast', list)).toBe('gpt-6-luna');
+  expect(backgroundModel('worker', list)).toBe('gpt-6.2-sol');
+  expect(backgroundModel('fast', list.slice(0, 2))).toBe('gpt-6.2-sol');
+  expect(backgroundModel('fast', list.slice(0, 1))).toBeUndefined();
+});
 it('startet den offiziellen Client isoliert ohne Kontozugang und ohne eingebaute Werkzeuge', async () => {
   const client = new Codex('', vi.fn());
   try {
@@ -36,6 +44,8 @@ it('startet den offiziellen Client isoliert ohne Kontozugang und ohne eingebaute
         },
       ]),
     ).toBeTruthy();
+    expect((await client.startThread('Test', [], 'fast')).model).toMatch(/-luna$/);
+    expect((await client.startThread('Test', [], 'worker')).model).toMatch(/-sol$/);
   } finally {
     client.close();
   }

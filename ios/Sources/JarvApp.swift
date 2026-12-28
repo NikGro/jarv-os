@@ -89,9 +89,11 @@ final class AppModel: ObservableObject {
 
     /// iOS hat die App im Hintergrund geweckt: einmal nachsehen, sobald die Verbindung steht.
     func refresh() async {
+        guard pairing != nil else { return }
         scheduleRefresh()
         tunnel?.wake(renewPort: true)
         for _ in 0..<8 {
+            guard !Task.isCancelled else { return }
             if await news.check() { return }
             try? await Task.sleep(for: .seconds(2))
         }
@@ -101,10 +103,16 @@ final class AppModel: ObservableObject {
     private func scheduleRefresh() {
         let request = BGAppRefreshTaskRequest(identifier: News.refreshTask)
         request.earliestBeginDate = .now + 15 * 60
-        try? BGTaskScheduler.shared.submit(request)
+        do {
+            try BGTaskScheduler.shared.submit(request)
+        } catch {
+            Log.note("iOS hat die Hintergrundaktualisierung nicht eingeplant")
+        }
     }
 
     private func disconnect() {
+        news.enter()
+        BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: News.refreshTask)
         CreaturePicture.remove()
         tunnel?.stop()
         tunnel = nil

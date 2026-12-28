@@ -1,7 +1,10 @@
 import { ChatUpload, FILE_UPLOAD_PATH, MOVE_FILE_LIMIT, type ChatContext } from '@jarvos/schema';
 import type { Message } from '@jarvos/sdk';
-import { FileUp, Plus, X } from 'lucide-react';
+import { Reply, Plus, X } from 'lucide-react';
 import { useCallback, useRef, useState } from 'react';
+import { ChatFile, ChatImage } from '@/widgets/FileCard';
+import { Card, CardHeader, CardDescription, CardTitle } from '@/components/ui/card';
+import { cn } from '@/lib/utils';
 import { IconButton } from '@/components/icon-button';
 import { ErrorNote } from '@/components/error-note';
 import { useI18n } from '@/i18n';
@@ -91,57 +94,86 @@ export function useChatContext(id: string | undefined) {
 
 export function ContextPreview({
   context,
+  creatureName,
   remove,
 }: {
   context: ChatContext;
+  creatureName: string;
   remove?: (path?: string) => void;
 }) {
   const { t, locale } = useI18n();
   return (
-    <div className="grid w-full min-w-0 max-w-md gap-1">
+    <div
+      className={
+        remove ? 'mb-1 grid min-w-0 gap-1' : 'grid w-full min-w-0 max-w-[min(85%,448px)] gap-2'
+      }
+    >
       {context.quote && (
-        <div className="flex items-center gap-2 rounded-xl border-l-2 border-primary bg-muted px-3 py-1.5 text-sm">
-          <span className="line-clamp-2 min-w-0 flex-1 text-muted-foreground [overflow-wrap:anywhere]">
-            {context.quote.text || t('chat.reply')}
-          </span>
+        <Card
+          className={cn(
+            'flex-row items-center gap-2.5 px-3 py-2',
+            remove && 'mx-1 rounded-none border-0 border-b bg-transparent px-2',
+          )}
+        >
+          <Reply className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <CardHeader className="min-w-0 flex-1 gap-0.5">
+            <CardTitle className="truncate text-xs font-medium">
+              {context.quote.role === 'user'
+                ? t('chat.replySelf')
+                : t('chat.replyTo', { name: creatureName })}
+            </CardTitle>
+            <CardDescription
+              className={remove ? 'truncate' : 'line-clamp-2 [overflow-wrap:anywhere]'}
+            >
+              {context.quote.text || t('chat.reply')}
+            </CardDescription>
+          </CardHeader>
           {remove && (
             <IconButton
-              size="icon-sm"
               icon={X}
+              size="icon-sm"
               label={t('chat.removeContext')}
               onClick={() => {
                 remove();
               }}
             />
           )}
-        </div>
+        </Card>
       )}
-      {context.files?.map((file) => (
-        <div
-          key={file.path}
-          className="flex min-w-0 items-center gap-2 rounded-xl bg-muted px-3 py-2 text-sm"
-        >
-          <FileUp className="size-4 shrink-0 text-primary" />
-          <a
-            className="min-w-0 flex-1 truncate hover:underline"
-            href={downloadHref(file.path)}
-            download={file.name}
-          >
-            {file.name}
-          </a>
-          <span className="text-xs text-muted-foreground">{formatSize(file.size, locale)}</span>
-          {remove && (
-            <IconButton
-              size="icon-sm"
-              icon={X}
-              label={t('chat.removeContext')}
-              onClick={() => {
-                remove(file.path);
-              }}
-            />
+      {context.files?.length ? (
+        <div className={remove ? 'grid max-h-32 gap-1 overflow-y-auto' : 'grid gap-2'}>
+          {context.files.map((file) =>
+            remove ? (
+              <Card
+                key={file.path}
+                className="mx-1 flex-row items-center gap-2 rounded-lg border-0 p-2"
+              >
+                <ChatImage file={file} compact />
+                <a
+                  className="min-w-0 flex-1 truncate text-sm hover:underline"
+                  href={downloadHref(file.path)}
+                  download={file.name}
+                >
+                  {file.name}
+                </a>
+                <span className="text-xs text-muted-foreground">
+                  {formatSize(file.size, locale)}
+                </span>
+                <IconButton
+                  icon={X}
+                  size="icon-sm"
+                  label={t('chat.removeContext')}
+                  onClick={() => {
+                    remove(file.path);
+                  }}
+                />
+              </Card>
+            ) : (
+              <ChatFile key={file.path} file={file} />
+            ),
           )}
         </div>
-      ))}
+      ) : null}
     </div>
   );
 }
@@ -177,7 +209,13 @@ export function FilePicker({
     </>
   );
 }
-export function PendingContext({ extras }: { extras: ReturnType<typeof useChatContext> }) {
+export function PendingContext({
+  extras,
+  creatureName,
+}: {
+  creatureName: string;
+  extras: ReturnType<typeof useChatContext>;
+}) {
   const { t } = useI18n();
   return (
     <>
@@ -189,6 +227,7 @@ export function PendingContext({ extras }: { extras: ReturnType<typeof useChatCo
       <ErrorNote error={extras.error} />
       {extras.draft.quote || extras.draft.files?.length ? (
         <ContextPreview
+          creatureName={creatureName}
           context={extras.draft}
           remove={(path) => {
             extras.update((old) =>

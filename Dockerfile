@@ -34,12 +34,14 @@ RUN pnpm --filter @jarvos/web build
 # Systempakete des Arbeitsplatzes, je Monat (PACKAGES=2026.12) auf neuem Stand.
 FROM node:22-trixie-slim AS workspace-system
 ARG PACKAGES
+# dconf und Poppler benötigen einen Sitzungsbus und GPG. Im Container reichen
+# dbus-x11 und gpg ohne systemd-Benutzersitzung und das volle GnuPG-Paket.
 # npm 12.2.3 bündelt tar 7.5.22. Patch für CVE-2026-140242 bis zum npm-Update.
 RUN echo "Pakete: $PACKAGES" \
   && apt-get update \
   && apt-get upgrade -y --no-install-recommends \
   && apt-get install -y --no-install-recommends \
-    bash ca-certificates chromium curl fonts-liberation fonts-noto-color-emoji git jq less nano \
+    bash ca-certificates chromium curl dbus-x11 fonts-liberation fonts-noto-color-emoji git gpg jq less nano \
     openssh-client poppler-utils procps python3 python3-pip ripgrep sudo tesseract-ocr \
     tesseract-ocr-deu tesseract-ocr-eng unzip \
   && rm -rf /var/lib/apt/lists/* \

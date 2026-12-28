@@ -1,3 +1,4 @@
+import { isNewer } from './version';
 import ios from '../../../ios/version.json';
 
 /** Ob die App Mitteilungen zeigen darf; `ask`, solange iOS noch nicht gefragt hat. */
@@ -24,7 +25,9 @@ declare global {
 /** Die App, in der diese Oberfläche läuft; `null` im Browser. */
 export function nativeApp(): { version: string; outdated: boolean } | null {
   const { jarvApp } = window;
-  return jarvApp ? { version: jarvApp.version, outdated: jarvApp.version !== ios.version } : null;
+  return jarvApp
+    ? { version: jarvApp.version, outdated: isNewer(jarvApp.version, ios.version) }
+    : null;
 }
 
 /** Ob hier der Browser eines iPhones läuft: Dort lässt sich die App gleich installieren. */

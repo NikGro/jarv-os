@@ -10,6 +10,14 @@ struct TunnelTest {
         precondition(!Tunnel.trusts(mainFrame: true, scheme: "http", host: "127.0.0.1", port: 48041))
         precondition(!Tunnel.trusts(mainFrame: true, scheme: "https", host: "127.0.0.1", port: 48040))
         precondition(!Tunnel.trusts(mainFrame: true, scheme: "http", host: "example.org", port: 48040))
+        var progress = NewsProgress(since: Date(timeIntervalSince1970: 0))
+        precondition(progress.cursor == "1970-01-01T00:00:00.000Z~*")
+        progress.confirm("first")
+        let saved = try JSONEncoder().encode(progress)
+        var resumed = try JSONDecoder().decode(NewsProgress.self, from: saved)
+        precondition(resumed.cursor == progress.cursor && resumed.accepted.contains("first"))
+        resumed.finish("next")
+        precondition(resumed.cursor == "next" && resumed.accepted.isEmpty)
         guard let pairing = URL(string: CommandLine.arguments[1]).flatMap(Pairing.init(link:)) else {
             fatalError("Kopplungs-Link ist ungültig")
         }

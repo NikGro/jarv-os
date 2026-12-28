@@ -21,6 +21,7 @@ const MAX_HEIGHT = 220;
  * Solange der Agent antwortet, wird aus Senden ein Stopp-Knopf.
  */
 export function Composer({
+  creatureName,
   extras,
   beside,
   placeholder,
@@ -30,6 +31,7 @@ export function Composer({
   onStop,
   conversationId,
 }: {
+  creatureName: string;
   extras: ReturnType<typeof useChatContext>;
   beside?: ReactNode;
   placeholder: string;
@@ -157,66 +159,73 @@ export function Composer({
           }}
         />
       )}
-      <PendingContext extras={extras} />
-      <div className="flex min-w-0 items-center gap-2">
+      <div
+        className={cn(
+          'flex min-w-0 gap-2',
+          extras.draft.quote || hasFiles ? 'items-end' : 'items-center',
+        )}
+      >
         {beside}
         <form
-          className="flex min-w-0 flex-1 items-end gap-0.5 rounded-[26px] border bg-secondary p-1.5 shadow-lg shadow-black/10 transition-colors focus-within:border-primary"
+          className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)] rounded-[26px] border bg-secondary p-1.5 shadow-lg shadow-black/10 transition-colors focus-within:border-primary"
           onSubmit={submit}
         >
-          <FilePicker extras={extras} disabled={disabled || sending} />
-          <textarea
-            ref={attach}
-            rows={1}
-            value={text}
-            placeholder={placeholder}
-            aria-label={placeholder}
-            className="max-h-[220px] min-w-0 flex-1 resize-none bg-transparent px-1 py-2 text-base leading-6 outline-none placeholder:text-muted-foreground"
-            onChange={(e) => {
-              setText(e.target.value);
-            }}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-                e.preventDefault();
-                send();
+          <PendingContext creatureName={creatureName} extras={extras} />
+          <div className="flex min-w-0 items-end gap-0.5">
+            <FilePicker extras={extras} disabled={disabled || sending} />
+            <textarea
+              ref={attach}
+              rows={1}
+              value={text}
+              placeholder={placeholder}
+              aria-label={placeholder}
+              className="max-h-[220px] min-w-0 flex-1 resize-none bg-transparent px-1 py-2 text-base leading-6 outline-none placeholder:text-muted-foreground"
+              onChange={(e) => {
+                setText(e.target.value);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                  e.preventDefault();
+                  send();
+                }
+              }}
+            />
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className={cn(
+                'rounded-full text-muted-foreground',
+                listening && 'animate-pulse bg-primary/15 text-primary',
+              )}
+              aria-label={dictateLabel}
+              aria-pressed={listening}
+              title={dictateLabel}
+              disabled={dictation.state === 'transcribing'}
+              onClick={toggleDictation}
+            >
+              {dictation.state === 'transcribing' ? (
+                <LoaderCircle className="animate-spin" />
+              ) : (
+                <Mic />
+              )}
+            </Button>
+            <Button
+              type="submit"
+              size="icon"
+              variant={showStop ? 'secondary' : 'default'}
+              className="grid size-10 shrink-0 place-items-center rounded-full p-0"
+              aria-label={showStop ? t('chat.stop') : t('chat.send')}
+              title={showStop ? t('chat.stop') : t('chat.send')}
+              aria-busy={sending}
+              disabled={
+                sending ||
+                (!showStop && (disabled || extras.uploading || (!text.trim() && !hasFiles)))
               }
-            }}
-          />
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className={cn(
-              'rounded-full text-muted-foreground',
-              listening && 'animate-pulse bg-primary/15 text-primary',
-            )}
-            aria-label={dictateLabel}
-            aria-pressed={listening}
-            title={dictateLabel}
-            disabled={dictation.state === 'transcribing'}
-            onClick={toggleDictation}
-          >
-            {dictation.state === 'transcribing' ? (
-              <LoaderCircle className="animate-spin" />
-            ) : (
-              <Mic />
-            )}
-          </Button>
-          <Button
-            type="submit"
-            size="icon"
-            variant={showStop ? 'secondary' : 'default'}
-            className="grid size-10 shrink-0 place-items-center rounded-full p-0"
-            aria-label={showStop ? t('chat.stop') : t('chat.send')}
-            title={showStop ? t('chat.stop') : t('chat.send')}
-            aria-busy={sending}
-            disabled={
-              sending ||
-              (!showStop && (disabled || extras.uploading || (!text.trim() && !hasFiles)))
-            }
-          >
-            {showStop ? <Square className="fill-current" /> : <ArrowUp />}
-          </Button>
+            >
+              {showStop ? <Square className="fill-current" /> : <ArrowUp />}
+            </Button>
+          </div>
         </form>
       </div>
       {blocker && (

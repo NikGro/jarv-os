@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { isNewer } from '@/app/version';
 import { useRemote } from '@/jarv';
 
 /**
@@ -14,5 +15,7 @@ export function useSystem() {
     started.current ??= version;
     if (started.current !== version) location.reload();
   }, [version]);
+  if (data?.available && !isNewer(data.version, data.available))
+    return { ...data, available: null, ready: false };
   return data ?? null;
 }

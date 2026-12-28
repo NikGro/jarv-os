@@ -240,7 +240,9 @@ export const MessageView = memo(function MessageView({
   if (role === 'user') {
     return (
       <li id={`message-${message.id}`} className="group flex flex-col items-end gap-1">
-        {message.data.context && <ContextPreview context={message.data.context} />}
+        {message.data.context && (
+          <ContextPreview creatureName={creatureName} context={message.data.context} />
+        )}
         <div className="max-w-[min(85%,620px)] rounded-[20px_20px_6px_20px] border bg-secondary px-4 py-2.5 break-words whitespace-pre-wrap">
           {text}
         </div>

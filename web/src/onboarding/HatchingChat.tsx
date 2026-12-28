@@ -102,6 +102,7 @@ export function HatchingChat({ name }: { name: string }) {
           </div>
         ) : (
           <Composer
+            creatureName={name}
             extras={extras}
             placeholder={t('chat.placeholder', { name })}
             busy={busy}

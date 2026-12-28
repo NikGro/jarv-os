@@ -5,8 +5,8 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. **Jet
 ## Jetzt
 
 - **Stimmen anhören:** Es gibt nur noch „Warm“ und „Klar“, beide aus den natürlichsten Piper-Modellen. Ob sie freundlich genug klingen, muss ein Mensch entscheiden; sonst eine andere Sprachausgabe suchen.
-- **ChatGPT und Gemini mit echten Konten erproben:** Die Anmeldung und die Läufe sind bisher nur mit nachgestellten Antworten getestet.
-- **iPhone-App im Alltag ausprobieren:** Kommt das Eingabefeld nach längerer Pause und nach einer anderen App mit Tastatur sofort wieder richtig, und reichen die Mitteilungen ohne Entwicklerkonto?
+- **Gemini mit einem echten Konto erproben.** Bei ChatGPT sind Anmeldung und Nutzung bestätigt. Die neue Aufteilung auf Luna und Sol noch mit echtem Kontingent beobachten.
+- **Mitteilungen unterwegs erneut prüfen.** Die Tastatur funktioniert laut Rückmeldung. Mitteilungen kommen an, aber unterwegs unzuverlässig. Nach dem Update den Wechsel von WLAN zu Mobilfunk, kurze Funklöcher und längere Sperrzeiten auf dem iPhone testen.
 
 ## Zukunft
 

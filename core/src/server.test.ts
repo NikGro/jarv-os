@@ -536,6 +536,9 @@ describe('Neuigkeiten für die App', () => {
       { type: 'object.update', id: running, changes: { status: 'done' } },
       'agent',
     );
+    const afterNetworkLoss = await news(first.cursor.replace(/~.*$/, '~*'));
+    expect(afterNetworkLoss.messages.map((m) => m.id)).toEqual([running, fresh]);
+    expect((await news(afterNetworkLoss.cursor)).messages).toEqual([]);
     const second = await news(first.cursor);
     expect(second.messages).toEqual([
       { id: running, conversationId, text: 'Läuft' },

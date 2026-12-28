@@ -54,6 +54,11 @@ const srv = http
   })
   .listen(8080, '127.0.0.1');
 /** Nachrichten m<from> bis vor m<to>, im Minutenabstand. */
+const testImage = {
+  name: 'Bild.gif',
+  path: 'Upload-12345678-1234-1234-1234-123456789012/Bild.gif',
+  size: 34,
+};
 const chatMessages = (from, to) =>
   Object.fromEntries(
     Array.from({ length: to - from }, (_, n) => {
@@ -63,6 +68,8 @@ const chatMessages = (from, to) =>
       const data = MessageData.parse({
         conversationId: 'q',
         role: i === 21 ? 'user' : 'agent',
+        context: i === 21 ? { files: [testImage] } : undefined,
+        attachments: i === 20 ? [{ id: 'image', at: text.length }] : [],
         fileRequest: i === 22 ? 'Bitte PDF' : undefined,
         text,
       });
@@ -196,14 +203,27 @@ try {
       inserted = false,
       releaseHistory;
     let sent;
+    await p.route('**/files/download*', (route) =>
+      route.fulfill({
+        status: 200,
+        headers: {
+          'content-type': 'application/octet-stream',
+          'content-disposition': 'attachment; filename="Bild.gif"',
+          'x-content-type-options': 'nosniff',
+        },
+        body: Buffer.from(PIXEL, 'base64'),
+      }),
+    );
     await p.route('**/files/upload*', (route) =>
       route.fulfill({
         status: 201,
-        json: {
-          name: 'Beleg.pdf',
-          size: 4,
-          path: 'Upload-12345678-1234-1234-1234-123456789012/Beleg.pdf',
-        },
+        json: route.request().url().endsWith('Bild.gif')
+          ? testImage
+          : {
+              name: 'Beleg.pdf',
+              size: 4,
+              path: 'Upload-12345678-1234-1234-1234-123456789012/Beleg.pdf',
+            },
       }),
     );
     await p.routeWebSocket(/.*/, (ws) => {
@@ -383,7 +403,9 @@ try {
         },
       };
       if (width === 390) {
-        Object.assign(objects, chatMessages(10, 24));
+        Object.assign(objects, chatMessages(10, 24), {
+          image: { id: 'image', kind: 'file', data: { conversationId: 'q', ...testImage } },
+        });
       }
       if (busy) Object.assign(objects, workingChat());
       for (const o of Object.values(objects)) {
@@ -587,7 +609,7 @@ try {
         if (width === 390) {
           const history = p.locator('.edge-content:visible');
           await history.evaluate((el) => {
-            el.scrollTop = el.scrollHeight / 3;
+            el.scrollTop = 100;
           });
           assert.ok(
             await history.evaluate((el) => {
@@ -624,6 +646,7 @@ try {
             p.evaluate((name) => document.getElementById(name).getBoundingClientRect().top, id);
           await p.waitForTimeout(100);
           for (let i = 0; i < 100 && !releaseHistory; i++) await p.waitForTimeout(50);
+          assert.equal(typeof releaseHistory, 'function');
           const readingAt = await topOf('message-m8');
           releaseHistory();
           await p.locator('#message-m-20').waitFor({ state: 'attached' });
@@ -679,6 +702,16 @@ try {
         await t.fill('Testentwurf');
         await checkComposer(p, 'Senden');
         if (width === 390) {
+          for (const id of ['m20', 'm21']) {
+            const image = p.locator('#message-' + id + ' img[alt="Bild.gif"]');
+            await image.scrollIntoViewIfNeeded();
+            await image.evaluate((el) => el.decode());
+            assert.ok(
+              await image.evaluate(
+                (el) => el.naturalWidth === 1 && el.getBoundingClientRect().right <= innerWidth,
+              ),
+            );
+          }
           await p
             .locator('#message-m21')
             .getByRole('button', { name: 'Antworten', exact: true })
@@ -688,6 +721,7 @@ try {
             .locator('#message-m23')
             .getByRole('button', { name: 'Antworten', exact: true })
             .click();
+          await p.locator('form').getByText('Antwort an Jarv', { exact: true }).waitFor();
           const chooser = p.waitForEvent('filechooser');
           await p.locator('#message-m22').getByRole('button', { name: 'Datei hinzufügen' }).click();
           await (
@@ -698,6 +732,14 @@ try {
             buffer: Buffer.from('test'),
           });
           await p.getByRole('link', { name: 'Beleg.pdf' }).waitFor();
+          await p.locator('form input[type=file]').setInputFiles({
+            name: 'Bild.gif',
+            mimeType: 'image/gif',
+            buffer: Buffer.from(PIXEL, 'base64'),
+          });
+          const preview = p.locator('form img[alt="Bild.gif"]');
+          await preview.evaluate((el) => el.decode());
+          assert.equal(await preview.evaluate((el) => el.naturalWidth), 1);
         }
         await t.press('Enter');
         await p.waitForTimeout(300);

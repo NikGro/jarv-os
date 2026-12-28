@@ -19,7 +19,9 @@ export function newsSince(store: Store, cursor: string | null, now: Date): News 
   const known = new Set(pending.split(','));
   const messages = cursor
     ? replies
-        .filter(({ id, createdAt, data }) => {
+        .filter(({ id, createdAt, updatedAt, data }) => {
+          // Beim ersten Abruf nach einem Funkloch kennt das iPhone die laufenden IDs noch nicht.
+          if (pending === '*') return data.status === 'done' && updatedAt > time;
           return data.status === 'done' && (createdAt > time || known.has(id));
         })
         .map(({ id, data }) => ({

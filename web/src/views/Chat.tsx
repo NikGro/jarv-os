@@ -347,6 +347,7 @@ export function Chat({ creatureName, param }: { creatureName: string; param: str
           <ErrorNote error={error} className="px-2" />
           <div className="grid min-w-0 gap-1.5">
             <Composer
+              creatureName={creatureName}
               extras={extras}
               beside={place === 'composer' && <Watcher name={creatureName} beside />}
               placeholder={t('chat.placeholder', { name: creatureName })}

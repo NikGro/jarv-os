@@ -317,11 +317,11 @@ export class Providers implements AgentProvider {
             return result;
           },
           signal,
-          input.model === 'fast',
+          input.model ?? 'main',
           input.insertions,
         )) {
           if (event.type === 'usage') {
-            this.o.meter.record(input.purpose, c.model, event.tokens);
+            this.o.meter.record(input.purpose, event.model, event.tokens);
             continue;
           }
           signal.throwIfAborted();

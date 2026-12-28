@@ -150,6 +150,8 @@ Der Core nimmt unter `/files/upload` pro Anfrage eine Datei von 1 Byte bis 25 Mi
 
 Beim Lesen und Herunterladen prüft der Linux-Arbeitsplatz die geöffnete Datei über ihren Dateideskriptor. Links am Dateiende und Ziele außerhalb des Zuhauses sind gesperrt. Shellbefehle bleiben davon unabhängig.
 
+Bildvorschauen im Chat verwenden dieselbe angemeldete Downloadroute. SVG-Dateien werden in den Anhangkarten nicht automatisch geladen.
+
 Dateien aus dem Zuhause liefert der Core unter `/files/download` aus, nur an angemeldete Geräte und nur aus dem Zuhause des Arbeitsplatzes. Sie kommen immer als Anhang ohne erkennbaren Typ, damit der Browser fremde Inhalte nie im Namen von Jarv-OS ausführt.
 
 ## Datenschutz
