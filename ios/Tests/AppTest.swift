@@ -34,7 +34,10 @@ final class AppTest: XCTestCase {
         XCTAssert(user.waitForExistence(timeout: Self.patience))
         focus(user)
         user.typeText("anna")
-        XCTAssertEqual(user.value as? String, "anna")
+        // WebKit meldet den Feldwert asynchron an die Bedienungshilfen.
+        // Nur den Wert abwarten, damit eine verlorene Eingabe den Test weiter fehlschlagen lässt.
+        let entered = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "anna"), object: user)
+        wait(for: [entered], timeout: 30)
         let password = app.webViews.secureTextFields["Passwort"]
         password.tap()
         password.typeText("richtig-geheim\n")
