@@ -114,6 +114,7 @@ final class AppModel: ObservableObject {
         news.enter()
         BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: News.refreshTask)
         CreaturePicture.remove()
+        ShareContact.clear()
         tunnel?.stop()
         tunnel = nil
         page = nil

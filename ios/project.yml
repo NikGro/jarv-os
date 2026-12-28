@@ -13,7 +13,12 @@ targets:
   JarvOS:
     type: application
     platform: iOS
-    sources: [Sources]
+    sources: [Sources, Shared]
+    dependencies: [{ target: JarvShare, embed: true }]
+    entitlements:
+      path: JarvOS.entitlements
+      properties:
+        com.apple.security.application-groups: [group.org.jarvos.app]
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: org.jarvos.app
       TARGETED_DEVICE_FAMILY: '1,2'
@@ -46,6 +51,34 @@ targets:
         NSLocalNetworkUsageDescription: Jarv-OS verbindet sich zuhause direkt mit deinem Gerät.
         NSMicrophoneUsageDescription: Damit du Jarv etwas diktieren kannst.
         NSCameraUsageDescription: Damit du den QR-Code deines Jarv-OS scannen und Jarv Fotos schicken kannst.
+  JarvShare:
+    type: app-extension
+    platform: iOS
+    sources: [Share, Shared]
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: org.jarvos.app.share
+      TARGETED_DEVICE_FAMILY: '1,2'
+      APPLICATION_EXTENSION_API_ONLY: YES
+      SKIP_INSTALL: YES
+    entitlements:
+      path: JarvShare.entitlements
+      properties:
+        com.apple.security.application-groups: [group.org.jarvos.app]
+    info:
+      path: ShareInfo.plist
+      properties:
+        CFBundleDisplayName: Jarv-OS
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController
+          NSExtensionAttributes:
+            IntentsSupported: [INSendMessageIntent]
+            NSExtensionActivationRule:
+              NSExtensionActivationSupportsText: true
+              NSExtensionActivationSupportsWebURLWithMaxCount: 1
+              NSExtensionActivationSupportsImageWithMaxCount: 5
+              NSExtensionActivationSupportsFileWithMaxCount: 5
   # Bedient die App im Simulator gegen einen echten Core (ios/start.sh, ios/use.sh).
   JarvOSTests:
     type: bundle.ui-testing

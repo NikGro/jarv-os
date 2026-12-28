@@ -630,6 +630,9 @@ export type ChatContext = z.infer<typeof ChatContext>;
 
 export const MessageData = z.object({
   context: ChatContext.optional(),
+  fileRequestIgnored: z.literal(true).optional(),
+  /** Anfang des neuesten sichtbaren Antwortteils nach einem Werkzeug oder Neustart. */
+  notificationStart: z.number().int().min(0).max(100000).optional(),
   fileRequest: z.string().trim().min(1).max(240).optional(),
   conversationId: ObjectId,
   /** `event`: Ein Auslöser weckt den Agenten im Hauptchat. */

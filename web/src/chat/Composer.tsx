@@ -8,6 +8,7 @@ import { followCaret } from '@/creature/gaze';
 import { setTyping } from '@/creature/typing';
 import { useI18n } from '@/i18n';
 import { cn } from '@/lib/utils';
+import { SharedDraft } from './SharedDraft';
 import { useDraft } from '@/chat/draft';
 import { WaitingMessages } from '@/chat/WaitingMessages';
 import { useSettings } from '@/settings';
@@ -44,7 +45,7 @@ export function Composer({
 }) {
   const { t, locale } = useI18n();
   const [sending, setSending] = useState(false);
-  const [text, setText, acknowledge] = useDraft(conversationId);
+  const [text, setText, acknowledge, append] = useDraft(conversationId);
   const area = useRef<HTMLTextAreaElement>(null);
   const { bindArea } = extras;
   const attach = useCallback(
@@ -115,6 +116,9 @@ export function Composer({
     void onSend(value, extras.draft.quote || hasFiles ? extras.draft : undefined)
       .then((id) => {
         if (id) {
+          void window.webkit?.messageHandlers?.jarv
+            ?.postMessage({ type: 'sent', name: creatureName })
+            .catch(() => undefined);
           acknowledge();
           extras.clear();
         }
@@ -170,6 +174,12 @@ export function Composer({
           className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)] rounded-[26px] border bg-secondary p-1.5 shadow-lg shadow-black/10 transition-colors focus-within:border-primary"
           onSubmit={submit}
         >
+          <SharedDraft
+            key={conversationId}
+            disabled={disabled || sending || extras.uploading || listening}
+            append={append}
+            upload={extras.upload}
+          />
           <PendingContext creatureName={creatureName} extras={extras} />
           <div className="flex min-w-0 items-end gap-0.5">
             <FilePicker extras={extras} disabled={disabled || sending} />

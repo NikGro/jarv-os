@@ -361,6 +361,10 @@ Siehe [Kanäle](#kanäle-getrennte-gespräche-gemeinsames-gedächtnis). Jeder Ka
 
 ### Verbindung zwischen Jarv-OS und dem Handy
 
+**Mit Jarv-OS teilen** ab App 1.1.8. Die iOS-Erweiterung nimmt Text, einen Weblink oder bis zu fünf Dateien mit insgesamt höchstens 10 MiB an. Danach Jarv-OS öffnen und im gewünschten Gespräch „Geteilten Inhalt übernehmen“ wählen. Erst dabei werden Anhänge hochgeladen. Der Text ergänzt den Entwurf. Senden bleibt ein eigener Schritt. „Verwerfen“ löscht die Freigabe. Die Erweiterung braucht bei der Installation über SideStore dieselbe App-Gruppe wie die App.
+
+Nach einem erfolgreichen Versand kann iOS das Wesen mit Namen und Bild als Kontakt im Teilen-Menü vorschlagen. iOS entscheidet, ob und wo es angezeigt wird. Dafür wird kein Adressbucheintrag angelegt und kein Nachrichtentext an die Vorschlagsfunktion weitergegeben.
+
 Die iPhone-App zeigt die **Web-GUI des Geräts**, bildschirmfüllend. Nativ sind Kopplung, Tunnel, Ladeansicht, Mitteilungen, Mikrofon, das leichte Klopfen beim Umschalten und das Teilen heruntergeladener Dateien. Im Browser erreicht man Jarv-OS nur im Heimnetz oder über einen eigenen Weg dorthin, etwa ein VPN.
 
 **Beim Öffnen** steht vor der Oberfläche eine ruhige Ladeansicht mit dem eigenen Wesen (sein Bild gibt die Oberfläche der App bei jeder Änderung), bis die Seite wirklich da ist; sie kehrt zurück, wenn iOS die Seite im Hintergrund verworfen hat. Klappt die Verbindung nicht, nennt sie nach wenigen Sekunden den Grund mit dem nächsten Schritt: kein Internet, Projekt-Server nicht erreichbar, Gerät nicht verbunden oder Kopplung nicht mehr gültig. Im Hintergrund versucht sie es weiter. Beim Zurückkommen öffnet die App ihren internen Port neu und prüft die Verbindung; kommt das Laden der Seite 20 Sekunden lang nicht voran, beginnt es von vorn. Auch die Oberfläche selbst verbindet sich sofort neu, wenn jemand wieder hinsieht oder das Netz zurück ist.

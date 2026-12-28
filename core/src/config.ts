@@ -39,6 +39,15 @@ export interface Config {
   oauth: OAuthConfig;
 }
 
+function relayOrigin(value: string | undefined) {
+  if (!value || !URL.canParse(value)) return undefined;
+  const url = new URL(value);
+  if (url.username || url.password || url.search || url.hash || url.pathname !== '/')
+    return undefined;
+  const local = ['127.0.0.1', '[::1]', 'localhost'].includes(url.hostname);
+  return url.protocol === 'https:' || (local && url.protocol === 'http:') ? url.origin : undefined;
+}
+
 /** Liest die Konfiguration aus Umgebungsvariablen, mit Standardwerten für den Betrieb ohne Einrichtung. */
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const port = Number(env.JARVOS_PORT ?? 8040);
@@ -55,7 +64,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     workspaceUrl: env.JARVOS_WORKSPACE_URL || undefined,
     workspaceKeyFile:
       env.JARVOS_WORKSPACE_KEY_FILE ?? join(dataDir, 'geheim', 'arbeitsplatz-schluessel'),
-    relayUrl: env.JARVOS_RELAY_URL || undefined,
+    relayUrl: relayOrigin(env.JARVOS_RELAY_URL),
     systemDir: env.JARVOS_SYSTEM_DIR || undefined,
     speechRecognitionUrl: env.JARVOS_STT_URL || undefined,
     speechSynthesisUrl: env.JARVOS_TTS_URL || undefined,

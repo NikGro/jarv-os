@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { NEWS_PATH, type News } from '@jarvos/schema';
-import { previewText } from '@jarvos/sdk';
+import { newsPreview } from '@jarvos/sdk';
 import type { Access } from './access.js';
 import { authenticate } from './auth.js';
 import type { Store } from './store.js';
@@ -14,20 +14,34 @@ const MAX_NEWS = 5;
  */
 export function newsSince(store: Store, cursor: string | null, now: Date): News {
   const replies = store.byKind('message').filter(({ data }) => data.role === 'agent');
-  const open = replies.filter(({ data }) => data.status === 'streaming').map(({ id }) => id);
   const [time = '', pending = ''] = cursor?.split('~') ?? [];
-  const known = new Set(pending.split(','));
+  // Den ersten sichtbaren Textstand behalten, auch über mehrere Hintergrundabrufe.
+  // Ältere App-Cursor enthalten nur die ID.
+  const known = new Map(
+    pending.split(',').map((entry) => {
+      const [id, length] = entry.split(':');
+      const offset = Number(length);
+      return [id, Number.isSafeInteger(offset) && offset > 0 ? offset : 0] as const;
+    }),
+  );
+  const open = replies
+    .filter(({ data }) => data.status === 'streaming')
+    .map(({ id, data, createdAt }) => {
+      const offset = known.get(id) ?? (time && createdAt > time ? 0 : data.text.length);
+      return id + ':' + String(offset);
+    });
   const messages = cursor
     ? replies
         .filter(({ id, createdAt, updatedAt, data }) => {
           // Beim ersten Abruf nach einem Funkloch kennt das iPhone die laufenden IDs noch nicht.
-          if (pending === '*') return data.status === 'done' && updatedAt > time;
+          if (pending === '*')
+            return data.status === 'done' && !data.fileRequestIgnored && updatedAt > time;
           return data.status === 'done' && (createdAt > time || known.has(id));
         })
         .map(({ id, data }) => ({
           id,
           conversationId: data.conversationId,
-          text: previewText(data.text),
+          text: newsPreview(data, known.get(id)),
         }))
         .filter(({ text }) => text)
         .slice(-MAX_NEWS)

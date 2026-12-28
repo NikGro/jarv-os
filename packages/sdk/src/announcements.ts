@@ -18,6 +18,18 @@ export function isFresh(message: JarvObject<'message'>, now: Date): boolean {
   return now.getTime() - new Date(message.updatedAt).getTime() < FRESH_MS;
 }
 
+export function newsPreview(
+  data: Pick<
+    JarvObject<'message'>['data'],
+    'text' | 'notificationStart' | 'fileRequest' | 'fileRequestIgnored'
+  >,
+  seen = 0,
+) {
+  const offset = seen < data.text.length ? seen : 0;
+  const latest = data.text.slice(Math.max(data.notificationStart ?? 0, offset));
+  return previewText(latest) || (data.fileRequestIgnored ? '' : (data.fileRequest ?? ''));
+}
+
 /** Macht aus einer Markdown-Antwort einen kurzen Text für eine Mitteilung. */
 export function previewText(markdown: string): string {
   const text = uiBlocksToText(markdown)

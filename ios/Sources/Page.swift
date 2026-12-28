@@ -188,6 +188,24 @@ private final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
         }
         let body = message.body as? [String: Any]
         switch body?["type"] as? String {
+        case "sent":
+            if let name = body?["name"] as? String { ShareContact.sent(to: String(name.prefix(80))) }
+            replyHandler(nil, nil)
+        case "sharePending":
+            replyHandler(ShareDraft.next()?.id.uuidString, nil)
+        case "shareRead", "shareDone":
+            guard let item = ShareDraft.next(), item.id.uuidString == body?["id"] as? String else {
+                replyHandler(nil, "Freigabe abgelaufen.")
+                return
+            }
+            do {
+                if body?["type"] as? String == "shareDone" {
+                    try ShareDraft.remove(item.id)
+                    replyHandler(nil, nil)
+                } else {
+                    replyHandler(try JSONSerialization.jsonObject(with: JSONEncoder().encode(item)), nil)
+                }
+            } catch { replyHandler(nil, "Freigabe nicht verfügbar.") }
         case "haptic":
             UISelectionFeedbackGenerator().selectionChanged()
             replyHandler(nil, nil)

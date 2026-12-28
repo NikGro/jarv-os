@@ -55,6 +55,13 @@ export function userAction(
       return { ...action, data: { ...data, kind: 'project', sessionId: null } };
     }
     case 'object.update': {
+      if (
+        object?.kind === 'message' &&
+        (object as JarvObject<'message'>).data.fileRequest &&
+        action.changes.fileRequestIgnored === true &&
+        Object.keys(action.changes).length === 1
+      )
+        return { ...action, changes: { fileRequestIgnored: true } };
       if (object?.kind === 'message' || object?.kind === 'waiting_message')
         throw new ActionError('Gesendete Nachrichten bleiben unverändert.');
       const changes = Object.fromEntries(

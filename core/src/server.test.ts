@@ -528,20 +528,36 @@ describe('Neuigkeiten für die App', () => {
       ).id;
     reply('Alt', 'done');
     const running = reply('Läuft', 'streaming');
+    const partial = reply('Bekannt. ', 'streaming');
     const first = await news();
     expect(first).toMatchObject({ name: 'Jarv', messages: [] });
     await new Promise((resolve) => setTimeout(resolve, 5));
+    core.store.dispatch(
+      { type: 'object.update', id: partial, changes: { text: 'Bekannt. Neu ' } },
+      'agent',
+    );
+    const polling = await news(first.cursor);
+    core.store.dispatch(
+      {
+        type: 'object.update',
+        id: partial,
+        changes: { text: 'Bekannt. Neu dazu.', status: 'done' },
+      },
+      'agent',
+    );
+    expect((await news(polling.cursor)).messages.map((m) => m.text)).toEqual(['Neu dazu.']);
     const fresh = reply('**Neu**', 'done');
     core.store.dispatch(
       { type: 'object.update', id: running, changes: { status: 'done' } },
       'agent',
     );
     const afterNetworkLoss = await news(first.cursor.replace(/~.*$/, '~*'));
-    expect(afterNetworkLoss.messages.map((m) => m.id)).toEqual([running, fresh]);
+    expect(afterNetworkLoss.messages.map((m) => m.id)).toEqual([running, partial, fresh]);
     expect((await news(afterNetworkLoss.cursor)).messages).toEqual([]);
     const second = await news(first.cursor);
     expect(second.messages).toEqual([
       { id: running, conversationId, text: 'Läuft' },
+      { id: partial, conversationId, text: 'Neu dazu.' },
       { id: fresh, conversationId, text: 'Neu' },
     ]);
     expect((await news(second.cursor)).messages).toEqual([]);

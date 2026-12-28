@@ -54,6 +54,7 @@ export function useChatContext(id: string | undefined) {
     }
     setUploading(true);
     try {
+      const batch: ChatUpload[] = [];
       for (const file of selected) {
         const res = await fetch(FILE_UPLOAD_PATH + '?name=' + encodeURIComponent(file.name), {
           method: 'POST',
@@ -61,9 +62,10 @@ export function useChatContext(id: string | undefined) {
           body: file,
         });
         if (!res.ok) throw new Error();
-        const uploaded = ChatUpload.parse(await res.json());
-        update((old) => ({ ...old, files: [...(old.files ?? []), uploaded] }));
+        batch.push(ChatUpload.parse(await res.json()));
       }
+      update((old) => ({ ...old, files: [...(old.files ?? []), ...batch] }));
+      return true;
     } catch {
       setError(t('chat.fileFailed'));
     } finally {

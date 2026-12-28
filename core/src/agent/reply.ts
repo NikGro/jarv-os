@@ -3,7 +3,7 @@ import type { Store } from '../store.js';
 
 type Reply = Pick<
   ObjectData<'message'>,
-  'fileRequest' | 'text' | 'tools' | 'attachments' | 'choices' | 'gestures'
+  'notificationStart' | 'fileRequest' | 'text' | 'tools' | 'attachments' | 'choices' | 'gestures'
 > & { phase: ReplyPhase | null };
 type ReplyChanges = Partial<Pick<ObjectData<'message'>, 'status' | 'error'>>;
 
@@ -33,6 +33,7 @@ export class LiveReply {
     const { fileRequest, text, tools, attachments, choices, gestures, phase } = data;
     this.id = id;
     this.reply = structuredClone({
+      notificationStart: data.notificationStart,
       fileRequest,
       text,
       tools,
@@ -61,6 +62,8 @@ export class LiveReply {
     if (this.#separate && delta.trim()) {
       if (reply.text.trim() && !/\n\s*\n\s*$/.test(reply.text))
         reply.text = reply.text.trimEnd() + '\n\n';
+      this.#latest = reply.text.length;
+      reply.notificationStart = this.#latest;
       this.#separate = false;
     }
     reply.text += delta;
@@ -72,6 +75,7 @@ export class LiveReply {
     this.noticed = true;
     this.reply.text = `${text}\n\n${this.reply.text}`;
     this.#latest += text.length + 2;
+    if (this.reply.notificationStart !== undefined) this.reply.notificationStart += text.length + 2;
     this.flush();
   }
 

@@ -8,7 +8,7 @@ const PREFIX = 'jarvos.draft.';
  */
 export function useDraft(
   conversationId: string | null,
-): [string, (text: string) => void, () => void] {
+): [string, (text: string) => void, () => void, (text: string) => void] {
   const key = conversationId && PREFIX + conversationId;
   const [draft, setDraft] = useState({ key, text: (key && localStorage.getItem(key)) ?? '' });
   // Wechselt das Gespräch, gilt dessen Entwurf.
@@ -30,5 +30,11 @@ export function useDraft(
       setDraft({ key, text: next });
     },
     acknowledge,
+    (added) => {
+      setDraft((current) => {
+        const before = current.key === key ? current.text : text;
+        return { key, text: before ? before + '\n' + added : added };
+      });
+    },
   ];
 }

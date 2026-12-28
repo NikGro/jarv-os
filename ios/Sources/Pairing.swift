@@ -28,9 +28,11 @@ struct Pairing: Equatable {
     var address: String { (local ?? relay)?.host() ?? "" }
 
     private static func webSocket(_ address: String, path: String) -> URL? {
-        guard var parts = URLComponents(string: address), parts.host?.isEmpty == false else { return nil }
+        guard var parts = URLComponents(string: address), parts.host?.isEmpty == false, parts.user == nil, parts.password == nil, parts.fragment == nil else { return nil }
         switch parts.scheme {
-        case "http": parts.scheme = "ws"
+        case "http":
+            guard path == "/tunnel" || ["127.0.0.1", "localhost", "::1", "[::1]"].contains(parts.host ?? "") else { return nil }
+            parts.scheme = "ws"
         case "https": parts.scheme = "wss"
         default: return nil
         }

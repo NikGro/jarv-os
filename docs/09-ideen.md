@@ -8,6 +8,8 @@ Die Sammelliste für alles, was gewünscht, aber noch nicht umgesetzt ist. **Jet
 - **Gemini mit einem echten Konto erproben.** Bei ChatGPT sind Anmeldung und Nutzung bestätigt. Die neue Aufteilung auf Luna und Sol noch mit echtem Kontingent beobachten.
 - **Mitteilungen unterwegs erneut prüfen.** Die Tastatur funktioniert laut Rückmeldung. Mitteilungen kommen an, aber unterwegs unzuverlässig. Nach dem Update den Wechsel von WLAN zu Mobilfunk, kurze Funklöcher und längere Sperrzeiten auf dem iPhone testen.
 
+- **Teilen auf einem echten iPhone prüfen.** Bei der SideStore-Installation die Erweiterung behalten. Text, Link, Foto und PDF übernehmen, einmal verwerfen und den Kontaktvorschlag mit Wesenbild prüfen.
+
 ## Zukunft
 
 ### Zentraler Server und Website

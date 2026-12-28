@@ -8,6 +8,9 @@ type NotificationPermission = 'ask' | 'granted' | 'denied';
 type AppMessage =
   | { type: 'haptic' }
   | { type: 'log' }
+  | { type: 'sent'; name: string }
+  | { type: 'sharePending' }
+  | { type: 'shareRead' | 'shareDone'; id: string }
   | { type: 'creature'; image: string }
   | { type: 'notifications'; action: 'state' | 'request' | 'settings' };
 

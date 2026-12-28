@@ -1,3 +1,4 @@
+import { newsPreview } from '@jarvos/sdk';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -161,6 +162,19 @@ describe('ChatService', () => {
     const original = s.store.messages(s.conversationId)[1];
     if (!original) throw new Error('Antwort fehlt');
     expect(original.data.fileRequest).toBe('Bitte PDF');
+    const decline = {
+      type: 'object.update',
+      id: original.id,
+      changes: { fileRequestIgnored: true },
+    } as const;
+    expect(() =>
+      userAction(s.store, { ...decline, changes: { ...decline.changes, text: 'Falsch' } }),
+    ).toThrow();
+    s.store.dispatch(userAction(s.store, decline), 'user');
+    expect(s.store.get(original.id)?.data).toMatchObject({
+      fileRequestIgnored: true,
+      text: 'Bericht',
+    });
     const context = {
       quote: { id: original.id, text: 'Bericht', role: 'agent' },
       files: [
@@ -541,6 +555,9 @@ describe('ChatService', () => {
       { type: 'done', sessionId: 's' },
     ]);
     await send('Hallo');
+    const answer = messages()[1];
+    if (!answer) throw new Error('Antwort fehlt');
+    expect(newsPreview(answer)).toBe('Passt das?');
     expect(messages()[1]?.text).toBe('Ich sehe nach.\n\nDein Termin ist um drei.\n\nPasst das?');
   });
 

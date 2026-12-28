@@ -3,7 +3,7 @@ import { appNotifications } from '@/app/native';
 import { useClient } from '@/jarv';
 import { navigate } from '@/router';
 import { browserNotificationsActive } from '@/notifications/browser';
-import { announcementsOf, isFresh, previewText } from '@jarvos/sdk';
+import { announcementsOf, isFresh, newsPreview } from '@jarvos/sdk';
 
 /**
  * Meldet sich Jarv von selbst, während der Tab im Hintergrund liegt, zeigt der Browser die
@@ -28,7 +28,7 @@ export function useAnnouncements(creatureName: string): void {
         if (shown.current.has(message.id) || !isFresh(message, now)) continue;
         shown.current.add(message.id);
         const notification = new window.Notification(creatureName, {
-          body: previewText(message.data.text),
+          body: newsPreview(message.data),
           tag: message.id,
         });
         notification.onclick = () => {

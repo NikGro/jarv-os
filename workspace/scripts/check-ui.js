@@ -188,6 +188,21 @@ try {
     const errors = [];
     p.on('pageerror', (e) => errors.push(e.message));
     await p.addInitScript(() => localStorage.setItem('jarvos.creature-place', 'composer'));
+    if (width === 390)
+      await p.addInitScript(() => {
+        let pending = 'demo';
+        globalThis.webkit = {
+          messageHandlers: {
+            jarv: {
+              postMessage: async ({ type }) => {
+                if (type === 'sharePending') return pending;
+                if (type === 'shareRead') return { text: 'Geteilt', files: [] };
+                if (type === 'shareDone') pending = null;
+              },
+            },
+          },
+        };
+      });
     let stored = 'Start',
       wire,
       limited = false,
@@ -702,6 +717,11 @@ try {
         await t.fill('Testentwurf');
         await checkComposer(p, 'Senden');
         if (width === 390) {
+          await p.getByRole('button', { name: 'Geteilten Inhalt übernehmen' }).click();
+          await p.waitForFunction(
+            () => document.querySelector('form textarea')?.value === 'Testentwurf\nGeteilt',
+          );
+          await t.fill('Testentwurf');
           for (const id of ['m20', 'm21']) {
             const image = p.locator('#message-' + id + ' img[alt="Bild.gif"]');
             await image.scrollIntoViewIfNeeded();
@@ -722,6 +742,9 @@ try {
             .getByRole('button', { name: 'Antworten', exact: true })
             .click();
           await p.locator('form').getByText('Antwort an Jarv', { exact: true }).waitFor();
+          await p.locator('#message-m22').getByRole('button', { name: 'Ignorieren' }).click();
+          await p.locator('#message-m22').getByText('Testfehler').waitFor();
+          assert.deepEqual(sent.changes, { fileRequestIgnored: true });
           const chooser = p.waitForEvent('filechooser');
           await p.locator('#message-m22').getByRole('button', { name: 'Datei hinzufügen' }).click();
           await (

@@ -24,6 +24,9 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { Reply, FileUp } from 'lucide-react';
+import { useAction } from '@/useAction';
+import { ErrorNote } from '@/components/error-note';
+import { Card, CardTitle, CardDescription } from '@/components/ui/card';
 import { ContextPreview } from './ChatContext';
 import { memo } from 'react';
 import { CopyButton } from '@/components/copy-button';
@@ -114,6 +117,38 @@ function EventCard({ message, repeats }: { message: Message; repeats: readonly M
   );
 }
 
+function FileRequest({ message, pick }: { message: Message; pick: () => void }) {
+  const { t } = useI18n();
+  const { run, error } = useAction();
+  return (
+    <Card className="max-w-md gap-3 p-4">
+      <CardTitle className="text-sm [overflow-wrap:anywhere]">{message.data.fileRequest}</CardTitle>
+      {message.data.fileRequestIgnored ? (
+        <CardDescription>{t('chat.fileIgnored')}</CardDescription>
+      ) : (
+        <div className="flex flex-wrap gap-2">
+          <Button variant="secondary" onClick={pick}>
+            <FileUp />
+            {t('chat.addFile')}
+          </Button>
+          <Button
+            variant="ghost"
+            onClick={() => {
+              void run({
+                type: 'object.update',
+                id: message.id,
+                changes: { fileRequestIgnored: true },
+              });
+            }}
+          >
+            {t('chat.ignoreFile')}
+          </Button>
+        </div>
+      )}
+      <ErrorNote error={error} />
+    </Card>
+  );
+}
 function Attachment({ id, creatureName }: { id: string; creatureName: string }) {
   const { t } = useI18n();
   const object = useJarvSelect(({ objects }) => objects[id]);
@@ -294,19 +329,12 @@ export const MessageView = memo(function MessageView({
         />
       )}
       {message.data.fileRequest && (
-        <div className="grid max-w-md gap-3 rounded-2xl border bg-card p-4">
-          <p className="text-sm font-medium [overflow-wrap:anywhere]">{message.data.fileRequest}</p>
-          <Button
-            variant="secondary"
-            className="justify-self-start"
-            onClick={() => {
-              onReply(message, true);
-            }}
-          >
-            <FileUp />
-            {t('chat.addFile')}
-          </Button>
-        </div>
+        <FileRequest
+          message={message}
+          pick={() => {
+            onReply(message, true);
+          }}
+        />
       )}
       {learned.length > 0 && <LearnedNote learned={learned} />}
       {status === 'stopped' && <p className="text-sm text-muted-foreground">{t('chat.stopped')}</p>}
