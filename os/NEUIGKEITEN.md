@@ -1,6 +1,4 @@
-- **Chat** – Bilder erscheinen direkt im Gespräch, Zitate im Eingabefeld. Dateianfragen lassen sich mit „Ignorieren“ schließen.
-- **Mitteilungen** – Die Vorschau beginnt beim neuen Antwortteil. Die iPhone-App holt nach einer Verbindungsunterbrechung verpasste Antworten nach, sobald iOS einen Abruf zulässt.
-- **Teilen auf dem iPhone** – Mit App 1.1.8 lassen sich Text, Weblinks und Dateien aus anderen Apps in einen Chatentwurf übernehmen. iOS kann das Wesen als Kontakt vorschlagen.
-- **ChatGPT** – Wächter nutzen bevorzugt Luna und Helfer Sol. Die Auswahl im Hauptgespräch bleibt erhalten.
-- **Verbindung** – Der verschlüsselte Tunnel lässt für öffentliche Vermittler nur noch TLS zu.
-- **Updates** – Eine bereits neuere App löst keinen Hinweis auf eine ältere Version mehr aus.
+- **Eigenständiger arbeiten** – Jarv soll fehlende Informationen selbst nachschlagen, sichere Alternativen ausprobieren und das Ergebnis prüfen, bevor er nachfragt.
+- **Aufgaben im Hintergrund** – Der Aufgabenwächter kennt das Umgebungsgedächtnis und die verfügbaren Skills. Bei wiederholten Befehlen mit gleichem Ergebnis bekommt Jarv einen Hinweis zum Methodenwechsel.
+- **Nachweise** – Der Wächter kann kurze Zitate mit erfolgreichen Befehlsausgaben abgleichen. Eine fehlerhafte Auswertung darf er einmal wiederholen, ohne den Befehl erneut auszuführen.
+- **Unterbrechungen** – Neue Chatnachrichten lassen rein lesende Arbeit offen. Bereits laufende Abschlussprüfungen dürfen fertig werden. Bei unklaren Auswirkungen und nötigen Freigaben bleibt Jarv vorsichtig.

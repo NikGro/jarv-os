@@ -4,6 +4,7 @@ import type { ToolInfo } from '@jarvos/schema';
 import { Mcp } from './mcp.js';
 import { Providers } from './agent/api-provider.js';
 import { TriggerConflicts } from './agent/trigger-conflicts.js';
+import { skillsOverview } from './agent/prompt.js';
 import { TaskWatcher } from './agent/task-watcher.js';
 import { ChatService } from './agent/chat.js';
 import { Access } from './access.js';
@@ -311,6 +312,10 @@ const taskWatcher = new TaskWatcher({
       (w) => w.kind === 'seven_day' && w.utilization >= 80,
     ),
   rules: () => knowledge.rules(),
+  resources: () => ({
+    memory: knowledge.read('memory'),
+    skills: skillsOverview(context.skills).slice(0, 4000),
+  }),
   notify: (id) => announceReply(store, id),
 });
 const sweeper = new Sweeper(store);
