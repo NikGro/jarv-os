@@ -7,7 +7,7 @@
 # Was sich selten ändert, liegt in eigenen Schichten unter dem Code: erst Systempakete, dann
 # node_modules. Ein Update lädt nur geänderte Schichten, meist also nur den Code.
 
-FROM node:22-trixie-slim AS base
+FROM node:26-trixie-slim AS base
 ENV CI=true
 RUN corepack enable
 WORKDIR /app
@@ -32,7 +32,7 @@ COPY ios/version.json ios/
 RUN pnpm --filter @jarvos/web build
 
 # Systempakete des Arbeitsplatzes, je Monat (PACKAGES=2026.12) auf neuem Stand.
-FROM node:22-trixie-slim AS workspace-system
+FROM node:26-trixie-slim AS workspace-system
 ARG PACKAGES
 # dconf und Poppler benötigen einen Sitzungsbus und GPG. Im Container reichen
 # dbus-x11 und gpg ohne systemd-Benutzersitzung und das volle GnuPG-Paket.
@@ -106,7 +106,7 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=10s \
 CMD ["node", "--import", "tsx", "src/main.ts"]
 
 # Systempakete des Cores, je Monat (PACKAGES=2026.12) auf neuem Stand.
-FROM node:22-trixie-slim AS runtime-system
+FROM node:26-trixie-slim AS runtime-system
 ARG PACKAGES
 # Codex nutzt den Zertifikatsspeicher des Systems für Anmeldung und Modellanfragen.
 RUN echo "Pakete: $PACKAGES" \
