@@ -1,6 +1,6 @@
-- **Dateien im Chat** – Mit dem Plus kannst du bis zu fünf Dateien auswählen. Jarv kann auch direkt im Gespräch nach einer Datei fragen. Die Dateien landen schon bei der Auswahl auf dem Arbeitsplatz.
-- **Direkt antworten** – Der Antwortpfeil übernimmt ein Zitat aus deiner Nachricht oder aus Jarvs Antwort. Auch wartende Nachrichten behalten ihre Zitate und Anhänge.
-- **Aufgaben** – Wenn der erste Versuch scheitert, sucht Jarv nach einem anderen sicheren Weg. Fehlt deine Eingabe oder Erlaubnis, wartet er weiterhin auf dich.
-- **Nach einer Pause** – Jarv erfährt, wie lange deine letzte Nachricht zurückliegt.
-- **Oberfläche** – Senden und Stoppen sitzen mittig im Eingabefeld. Lange Einträge passen in den Tresor. Das schlafende Wesen behält seine Form und erscheint nicht mehr auf dem inaktiven Desktop.
-- **Lange Verläufe** – Wiederholte Fehler werden schneller zusammengefasst. Ein Neustart zwischen Warteschlange und Chat kann keine Nachricht mehr aus der Datenbank entfernen, ohne sie einzureihen.
+- **Chat** – Bilder erscheinen direkt im Gespräch, Zitate im Eingabefeld. Dateianfragen lassen sich mit „Ignorieren“ schließen.
+- **Mitteilungen** – Die Vorschau beginnt beim neuen Antwortteil. Die iPhone-App holt nach einer Verbindungsunterbrechung verpasste Antworten nach, sobald iOS einen Abruf zulässt.
+- **Teilen auf dem iPhone** – Mit App 1.1.8 lassen sich Text, Weblinks und Dateien aus anderen Apps in einen Chatentwurf übernehmen. iOS kann das Wesen als Kontakt vorschlagen.
+- **ChatGPT** – Wächter nutzen bevorzugt Luna und Helfer Sol. Die Auswahl im Hauptgespräch bleibt erhalten.
+- **Verbindung** – Der verschlüsselte Tunnel lässt für öffentliche Vermittler nur noch TLS zu.
+- **Updates** – Eine bereits neuere App löst keinen Hinweis auf eine ältere Version mehr aus.
