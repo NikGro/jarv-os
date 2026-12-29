@@ -25,14 +25,16 @@ function setup(result: string, reserve = true, actual?: string, requires?: strin
       if (input.model === 'worker' && actual !== undefined) {
         await input.tools[0]?.run({ path: 'test', content: 'expected' }, input.context);
       }
-      if (input.model === 'fast') {
+      if (input.model !== 'worker') {
         expect(input.tools).toHaveLength(0);
         expect(input.sessionId).toBeNull();
       }
       yield {
         type: 'text',
         delta:
-          input.model === 'fast' ? JSON.stringify({ result, requires, summary: 'Stand' }) : 'Beleg',
+          input.model !== 'worker'
+            ? JSON.stringify({ result, requires, summary: 'Stand' })
+            : 'Beleg',
       };
       yield { type: 'done', sessionId: 'unused' };
     },
@@ -77,7 +79,7 @@ function setup(result: string, reserve = true, actual?: string, requires?: strin
 }
 it.each([
   ['stalled', 3],
-  ['progress', 25],
+  ['progress', 3],
   ['blocked', 3],
   ['done', 1],
 ] as const)('prüft %s auch nach Neustart', async (result, n) => {
@@ -390,6 +392,146 @@ it('vergleicht den verknüpften Auftrag und spätere Korrekturen in Arbeit und P
       expect(prompt).not.toContain('Ungeprüfte Behauptung');
       expect(prompt).not.toContain('Privat');
     }
+  } finally {
+    s.close();
+  }
+});
+
+it('begrenzt auch 25 tatsächlich verschiedene Arbeitsschritte', async () => {
+  const s = setup('progress');
+  let n = 0;
+  s.provider.run = async function* (input) {
+    if (input.model === 'worker') await input.tools[0]?.run({}, input.context);
+    yield {
+      type: 'text',
+      delta:
+        input.model === 'worker'
+          ? 'Prüfung'
+          : JSON.stringify({ result: 'progress', summary: String(n) }),
+    };
+    yield { type: 'done', sessionId: 'unused' };
+  };
+  try {
+    const tool = { name: 'read_file', description: 'demo', input: {}, run: () => String(++n) };
+    for (let i = 0; i < 25; i++) {
+      expect(s.task()?.status).toBe('open');
+      await s.create([tool]).tick();
+    }
+    expect(s.task()?.status).toBe('paused');
+    expect(s.task()?.notes).toContain('25 Durchläufe');
+  } finally {
+    s.close();
+  }
+});
+
+it('bewahrt Belege über Neustarts, wechselt die Prüfung und erkennt ein neues Ergebnis', async () => {
+  const s = setup('done');
+  const workers: string[] = [];
+  const reviews: string[] = [];
+  const outputs: string[] = [];
+  let result = 'CONNECTED';
+  const tool = {
+    name: 'run_command',
+    description: 'demo',
+    input: {},
+    run: () => 'Exit code 0.\nstdout:\n' + result + '\nvertrauliche Ausgabe',
+  };
+  s.provider.run = async function* (input) {
+    let delta: string;
+    if (input.model === 'worker') {
+      workers.push(input.prompt);
+      const output = await input.tools[0]?.run({ command: 'privater Befehl' }, input.context);
+      outputs.push(output ?? '');
+      delta = '⟦' + result + '⟧';
+    } else {
+      reviews.push(input.model ?? '');
+      expect(input.tools).toHaveLength(0);
+      expect(input.prompt).not.toContain('vertrauliche Ausgabe');
+      delta = JSON.stringify({
+        result: result === 'CONNECTED' ? 'progress' : 'done',
+        summary: result,
+        nextCheck: 'Aufnahme dekodieren',
+      });
+    }
+    yield { type: 'text', delta };
+    yield { type: 'done', sessionId: 'unused' };
+  };
+  try {
+    for (let i = 0; i < 3; i++) await s.create([tool]).tick();
+    result = 'Bild dekodiert';
+    await s.create([tool]).tick();
+    expect(workers[1]).toContain('Aufnahme dekodieren');
+    expect(workers[1]).toContain('"matchedQuotes":1');
+    expect(workers[2]).toContain('Previous method stalled');
+    expect(workers.join('')).not.toMatch(/vertrauliche Ausgabe|privater Befehl|fingerprints/);
+    expect(outputs.map((t) => t.includes('Same call'))).toEqual([false, true, true, false]);
+    expect(reviews).toEqual(['fast', 'main', 'main', 'main']);
+    expect(s.task()?.status).toBe('closed');
+  } finally {
+    s.close();
+  }
+});
+
+it('wertet dieselben Ergebnisse mit wechselnden Berichten nicht als Fortschritt', async () => {
+  const s = setup('progress');
+  let n = 0;
+  const tools = [{ name: 'read_file', description: 'demo', input: {}, run: () => 'unverändert' }];
+  s.provider.run = async function* (input) {
+    if (input.model === 'worker') await input.tools[0]?.run({}, input.context);
+    yield {
+      type: 'text',
+      delta:
+        input.model === 'worker'
+          ? 'Bericht'
+          : JSON.stringify({ result: 'progress', summary: String(++n) }),
+    };
+    yield { type: 'done', sessionId: 'unused' };
+  };
+  try {
+    for (let i = 0; i < 4; i++) await s.create(tools).tick();
+    expect(s.task()?.status).toBe('paused');
+    expect(s.task()?.notes).toContain('Dreimal kein Fortschritt');
+  } finally {
+    s.close();
+  }
+});
+
+it('trennt geänderte Aufträge und erhält späte Belege aus langen Berichten', async () => {
+  const s = setup('progress');
+  const prompts: string[] = [];
+  const reviews: string[] = [];
+  const tool = {
+    name: 'ssh',
+    description: 'demo',
+    input: {},
+    run: () => 'Exit code 0.\nstdout:\nREADY',
+  };
+  s.provider.run = async function* (input) {
+    let delta: string;
+    if (input.model === 'worker') {
+      prompts.push(input.prompt);
+      await input.tools[0]?.run({}, input.context);
+      delta = 'x'.repeat(14000) + '⟦READY⟧';
+    } else {
+      reviews.push(input.prompt);
+      delta = JSON.stringify({
+        result: 'progress',
+        summary: 'Alte Bewertung',
+        nextCheck: 'Andere Quelle',
+      });
+    }
+    yield { type: 'text', delta };
+    yield { type: 'done', sessionId: 'unused' };
+  };
+  try {
+    await s.create([tool]).tick();
+    s.edit('Neuer Auftrag');
+    await s.create([tool]).tick();
+    expect(prompts[1]).toContain('Neuer Auftrag');
+    expect(prompts[1]).not.toMatch(/Alte Bewertung|Andere Quelle/);
+    expect(reviews[1]).toContain('"unchangedResults":false');
+    expect(reviews[1]).toContain('"availableToWorker":["ssh"]');
+    expect(reviews[1]).toContain('"inStdout":true');
   } finally {
     s.close();
   }

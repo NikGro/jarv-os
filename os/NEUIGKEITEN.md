@@ -1,1 +1,1 @@
-- **Aufgaben aus dem Chat** – Beim Weiterarbeiten und Prüfen gleicht Jarv-OS die Aufgabennotizen mit deinem ursprünglichen Auftrag und späteren Korrekturen ab. So kann Jarv-OS bereits geklärte Fragen besser erkennen.
+- **Aufgaben** – Jarv-OS merkt sich die letzten Versuche und erkennt wiederholte Prüfungen ohne Fortschritt. Wenn eine Aufgabe feststeckt, bewertet das Hauptmodell mögliche Alternativen. Werkzeugfreigaben gelten weiterhin.

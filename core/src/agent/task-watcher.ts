@@ -14,7 +14,22 @@ import {
 } from './provider.js';
 
 type Task = JarvObject<'task'>;
-type State = { runs: number; stalls: number; updated: number; pending: boolean; suffix?: string };
+type Step = {
+  attempt: number;
+  summary: string;
+  nextCheck?: string;
+  matchedQuotes: number;
+  verifiedFiles: number;
+  fingerprints: string[];
+};
+type State = {
+  history?: Step[];
+  runs: number;
+  stalls: number;
+  updated: number;
+  pending: boolean;
+  suffix?: string;
+};
 interface Options {
   store: Store;
   jobs: Jobs;
@@ -33,6 +48,7 @@ const verdict = z.object({
   result: z.enum(['done', 'progress', 'stalled', 'blocked']),
   requires: z.enum(['input', 'permission']).nullish(),
   missing: z.enum(['lookup', 'decision']).nullish(),
+  nextCheck: z.string().trim().max(400).nullish(),
   summary: z.string().trim().min(1).max(900),
 });
 const marker = '\n\n[Jarv-OS · Stand]\n';
@@ -149,7 +165,26 @@ export class TaskWatcher {
         this.o.notify(message.id);
       },
     };
-    const evidence = new TaskEvidence();
+    const history = state.history ?? [];
+    const evidence = new TaskEvidence(history.flatMap((step) => step.fingerprints));
+    const previousSteps = history.map(
+      ({ attempt, summary, nextCheck, matchedQuotes, verifiedFiles }) => ({
+        attempt,
+        summary,
+        nextCheck,
+        matchedQuotes,
+        verifiedFiles,
+      }),
+    );
+
+    const workerTools = tools
+      .filter(
+        (tool) =>
+          !/(task|object|trigger|schedule|webhook|watcher|decision|rule|background|project|install_subscription)/.test(
+            tool.name,
+          ),
+      )
+      .map((tool) => evidence.track(tool));
     const run = async (
       judge: boolean,
       report = '',
@@ -159,20 +194,16 @@ export class TaskWatcher {
         purpose: 'tasks',
         context,
         signal,
-        model: judge ? 'fast' : 'worker',
-        tools: judge
-          ? []
-          : tools
-              .filter(
-                (tool) =>
-                  !/(task|object|trigger|schedule|webhook|watcher|decision|rule|background|project|install_subscription)/.test(
-                    tool.name,
-                  ),
-              )
-              .map((tool) => evidence.track(tool)),
+        model: !judge ? 'worker' : state.stalls || evidence.unchanged ? 'main' : 'fast',
+        tools: judge ? [] : workerTools,
         systemPrompt: judge ? TASK_REVIEW : TASK_WORK,
         prompt: JSON.stringify({
           ...(!judge && { resources: this.o.resources?.() }),
+          previousSteps,
+          ...(judge && {
+            unchangedResults: evidence.unchanged,
+            availableToWorker: workerTools.map((tool) => tool.name),
+          }),
           attempt: state.runs,
           stalls: state.stalls,
           recovery: state.stalls
@@ -181,12 +212,13 @@ export class TaskWatcher {
           dialogue,
           decisions: rules(),
           title: t.data.title,
-          notes: t.data.notes,
+          notes: history.length ? description(t, state) : t.data.notes,
           report,
           observations,
         }),
       });
-      if (text) return text.slice(0, 12000);
+      // Preserve the final evidence after a long series of intermediate updates.
+      if (text) return judge ? text.slice(0, 12000) : text.slice(-12000);
       throw new Error('Kein Ergebnis');
     };
     let status: Task['data']['status'] = 'paused';
@@ -242,6 +274,25 @@ export class TaskWatcher {
         v.summary =
           'Dateiänderungen konnten nicht bestätigt werden. Bitte vor dem Fortsetzen prüfen.';
       }
+      const matchedQuotes = observations.quotes.filter((q) => q.inStdout).length;
+      // A new paraphrase of an old result does not renew the progress budget.
+      if (
+        v.result === 'progress' &&
+        (evidence.unchanged ||
+          !observations.tools.length ||
+          observations.quotes.some((q) => !q.inStdout))
+      ) {
+        v.result = 'stalled';
+      }
+      const step: Step = {
+        attempt: state.runs,
+        summary: v.summary,
+        ...(v.nextCheck && { nextCheck: v.nextCheck }),
+        matchedQuotes,
+        verifiedFiles: observations.verified,
+        fingerprints: evidence.fingerprints,
+      };
+      state.history = [...history, step].slice(-4);
       state.stalls = v.result === 'stalled' ? state.stalls + 1 : 0;
       status =
         v.result === 'done'

@@ -22,6 +22,21 @@ export class TaskEvidence {
   readonly #calls = new Set<string>();
   readonly #stdout: string[] = [];
   readonly #seen = new Set<string>();
+  readonly #previous: Set<string>;
+
+  constructor(previous: string[] = []) {
+    this.#previous = new Set(previous);
+  }
+
+  // Local comparison only. Never forward hashes, arguments or output to the reviewer.
+  get fingerprints() {
+    return [...this.#seen].slice(-24);
+  }
+
+  get unchanged() {
+    return this.#seen.size > 0 && [...this.#seen].every((key) => this.#previous.has(key));
+  }
+
   get mayHaveActed() {
     return [...this.#calls].some((name) => !reads.has(name));
   }
@@ -58,14 +73,18 @@ export class TaskEvidence {
               if (this.#stdout.length > 20) this.#stdout.shift();
             }
           }
-          const key = digest(JSON.stringify([tool.name, args, text]));
-          if (this.#seen.has(key))
-            return (
-              text +
-              '\n[Jarv-OS] Same call and result again. Unless polling a changing state, switch to another authorized check. Never repeat an effect.'
-            );
-          this.#seen.add(key);
         }
+        const key = digest(JSON.stringify([tool.name, args, text]));
+        const repeated = this.#seen.has(key) || this.#previous.has(key);
+        this.#seen.add(key);
+        if (
+          repeated &&
+          (reads.has(tool.name) || tool.name === 'run_command' || tool.name === 'ssh')
+        )
+          return (
+            text +
+            '\n[Jarv-OS] Same call and result again. No new evidence. Check the execution environment, alternate authorized tools or a different observable now. Never repeat an effect.'
+          );
         return text;
       },
     };
