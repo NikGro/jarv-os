@@ -1,5 +1,3 @@
-import { concat, toPcm16 } from '@/speech/pcm';
-
 // Transfer roughly 40 ms per message instead of waking the UI for each 128-sample frame.
 const WORKLET = `
 class Collector extends AudioWorkletProcessor {
@@ -33,12 +31,12 @@ registerProcessor('jarvos-collector', Collector);
 `;
 
 export interface Recording {
-  stop: () => Promise<Int16Array<ArrayBuffer>>;
+  stop: () => Promise<void>;
 }
 
 export async function record(
   signal: AbortSignal,
-  level: (value: number) => void,
+  audio: (chunk: Float32Array, rate: number, rms: number) => void,
 ): Promise<Recording> {
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
@@ -68,17 +66,17 @@ export async function record(
     signal.throwIfAborted();
     const source = context.createMediaStreamSource(stream);
     collector = new AudioWorkletNode(context, 'jarvos-collector', { numberOfOutputs: 0 });
-    const chunks: Float32Array[] = [];
+
     collector.port.onmessage = (event: MessageEvent<Float32Array | null>) => {
       const chunk = event.data;
       if (!chunk) {
         done?.();
         return;
       }
-      chunks.push(chunk);
+
       let energy = 0;
       for (const sample of chunk) energy += sample * sample;
-      level(Math.min(1, Math.sqrt(energy / chunk.length) * 6));
+      audio(chunk, rate, Math.sqrt(energy / chunk.length));
     };
     source.connect(collector);
     return {
@@ -93,7 +91,6 @@ export async function record(
             collector?.port.postMessage('stop');
           });
           signal.throwIfAborted();
-          return toPcm16(concat(chunks), rate);
         } finally {
           close();
         }

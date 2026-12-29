@@ -68,6 +68,11 @@ export function Composer({
     },
     t('speech.empty'),
   );
+  const transcript = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    const el = transcript.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [dictation.preview]);
   const recording = dictation.state !== 'idle';
   const cancel = dictation.cancel;
   useEffect(() => cancel, [cancel, conversationId]);
@@ -188,6 +193,15 @@ export function Composer({
             upload={extras.upload}
           />
           <PendingContext creatureName={creatureName} extras={extras} />
+          {recording && dictation.preview && (
+            <p
+              ref={transcript}
+              className="mx-3 mt-2 mb-1 max-h-24 overflow-y-auto text-base leading-6 break-words whitespace-pre-wrap"
+              dir="auto"
+            >
+              {dictation.preview}
+            </p>
+          )}
           {recording ? (
             <div className="flex min-w-0 items-center gap-1">
               <Button

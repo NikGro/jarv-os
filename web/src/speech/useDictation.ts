@@ -1,4 +1,5 @@
-import { SPEECH_SAMPLE_RATE, SPEECH_TRANSCRIBE_PATH, type SpeechEngine } from '@jarvos/schema';
+import { LiveTranscript } from './live';
+import { SPEECH_TRANSCRIBE_PATH, type SpeechEngine } from '@jarvos/schema';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { browserRecognition, joinResults, type BrowserRecognition } from '@/speech/recognition';
 import { record, type Recording } from '@/speech/recorder';
@@ -36,6 +37,7 @@ interface Session {
   controller: AbortController;
   device?: BrowserRecognition;
   local?: Recording;
+  transcript?: LiveTranscript;
   send?: boolean;
 }
 
@@ -46,6 +48,7 @@ export function useDictation(
   empty: string,
 ) {
   const [state, setState] = useState<DictationState>('idle');
+  const [preview, setPreview] = useState('');
   const [error, setError] = useState<string | null>(null);
   const current = useRef<Session | null>(null);
   const level = useRef(0);
@@ -58,6 +61,7 @@ export function useDictation(
     current.current = null;
     session?.controller.abort();
     session?.device?.abort();
+    setPreview('');
     setState('idle');
     setError(null);
   }, []);
@@ -66,6 +70,7 @@ export function useDictation(
   function finish(session: Session, text: string, failure?: unknown) {
     if (session !== current.current) return;
     current.current = null;
+    setPreview('');
     setState('idle');
     if (failure) {
       setError(
@@ -103,6 +108,7 @@ export function useDictation(
           // Web Speech exposes transcription activity but no audio samples.
           level.current = Math.min(1, Math.abs(text.length - transcript.length) / 8);
           transcript = text;
+          setPreview(text);
         };
         device.onerror = (event) => {
           finish(session, '', event.error === 'no-speech' ? empty : event.error);
@@ -112,8 +118,19 @@ export function useDictation(
         };
         device.start();
       } else {
-        session.local = await record(session.controller.signal, (value) => {
-          if (current.current === session) level.current = Math.max(value, level.current);
+        const signal = session.controller.signal;
+        const live = new LiveTranscript(
+          signal,
+          (pcm) => transcribe(pcm, locale, signal),
+          (text) => {
+            if (current.current === session) setPreview(text);
+          },
+        );
+        session.transcript = live;
+        session.local = await record(signal, (chunk, rate, rms) => {
+          if (current.current !== session) return;
+          level.current = Math.max(Math.min(1, rms * 6), level.current);
+          if (live.push(chunk, rate, rms) === 'limit') void stop(false);
         });
       }
       if (current.current === session) setState('listening');
@@ -123,7 +140,7 @@ export function useDictation(
   }
   async function stop(send: boolean) {
     const session = current.current;
-    if (!session || state !== 'listening' || session.send !== undefined) return;
+    if (!session || (!session.local && !session.device) || session.send !== undefined) return;
     session.send = send;
     setState('transcribing');
     try {
@@ -131,15 +148,11 @@ export function useDictation(
         session.device.stop();
         return;
       }
-      const pcm = await session.local?.stop();
-      const signal = session.controller.signal;
-      signal.throwIfAborted();
-      const text =
-        pcm && pcm.length > SPEECH_SAMPLE_RATE / 4 ? await transcribe(pcm, locale, signal) : '';
-      finish(session, text);
+      await session.local?.stop();
+      finish(session, (await session.transcript?.finish()) ?? '');
     } catch (e) {
       finish(session, '', e);
     }
   }
-  return { state, error, level, start, stop, cancel };
+  return { state, error, preview, level, start, stop, cancel };
 }

@@ -224,13 +224,14 @@ try {
       releaseHistory;
     let sent;
     const recognition = Promise.withResolvers();
-    let speechCalls = 0,
+    let delayRecognition = false,
+      speechCalls = 0,
       voiceSends = 0,
       voiceTest = false;
     await p.route('**/speech/transcribe*', async (route) => {
       speechCalls++;
       assert.ok(route.request().postDataBuffer().length > 8000);
-      if (speechCalls === 3) {
+      if (delayRecognition) {
         await recognition.promise;
       }
       await route.fulfill({ json: { text: 'Hallo Jarv' } });
@@ -800,8 +801,9 @@ try {
         assert.equal(voiceSends, 1);
         assert.equal(sent.data.text, 'Direkt Hallo Jarv');
         assert.equal(await t.inputValue(), width === 390 ? 'Direkt Hallo Jarv' : '');
-        assert.equal(speechCalls, width === 1280 ? 0 : 2);
+        assert.ok(width === 1280 ? speechCalls === 0 : speechCalls >= 2);
         if (width === 390) {
+          delayRecognition = true;
           const pending = p.waitForRequest('**/speech/transcribe*');
           await startRecording();
           await button('Erkennen und senden').click();
@@ -812,6 +814,12 @@ try {
           await p.waitForTimeout(250);
           assert.equal(await t.inputValue(), 'Direkt Hallo Jarv');
           assert.equal(voiceSends, 1);
+          delayRecognition = false;
+          await startRecording();
+          await p.locator('form').getByText('Hallo Jarv', { exact: true }).waitFor();
+          assert.equal(voiceSends, 1);
+          await button('Aufnahme verwerfen').click();
+          assert.equal(await t.inputValue(), 'Direkt Hallo Jarv');
         }
         voiceTest = false;
         await t.fill('Testentwurf');
