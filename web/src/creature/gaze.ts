@@ -17,11 +17,39 @@ export function observeGaze(listener: (point: GazeTarget) => void) {
   };
 }
 
+let measure: CanvasRenderingContext2D | undefined;
+function lookAt(x: number, y: number) {
+  for (const listener of listeners)
+    listener({
+      caret: true,
+      x: 0.3 + 0.7 * Math.max(0, Math.min(1, x)),
+      y: Math.max(-1, Math.min(1, y)),
+    });
+}
+
 /** Ein Textfeld liefert keine Cursor-Koordinaten. Den Zeilenumbruch dafür kurz nachbilden. */
 export function followCaret(area: HTMLTextAreaElement) {
   if (!listeners.size || !area.clientWidth || !area.clientHeight) return;
-  const mirror = document.createElement('div');
   const style = getComputedStyle(area);
+  // Einzeilige Eingaben ohne DOM-Änderung messen. Bei Umbruch bleibt der genaue Spiegel.
+  if (
+    area.clientHeight <= 40 &&
+    area.selectionEnd === area.value.length &&
+    area.selectionStart === area.selectionEnd &&
+    style.direction === 'ltr' &&
+    !/[\n\t]/.test(area.value)
+  ) {
+    measure ??= document.createElement('canvas').getContext('2d') ?? undefined;
+    if (measure) {
+      measure.font = style.fontSize + ' ' + style.fontFamily;
+      const end = parseFloat(style.paddingLeft) + measure.measureText(area.value).width;
+      if (end <= area.clientWidth) {
+        lookAt(end / area.clientWidth, 0);
+        return;
+      }
+    }
+  }
+  const mirror = document.createElement('div');
   Object.assign(mirror.style, {
     position: 'fixed',
     left: '0',
@@ -53,10 +81,5 @@ export function followCaret(area: HTMLTextAreaElement) {
   const y =
     (rect.top + rect.height / 2 - box.top - area.scrollTop - area.clientHeight / 2) /
     Math.max(32, area.clientHeight / 2);
-  for (const listener of listeners)
-    listener({
-      caret: true,
-      x: 0.3 + 0.7 * Math.max(0, Math.min(1, x)),
-      y: Math.max(-1, Math.min(1, y)),
-    });
+  lookAt(x, y);
 }

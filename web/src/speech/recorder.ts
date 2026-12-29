@@ -1,11 +1,31 @@
 import { concat, toPcm16 } from '@/speech/pcm';
 
-/** Sammelt die Samples des Mikrofons im Audio-Thread und schickt sie an die Seite. */
+// Transfer roughly 40 ms per message instead of waking the UI for each 128-sample frame.
 const WORKLET = `
 class Collector extends AudioWorkletProcessor {
+  constructor() {
+    super();
+    this.buffer = new Float32Array(2048);
+    this.offset = 0;
+    this.port.onmessage = () => {
+      this.flush();
+      this.port.postMessage(null);
+    };
+  }
+  flush() {
+    if (!this.offset) return;
+    this.port.postMessage(this.buffer.subarray(0, this.offset), [this.buffer.buffer]);
+    this.buffer = new Float32Array(2048);
+    this.offset = 0;
+  }
   process(inputs) {
     const channel = inputs[0] && inputs[0][0];
-    if (channel) this.port.postMessage(channel.slice(0));
+    if (channel) {
+      for (let i=0; i<channel.length; i++) {
+        this.buffer[this.offset++] = channel[i];
+        if(this.offset === this.buffer.length) this.flush();
+      }
+    }
     return true;
   }
 }
@@ -13,42 +33,74 @@ registerProcessor('jarvos-collector', Collector);
 `;
 
 export interface Recording {
-  /** Beendet die Aufnahme und liefert PCM mit 16 kHz, 16 Bit, mono. */
   stop: () => Promise<Int16Array<ArrayBuffer>>;
-  cancel: () => void;
 }
 
-/** Nimmt vom Mikrofon auf, bis `stop` gerufen wird. */
-export async function record(): Promise<Recording> {
+export async function record(
+  signal: AbortSignal,
+  level: (value: number) => void,
+): Promise<Recording> {
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
   });
-  const context = new AudioContext();
-  const url = URL.createObjectURL(new Blob([WORKLET], { type: 'text/javascript' }));
-  try {
-    await context.audioWorklet.addModule(url);
-  } finally {
-    URL.revokeObjectURL(url);
-  }
-  const source = context.createMediaStreamSource(stream);
-  const collector = new AudioWorkletNode(context, 'jarvos-collector');
-  const chunks: Float32Array[] = [];
-  collector.port.onmessage = (event: MessageEvent<Float32Array>) => {
-    chunks.push(event.data);
-  };
-  source.connect(collector);
-
+  let context: AudioContext | undefined;
+  let collector: AudioWorkletNode | undefined;
+  let done: (() => void) | undefined;
   const close = () => {
-    source.disconnect();
-    collector.disconnect();
+    signal.removeEventListener('abort', close);
+    done?.();
+    collector?.port.close();
+    collector?.disconnect();
     for (const track of stream.getTracks()) track.stop();
-    void context.close();
+    if (context && context.state !== 'closed') void context.close().catch(() => undefined);
   };
-  return {
-    stop: () => {
-      close();
-      return Promise.resolve(toPcm16(concat(chunks), context.sampleRate));
-    },
-    cancel: close,
-  };
+  try {
+    signal.throwIfAborted();
+    signal.addEventListener('abort', close, { once: true });
+    context = new AudioContext();
+    const rate = context.sampleRate;
+    const url = URL.createObjectURL(new Blob([WORKLET], { type: 'text/javascript' }));
+    try {
+      await context.audioWorklet.addModule(url);
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+    signal.throwIfAborted();
+    const source = context.createMediaStreamSource(stream);
+    collector = new AudioWorkletNode(context, 'jarvos-collector', { numberOfOutputs: 0 });
+    const chunks: Float32Array[] = [];
+    collector.port.onmessage = (event: MessageEvent<Float32Array | null>) => {
+      const chunk = event.data;
+      if (!chunk) {
+        done?.();
+        return;
+      }
+      chunks.push(chunk);
+      let energy = 0;
+      for (const sample of chunk) energy += sample * sample;
+      level(Math.min(1, Math.sqrt(energy / chunk.length) * 6));
+    };
+    source.connect(collector);
+    return {
+      stop: async () => {
+        try {
+          await new Promise<void>((resolve) => {
+            const timeout = setTimeout(resolve, 300);
+            done = () => {
+              clearTimeout(timeout);
+              resolve();
+            };
+            collector?.port.postMessage('stop');
+          });
+          signal.throwIfAborted();
+          return toPcm16(concat(chunks), rate);
+        } finally {
+          close();
+        }
+      },
+    };
+  } catch (error) {
+    close();
+    throw error;
+  }
 }

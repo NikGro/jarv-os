@@ -1,4 +1,3 @@
-- **Eigenständiger arbeiten** – Jarv soll fehlende Informationen selbst nachschlagen, sichere Alternativen ausprobieren und das Ergebnis prüfen, bevor er nachfragt.
-- **Aufgaben im Hintergrund** – Der Aufgabenwächter kennt das Umgebungsgedächtnis und die verfügbaren Skills. Bei wiederholten Befehlen mit gleichem Ergebnis bekommt Jarv einen Hinweis zum Methodenwechsel.
-- **Nachweise** – Der Wächter kann kurze Zitate mit erfolgreichen Befehlsausgaben abgleichen. Eine fehlerhafte Auswertung darf er einmal wiederholen, ohne den Befehl erneut auszuführen.
-- **Unterbrechungen** – Neue Chatnachrichten lassen rein lesende Arbeit offen. Bereits laufende Abschlussprüfungen dürfen fertig werden. Bei unklaren Auswirkungen und nötigen Freigaben bleibt Jarv vorsichtig.
+- **Diktieren im Chat** – Die Wellenform zeigt die Aufnahme direkt im Eingabefeld. Mit dem X verwirfst du die Aufnahme, mit dem Quadrat übernimmst du den Text und mit dem Pfeil sendest du ihn sofort nach der Erkennung.
+- **Entwürfe** – Dein bisheriger Text bleibt beim Abbrechen stehen. Wenn der Versand fehlschlägt, bleibt auch das Diktat im Feld.
+- **iPhone-Tastatur** – Jarv-OS bündelt Änderungen der Tastaturhöhe und vermeidet zusätzliche Scrollbewegungen. Die iPhone-App 1.1.9 reduziert zusätzlich die Arbeit beim Ein- und Ausblenden der Tastatur.

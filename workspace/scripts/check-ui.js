@@ -173,7 +173,12 @@ async function checkComposer(page, label) {
 }
 const b = await chromium.launch({
   executablePath: process.env.JARVOS_CHROMIUM || '/usr/bin/chromium',
-  args: ['--disable-webgl', '--host-resolver-rules=MAP jarv.test 127.0.0.1'],
+  args: [
+    '--use-fake-ui-for-media-stream',
+    '--use-fake-device-for-media-stream',
+    '--disable-webgl',
+    '--host-resolver-rules=MAP jarv.test 127.0.0.1',
+  ],
 });
 try {
   for (const width of [320, 390, 1280]) {
@@ -218,6 +223,33 @@ try {
       inserted = false,
       releaseHistory;
     let sent;
+    const recognition = Promise.withResolvers();
+    let speechCalls = 0,
+      voiceSends = 0,
+      voiceTest = false;
+    await p.route('**/speech/transcribe*', async (route) => {
+      speechCalls++;
+      assert.ok(route.request().postDataBuffer().length > 8000);
+      if (speechCalls === 3) {
+        await recognition.promise;
+      }
+      await route.fulfill({ json: { text: 'Hallo Jarv' } });
+    });
+    if (width === 1280)
+      await p.addInitScript(() => {
+        globalThis.SpeechRecognition = class {
+          start() {
+            this.onresult({ results: [[{ transcript: 'Hallo' }]] });
+          }
+          stop() {
+            this.onresult({ results: [[{ transcript: 'Hallo Jarv' }]] });
+            this.onend();
+          }
+          abort() {
+            this.onend();
+          }
+        };
+      });
     await p.route('**/files/download*', (route) =>
       route.fulfill({
         status: 200,
@@ -247,7 +279,8 @@ try {
         const { type, method, requestId, params } = JSON.parse(m);
         if (type === 'action') {
           sent = JSON.parse(m).action;
-          if (busy)
+          if (voiceTest && sent.kind === 'message') voiceSends++;
+          if (busy || (voiceTest && width !== 390))
             return ws.send(JSON.stringify({ type: 'result', requestId, ok: true, id: 'w1' }));
           return ws.send(
             JSON.stringify({ type: 'result', requestId, ok: false, error: 'Testfehler' }),
@@ -417,6 +450,7 @@ try {
           data: { ...SettingsData.parse({}), advanced: width === 390 },
         },
       };
+      if (width === 1280) objects.s.data.speech.engine = 'device';
       if (width === 390) {
         Object.assign(objects, chatMessages(10, 24), {
           image: { id: 'image', kind: 'file', data: { conversationId: 'q', ...testImage } },
@@ -703,6 +737,25 @@ try {
             globalThis.dispatchEvent(new CustomEvent('jarv:keyboard', { detail }));
           }, height);
         const top = await p.locator('header').first().boundingBox();
+        await t.focus();
+        const writes = await p.evaluate(async () => {
+          const root = document.documentElement;
+          let count = 0;
+          const observer = new MutationObserver((records) => {
+            count += records.length;
+          });
+          observer.observe(root, { attributes: true, attributeFilter: ['style'] });
+          for (let detail = 1; detail <= 300; detail++)
+            globalThis.dispatchEvent(new CustomEvent('jarv:keyboard', { detail }));
+          await new Promise((resolve) =>
+            globalThis.requestAnimationFrame(() =>
+              globalThis.requestAnimationFrame(() => resolve()),
+            ),
+          );
+          observer.disconnect();
+          return count;
+        });
+        assert.ok(writes <= 1, 'Tastaturhöhe höchstens einmal pro Frame anwenden');
         await keyboard(300);
         let gap;
         for (let i = 0; i < 40 && !(gap >= 0 && gap < 60); i++) {
@@ -714,6 +767,53 @@ try {
         assert.deepEqual(await p.locator('header').first().boundingBox(), top);
         await keyboard(0);
         await p.waitForTimeout(400);
+        voiceTest = true;
+        const button = (name) => p.getByRole('button', { name, exact: true });
+        const startRecording = async () => {
+          await button('Diktieren').click();
+          const wave = p.locator('form canvas');
+          await wave.waitFor();
+          await p.waitForTimeout(650);
+          assert.ok(
+            await wave.evaluate(
+              (node) =>
+                node.clientWidth > 40 &&
+                node.closest('form').scrollWidth <= node.closest('form').clientWidth + 1,
+            ),
+          );
+        };
+        await t.fill('Entwurf');
+        await startRecording();
+        await button('Aufnahme verwerfen').click();
+        assert.equal(await t.inputValue(), 'Entwurf');
+        assert.equal(speechCalls, 0);
+        await startRecording();
+        await button('Stoppen und Text behalten').click();
+        await t.waitFor();
+        assert.equal(await t.inputValue(), 'Entwurf Hallo Jarv');
+        assert.equal(voiceSends, 0);
+        await t.fill('Direkt');
+        await startRecording();
+        await button('Erkennen und senden').click();
+        await t.waitFor();
+        await p.waitForTimeout(250);
+        assert.equal(voiceSends, 1);
+        assert.equal(sent.data.text, 'Direkt Hallo Jarv');
+        assert.equal(await t.inputValue(), width === 390 ? 'Direkt Hallo Jarv' : '');
+        assert.equal(speechCalls, width === 1280 ? 0 : 2);
+        if (width === 390) {
+          const pending = p.waitForRequest('**/speech/transcribe*');
+          await startRecording();
+          await button('Erkennen und senden').click();
+          await pending;
+          await button('Aufnahme verwerfen').click();
+          recognition.resolve();
+          await t.waitFor();
+          await p.waitForTimeout(250);
+          assert.equal(await t.inputValue(), 'Direkt Hallo Jarv');
+          assert.equal(voiceSends, 1);
+        }
+        voiceTest = false;
         await t.fill('Testentwurf');
         await checkComposer(p, 'Senden');
         if (width === 390) {
