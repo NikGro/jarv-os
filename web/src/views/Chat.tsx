@@ -369,10 +369,7 @@ export function Chat({ creatureName, param }: { creatureName: string; param: str
           </p>
         </div>
         {/* Platz für die Navigation, die darunter liegt, oder die Tastatur, die sie verdeckt. */}
-        <div
-          className="h-(--covered) transition-[height] duration-250 ease-out md:h-(--keyboard)"
-          aria-hidden="true"
-        />
+        <div className="h-(--covered) md:h-(--keyboard)" aria-hidden="true" />
       </div>
     </div>
   );

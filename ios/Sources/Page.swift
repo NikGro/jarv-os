@@ -108,9 +108,10 @@ final class Page: NSObject, ObservableObject {
     }
 
     func keyboardChanged(to height: CGFloat) {
-        guard height != keyboard else { return }
-        keyboard = height
-        Log.note("Tastatur verdeckt \(Int(height.rounded()))")
+        // WebKit receives whole CSS pixels. Avoid duplicate bridge calls and disk logging during layout.
+        let pixels = max(0, height.rounded())
+        guard pixels != keyboard else { return }
+        keyboard = pixels
         tellKeyboard()
     }
 

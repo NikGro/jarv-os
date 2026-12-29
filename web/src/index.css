@@ -309,6 +309,10 @@
       --overlap: var(--under-bottom);
       --direction: to bottom;
     }
+    .edge-viewport > .edge-bottom {
+      bottom: var(--keyboard);
+      --overlap: max(0px, calc(var(--under-bottom) - var(--keyboard)));
+    }
     .edge::before,
     .edge::after,
     .edge > span {

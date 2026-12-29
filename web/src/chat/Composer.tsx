@@ -67,7 +67,7 @@ export function Composer({
 
   useEffect(() => {
     const element = area.current;
-    if (!element) return;
+    if (!element || CSS.supports('field-sizing', 'content')) return;
     element.style.height = 'auto';
     element.style.height = `${String(Math.min(element.scrollHeight, MAX_HEIGHT))}px`;
   }, [text, area]);
@@ -171,6 +171,7 @@ export function Composer({
       >
         {beside}
         <form
+          data-composer=""
           className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)] rounded-[26px] border bg-secondary p-1.5 shadow-lg shadow-black/10 transition-colors focus-within:border-primary"
           onSubmit={submit}
         >
@@ -189,7 +190,7 @@ export function Composer({
               value={text}
               placeholder={placeholder}
               aria-label={placeholder}
-              className="max-h-[220px] min-w-0 flex-1 resize-none bg-transparent px-1 py-2 text-base leading-6 outline-none placeholder:text-muted-foreground"
+              className="max-h-[220px] min-h-10 min-w-0 flex-1 field-sizing-content resize-none bg-transparent px-1 py-2 text-base leading-6 outline-none placeholder:whitespace-nowrap placeholder:text-muted-foreground"
               onChange={(e) => {
                 setText(e.target.value);
               }}

@@ -77,10 +77,25 @@ export async function appNotifications(
  * Ansichten (`--keyboard` in index.css), und das Feld, in das man schreibt, bleibt zu sehen.
  */
 export function followKeyboard(): void {
+  let frame = 0;
+  let height = 0;
+  let applied = 0;
   window.addEventListener('jarv:keyboard', (event) => {
-    const height = (event as CustomEvent<number>).detail;
-    document.documentElement.style.setProperty('--keyboard', `${String(height)}px`);
-    if (height) document.activeElement?.scrollIntoView({ block: 'nearest' });
+    const next = (event as CustomEvent<number>).detail;
+    if (!Number.isFinite(next)) return;
+    height = Math.max(0, Math.round(next));
+    if (frame || height === applied) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      if (height === applied) return;
+      applied = height;
+      document.documentElement.style.setProperty('--keyboard', String(height) + 'px');
+      // The pinned composer already follows the keyboard. Scrolling it fights WebKit.
+      const field = document.activeElement;
+      if (height && field && !field.closest('[data-composer]')) {
+        field.scrollIntoView({ block: 'nearest' });
+      }
+    });
   });
 }
 
