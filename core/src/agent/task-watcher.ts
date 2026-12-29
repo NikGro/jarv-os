@@ -113,6 +113,7 @@ export class TaskWatcher {
   }
   async #step(t: Task, conversationId: string, state: State) {
     const { store, provider, rules, jobs, tools } = this.o;
+    const dialogue = store.taskDialogue(t, conversationId);
     state.runs++;
     state.pending = true;
     this.#states[t.id] = state;
@@ -177,6 +178,7 @@ export class TaskWatcher {
           recovery: state.stalls
             ? 'Previous method stalled. Look up missing context and switch to a different source of evidence now. Do not repeat the same failed step.'
             : undefined,
+          dialogue,
           decisions: rules(),
           title: t.data.title,
           notes: t.data.notes,

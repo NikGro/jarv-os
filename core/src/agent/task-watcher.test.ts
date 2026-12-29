@@ -58,6 +58,7 @@ function setup(result: string, reserve = true, actual?: string, requires?: strin
     });
   return {
     create,
+    id,
     provider,
     store,
     chat,
@@ -332,6 +333,63 @@ it('lenkt identische Prüfungen nur bei gleichem Ergebnis um', async () => {
     await s.create([{ name: 'run_command', input: {}, description: 'demo', run }]).tick();
     expect(outputs.map((t) => t.includes('Same call'))).toEqual([false, true, false]);
     expect(s.task()?.status).toBe('closed');
+  } finally {
+    s.close();
+  }
+});
+
+it('vergleicht den verknüpften Auftrag und spätere Korrekturen in Arbeit und Prüfung', async () => {
+  const s = setup('done');
+  const prompts: string[] = [];
+  const message = (
+    role: 'agent' | 'user',
+    text: string,
+    attachments: string[] = [],
+    conversationId = s.chat,
+  ) =>
+    s.store.dispatch(
+      { type: 'object.create', kind: 'message', data: { conversationId, role, text, attachments } },
+      role,
+    );
+  try {
+    const other = s.store.dispatch(
+      { type: 'object.create', kind: 'conversation', data: { title: 'Anderer Chat' } },
+      'user',
+    ).id;
+    message('user', 'Privat', [], other);
+    message('user', 'Kamera einbinden');
+    message('user', 'Einbindung per ONVIF freigeben');
+    const link = message('agent', 'Ungeprüfte Behauptung', [s.id]);
+    const id = s.store.dispatch(
+      { type: 'object.create', kind: 'task', data: { title: 'Kamera' } },
+      'user',
+    ).id;
+    s.store.dispatch({ type: 'object.update', id: s.id, changes: { status: 'closed' } }, 'user');
+    const task = s.store.byKind('task').find((t) => t.id === id);
+    if (!task) throw new Error();
+    expect(s.store.taskDialogue(task, s.chat)).toBeUndefined();
+    s.store.dispatch(
+      { type: 'object.update', id: link.id, changes: { attachments: [id] } },
+      'agent',
+    );
+    message('user', 'Jetzt nur noch prüfen');
+    s.provider.run = async function* (input) {
+      await Promise.resolve();
+      prompts.push(input.prompt);
+      yield {
+        type: 'text',
+        delta: input.model === 'worker' ? 'Prüfung' : '{"result":"done","summary":"Geprüft"}',
+      };
+      yield { type: 'done', sessionId: 'unused' };
+    };
+    await s.create().tick();
+    expect(prompts).toHaveLength(2);
+    for (const prompt of prompts) {
+      expect(prompt).toContain('Einbindung per ONVIF freigeben');
+      expect(prompt).toContain('Jetzt nur noch prüfen');
+      expect(prompt).not.toContain('Ungeprüfte Behauptung');
+      expect(prompt).not.toContain('Privat');
+    }
   } finally {
     s.close();
   }

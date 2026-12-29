@@ -1,3 +1,1 @@
-- **Diktieren im Chat** – Über der Wellenform siehst du schon beim Sprechen, was Jarv-OS verstanden hat. Die Vorschau erscheint abschnittsweise und kann sich noch ändern. Mit dem X verwirfst du die Aufnahme, mit dem Quadrat übernimmst du den Text und mit dem Pfeil sendest du ihn sofort nach der Erkennung.
-- **Entwürfe** – Dein bisheriger Text bleibt beim Abbrechen stehen. Wenn der Versand fehlschlägt, bleibt auch das Diktat im Feld.
-- **iPhone-Tastatur** – Jarv-OS bündelt Änderungen der Tastaturhöhe und vermeidet zusätzliche Scrollbewegungen. Die iPhone-App 1.1.9 reduziert zusätzlich die Arbeit beim Ein- und Ausblenden der Tastatur.
+- **Aufgaben aus dem Chat** – Beim Weiterarbeiten und Prüfen gleicht Jarv-OS die Aufgabennotizen mit deinem ursprünglichen Auftrag und späteren Korrekturen ab. So kann Jarv-OS bereits geklärte Fragen besser erkennen.

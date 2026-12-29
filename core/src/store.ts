@@ -196,6 +196,42 @@ export class Store {
     return rows.map(toObject) as JarvObject<'message'>[];
   }
 
+  /** Nur bei einer im Hauptchat verknüpften Aufgabe. Keine Agentenantworten,
+   * Werkzeugausgaben oder gelöschten Nachrichten aus der Historie rekonstruieren. */
+  taskDialogue(task: JarvObject<'task'>, conversationId: string) {
+    const since = new Date(Date.parse(task.createdAt) - 15 * 60_000).toISOString();
+    const linked = this.#db
+      .prepare(
+        `
+      SELECT 1 FROM objects m WHERE kind='message' AND json_extract(data,'$.conversationId')=?
+        AND created_at BETWEEN ? AND ? AND json_extract(data,'$.role')='agent'
+        AND EXISTS (SELECT 1 FROM json_each(m.data,'$.attachments') a
+          WHERE CASE WHEN a.type='object' THEN json_extract(a.value,'$.id') ELSE a.value END=?)
+      LIMIT 1`,
+      )
+      .get(conversationId, since, task.createdAt, task.id);
+    if (!linked) return undefined;
+    // Keep later corrections in order. Never clip a qualification or a revocation.
+    const rows = this.#db
+      .prepare(
+        `
+      SELECT created_at AS at, json_extract(data,'$.text') AS text FROM objects
+      WHERE kind='message' AND json_extract(data,'$.conversationId')=? AND created_at>=?
+        AND json_extract(data,'$.role')='user'
+      ORDER BY created_at DESC,rowid DESC LIMIT 7`,
+      )
+      .all(conversationId, since) as { at: string; text: string }[];
+    if (
+      !rows.length ||
+      rows.length > 6 ||
+      rows.some((r) => !r.text.trim()) ||
+      !rows.some((r) => r.at <= task.createdAt) ||
+      rows.reduce((n, r) => n + r.text.length, 0) > 3000
+    )
+      return undefined;
+    return { created: task.createdAt, userMessages: rows.reverse() };
+  }
+
   previousInteraction(id: string): string | undefined {
     const row = this.#db
       .prepare(

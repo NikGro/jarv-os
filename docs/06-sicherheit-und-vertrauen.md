@@ -15,6 +15,10 @@ Ein Agent mit Shell, Browser, E-Mail und Smart-Home-Zugriff ist mächtig und dam
 | **Kompromittierte Erweiterung** | Bösartiger MCP-Server | Container-Isolation, Netz-Allowlist, Manifest-Berechtigungen, Katalog-Review |
 | **Kontingent leer** | Endlosschleife eines Auslösers | Reserve für Gespräche, Limits pro Auslöser, Schleifen-Erkennung, Hinweis in den Einstellungen |
 
+## Aufgaben aus dem Chat
+
+Bei Aufgaben, die der Agent im Hauptchat verknüpft hat, sehen der Aufgabenwächter und die getrennte Prüfung auch den Gesprächskontext. Das Zeitfenster beginnt 15 Minuten vor Anlage der Aufgabe und berücksichtigt spätere Korrekturen. Bei mehr als sechs Nutzernachrichten oder 3.000 Zeichen entfällt der automatische Auszug. Er enthält weder Agentenantworten noch Werkzeugausgaben oder Tresorformulare. Der Auszug hilft beim Abgleich mit den Aufgabennotizen. Er ersetzt keine Werkzeugfreigabe. Bereits pausierte Aufgaben bleiben pausiert, bis sie ausdrücklich fortgesetzt werden.
+
 ## Berechtigungsmodell
 
 Jedes Tool (nativ, Integration, MCP) hat eine **Risikoklasse** und eine **Standardrichtlinie**, die der Nutzer pro Tool oder pro Kategorie anpassen kann:
